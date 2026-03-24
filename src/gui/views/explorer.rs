@@ -2970,6 +2970,64 @@ impl GpuiRoot {
                                 .into_any_element()
                         };
 
+                        let open_hint = if can_open {
+                            if has_local {
+                                "Abrir local"
+                            } else {
+                                "Abrir remoto"
+                            }
+                        } else {
+                            "Sin enlace"
+                        };
+
+                        let mut footer = div()
+                            .w(px(IMG_TILE))
+                            .h(px(56.0))
+                            .overflow_hidden()
+                            .flex()
+                            .flex_col()
+                            .gap_0p5()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(0x9DA5B4u32))
+                                    .child(title.chars().take(44).collect::<String>()),
+                            )
+                            .child(
+                                div()
+                                    .w_fit()
+                                    .px_1()
+                                    .rounded(px(3.0))
+                                    .bg(rgb(0x2C313Cu32))
+                                    .text_xs()
+                                    .text_color(type_color)
+                                    .child(type_label),
+                            )
+                            .child(div().text_xs().text_color(rgb(0x5C6370u32)).child(open_hint));
+
+                        if can_open {
+                            footer = footer.child(
+                                div()
+                                    .w_fit()
+                                    .px_1()
+                                    .rounded(px(3.0))
+                                    .bg(rgb(0x3E4451u32))
+                                    .text_xs()
+                                    .text_color(rgb(0xABB2BFu32))
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x4B5263u32)))
+                                    .child("Abrir")
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        if let Some(target) = open_target_for_button.as_deref()
+                                            && let Err(err) = open::that_detached(target)
+                                        {
+                                            this.set_error(format!("abrir media: {err:#}"));
+                                            cx.notify();
+                                        }
+                                    })),
+                            );
+                        }
+
                         let tile = div()
                             .id(SharedString::from(media_key.clone()))
                             .flex()
@@ -2988,67 +3046,7 @@ impl GpuiRoot {
                                 cx.notify();
                             }))
                             .child(thumb)
-                            .child(
-                                div()
-                                    .w(px(IMG_TILE))
-                                    .h(px(56.0))
-                                    .overflow_hidden()
-                                    .flex()
-                                    .flex_col()
-                                    .gap_0p5()
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(rgb(0x9DA5B4u32))
-                                            .child(title.chars().take(44).collect::<String>()),
-                                    )
-                                    .child(
-                                        div()
-                                            .w_fit()
-                                            .px_1()
-                                            .rounded(px(3.0))
-                                            .bg(rgb(0x2C313Cu32))
-                                            .text_xs()
-                                            .text_color(type_color)
-                                            .child(type_label),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(rgb(0x5C6370u32))
-                                            .child(if can_open {
-                                                if has_local {
-                                                    "Abrir local"
-                                                } else {
-                                                    "Abrir remoto"
-                                                }
-                                            } else {
-                                                "Sin enlace"
-                                            }),
-                                    )
-                                    .when(can_open, |d| {
-                                        d.child(
-                                            div()
-                                                .w_fit()
-                                                .px_1()
-                                                .rounded(px(3.0))
-                                                .bg(rgb(0x3E4451u32))
-                                                .text_xs()
-                                                .text_color(rgb(0xABB2BFu32))
-                                                .cursor_pointer()
-                                                .hover(|h| h.bg(rgb(0x4B5263u32)))
-                                                .child("Abrir")
-                                                .on_click(cx.listener(move |this, _, _, cx| {
-                                                    if let Some(target) = open_target_for_button.as_deref()
-                                                        && let Err(err) = open::that_detached(target)
-                                                    {
-                                                        this.set_error(format!("abrir media: {err:#}"));
-                                                        cx.notify();
-                                                    }
-                                                })),
-                                        )
-                                    ),
-                            );
+                            .child(footer);
                         row = row.child(tile);
                     }
                     rows.push(row.into_any_element());
