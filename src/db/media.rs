@@ -28,11 +28,13 @@ pub fn list_person_media(conn: &Connection, person_id: &str) -> Result<Vec<Media
     let mut stmt = conn
         .prepare(
             "
-            SELECT media_key, person_id, media_role, title, remote_url, local_path,
+            SELECT DISTINCT
+                   media_key, person_id, media_role, title, remote_url, local_path,
                    mime_type, bytes_size, status, memory_key, source_key, updated_at
             FROM media_items
             WHERE person_id = ?1
               AND (media_role IS NULL OR media_role != 'portrait')
+              AND media_role != 'source_attachment'
             ORDER BY updated_at DESC
             ",
         )

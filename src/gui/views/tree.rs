@@ -1499,7 +1499,7 @@ impl GpuiRoot {
             div().into_any_element()
         };
 
-        let mut root = div()
+        let root = div()
             .size_full()
             .relative()
             .bg(rgb(0x1D2126))

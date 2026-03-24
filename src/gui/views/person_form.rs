@@ -17,6 +17,7 @@ use crate::gui::{GpuiRoot, ZED_MONO_FONT};
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[allow(dead_code)]
 pub(crate) enum FormContext {
     Standalone,
     AsSpouseOf(String),

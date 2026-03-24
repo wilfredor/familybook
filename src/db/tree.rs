@@ -4,8 +4,6 @@ use anyhow::{Context, Result};
 use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
 use serde::Serialize;
 
-use crate::db::people::decorate_portrait_url;
-
 #[derive(Debug, Serialize, Clone)]
 pub struct PersonSummary {
     pub person_id: String,

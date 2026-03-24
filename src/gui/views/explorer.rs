@@ -2606,9 +2606,9 @@ impl GpuiRoot {
             const TILE_GAP: f32 = 6.0;
             const IMG_PAGE: usize = IMG_COLS * 4; // 12 per page
 
-            let total_media = self.person_media.len();
-
-            // Keep a single gallery; hide source_attachment because it duplicates source_document.
+            // Deduplication is handled below: filter missing files and organize by type
+            // and organize by type
+            // Build deduped gallery_items (unique by remote/local/memory/source) and skip source_attachment
             let mut seen_media = std::collections::HashSet::<String>::new();
             let mut gallery_items: Vec<&familybook::db::media::MediaItemRow> = Vec::new();
             for m in self
@@ -2621,58 +2621,94 @@ impl GpuiRoot {
                     .as_deref()
                     .map(str::trim)
                     .filter(|s| !s.is_empty())
-                    .map(|s| format!("remote:{s}"));
+                    .map(|s| format!("remote:{}", s));
                 let local_key = m
                     .local_path
                     .as_deref()
                     .map(str::trim)
                     .filter(|s| !s.is_empty())
-                    .map(|s| format!("local:{s}"));
+                    .map(|s| format!("local:{}", s));
                 let memory_key = m
                     .memory_key
                     .as_deref()
                     .map(str::trim)
                     .filter(|s| !s.is_empty())
-                    .map(|s| format!("memory:{s}"));
+                    .map(|s| format!("memory:{}", s));
                 let source_key = m
                     .source_key
                     .as_deref()
                     .map(str::trim)
                     .filter(|s| !s.is_empty())
-                    .map(|s| format!("source:{s}"));
+                    .map(|s| format!("source:{}", s));
 
-                let dedupe_key = remote_key
-                    .or(local_key)
-                    .or(memory_key)
-                    .or(source_key)
+                let dedupe_key = remote_key.or(local_key).or(memory_key).or(source_key)
                     .unwrap_or_else(|| format!("media:{}", m.media_key));
 
                 if seen_media.insert(dedupe_key) {
-                    gallery_items.push(m);
+                    let has_local = m
+                        .local_path
+                        .as_deref()
+                        .map(|p| std::path::Path::new(p).exists())
+                        .unwrap_or(false);
+                    let has_remote = m
+                        .remote_url
+                        .as_deref()
+                        .map(|url| !url.trim().is_empty())
+                        .unwrap_or(false);
+                    if has_local || has_remote {
+                        gallery_items.push(m);
+                    }
                 }
             }
-            let deduped_count = total_media.saturating_sub(gallery_items.len());
+
+            let total_media = gallery_items.len();
 
             let selected_media_filter = self.person_media_filter;
             let filtered_items: Vec<&familybook::db::media::MediaItemRow> = gallery_items
                 .iter()
                 .copied()
-                .filter(|m| match selected_media_filter {
-                    1 => is_img(m),
-                    2 => !is_img(m) && !is_audio(m) && !is_video(m),
-                    3 => is_audio(m),
-                    4 => is_video(m),
-                    _ => true,
+                .filter(|m| {
+                    // Only show items that have either a valid local file or a remote URL
+                    let has_local = m
+                        .local_path
+                        .as_deref()
+                        .map(|p| std::path::Path::new(p).exists())
+                        .unwrap_or(false);
+                    let has_remote = m
+                        .remote_url
+                        .as_deref()
+                        .map(|url| !url.trim().is_empty())
+                        .unwrap_or(false);
+                    
+                    if !has_local && !has_remote {
+                        return false; // Skip items with no accessible source
+                    }
+
+                    // Apply type filter
+                    match selected_media_filter {
+                        1 => is_img(m),
+                        2 => !is_img(m) && !is_audio(m) && !is_video(m),
+                        3 => is_audio(m),
+                        4 => is_video(m),
+                        _ => true,
+                    }
                 })
                 .collect();
 
-            let pending_count = filtered_items
+            let pending_count = gallery_items
                 .iter()
                 .filter(|m| {
-                    m.local_path
+                    let has_local = m
+                        .local_path
                         .as_deref()
-                        .map(|p| !std::path::Path::new(p).exists())
-                        .unwrap_or(true)
+                        .map(|p| std::path::Path::new(p).exists())
+                        .unwrap_or(false);
+                    let has_remote = m
+                        .remote_url
+                        .as_deref()
+                        .map(|url| !url.trim().is_empty())
+                        .unwrap_or(false);
+                    !has_local && has_remote // Remote-only items
                 })
                 .count();
 
@@ -2706,7 +2742,7 @@ impl GpuiRoot {
                                 .bg(rgb(0x2C313Cu32))
                                 .text_xs()
                                 .text_color(rgb(0x5C6370))
-                                .child(format!("{}/{}", filtered_items.len(), gallery_items.len())),
+                                .child(format!("{}/{}", filtered_items.len(), total_media)),
                         ),
                 );
 
@@ -2767,12 +2803,12 @@ impl GpuiRoot {
                 }
             }
 
-            if deduped_count > 0 {
+            if pending_count > 0 {
                 gallery = gallery.child(
                     div()
                         .text_xs()
                         .text_color(rgb(0x5C6370u32))
-                        .child(format!("{deduped_count} duplicado(s) oculto(s)")),
+                        .child(format!("{pending_count} elemento(s) remoto(s) pendiente(s) de descargar")),
                 );
             }
 
@@ -2817,7 +2853,7 @@ impl GpuiRoot {
             }
             gallery = gallery.child(filter_row);
 
-            // Unified gallery grid (images + docs/files)
+            // Unified gallery grid — v2 rewrite: clean tiles, no raw paths
             if !filtered_items.is_empty() {
                 let page_items: Vec<_> = filtered_items
                     .iter()
@@ -2830,8 +2866,8 @@ impl GpuiRoot {
                     let mut row = div().flex().flex_row().gap(px(TILE_GAP));
                     for m in row_items {
                         let media_key = m.media_key.clone();
-                        let is_selected = self.person_media_selected_key.as_deref()
-                            == Some(media_key.as_str());
+                        let is_selected =
+                            self.person_media_selected_key.as_deref() == Some(media_key.as_str());
                         let role = m.media_role.as_deref().unwrap_or("");
                         let mime = m.mime_type.as_deref().unwrap_or("");
                         let remote_url = m.remote_url.clone();
@@ -2841,6 +2877,8 @@ impl GpuiRoot {
                             .map(|p| std::path::Path::new(p).exists())
                             .unwrap_or(false);
                         let is_image = is_img(m);
+                        let is_audio = is_audio(m);
+                        let is_video = is_video(m);
                         let local_path = m.local_path.clone();
                         let title = clean_media_title(
                             m.title.as_deref(),
@@ -2853,8 +2891,10 @@ impl GpuiRoot {
                             remote_url.clone()
                         };
                         let open_target_for_button = open_target.clone();
+                        let open_target_for_audio = open_target.clone();
                         let can_open = open_target.is_some();
 
+                        // File extension hint (short, e.g. "PDF", "MP3")
                         let file_hint = local_path
                             .as_deref()
                             .or(remote_url.as_deref())
@@ -2874,36 +2914,36 @@ impl GpuiRoot {
                                 }
                             })
                             .unwrap_or_else(|| {
-                                if mime.starts_with("audio/") || role.contains("audio") {
+                                if is_audio {
                                     "AUDIO".to_string()
-                                } else if mime.starts_with("video/") || role.contains("video") {
+                                } else if is_video {
                                     "VIDEO".to_string()
                                 } else if mime.contains("pdf") || role.contains("pdf") {
                                     "PDF".to_string()
                                 } else {
-                                    "MEDIA".to_string()
+                                    "".to_string()
                                 }
                             });
 
-                        let (icon, type_label, type_color) = if mime.contains("pdf") || role.contains("pdf") {
-                            ("📄", "PDF", rgb(0xE5C07Bu32))
-                        } else if mime.starts_with("audio/") || role.contains("audio") {
-                            ("🎵", "audio", rgb(0xC678DDu32))
-                        } else if mime.starts_with("video/") || role.contains("video") {
-                            ("🎬", "video", rgb(0x56B6C2u32))
-                        } else if role.contains("attachment") {
-                            ("🔗", "enlace", rgb(0x56B6C2u32))
-                        } else if role.starts_with("memory_") {
-                            ("📝", "memoria", rgb(0x828997u32))
-                        } else if role.starts_with("source_") {
-                            ("📚", "fuente", rgb(0x828997u32))
-                        } else if is_image {
-                            ("🖼", "imagen", rgb(0x98C379u32))
-                        } else {
-                            ("📄", "doc", rgb(0x828997u32))
-                        };
+                        // Icon, short type label, accent color
+                        let (icon, type_label, type_color) =
+                            if mime.contains("pdf") || role.contains("pdf") {
+                                ("📄", "PDF", rgb(0xE5C07Bu32))
+                            } else if is_audio {
+                                ("🎵", "Audio", rgb(0xC678DDu32))
+                            } else if is_video {
+                                ("🎬", "Video", rgb(0x56B6C2u32))
+                            } else if role.contains("attachment") {
+                                ("🔗", "Enlace", rgb(0x56B6C2u32))
+                            } else if is_image {
+                                ("🖼", "Imagen", rgb(0x98C379u32))
+                            } else {
+                                ("📄", "Documento", rgb(0x828997u32))
+                            };
 
+                        // ── Thumbnail area ──
                         let thumb: gpui::AnyElement = if is_image && has_local {
+                            // Real image preview from local file
                             if let Some(path) = local_path.as_ref() {
                                 let arc_path: std::sync::Arc<std::path::Path> =
                                     std::sync::Arc::from(std::path::Path::new(path));
@@ -2921,16 +2961,155 @@ impl GpuiRoot {
                                     )
                                     .into_any_element()
                             } else {
+                                // Placeholder when local_path is empty
                                 div()
                                     .w(px(IMG_TILE))
                                     .h(px(IMG_TILE))
                                     .rounded(px(4.0))
                                     .bg(rgb(0x2C313Cu32))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .child(div().text_xl().child("🖼"))
                                     .into_any_element()
                             }
-                        } else {
-                            let availability_label = if has_local { "local" } else { "remoto" };
+                        } else if is_image && !has_local {
+                            // Remote image not yet downloaded - show thumbnail placeholder
                             div()
+                                .w(px(IMG_TILE))
+                                .h(px(IMG_TILE))
+                                .rounded(px(4.0))
+                                .bg(rgb(0x2C2828u32))
+                                .flex()
+                                .flex_col()
+                                .items_center()
+                                .justify_center()
+                                .gap_1()
+                                .child(
+                                    div()
+                                        .text_xl()
+                                        .text_color(rgb(0x98C37990u32))
+                                        .child("🖼"),
+                                )
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(rgb(0x5C6370u32))
+                                        .child("remoto"),
+                                )
+                                .into_any_element()
+                        } else if is_audio {
+                            // Audio: large icon + ▶ Reproducir button
+                            let mut audio_thumb = div()
+                                .w(px(IMG_TILE))
+                                .h(px(IMG_TILE))
+                                .rounded(px(4.0))
+                                .bg(rgb(0x2A1F3Du32))
+                                .flex()
+                                .flex_col()
+                                .items_center()
+                                .justify_center()
+                                .gap_2()
+                                .child(
+                                    div()
+                                        .text_size(px(36.0))
+                                        .text_color(rgb(0xC678DDu32))
+                                        .child("🎵"),
+                                );
+                            if can_open {
+                                // Improved audio player with better UX
+                                audio_thumb = audio_thumb.child(
+                                    div()
+                                        .id(SharedString::from(format!("play-{}", m.media_key)))
+                                        .px_2()
+                                        .py_1()
+                                        .rounded(px(4.0))
+                                        .bg(rgb(0x5B3A8Cu32))
+                                        .text_xs()
+                                        .text_color(rgb(0xE8DFFBu32))
+                                        .cursor_pointer()
+                                        .hover(|h| h.bg(rgb(0x7B52B5u32)))
+                                        .child("▶ Reproducir")
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            if let Some(target) = open_target_for_audio.as_deref() {
+                                                // Try to open with default player
+                                                if let Err(err) = open::that_detached(target) {
+                                                    this.set_error(format!("Error al reproducir audio: {err:#}"));
+                                                    cx.notify();
+                                                }
+                                            }
+                                        })),
+                                );
+                            }
+                            if !file_hint.is_empty() {
+                                audio_thumb = audio_thumb.child(
+                                    div()
+                                        .px_1()
+                                        .rounded(px(2.0))
+                                        .bg(rgb(0x3A2A55u32))
+                                        .text_xs()
+                                        .text_color(rgb(0x9DA5B4u32))
+                                        .child(file_hint.clone()),
+                                );
+                            }
+                            audio_thumb.into_any_element()
+                        } else if is_video {
+                            // Video: large icon + ▶ Reproducir button
+                            let mut video_thumb = div()
+                                .w(px(IMG_TILE))
+                                .h(px(IMG_TILE))
+                                .rounded(px(4.0))
+                                .bg(rgb(0x1A2A33u32))
+                                .flex()
+                                .flex_col()
+                                .items_center()
+                                .justify_center()
+                                .gap_2()
+                                .child(
+                                    div()
+                                        .text_size(px(36.0))
+                                        .text_color(rgb(0x56B6C2u32))
+                                        .child("🎬"),
+                                );
+                            if can_open {
+                                let open_target_for_video = open_target.clone();
+                                video_thumb = video_thumb.child(
+                                    div()
+                                        .id(SharedString::from(format!("play-{}", m.media_key)))
+                                        .px_2()
+                                        .py_1()
+                                        .rounded(px(4.0))
+                                        .bg(rgb(0x2A4A55u32))
+                                        .text_xs()
+                                        .text_color(rgb(0xD4EEF2u32))
+                                        .cursor_pointer()
+                                        .hover(|h| h.bg(rgb(0x3A6A77u32)))
+                                        .child("▶ Reproducir")
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            if let Some(target) = open_target_for_video.as_deref()
+                                                && let Err(err) = open::that_detached(target)
+                                            {
+                                                this.set_error(format!("abrir video: {err:#}"));
+                                                cx.notify();
+                                            }
+                                        })),
+                                );
+                            }
+                            if !file_hint.is_empty() {
+                                video_thumb = video_thumb.child(
+                                    div()
+                                        .px_1()
+                                        .rounded(px(2.0))
+                                        .bg(rgb(0x1F333Du32))
+                                        .text_xs()
+                                        .text_color(rgb(0x9DA5B4u32))
+                                        .child(file_hint.clone()),
+                                );
+                            }
+                            video_thumb.into_any_element()
+                        } else {
+                            // Document / other: large icon + extension badge only
+                            let mut doc_thumb = div()
                                 .w(px(IMG_TILE))
                                 .h(px(IMG_TILE))
                                 .rounded(px(4.0))
@@ -2939,50 +3118,43 @@ impl GpuiRoot {
                                 .flex_col()
                                 .items_center()
                                 .justify_center()
-                                .gap_1()
+                                .gap_2()
                                 .child(
                                     div()
-                                        .text_2xl()
+                                        .text_size(px(36.0))
                                         .text_color(rgb(0x9DA5B4u32))
                                         .child(icon),
                                 )
                                 .child(
                                     div()
-                                        .px_1()
+                                        .px_2()
+                                        .py_0p5()
                                         .rounded(px(3.0))
                                         .bg(rgb(0x21252Bu32))
                                         .text_xs()
                                         .text_color(type_color)
                                         .child(type_label),
-                                )
-                                .child(
+                                );
+                            if !file_hint.is_empty() {
+                                doc_thumb = doc_thumb.child(
                                     div()
-                                        .text_xs()
-                                        .text_color(rgb(0x5C6370u32))
-                                        .child(availability_label),
-                                )
-                                .child(
-                                    div()
+                                        .px_1()
+                                        .rounded(px(2.0))
+                                        .bg(rgb(0x21252Bu32))
                                         .text_xs()
                                         .text_color(rgb(0x828997u32))
                                         .child(file_hint.clone()),
-                                )
-                                .into_any_element()
+                                );
+                            }
+                            doc_thumb.into_any_element()
                         };
 
-                        let open_hint = if can_open {
-                            if has_local {
-                                "Abrir local"
-                            } else {
-                                "Abrir remoto"
-                            }
-                        } else {
-                            "Sin enlace"
-                        };
+                        // ── Footer: clean title + open button ──
+                        let title_short: String = title.chars().take(30).collect();
+                        let location_label = if has_local { "local" } else { "remoto" };
 
                         let mut footer = div()
                             .w(px(IMG_TILE))
-                            .h(px(56.0))
                             .overflow_hidden()
                             .flex()
                             .flex_col()
@@ -2990,30 +3162,50 @@ impl GpuiRoot {
                             .child(
                                 div()
                                     .text_xs()
-                                    .text_color(rgb(0x9DA5B4u32))
-                                    .child(title.chars().take(44).collect::<String>()),
+                                    .text_color(rgb(0xABB2BFu32))
+                                    .overflow_hidden()
+                                    .child(title_short),
                             )
                             .child(
                                 div()
-                                    .px_1()
-                                    .rounded(px(3.0))
-                                    .bg(rgb(0x2C313Cu32))
-                                    .text_xs()
-                                    .text_color(type_color)
-                                    .child(type_label),
-                            )
-                            .child(div().text_xs().text_color(rgb(0x5C6370u32)).child(open_hint));
+                                    .flex()
+                                    .flex_row()
+                                    .gap_1()
+                                    .items_center()
+                                    .child(
+                                        div()
+                                            .px_1()
+                                            .rounded(px(3.0))
+                                            .bg(rgb(0x21252Bu32))
+                                            .text_xs()
+                                            .text_color(type_color)
+                                            .child(type_label),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(rgb(0x5C6370u32))
+                                            .child(location_label),
+                                    ),
+                            );
 
-                        if can_open {
+                        if can_open && !is_audio && !is_video {
                             footer = footer.child(
                                 div()
-                                    .px_1()
+                                    .id(SharedString::from(format!(
+                                        "open-btn-{}",
+                                        open_target_for_button.as_deref().unwrap_or("x")
+                                    )))
+                                    .mt_0p5()
+                                    .px_2()
+                                    .py_0p5()
                                     .rounded(px(3.0))
                                     .bg(rgb(0x3E4451u32))
                                     .text_xs()
                                     .text_color(rgb(0xABB2BFu32))
                                     .cursor_pointer()
-                                    .child("Abrir")
+                                    .hover(|h| h.bg(rgb(0x4B5263u32)))
+                                    .child("Abrir ↗")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if let Some(target) = open_target_for_button.as_deref()
                                             && let Err(err) = open::that_detached(target)
@@ -3025,17 +3217,21 @@ impl GpuiRoot {
                             );
                         }
 
+                        // ── Assemble tile ──
                         let tile = div()
                             .id(SharedString::from(media_key.clone()))
+                            .w(px(IMG_TILE + 4.0))
                             .flex()
                             .flex_col()
                             .gap(px(3.0))
-                            .px_0p5()
-                            .py_0p5()
+                            .p_0p5()
                             .rounded(px(4.0))
                             .cursor_pointer()
+                            .overflow_hidden()
                             .when(is_selected, |d| {
-                                d.bg(rgb(0x1F3A5Eu32)).border_1().border_color(rgb(0x61AFEFu32))
+                                d.bg(rgb(0x1F3A5Eu32))
+                                    .border_1()
+                                    .border_color(rgb(0x61AFEFu32))
                             })
                             .when(!is_selected, |d| d.hover(|h| h.bg(rgb(0x2C313Cu32))))
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -3204,7 +3400,8 @@ fn clean_media_title(title: Option<&str>, role: Option<&str>, mime: Option<&str>
                 return inner.to_string();
             }
         }
-        return t.to_string();
+        let compact = compact_path_like_title(t);
+        return compact;
     }
     let role = role.unwrap_or("");
     let mime = mime.unwrap_or("");
@@ -3220,5 +3417,88 @@ fn clean_media_title(title: Option<&str>, role: Option<&str>, mime: Option<&str>
         "Documento".to_string()
     } else {
         "(Sin título)".to_string()
+    }
+}
+
+fn compact_path_like_title(raw: &str) -> String {
+    let t = raw.trim();
+    if t.is_empty() {
+        return "(Sin título)".to_string();
+    }
+
+    let normalized = t.replace('\\', "/");
+    let segments: Vec<&str> = normalized
+        .split('/')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .collect();
+
+    if segments.len() >= 2 {
+        let tail = segments
+            .iter()
+            .rev()
+            .take(2)
+            .copied()
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect::<Vec<_>>()
+            .join(" / ");
+        return tail;
+    }
+
+    t.to_string()
+}
+
+fn media_subtitle(
+    title: Option<&str>,
+    local_path: Option<&str>,
+    remote_url: Option<&str>,
+    mime: Option<&str>,
+) -> String {
+    let source = local_path.or(remote_url).unwrap_or("").trim();
+    let mime = mime.unwrap_or("").trim();
+
+    if !source.is_empty() {
+        let base = source
+            .replace('\\', "/")
+            .split('?')
+            .next()
+            .unwrap_or(source)
+            .split('#')
+            .next()
+            .unwrap_or(source)
+            .trim()
+            .to_string();
+
+        let segments: Vec<&str> = base.split('/').filter(|s| !s.is_empty()).collect();
+
+        if let Some(last) = segments.last() {
+            if !last.is_empty() && *last != base {
+                return (*last).to_string();
+            }
+        }
+
+        if segments.len() >= 2 {
+            return format!(
+                "{}/{}",
+                segments[segments.len() - 2],
+                segments[segments.len() - 1]
+            );
+        }
+
+        if !base.is_empty() {
+            return base;
+        }
+    }
+
+    if let Some(t) = title.map(str::trim).filter(|s| !s.is_empty()) {
+        return compact_path_like_title(t);
+    }
+
+    if mime.is_empty() {
+        "Sin metadatos".to_string()
+    } else {
+        mime.to_string()
     }
 }
