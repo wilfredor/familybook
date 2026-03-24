@@ -1,0 +1,51 @@
+use anyhow::{Context, Result};
+use rusqlite::Connection;
+
+use crate::db::people;
+use crate::domain::dto::{DuplicateCandidate, FindDuplicatesRequest};
+use super::matcher::{DuplicateMatcher, ScoredCandidate};
+
+/// Máximo de candidatos a evaluar desde la DB.
+const CANDIDATE_FETCH_LIMIT: u32 = 60;
+
+/// Busca personas existentes que podrían ser la misma que se intenta crear.
+///
+/// - Consulta hasta `CANDIDATE_FETCH_LIMIT` registros por nombre.
+/// - Puntúa cada uno con `DuplicateMatcher::score`.
+/// - Descarta los de baja confianza (score < 0.40).
+/// - Devuelve ordenados de mayor a menor score.
+pub fn find_potential_duplicates(
+    conn: &Connection,
+    req: &FindDuplicatesRequest,
+) -> Result<Vec<DuplicateCandidate>> {
+    let raw = people::find_name_candidates(
+        conn,
+        req.given_name.as_deref(),
+        req.surname.as_deref(),
+        CANDIDATE_FETCH_LIMIT,
+    )
+    .context("query name candidates for duplicate search")?;
+
+    let scored: Vec<ScoredCandidate> = raw
+        .into_iter()
+        .map(|row| ScoredCandidate::new(row, req))
+        .collect();
+
+    let ranked = DuplicateMatcher::filter_and_rank(scored);
+
+    let candidates = ranked
+        .into_iter()
+        .map(|sc| DuplicateCandidate {
+            person_id:    sc.row.person_id,
+            full_name:    sc.row.full_name.unwrap_or_default(),
+            gender:       sc.row.gender.unwrap_or_default(),
+            birth_display: sc.row.birth_year.map(|y| y.to_string()),
+            death_display: None,
+            context_note:  None,
+            score:         sc.score,
+            confidence:    sc.confidence,
+        })
+        .collect();
+
+    Ok(candidates)
+}

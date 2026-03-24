@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Background: One Dark bg -->
+  <rect width="1024" height="1024" rx="220" fill="#282C34"/>
+
+  <!-- Tree canopy: three overlapping circles in soft green -->
+  <!-- Bottom left circle -->
+  <circle cx="390" cy="480" r="148" fill="#4EC9A0"/>
+  <!-- Bottom right circle -->
+  <circle cx="634" cy="480" r="148" fill="#4EC9A0"/>
+  <!-- Top center circle (largest) -->
+  <circle cx="512" cy="330" r="190" fill="#5DBB87"/>
+
+  <!-- Inner highlight for depth -->
+  <circle cx="512" cy="310" r="140" fill="#6DD49A" opacity="0.5"/>
+
+  <!-- Trunk -->
+  <rect x="468" y="610" width="88" height="200" rx="18" fill="#A8885A"/>
+
+  <!-- Roots: two subtle arcs -->
+  <ellipse cx="430" cy="808" rx="80" ry="22" fill="#A8885A" opacity="0.7"/>
+  <ellipse cx="594" cy="808" rx="80" ry="22" fill="#A8885A" opacity="0.7"/>
+
+  <!-- Ground line -->
+  <rect x="290" y="800" width="444" height="20" rx="10" fill="#3E4451"/>
+</svg>

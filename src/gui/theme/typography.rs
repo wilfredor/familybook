@@ -1,0 +1,60 @@
+#[derive(Debug, Clone)]
+pub struct FontFamilyTokens {
+    pub ui: &'static str,
+    pub mono: &'static str,
+}
+
+#[derive(Debug, Clone)]
+pub struct FontSizeTokens {
+    pub xs: f32,
+    pub sm: f32,
+    pub md: f32,
+    pub lg: f32,
+}
+
+#[derive(Debug, Clone)]
+pub struct FontWeightTokens {
+    pub regular: f32,
+    pub medium: f32,
+    pub semibold: f32,
+}
+
+#[derive(Debug, Clone)]
+pub struct LineHeightTokens {
+    pub tight: f32,
+    pub normal: f32,
+}
+
+#[derive(Debug, Clone)]
+pub struct TypographyTokens {
+    pub family: FontFamilyTokens,
+    pub size: FontSizeTokens,
+    pub weight: FontWeightTokens,
+    pub line_height: LineHeightTokens,
+}
+
+impl TypographyTokens {
+    pub fn zed_like() -> Self {
+        Self {
+            family: FontFamilyTokens {
+                ui: "SF Pro Text",
+                mono: "SF Mono",
+            },
+            size: FontSizeTokens {
+                xs: 11.0,
+                sm: 12.0,
+                md: 13.0,
+                lg: 15.0,
+            },
+            weight: FontWeightTokens {
+                regular: 400.0,
+                medium: 500.0,
+                semibold: 600.0,
+            },
+            line_height: LineHeightTokens {
+                tight: 14.0,
+                normal: 18.0,
+            },
+        }
+    }
+}

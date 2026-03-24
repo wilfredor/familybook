@@ -1,0 +1,66 @@
+use gpui::{KeyBinding, actions};
+
+actions!(
+    familybook_workspace,
+    [
+        FocusNext,
+        FocusPrev,
+        NavigateNextView,
+        NavigatePrevView,
+        GoExplorer,
+        GoTree,
+        GoConnections,
+        GoDna,
+        GoHistorical,
+        GoDedupe,
+        GoSync,
+        GoData,
+        GoBook,
+        GoInfo,
+        GoSettings,
+        FocusSearch,
+        ListMoveUp,
+        ListMoveDown,
+        ListActivate,
+        DismissNotice,
+        ToggleThemeMode
+    ]
+);
+
+pub fn default_key_bindings() -> Vec<KeyBinding> {
+    vec![
+        KeyBinding::new("tab", FocusNext, Some("Workspace")),
+        KeyBinding::new("shift-tab", FocusPrev, Some("Workspace")),
+        KeyBinding::new("ctrl-tab", NavigateNextView, Some("Workspace")),
+        KeyBinding::new("ctrl-shift-tab", NavigatePrevView, Some("Workspace")),
+        KeyBinding::new("cmd-tab", NavigateNextView, Some("Workspace")),
+        KeyBinding::new("cmd-shift-tab", NavigatePrevView, Some("Workspace")),
+        KeyBinding::new("cmd-1", GoExplorer, Some("Workspace")),
+        KeyBinding::new("cmd-2", GoTree, Some("Workspace")),
+        KeyBinding::new("cmd-3", GoConnections, Some("Workspace")),
+        KeyBinding::new("cmd-4", GoDna, Some("Workspace")),
+        KeyBinding::new("cmd-5", GoHistorical, Some("Workspace")),
+        KeyBinding::new("cmd-6", GoDedupe, Some("Workspace")),
+        KeyBinding::new("cmd-7", GoSync, Some("Workspace")),
+        KeyBinding::new("cmd-8", GoData, Some("Workspace")),
+        KeyBinding::new("cmd-9", GoBook, Some("Workspace")),
+        KeyBinding::new("ctrl-1", GoExplorer, Some("Workspace")),
+        KeyBinding::new("ctrl-2", GoTree, Some("Workspace")),
+        KeyBinding::new("ctrl-3", GoConnections, Some("Workspace")),
+        KeyBinding::new("ctrl-4", GoDna, Some("Workspace")),
+        KeyBinding::new("ctrl-5", GoHistorical, Some("Workspace")),
+        KeyBinding::new("ctrl-6", GoDedupe, Some("Workspace")),
+        KeyBinding::new("ctrl-7", GoSync, Some("Workspace")),
+        KeyBinding::new("ctrl-8", GoData, Some("Workspace")),
+        KeyBinding::new("ctrl-9", GoBook, Some("Workspace")),
+        KeyBinding::new("/", FocusSearch, Some("Workspace")),
+        KeyBinding::new("up", ListMoveUp, Some("ExplorerList")),
+        KeyBinding::new("down", ListMoveDown, Some("ExplorerList")),
+        KeyBinding::new("k", ListMoveUp, Some("ExplorerList")),
+        KeyBinding::new("j", ListMoveDown, Some("ExplorerList")),
+        KeyBinding::new("enter", ListActivate, Some("ExplorerList")),
+        KeyBinding::new("escape", DismissNotice, Some("Workspace")),
+        KeyBinding::new("cmd-shift-l", ToggleThemeMode, Some("Workspace")),
+        KeyBinding::new("ctrl-shift-l", ToggleThemeMode, Some("Workspace")),
+    ]
+}

@@ -1,0 +1,738 @@
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+
+use anyhow::{Context as AnyhowContext, Result};
+use gpui::{Context, IntoElement, div, prelude::*, px, rgb};
+
+use crate::gui::{FS_CONFIG_FILENAME, FS_DEFAULT_REDIRECT_URI, GpuiRoot};
+use familybook::db;
+use familybook::sync::oauth::{FAMILYSEARCH_AUTHORIZATION_URL, FAMILYSEARCH_TOKEN_URL};
+
+#[derive(Debug, Clone)]
+pub(crate) struct FsRuntimeConfig {
+    pub(crate) config_path: PathBuf,
+    pub(crate) client_id: String,
+    pub(crate) authorization_url: String,
+    pub(crate) token_url: String,
+    pub(crate) redirect_uri: String,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct FsConfigForm {
+    pub(crate) client_id: String,
+    pub(crate) authorization_url: String,
+    pub(crate) token_url: String,
+    pub(crate) redirect_uri: String,
+}
+
+pub(crate) fn read_fs_runtime_config_blocking(db_path: &Path) -> Result<FsRuntimeConfig> {
+    let config_path = resolve_fs_config_path(db_path);
+    let file_values = parse_env_file_if_exists(&config_path)?;
+    let (metadata_client_id, metadata_auth_url, metadata_token_url, metadata_redirect_uri, _) =
+        read_fs_metadata_defaults(db_path);
+
+    let authorization_url = pick_first_non_empty(&[
+        file_values.get("FAMILYSEARCH_AUTHORIZATION_URL").cloned(),
+        metadata_auth_url,
+        std::env::var("FAMILYSEARCH_AUTHORIZATION_URL").ok(),
+        Some(FAMILYSEARCH_AUTHORIZATION_URL.to_string()),
+    ])
+    .unwrap_or_else(|| FAMILYSEARCH_AUTHORIZATION_URL.to_string());
+
+    let token_url = pick_first_non_empty(&[
+        file_values.get("FAMILYSEARCH_TOKEN_URL").cloned(),
+        metadata_token_url,
+        std::env::var("FAMILYSEARCH_TOKEN_URL").ok(),
+        Some(FAMILYSEARCH_TOKEN_URL.to_string()),
+    ])
+    .unwrap_or_else(|| FAMILYSEARCH_TOKEN_URL.to_string());
+
+    let client_id = pick_first_non_empty(&[
+        file_values.get("FAMILYSEARCH_CLIENT_ID").cloned(),
+        file_values.get("FAMILYSEARCH_APP_KEY").cloned(),
+        file_values.get("FS_OAUTH_CLIENT_ID").cloned(),
+        metadata_client_id,
+        std::env::var("FAMILYSEARCH_CLIENT_ID").ok(),
+        std::env::var("FAMILYSEARCH_APP_KEY").ok(),
+        std::env::var("FS_OAUTH_CLIENT_ID").ok(),
+    ])
+    .unwrap_or_default();
+
+    let redirect_uri = pick_first_non_empty(&[
+        file_values.get("FAMILYSEARCH_REDIRECT_URI").cloned(),
+        file_values.get("FS_OAUTH_REDIRECT_URI").cloned(),
+        metadata_redirect_uri,
+        std::env::var("FAMILYSEARCH_REDIRECT_URI").ok(),
+        std::env::var("FS_OAUTH_REDIRECT_URI").ok(),
+        Some(FS_DEFAULT_REDIRECT_URI.to_string()),
+    ])
+    .unwrap_or_else(|| FS_DEFAULT_REDIRECT_URI.to_string());
+
+    Ok(FsRuntimeConfig {
+        config_path,
+        client_id,
+        authorization_url,
+        token_url,
+        redirect_uri,
+    })
+}
+
+pub(crate) fn resolve_fs_config_path(db_path: &Path) -> PathBuf {
+    if let Ok(path) = std::env::var("FAMILYSEARCH_CONFIG_PATH")
+        && !path.trim().is_empty()
+    {
+        return PathBuf::from(path);
+    }
+
+    if let Ok(cwd) = std::env::current_dir() {
+        let candidate = cwd.join(FS_CONFIG_FILENAME);
+        if candidate.exists() {
+            return candidate;
+        }
+    }
+
+    if let Some(output_dir) = db_path.parent()
+        && let Some(project_dir) = output_dir.parent()
+    {
+        let candidate = project_dir.join(FS_CONFIG_FILENAME);
+        if candidate.exists() {
+            return candidate;
+        }
+        return candidate;
+    }
+
+    PathBuf::from(FS_CONFIG_FILENAME)
+}
+
+pub(crate) fn parse_env_file_if_exists(path: &Path) -> Result<HashMap<String, String>> {
+    if !path.exists() {
+        return Ok(HashMap::new());
+    }
+
+    let raw = std::fs::read_to_string(path).with_context(|| format!("read {}", path.display()))?;
+    Ok(parse_env_lines(&raw))
+}
+
+pub(crate) fn parse_env_lines(raw: &str) -> HashMap<String, String> {
+    let mut values = HashMap::<String, String>::new();
+
+    for line in raw.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() || trimmed.starts_with('#') {
+            continue;
+        }
+
+        let no_export = trimmed.strip_prefix("export ").unwrap_or(trimmed);
+        let Some((raw_key, raw_value)) = no_export.split_once('=') else {
+            continue;
+        };
+
+        let key = raw_key.trim();
+        if key.is_empty() {
+            continue;
+        }
+
+        values.insert(key.to_string(), parse_env_value(raw_value.trim()));
+    }
+
+    values
+}
+
+pub(crate) fn parse_env_value(raw: &str) -> String {
+    let value = raw.trim();
+    let unquoted = if (value.starts_with('"') && value.ends_with('"'))
+        || (value.starts_with('\'') && value.ends_with('\''))
+    {
+        value[1..value.len().saturating_sub(1)].to_string()
+    } else {
+        value.to_string()
+    };
+
+    unquoted.replace("\\\"", "\"").replace("\\'", "'")
+}
+
+pub(crate) fn pick_first_non_empty(values: &[Option<String>]) -> Option<String> {
+    for value in values {
+        if let Some(value) = value.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+            return Some(value.to_string());
+        }
+    }
+    None
+}
+
+#[allow(clippy::type_complexity)]
+pub(crate) fn read_fs_metadata_defaults(
+    db_path: &Path,
+) -> (
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+    Option<String>,
+) {
+    let Ok(conn) = db::open_connection(db_path) else {
+        return (None, None, None, None, None);
+    };
+
+    let client_id = query_metadata_value(&conn, "fs_client_id");
+    let auth_url = query_metadata_value(&conn, "fs_authorization_url");
+    let token_url = query_metadata_value(&conn, "fs_token_url");
+    let redirect_uri = query_metadata_value(&conn, "fs_redirect_uri");
+    let api_base_url = query_metadata_value(&conn, "fs_api_base_url");
+    (client_id, auth_url, token_url, redirect_uri, api_base_url)
+}
+
+pub(crate) fn query_metadata_value(conn: &rusqlite::Connection, key: &str) -> Option<String> {
+    conn.query_row(
+        "SELECT value FROM metadata WHERE key = ?1 LIMIT 1",
+        [key],
+        |row| row.get::<_, String>(0),
+    )
+    .ok()
+}
+
+pub(crate) fn infer_fs_api_base_url_from_identity_urls(
+    authorization_url: &str,
+    token_url: &str,
+) -> Option<String> {
+    for raw in [authorization_url, token_url] {
+        let Ok(url) = reqwest::Url::parse(raw.trim()) else {
+            continue;
+        };
+        let Some(host) = url.host_str().map(str::to_ascii_lowercase) else {
+            continue;
+        };
+
+        if host == "identbeta.familysearch.org" {
+            return Some("https://beta.familysearch.org".to_string());
+        }
+        if host == "ident.familysearch.org" {
+            return Some("https://api.familysearch.org".to_string());
+        }
+    }
+
+    None
+}
+
+pub(crate) fn write_fs_config_file(path: &Path, form: &FsConfigForm) -> Result<()> {
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent).with_context(|| format!("create {}", parent.display()))?;
+    }
+
+    let api_base_url = infer_fs_api_base_url_from_identity_urls(
+        form.authorization_url.as_str(),
+        form.token_url.as_str(),
+    )
+    .unwrap_or_else(|| "https://api.familysearch.org".to_string());
+
+    let content = format!(
+        "# FamilySearch Beta - FamilyBook RS\n\
+         # Cargar en la shell antes de ejecutar:\n\
+         #   source {}\n\n\
+         export FAMILYSEARCH_CLIENT_ID=\"{}\"\n\
+         export FAMILYSEARCH_APP_KEY=\"{}\"\n\n\
+         export FAMILYSEARCH_API_BASE_URL=\"{}\"\n\
+         export FS_BASE_URL=\"{}\"\n\
+         export FAMILYSEARCH_AUTHORIZATION_URL=\"{}\"\n\
+         export FAMILYSEARCH_TOKEN_URL=\"{}\"\n\
+         export FAMILYSEARCH_REDIRECT_URI=\"{}\"\n\n\
+         export FS_OAUTH_CLIENT_ID=\"{}\"\n\
+         export FS_OAUTH_REDIRECT_URI=\"{}\"\n",
+        path.file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(FS_CONFIG_FILENAME),
+        escape_env_value(&form.client_id),
+        escape_env_value(&form.client_id),
+        escape_env_value(&api_base_url),
+        escape_env_value(&api_base_url),
+        escape_env_value(&form.authorization_url),
+        escape_env_value(&form.token_url),
+        escape_env_value(&form.redirect_uri),
+        escape_env_value(&form.client_id),
+        escape_env_value(&form.redirect_uri),
+    );
+
+    std::fs::write(path, content).with_context(|| format!("write {}", path.display()))?;
+    Ok(())
+}
+
+pub(crate) fn escape_env_value(value: &str) -> String {
+    value.replace('\\', "\\\\").replace('"', "\\\"")
+}
+
+impl GpuiRoot {
+    pub(crate) fn render_settings(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let root_id = self.root_person_id.clone();
+        let db_path = self.db_path.display().to_string();
+        let fs_config_path = self.fs_config_path.display().to_string();
+        let fs_connected = self.fs_connected;
+        let fs_auth_in_progress = self.fs_auth_in_progress;
+        let fs_status_text = if fs_auth_in_progress {
+            "Conectando...".to_string()
+        } else if fs_connected {
+            format!(
+                "Conectado{}",
+                self.fs_username
+                    .as_deref()
+                    .map(|name| format!(" ({name})"))
+                    .unwrap_or_default()
+            )
+        } else {
+            "Inactivo".to_string()
+        };
+        let fs_status_bg = if fs_auth_in_progress {
+            rgb(0x2C2B20)
+        } else if fs_connected {
+            rgb(0x1F3A2B)
+        } else {
+            rgb(0x3E4451)
+        };
+        let fs_status_fg = if fs_auth_in_progress {
+            rgb(0xE5C07B)
+        } else if fs_connected {
+            rgb(0x98C379)
+        } else {
+            rgb(0xA9B6CC)
+        };
+        let fs_client_input = self.fs_input_client_id.clone();
+        let fs_authorization_input = self.fs_input_authorization_url.clone();
+        let fs_token_input = self.fs_input_token_url.clone();
+        let fs_redirect_input = self.fs_input_redirect_uri.clone();
+        let settings_root_input = self.settings_root_input.clone();
+        let tree_loading = self.tree_loading;
+        let people_lookup_loading = self.people_lookup_loading;
+
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(rgb(0x282C34))
+            .child(
+                div()
+                    .px_3()
+                    .pt_3()
+                    .pb_1()
+                    .text_sm()
+                    .text_color(rgb(0xABB2BF))
+                    .child("Ajustes"),
+            )
+            .child(
+            div()
+                .id("settings-scroll")
+                .flex_grow()
+                .overflow_scroll()
+                .flex()
+                .flex_col()
+                .px_3()
+                .pb_3()
+                .gap_2()
+            .child(
+                div()
+                    .p_3()
+                    .bg(rgb(0x21252B))
+                    .border_1()
+                    .border_color(rgb(0x3E4451))
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(rgb(0x9DA5B4))
+                            .child("Configuracion de base de datos"),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .text_xs()
+                            .child(
+                                div()
+                                    .text_color(rgb(0x828997))
+                                    .w(px(120.0))
+                                    .child("Ruta SQLite"),
+                            )
+                            .child(div().text_color(rgb(0xABB2BF)).child(db_path)),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .text_xs()
+                            .child(
+                                div()
+                                    .text_color(rgb(0x828997))
+                                    .w(px(120.0))
+                                    .child("Raiz del arbol"),
+                            )
+                            .child(div().text_color(rgb(0xABB2BF)).child(root_id)),
+                    ),
+            )
+            .child(
+                div()
+                    .p_3()
+                    .bg(rgb(0x21252B))
+                    .border_1()
+                    .border_color(rgb(0x3E4451))
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(rgb(0x9DA5B4))
+                            .child("Árbol genealógico"),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .items_center()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(0x828997))
+                                    .w(px(150.0))
+                                    .child("Profundidad pedigree"),
+                            )
+                            .child(
+                                div()
+                                    .id("depth_minus")
+                                    .px_2()
+                                    .py_0p5()
+                                    .border_1()
+                                    .border_color(rgb(0x3E4451))
+                                    .bg(rgb(0x21252B))
+                                    .text_sm()
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .child("−")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if this.pedigree_depth > 3 {
+                                            this.pedigree_depth -= 1;
+                                            let root = this.root_person_id.clone();
+                                            if !root.is_empty() {
+                                                this.load_tree_for_root_async(root, false, cx);
+                                            }
+                                            cx.notify();
+                                        }
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(rgb(0xABB2BF))
+                                    .w(px(20.0))
+                                    .text_center()
+                                    .child(format!("{}", self.pedigree_depth)),
+                            )
+                            .child(
+                                div()
+                                    .id("depth_plus")
+                                    .px_2()
+                                    .py_0p5()
+                                    .border_1()
+                                    .border_color(rgb(0x3E4451))
+                                    .bg(rgb(0x21252B))
+                                    .text_sm()
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .child("+")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if this.pedigree_depth < 10 {
+                                            this.pedigree_depth += 1;
+                                            let root = this.root_person_id.clone();
+                                            if !root.is_empty() {
+                                                this.load_tree_for_root_async(root, false, cx);
+                                            }
+                                            cx.notify();
+                                        }
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(0x828997))
+                                    .child("Person ID raíz (persistente)"),
+                            )
+                            .child(settings_root_input.clone())
+                            .child(
+                                div()
+                                    .id("apply_root_btn")
+                                    .px_3()
+                                    .py_1()
+                                    .bg(rgb(0x61AFEF))
+                                    .text_color(rgb(0x1D2126))
+                                    .text_sm()
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x529AD7)))
+                                    .when(tree_loading || people_lookup_loading, |d| {
+                                        d.bg(rgb(0x5C6370)).text_color(rgb(0x3E4451))
+                                    })
+                                    .child(if tree_loading {
+                                        "Aplicando raíz..."
+                                    } else {
+                                        "Aplicar raíz"
+                                    })
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if this.tree_loading || this.people_lookup_loading {
+                                            return;
+                                        }
+                                        this.apply_root_from_settings(cx);
+                                    })),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .p_3()
+                    .bg(rgb(0x21252B))
+                    .border_1()
+                    .border_color(rgb(0x3E4451))
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_0p5()
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(rgb(0x9DA5B4))
+                                    .child("Integración con FamilySearch"),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(0x5C6370))
+                                    .child("Opcional. También puedes importar desde GEDCOM o desde un backup en la sección Datos."),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .px_2()
+                                    .py_0p5()
+                                    .bg(fs_status_bg)
+                                    .text_xs()
+                                    .text_color(fs_status_fg)
+                                    .child(fs_status_text),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(0x828997))
+                                    .child(format!("Config: {fs_config_path}")),
+                            ),
+                    )
+                    .child(div().text_xs().text_color(rgb(0x828997)).child("Client ID"))
+                    .child(fs_client_input.clone())
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(0x828997))
+                            .child("Authorization URL"),
+                    )
+                    .child(fs_authorization_input.clone())
+                    .child(div().text_xs().text_color(rgb(0x828997)).child("Token URL"))
+                    .child(fs_token_input.clone())
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(0x828997))
+                            .child("Redirect URI"),
+                    )
+                    .child(fs_redirect_input.clone())
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .id("fs_reload_config_btn")
+                                    .px_3()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(rgb(0x3E4451))
+                                    .bg(rgb(0x21252B))
+                                    .text_sm()
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .child("Recargar")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.fs_config_loaded = false;
+                                        this.load_fs_settings_if_needed(cx);
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .id("fs_save_config_btn")
+                                    .px_3()
+                                    .py_1()
+                                    .bg(rgb(0x61AFEF))
+                                    .text_color(rgb(0x1D2126))
+                                    .text_sm()
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x529AD7)))
+                                    .child("Guardar configuracion")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if let Err(err) = this.save_fs_settings(cx) {
+                                            this.set_error(format!(
+                                                "guardar config familysearch: {err:#}"
+                                            ));
+                                        }
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .id("fs_connect_btn")
+                                    .px_3()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(rgb(0x3E4451))
+                                    .bg(rgb(0x21252B))
+                                    .text_color(rgb(0xABB2BF))
+                                    .text_sm()
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .when(fs_connected || fs_auth_in_progress, |d| {
+                                        d.text_color(rgb(0x5C6370))
+                                    })
+                                    .child(if fs_auth_in_progress {
+                                        "Conectando..."
+                                    } else {
+                                        "Conectar con FamilySearch"
+                                    })
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if this.fs_connected || this.fs_auth_in_progress {
+                                            return;
+                                        }
+                                        if let Err(err) = this.start_fs_auth(cx) {
+                                            this.set_error(format!(
+                                                "iniciar oauth familysearch: {err:#}"
+                                            ));
+                                        }
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .id("fs_disconnect_btn")
+                                    .px_3()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(rgb(0xFCA5A5))
+                                    .bg(rgb(0x2C1E22))
+                                    .text_color(rgb(0xF28B98))
+                                    .text_sm()
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x4A252E)))
+                                    .when(!fs_connected || fs_auth_in_progress, |d| {
+                                        d.border_color(rgb(0x3E4451))
+                                            .bg(rgb(0x282C34))
+                                            .text_color(rgb(0x5C6370))
+                                    })
+                                    .child("Desconectar")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if !this.fs_connected || this.fs_auth_in_progress {
+                                            return;
+                                        }
+                                        if let Err(err) = this.disconnect_familysearch() {
+                                            this.set_error(format!(
+                                                "desconectar familysearch: {err:#}"
+                                            ));
+                                        }
+                                        cx.notify();
+                                    })),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .p_3()
+                    .bg(rgb(0x21252B))
+                    .border_1()
+                    .border_color(rgb(0x3E4451))
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(div().text_sm().text_color(rgb(0x9DA5B4)).child("Acciones"))
+                    .child(
+                        div()
+                            .id("reload_people_btn")
+                            .px_3()
+                            .py_1()
+                            .border_1()
+                            .border_color(rgb(0x3E4451))
+                            .bg(rgb(0x21252B))
+                            .text_sm()
+                            .cursor_pointer()
+                            .hover(|h| h.bg(rgb(0x2C313C)))
+                            .child(if people_lookup_loading {
+                                "Recargando personas..."
+                            } else {
+                                "Recargar lista de personas"
+                            })
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.people_lookup_loading {
+                                    return;
+                                }
+                                this.load_people_lookup_async(false, cx);
+                                this.set_info("Recargando lista de personas...");
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id("open_db_finder_btn")
+                            .px_3()
+                            .py_1()
+                            .border_1()
+                            .border_color(rgb(0x3E4451))
+                            .bg(rgb(0x21252B))
+                            .text_sm()
+                            .cursor_pointer()
+                            .hover(|h| h.bg(rgb(0x2C313C)))
+                            .child("Mostrar base de datos en Finder")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if let Some(parent) = this.db_path.parent() {
+                                    let _ = open::that_detached(parent);
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id("go_tree_btn")
+                            .px_3()
+                            .py_1()
+                            .bg(rgb(0x61AFEF))
+                            .text_color(rgb(0x1D2126))
+                            .text_sm()
+                            .cursor_pointer()
+                            .hover(|h| h.bg(rgb(0x529AD7)))
+                            .child("Ir a Árbol")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.active_view = crate::gui::View::Tree;
+                                cx.notify();
+                            })),
+                    ),
+            )
+            ) // close scrollable div
+    }
+}
