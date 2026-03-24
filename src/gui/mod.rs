@@ -833,7 +833,7 @@ pub(crate) struct GpuiRoot {
     pub(crate) fs_auth_in_progress: bool,
     pub(crate) fs_auth_rx: Option<StdReceiver<FsAuthEvent>>,
     pub(crate) fs_auth_poller_running: bool,
-    pub(crate) fs_callback_rx: Option<tokio::sync::mpsc::Receiver<familybook::sync::oauth_server::OAuthCallbackResult>>,
+    pub(crate) fs_callback_rx: Option<StdReceiver<familybook::sync::oauth_server::OAuthCallbackResult>>,
 
     // Tree view
     pub(crate) pedigree_depth: usize,
@@ -3761,7 +3761,7 @@ impl GpuiRoot {
             .ok_or_else(|| anyhow!("No hay autenticacion FamilySearch pendiente."))?;
         
         // Try to get callback from server first (non-blocking check)
-        let callback = if let Some(mut rx) = self.fs_callback_rx.take() {
+        let callback = if let Some(rx) = self.fs_callback_rx.take() {
             match rx.try_recv() {
                 Ok(result) => {
                     log::info!("Callback received from OAuth server");
@@ -3770,7 +3770,7 @@ impl GpuiRoot {
                         state: result.state,
                     }
                 }
-                Err(tokio::sync::mpsc::error::TryRecvError::Empty) => {
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
                     // No callback yet, fall back to manual input
                     let callback_input = self
                         .fs_input_callback_url
@@ -3786,7 +3786,7 @@ impl GpuiRoot {
                     
                     parse_oauth_callback_input(&callback_input, pending.config.redirect_uri.trim())?
                 }
-                Err(tokio::sync::mpsc::error::TryRecvError::Disconnected) => {
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     // Fallback to manual
                     let callback_input = self
                         .fs_input_callback_url
@@ -4002,7 +4002,7 @@ impl GpuiRoot {
         }
 
         // Try to receive callback without blocking
-        if let Some(mut rx) = self.fs_callback_rx.take() {
+        if let Some(rx) = self.fs_callback_rx.take() {
             match rx.try_recv() {
                 Ok(result) => {
                     log::info!("Auto-received OAuth callback from server");
@@ -4023,11 +4023,11 @@ impl GpuiRoot {
                         self.set_error(format!("procesar callback FamilySearch: {err:#}"));
                     }
                 }
-                Err(tokio::sync::mpsc::error::TryRecvError::Empty) => {
+                Err(std::sync::mpsc::TryRecvError::Empty) => {
                     // Still waiting for callback, put receiver back
                     self.fs_callback_rx = Some(rx);
                 }
-                Err(tokio::sync::mpsc::error::TryRecvError::Disconnected) => {
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     // Receiver disconnected, just proceed without it
                     log::debug!("OAuth callback receiver disconnected");
                 }

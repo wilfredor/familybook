@@ -1,6 +1,6 @@
 use anyhow::{Context, Result, anyhow};
 use std::net::{TcpListener, SocketAddr};
-use tokio::sync::mpsc;
+use std::sync::mpsc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 #[derive(Debug, Clone)]
@@ -15,7 +15,7 @@ pub fn start_callback_server(
     listen_addr: &str,
     runtime: &tokio::runtime::Runtime,
 ) -> Result<mpsc::Receiver<OAuthCallbackResult>> {
-    let (tx, rx) = mpsc::channel(1);
+    let (tx, rx) = mpsc::channel();
     
     // Parse address
     let socket_addr: SocketAddr = listen_addr.parse()
@@ -109,7 +109,7 @@ async fn handle_connection(
             
             // Send result through channel
             let result = OAuthCallbackResult { code, state };
-            let _ = tx.send(result).await;
+            let _ = tx.send(result);
             
             Ok(())
         }
