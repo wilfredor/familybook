@@ -998,7 +998,7 @@ fn upsert_domain_tables_from_gedcom(
 
     // 2. person_facts_v2 — birth and death
     conn.execute(
-        "DELETE FROM person_facts_v2 WHERE person_id = ?1 AND fact_type IN ('Birth', 'Death')",
+        "DELETE FROM person_facts_v2 WHERE person_id = ?1 AND fact_type IN ('birth', 'death')",
         rusqlite::params![person_id],
     )
     .with_context(|| format!("delete person_facts_v2 for gedcom {person_id}"))?;

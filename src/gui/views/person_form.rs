@@ -127,13 +127,12 @@ impl GpuiRoot {
             | FormContext::AsDaughterOf(pid)
             | FormContext::AsParentOf(pid)
             | FormContext::AsFatherOf(pid)
-            | FormContext::AsMotherOf(pid) => {
-                self.person_lookup
-                    .iter()
-                    .find(|p| &p.person_id == pid)
-                    .and_then(|p| p.name.clone())
-                    .or_else(|| Some(pid.clone()))
-            }
+            | FormContext::AsMotherOf(pid) => self
+                .person_lookup
+                .iter()
+                .find(|p| &p.person_id == pid)
+                .and_then(|p| p.name.clone())
+                .or_else(|| Some(pid.clone())),
             FormContext::Standalone => None,
         };
         let living = state.living;
@@ -162,9 +161,21 @@ impl GpuiRoot {
                     .rounded(px(4.0))
                     .text_xs()
                     .cursor_pointer()
-                    .border_color(if gender == "M" { rgb(0x61AFEF) } else { rgb(0x3E4451) })
-                    .bg(if gender == "M" { rgb(0x1F3A5E) } else { rgb(0x21252B) })
-                    .text_color(if gender == "M" { rgb(0x61AFEF) } else { rgb(0x828997) })
+                    .border_color(if gender == "M" {
+                        rgb(0x61AFEF)
+                    } else {
+                        rgb(0x3E4451)
+                    })
+                    .bg(if gender == "M" {
+                        rgb(0x1F3A5E)
+                    } else {
+                        rgb(0x21252B)
+                    })
+                    .text_color(if gender == "M" {
+                        rgb(0x61AFEF)
+                    } else {
+                        rgb(0x828997)
+                    })
                     .child("♂ Hombre")
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(s) = &mut this.person_form {
@@ -182,9 +193,21 @@ impl GpuiRoot {
                     .rounded(px(4.0))
                     .text_xs()
                     .cursor_pointer()
-                    .border_color(if gender == "F" { rgb(0xC678DD) } else { rgb(0x3E4451) })
-                    .bg(if gender == "F" { rgb(0x3A1F50) } else { rgb(0x21252B) })
-                    .text_color(if gender == "F" { rgb(0xC678DD) } else { rgb(0x828997) })
+                    .border_color(if gender == "F" {
+                        rgb(0xC678DD)
+                    } else {
+                        rgb(0x3E4451)
+                    })
+                    .bg(if gender == "F" {
+                        rgb(0x3A1F50)
+                    } else {
+                        rgb(0x21252B)
+                    })
+                    .text_color(if gender == "F" {
+                        rgb(0xC678DD)
+                    } else {
+                        rgb(0x828997)
+                    })
                     .child("♀ Mujer")
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(s) = &mut this.person_form {
@@ -202,9 +225,21 @@ impl GpuiRoot {
                     .rounded(px(4.0))
                     .text_xs()
                     .cursor_pointer()
-                    .border_color(if gender == "U" { rgb(0x98C379) } else { rgb(0x3E4451) })
-                    .bg(if gender == "U" { rgb(0x1A3A22) } else { rgb(0x21252B) })
-                    .text_color(if gender == "U" { rgb(0x98C379) } else { rgb(0x828997) })
+                    .border_color(if gender == "U" {
+                        rgb(0x98C379)
+                    } else {
+                        rgb(0x3E4451)
+                    })
+                    .bg(if gender == "U" {
+                        rgb(0x1A3A22)
+                    } else {
+                        rgb(0x21252B)
+                    })
+                    .text_color(if gender == "U" {
+                        rgb(0x98C379)
+                    } else {
+                        rgb(0x828997)
+                    })
                     .child("Desconocido")
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(s) = &mut this.person_form {
@@ -246,12 +281,11 @@ impl GpuiRoot {
                         cx.notify();
                     })),
             )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(rgb(0xABB2BF))
-                    .child(if living { "Persona viva" } else { "Persona fallecida" }),
-            );
+            .child(div().text_xs().text_color(rgb(0xABB2BF)).child(if living {
+                "Persona viva"
+            } else {
+                "Persona fallecida"
+            }));
 
         let basic_section = div()
             .flex()
@@ -279,7 +313,12 @@ impl GpuiRoot {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(div().text_xs().text_color(rgb(0x828997)).child("Apellido(s)"))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(0x828997))
+                            .child("Apellido(s)"),
+                    )
                     .child(surname_input),
             );
 
@@ -301,8 +340,16 @@ impl GpuiRoot {
                     .py_1()
                     .text_xs()
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(if birth_open { rgb(0xABB2BF) } else { rgb(0x5C6370) })
-                    .child(if birth_open { "▾ NACIMIENTO" } else { "▸ NACIMIENTO" })
+                    .text_color(if birth_open {
+                        rgb(0xABB2BF)
+                    } else {
+                        rgb(0x5C6370)
+                    })
+                    .child(if birth_open {
+                        "▾ NACIMIENTO"
+                    } else {
+                        "▸ NACIMIENTO"
+                    })
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(s) = &mut this.person_form {
                             s.birth_open = !s.birth_open;
@@ -347,8 +394,16 @@ impl GpuiRoot {
                         .py_1()
                         .text_xs()
                         .font_weight(FontWeight::SEMIBOLD)
-                        .text_color(if death_open { rgb(0xABB2BF) } else { rgb(0x5C6370) })
-                        .child(if death_open { "▾ DEFUNCIÓN" } else { "▸ DEFUNCIÓN" })
+                        .text_color(if death_open {
+                            rgb(0xABB2BF)
+                        } else {
+                            rgb(0x5C6370)
+                        })
+                        .child(if death_open {
+                            "▾ DEFUNCIÓN"
+                        } else {
+                            "▸ DEFUNCIÓN"
+                        })
                         .on_click(cx.listener(|this, _, _, cx| {
                             if let Some(s) = &mut this.person_form {
                                 s.death_open = !s.death_open;
@@ -401,21 +456,16 @@ impl GpuiRoot {
                 let candidates = candidates.clone();
                 let override_ids_clone = override_ids.clone();
 
-                let mut dup_col = div()
-                    .mt_2()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        div()
-                            .text_xs()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(0xE5C07B))
-                            .child(format!(
-                                "⚠ {} posible(s) duplicado(s) encontrado(s)",
-                                candidates.len()
-                            )),
-                    );
+                let mut dup_col = div().mt_2().flex().flex_col().gap_1().child(
+                    div()
+                        .text_xs()
+                        .font_weight(FontWeight::SEMIBOLD)
+                        .text_color(rgb(0xE5C07B))
+                        .child(format!(
+                            "⚠ {} posible(s) duplicado(s) encontrado(s)",
+                            candidates.len()
+                        )),
+                );
 
                 for (idx, candidate) in candidates.iter().enumerate() {
                     let pid = candidate.person_id.clone();
@@ -578,7 +628,11 @@ impl GpuiRoot {
                                 .text_xs()
                                 .cursor_pointer()
                                 .border_color(rgb(0x1F4A7E))
-                                .bg(if is_saving { rgb(0x1A2A3A) } else { rgb(0x1F3A5E) })
+                                .bg(if is_saving {
+                                    rgb(0x1A2A3A)
+                                } else {
+                                    rgb(0x1F3A5E)
+                                })
                                 .text_color(rgb(0x61AFEF))
                                 .hover(|h| h.bg(rgb(0x264A7A)))
                                 .child(if is_saving { "Guardando…" } else { "Guardar" })
@@ -706,8 +760,8 @@ impl GpuiRoot {
             .as_ref()
             .map(|s| matches!(s.save_state, FormSaveState::Success { .. }))
             .unwrap_or(false);
-        let context_pid: Option<String> = self.person_form.as_ref().and_then(|s| {
-            match &s.context {
+        let context_pid: Option<String> =
+            self.person_form.as_ref().and_then(|s| match &s.context {
                 FormContext::AsParentOf(pid)
                 | FormContext::AsFatherOf(pid)
                 | FormContext::AsMotherOf(pid)
@@ -716,8 +770,7 @@ impl GpuiRoot {
                 | FormContext::AsDaughterOf(pid)
                 | FormContext::AsSpouseOf(pid) => Some(pid.clone()),
                 FormContext::Standalone => None,
-            }
-        });
+            });
 
         self.person_form = None;
         self.pf_given_name.update(cx, |i, _| i.clear());
@@ -794,7 +847,11 @@ impl GpuiRoot {
                 preferred: true,
                 full_text,
                 given_name: if given.is_empty() { None } else { Some(given) },
-                surname: if surname.is_empty() { None } else { Some(surname) },
+                surname: if surname.is_empty() {
+                    None
+                } else {
+                    Some(surname)
+                },
                 prefix: None,
                 suffix: None,
                 language: None,
@@ -1016,7 +1073,11 @@ fn parse_year_from_text(text: &str) -> Option<NormalizedDate> {
         if token.len() == 4 {
             if let Ok(year) = token.parse::<i32>() {
                 if (1000..=2100).contains(&year) {
-                    return Some(NormalizedDate { year, month: None, day: None });
+                    return Some(NormalizedDate {
+                        year,
+                        month: None,
+                        day: None,
+                    });
                 }
             }
         }
@@ -1030,13 +1091,12 @@ fn parse_year_from_text(text: &str) -> Option<NormalizedDate> {
 pub(crate) enum DateValidity {
     Empty,
     Valid,
-    Partial,   // looks like a date in progress but incomplete
+    Partial, // looks like a date in progress but incomplete
     Invalid,
 }
 
 const GEDCOM_MONTHS: &[&str] = &[
-    "JAN", "FEB", "MAR", "APR", "MAY", "JUN",
-    "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
+    "JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC",
 ];
 
 const GEDCOM_QUALIFIERS: &[&str] = &["ABT", "BEF", "AFT", "CAL", "EST"];
@@ -1093,7 +1153,7 @@ pub(crate) fn validate_date(s: &str) -> DateValidity {
             let b_is_yr = b.len() == 4 && b.chars().all(|c| c.is_ascii_digit());
 
             if a_is_month && b_is_yr {
-                DateValidity::Valid   // MMM YYYY
+                DateValidity::Valid // MMM YYYY
             } else if a_is_num && a.len() <= 2 && b_is_month {
                 DateValidity::Partial // DD MMM (missing year)
             } else if a_is_month {
@@ -1126,13 +1186,13 @@ pub(crate) fn validate_date(s: &str) -> DateValidity {
 /// Shows validation state color + example format.
 fn date_hint_row(validity: DateValidity) -> impl gpui::IntoElement {
     let (color, text) = match validity {
-        DateValidity::Empty => (rgb(0x3E4451u32), "Ej: 15 MAR 1935 · MAR 1935 · 1935 · ABT 1920"),
+        DateValidity::Empty => (
+            rgb(0x3E4451u32),
+            "Ej: 15 MAR 1935 · MAR 1935 · 1935 · ABT 1920",
+        ),
         DateValidity::Valid => (rgb(0x98C379u32), "✓ Fecha válida"),
         DateValidity::Partial => (rgb(0xE5C07Bu32), "⚠ Incompleta — añade mes o año"),
         DateValidity::Invalid => (rgb(0xE06C75u32), "✗ Formato inválido — Ej: 15 MAR 1935"),
     };
-    div()
-        .text_xs()
-        .text_color(color)
-        .child(text)
+    div().text_xs().text_color(color).child(text)
 }

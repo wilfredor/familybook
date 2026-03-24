@@ -3,9 +3,6 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::RngCore;
 use sha2::{Digest, Sha256};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpListener;
-use tokio::sync::oneshot;
 
 pub const FAMILYSEARCH_AUTHORIZATION_URL: &str =
     "https://ident.familysearch.org/cis-web/oauth2/v3/authorization";
@@ -54,145 +51,204 @@ pub struct OAuthCallback {
     pub state: String,
 }
 
-#[must_use]
-pub fn start_local_callback_server(
-    port: u16,
-) -> (
-    tokio::task::JoinHandle<Result<()>>,
-    oneshot::Receiver<OAuthCallback>,
-) {
-    start_local_callback_server_with_path(port, "/auth/callback")
-}
+pub fn parse_oauth_callback_input(raw_input: &str, redirect_uri: &str) -> Result<OAuthCallback> {
+    let redirect_uri =
+        reqwest::Url::parse(redirect_uri.trim()).context("parse configured redirect uri")?;
+    let callback_url = normalize_callback_input(raw_input, &redirect_uri)?;
 
-#[must_use]
-pub fn start_local_callback_server_with_path(
-    port: u16,
-    callback_path: &str,
-) -> (
-    tokio::task::JoinHandle<Result<()>>,
-    oneshot::Receiver<OAuthCallback>,
-) {
-    let callback_path = callback_path.trim().to_string();
-    let (callback_tx, callback_rx) = oneshot::channel::<OAuthCallback>();
+    let callback_path = normalize_callback_path(callback_url.path());
+    let redirect_path = normalize_callback_path(redirect_uri.path());
+    if callback_path != redirect_path {
+        bail!("oauth callback path mismatch");
+    }
 
-    let handle = tokio::spawn(async move {
-        let listener = TcpListener::bind(("127.0.0.1", port))
-            .await
-            .with_context(|| format!("bind oauth callback server on port {port}"))?;
-
-        loop {
-            let accept_result =
-                tokio::time::timeout(std::time::Duration::from_secs(300), listener.accept()).await;
-            let (mut socket, _) = accept_result
-                .context("oauth callback timeout (5 min)")?
-                .context("accept oauth callback")?;
-
-            let mut request_buf = Vec::<u8>::new();
-            let mut chunk = [0u8; 1024];
-            loop {
-                let n = socket
-                    .read(&mut chunk)
-                    .await
-                    .context("read oauth callback request")?;
-                if n == 0 {
-                    break;
-                }
-                request_buf.extend_from_slice(&chunk[..n]);
-                if request_buf.windows(4).any(|w| w == b"\r\n\r\n") || request_buf.len() > 16 * 1024
-                {
-                    break;
-                }
-            }
-
-            let request_text = String::from_utf8_lossy(&request_buf);
-            let first_line = request_text.lines().next().unwrap_or_default();
-            let mut first_parts = first_line.split_whitespace();
-
-            let method = first_parts.next().unwrap_or_default();
-            let target = first_parts.next().unwrap_or_default();
-
-            if method != "GET" {
-                let _ = write_http_response(
-                    &mut socket,
-                    "405 Method Not Allowed",
-                    "Only GET is supported.",
-                )
-                .await;
-                continue;
-            }
-
-            let (path, query) = split_target(target);
-            if path != callback_path {
-                let _ =
-                    write_http_response(&mut socket, "404 Not Found", "Callback path not found.")
-                        .await;
-                continue;
-            }
-
-            let code = extract_query_param(query, "code").unwrap_or_default();
-            let state = extract_query_param(query, "state").unwrap_or_default();
-
-            if code.is_empty() || state.is_empty() {
-                write_http_response(
-                    &mut socket,
-                    "400 Bad Request",
-                    "Missing code/state query parameters.",
-                )
-                .await?;
-                bail!("oauth callback missing code/state query params");
-            }
-
-            write_http_response(
-                &mut socket,
-                "200 OK",
-                "Callback OAuth recibido. Vuelve a FamilyBook para completar y validar la autenticacion.",
-            )
-            .await?;
-
-            callback_tx
-                .send(OAuthCallback { code, state })
-                .map_err(|_| anyhow::anyhow!("failed to deliver oauth callback over oneshot"))?;
-
-            break;
+    if redirect_uri.scheme() == "http" || redirect_uri.scheme() == "https" {
+        let callback_host = callback_url
+            .host_str()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        let redirect_host = redirect_uri
+            .host_str()
+            .unwrap_or_default()
+            .to_ascii_lowercase();
+        if callback_host != redirect_host {
+            bail!("oauth callback host mismatch");
         }
+        if callback_url.port_or_known_default() != redirect_uri.port_or_known_default() {
+            bail!("oauth callback port mismatch");
+        }
+    }
 
-        Ok(())
-    });
+    let (code, state) = extract_code_state(&callback_url);
 
-    (handle, callback_rx)
+    if code.is_empty() || state.is_empty() {
+        bail!("oauth callback missing code/state query params");
+    }
+
+    Ok(OAuthCallback { code, state })
 }
 
-fn split_target(target: &str) -> (&str, &str) {
-    if let Some((path, query)) = target.split_once('?') {
-        (path, query)
+fn normalize_callback_input(raw_input: &str, redirect_uri: &reqwest::Url) -> Result<reqwest::Url> {
+    let trimmed = raw_input.trim();
+    if trimmed.is_empty() {
+        bail!("oauth callback is empty");
+    }
+
+    if trimmed.contains("://") {
+        return reqwest::Url::parse(trimmed).context("parse pasted callback url");
+    }
+
+    let mut base = redirect_uri.clone();
+    if trimmed.starts_with('?') {
+        base.set_query(Some(trimmed.trim_start_matches('?')));
+        return Ok(base);
+    }
+
+    if trimmed.starts_with('/') {
+        return redirect_uri
+            .join(trimmed)
+            .context("parse callback path against redirect uri");
+    }
+
+    if trimmed.starts_with('#') {
+        let mut base = redirect_uri.clone();
+        base.set_query(Some(trimmed.trim_start_matches('#')));
+        return Ok(base);
     } else {
-        (target, "")
+        base.set_query(Some(trimmed));
+        Ok(base)
     }
 }
 
-fn extract_query_param(query: &str, key: &str) -> Option<String> {
-    let probe_url = reqwest::Url::parse(&format!("http://localhost/?{query}")).ok()?;
-    for (k, v) in probe_url.query_pairs() {
-        if k == key {
-            return Some(v.into_owned());
+fn normalize_callback_path(path: &str) -> &str {
+    let trimmed = path.trim_end_matches('/');
+    if trimmed.is_empty() { "/" } else { trimmed }
+}
+
+fn extract_code_state(callback_url: &reqwest::Url) -> (String, String) {
+    let query_code = callback_url
+        .query_pairs()
+        .find_map(|(key, value)| (key == "code").then(|| value.into_owned()));
+    let query_state = callback_url
+        .query_pairs()
+        .find_map(|(key, value)| (key == "state").then(|| value.into_owned()));
+
+    if let (Some(code), Some(state)) = (query_code, query_state) {
+        return (code, state);
+    }
+
+    if let Some(fragment) = callback_url.fragment()
+        && let Ok(fragment_url) = reqwest::Url::parse(&format!("https://dummy.invalid/?{fragment}"))
+    {
+        let fragment_code = fragment_url
+            .query_pairs()
+            .find_map(|(key, value)| (key == "code").then(|| value.into_owned()));
+        let fragment_state = fragment_url
+            .query_pairs()
+            .find_map(|(key, value)| (key == "state").then(|| value.into_owned()));
+        if let (Some(code), Some(state)) = (fragment_code, fragment_state) {
+            return (code, state);
         }
     }
-    None
+
+    (String::new(), String::new())
 }
 
-async fn write_http_response(
-    socket: &mut tokio::net::TcpStream,
-    status: &str,
-    body: &str,
-) -> Result<()> {
-    let payload = format!(
-        "HTTP/1.1 {status}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-        body.len(),
-        body
-    );
-    socket
-        .write_all(payload.as_bytes())
-        .await
-        .context("write oauth callback response")?;
-    Ok(())
+#[cfg(test)]
+mod tests {
+    use super::parse_oauth_callback_input;
+
+    #[test]
+    fn parse_oauth_callback_input_accepts_full_url() {
+        let callback = parse_oauth_callback_input(
+            "http://127.0.0.1:53682/callback?code=abc123&state=xyz789",
+            "http://127.0.0.1:53682/callback",
+        )
+        .expect("parse callback");
+
+        assert_eq!(callback.code, "abc123");
+        assert_eq!(callback.state, "xyz789");
+    }
+
+    #[test]
+    fn parse_oauth_callback_input_accepts_query_only() {
+        let callback = parse_oauth_callback_input(
+            "code=abc123&state=xyz789",
+            "http://127.0.0.1:53682/callback",
+        )
+        .expect("parse callback");
+
+        assert_eq!(callback.code, "abc123");
+        assert_eq!(callback.state, "xyz789");
+    }
+
+    #[test]
+    fn parse_oauth_callback_input_accepts_fragment_pairs() {
+        let callback = parse_oauth_callback_input(
+            "http://127.0.0.1:53682/callback#code=abc123&state=xyz789",
+            "http://127.0.0.1:53682/callback",
+        )
+        .expect("parse callback");
+
+        assert_eq!(callback.code, "abc123");
+        assert_eq!(callback.state, "xyz789");
+    }
+
+    #[test]
+    fn parse_oauth_callback_input_accepts_hash_only_fragment_input() {
+        let callback = parse_oauth_callback_input(
+            "#code=abc123&state=xyz789",
+            "http://127.0.0.1:53682/callback",
+        )
+        .expect("parse callback");
+
+        assert_eq!(callback.code, "abc123");
+        assert_eq!(callback.state, "xyz789");
+    }
+
+    #[test]
+    fn parse_oauth_callback_input_accepts_path_with_query() {
+        let callback = parse_oauth_callback_input(
+            "/callback?code=abc123&state=xyz789",
+            "http://127.0.0.1:53682/callback",
+        )
+        .expect("parse callback");
+
+        assert_eq!(callback.code, "abc123");
+        assert_eq!(callback.state, "xyz789");
+    }
+
+    #[test]
+    fn parse_oauth_callback_input_accepts_custom_scheme_url() {
+        let callback = parse_oauth_callback_input(
+            "familybook://oauth/callback?code=abc123&state=xyz789",
+            "familybook://oauth/callback",
+        )
+        .expect("parse callback");
+
+        assert_eq!(callback.code, "abc123");
+        assert_eq!(callback.state, "xyz789");
+    }
+
+    #[test]
+    fn parse_oauth_callback_input_accepts_query_only_with_custom_scheme_redirect() {
+        let callback =
+            parse_oauth_callback_input("code=abc123&state=xyz789", "familybook://oauth/callback")
+                .expect("parse callback");
+
+        assert_eq!(callback.code, "abc123");
+        assert_eq!(callback.state, "xyz789");
+    }
+
+    #[test]
+    fn parse_oauth_callback_input_ignores_trailing_slash_difference() {
+        let callback = parse_oauth_callback_input(
+            "http://127.0.0.1:53682/callback/?code=abc123&state=xyz789",
+            "http://127.0.0.1:53682/callback",
+        )
+        .expect("parse callback");
+
+        assert_eq!(callback.code, "abc123");
+        assert_eq!(callback.state, "xyz789");
+    }
 }

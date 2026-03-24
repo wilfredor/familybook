@@ -24,17 +24,17 @@ pub struct PersonFactRow {
 
 fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<PersonFactRow> {
     Ok(PersonFactRow {
-        id:               row.get(0)?,
-        person_id:        row.get(1)?,
-        fact_type:        row.get(2)?,
-        date_original:    row.get(3)?,
-        date_normalized:  row.get(4)?,
-        date_qualifier:   row.get(5)?,
-        place_original:   row.get(6)?,
+        id: row.get(0)?,
+        person_id: row.get(1)?,
+        fact_type: row.get(2)?,
+        date_original: row.get(3)?,
+        date_normalized: row.get(4)?,
+        date_qualifier: row.get(5)?,
+        place_original: row.get(6)?,
         place_normalized: row.get(7)?,
-        value:            row.get(8)?,
-        is_primary:       row.get::<_, i64>(9)? != 0,
-        sort_order:       row.get(10)?,
+        value: row.get(8)?,
+        is_primary: row.get::<_, i64>(9)? != 0,
+        sort_order: row.get(10)?,
     })
 }
 
@@ -51,9 +51,9 @@ pub fn insert_person_fact(
 ) -> Result<i64> {
     let date_norm_str = fact.date_normalized.as_ref().map(|d| d.to_db_str());
     let qualifier_str = fact.date_qualifier.as_ref().map(|q| q.as_db_str());
-    let custom_type   = match &fact.fact_type {
+    let custom_type = match &fact.fact_type {
         FactType::Custom(s) => Some(s.clone()),
-        _                   => None,
+        _ => None,
     };
     let type_str = custom_type
         .as_deref()
@@ -135,9 +135,7 @@ pub fn get_primary_fact(
         .query_map(params![person_id, fact_type], map_row)
         .context("query get_primary_fact")?;
 
-    rows.next()
-        .transpose()
-        .context("map get_primary_fact row")
+    rows.next().transpose().context("map get_primary_fact row")
 }
 
 // ---------------------------------------------------------------------------
@@ -147,29 +145,32 @@ pub fn get_primary_fact(
 impl From<PersonFactRow> for PersonFact {
     fn from(row: PersonFactRow) -> Self {
         let fact_type = match row.fact_type.as_str() {
-            "birth"       => FactType::Birth,
+            "birth" => FactType::Birth,
             "christening" => FactType::Christening,
-            "death"       => FactType::Death,
-            "burial"      => FactType::Burial,
-            "marriage"    => FactType::Marriage,
-            "divorce"     => FactType::Divorce,
-            "residence"   => FactType::Residence,
-            "occupation"  => FactType::Occupation,
-            other         => FactType::Custom(other.to_string()),
+            "death" => FactType::Death,
+            "burial" => FactType::Burial,
+            "marriage" => FactType::Marriage,
+            "divorce" => FactType::Divorce,
+            "residence" => FactType::Residence,
+            "occupation" => FactType::Occupation,
+            other => FactType::Custom(other.to_string()),
         };
 
-        let date_normalized = row.date_normalized.as_deref().and_then(parse_normalized_date);
-        let date_qualifier  = row.date_qualifier.as_deref().and_then(parse_qualifier);
+        let date_normalized = row
+            .date_normalized
+            .as_deref()
+            .and_then(parse_normalized_date);
+        let date_qualifier = row.date_qualifier.as_deref().and_then(parse_qualifier);
 
         Self {
             fact_type,
-            date_original:    row.date_original,
+            date_original: row.date_original,
             date_normalized,
             date_qualifier,
-            place_original:   row.place_original,
+            place_original: row.place_original,
             place_normalized: row.place_normalized,
-            value:            row.value,
-            is_primary:       row.is_primary,
+            value: row.value,
+            is_primary: row.is_primary,
         }
     }
 }
@@ -178,18 +179,18 @@ fn parse_normalized_date(s: &str) -> Option<NormalizedDate> {
     let parts: Vec<&str> = s.split('-').collect();
     let year = parts.first()?.parse::<i32>().ok()?;
     let month = parts.get(1).and_then(|m| m.parse::<u32>().ok());
-    let day   = parts.get(2).and_then(|d| d.parse::<u32>().ok());
+    let day = parts.get(2).and_then(|d| d.parse::<u32>().ok());
     Some(NormalizedDate { year, month, day })
 }
 
 fn parse_qualifier(s: &str) -> Option<DateQualifier> {
     match s {
-        "exact"      => Some(DateQualifier::Exact),
-        "about"      => Some(DateQualifier::About),
-        "estimated"  => Some(DateQualifier::Estimated),
+        "exact" => Some(DateQualifier::Exact),
+        "about" => Some(DateQualifier::About),
+        "estimated" => Some(DateQualifier::Estimated),
         "calculated" => Some(DateQualifier::Calculated),
-        "before"     => Some(DateQualifier::Before),
-        "after"      => Some(DateQualifier::After),
-        _            => None,
+        "before" => Some(DateQualifier::Before),
+        "after" => Some(DateQualifier::After),
+        _ => None,
     }
 }

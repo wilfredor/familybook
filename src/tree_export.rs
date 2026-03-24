@@ -23,7 +23,7 @@ const EXPORT_MARGIN: f32 = 70.0;
 const NAME_MAX_CHARS: usize = 36;
 const NAME_LINE_CHARS: usize = 18;
 
-// Simple geometry types — no Iced dependency
+// Simple geometry types used by the PDF export layout.
 #[derive(Debug, Clone, Copy)]
 struct Pt {
     x: f32,

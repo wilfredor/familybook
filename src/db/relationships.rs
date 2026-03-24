@@ -14,11 +14,16 @@ use crate::domain::relationship::{RelationshipDraft, RelationshipFact};
 /// puedan encontrarse mutuamente como cónyuge.
 ///
 /// Devuelve error si la relación ya existe (sin `override_existing`).
-pub fn create_relationship_typed(
-    conn: &Connection,
-    draft: &RelationshipDraft,
-) -> Result<()> {
-    if relationship_exists(conn, &draft.person1_id, draft.db_relation_type(), &draft.person2_id)? {
+pub fn create_relationship_typed(conn: &Connection, draft: &RelationshipDraft) -> Result<()> {
+    ensure_person_exists(conn, &draft.person1_id, "person1")?;
+    ensure_person_exists(conn, &draft.person2_id, "person2")?;
+
+    if relationship_exists(
+        conn,
+        &draft.person1_id,
+        draft.db_relation_type(),
+        &draft.person2_id,
+    )? {
         return Err(anyhow::anyhow!(
             "la relación {:?} ya existe entre {} y {}",
             draft.relationship_type,
@@ -53,12 +58,7 @@ pub fn create_relationship_typed(
                 (person_id, relation_type, related_person_id, value_json, updated_at)
             VALUES (?1, ?2, ?3, '{}', ?4)
             ",
-            params![
-                draft.person2_id,
-                "spouse",
-                draft.person1_id,
-                now,
-            ],
+            params![draft.person2_id, "spouse", draft.person1_id, now,],
         )
         .context("insert relationship (inverse spouse)")?;
     }
@@ -89,21 +89,40 @@ pub fn create_relationship_typed(
                 (person_id, relation_type, related_person_id, value_json, updated_at)
             VALUES (?1, ?2, ?3, '{}', ?4)
             ",
-            params![
-                draft.person2_id,
-                inverse_type,
-                draft.person1_id,
-                now,
-            ],
+            params![draft.person2_id, inverse_type, draft.person1_id, now,],
         )
         .context("insert relationship (inverse parent)")?;
     }
 
     // Hechos de la relación
     for fact in &draft.facts {
-        insert_relationship_fact(conn, &draft.person1_id, draft.db_relation_type(), &draft.person2_id, fact)
-            .context("insert relationship fact")?;
+        insert_relationship_fact(
+            conn,
+            &draft.person1_id,
+            draft.db_relation_type(),
+            &draft.person2_id,
+            fact,
+        )
+        .context("insert relationship fact")?;
     }
+
+    Ok(())
+}
+
+fn ensure_person_exists(conn: &Connection, person_id: &str, role: &str) -> Result<()> {
+    let exists = conn
+        .query_row(
+            "SELECT 1 FROM persons WHERE person_id = ?1",
+            params![person_id],
+            |row| row.get::<_, i64>(0),
+        )
+        .optional()
+        .with_context(|| format!("lookup {role} person {person_id}"))?;
+
+    anyhow::ensure!(
+        exists.is_some(),
+        "no se puede crear la relación: {role} no existe ({person_id})"
+    );
 
     Ok(())
 }
@@ -117,7 +136,7 @@ pub fn insert_relationship_fact(
     fact: &RelationshipFact,
 ) -> Result<i64> {
     let date_norm = fact.date_normalized.as_ref().map(|d| d.to_db_str());
-    let qualifier  = fact.date_qualifier.as_ref().map(|q| q.as_db_str());
+    let qualifier = fact.date_qualifier.as_ref().map(|q| q.as_db_str());
 
     conn.execute(
         "
@@ -188,10 +207,10 @@ pub fn list_relationships_for(
     let rows = stmt
         .query_map(params![person_id], |row| {
             Ok(RelationshipSummary {
-                person_id:         row.get(0)?,
-                relation_type:     row.get(1)?,
+                person_id: row.get(0)?,
+                relation_type: row.get(1)?,
                 related_person_id: row.get(2)?,
-                updated_at:        row.get(3)?,
+                updated_at: row.get(3)?,
             })
         })
         .context("query list_relationships_for")?
@@ -203,10 +222,10 @@ pub fn list_relationships_for(
 
 #[derive(Debug, Clone)]
 pub struct RelationshipSummary {
-    pub person_id:         String,
-    pub relation_type:     String,
+    pub person_id: String,
+    pub relation_type: String,
     pub related_person_id: String,
-    pub updated_at:        String,
+    pub updated_at: String,
 }
 
 /// Elimina un vínculo entre dos personas y su inverso simétrico.
@@ -241,10 +260,10 @@ pub fn delete_relationship_pair(
     // Para parent-child, el inverso puede ser "parent", "father", o "mother"
     // dependiendo de cuando fue creado el vínculo. Eliminamos todos los posibles.
     let inverse_types: Vec<&str> = match relation_type {
-        "spouse"            => vec!["spouse"],
-        "child"             => vec!["parent", "father", "mother"],
+        "spouse" => vec!["spouse"],
+        "child" => vec!["parent", "father", "mother"],
         "parent" | "father" | "mother" => vec!["child"],
-        other               => vec![other],
+        other => vec![other],
     };
 
     for inv in &inverse_types {

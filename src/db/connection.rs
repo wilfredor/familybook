@@ -650,7 +650,8 @@ pub fn get_hub_connection_view(
         return Ok(vec![]);
     };
 
-    let graph = build_relationship_graph(conn).context("build relationship graph for get_hub_connection_view")?;
+    let graph = build_relationship_graph(conn)
+        .context("build relationship graph for get_hub_connection_view")?;
 
     let mut out = Vec::new();
     for tgt_id in target_ids {

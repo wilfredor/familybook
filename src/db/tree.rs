@@ -398,8 +398,12 @@ fn load_parent_ids(conn: &Connection, person_id: &str) -> Result<ParentIds> {
             "mother" if parents.mother.is_none() => parents.mother = Some(related_person_id),
             "parent" => {
                 // Assign to father or mother slot based on gender, or first available slot
-                let is_male = gender.as_deref().is_some_and(|g| g.eq_ignore_ascii_case("m"));
-                let is_female = gender.as_deref().is_some_and(|g| g.eq_ignore_ascii_case("f"));
+                let is_male = gender
+                    .as_deref()
+                    .is_some_and(|g| g.eq_ignore_ascii_case("m"));
+                let is_female = gender
+                    .as_deref()
+                    .is_some_and(|g| g.eq_ignore_ascii_case("f"));
                 if is_male && parents.father.is_none() {
                     parents.father = Some(related_person_id);
                 } else if is_female && parents.mother.is_none() {

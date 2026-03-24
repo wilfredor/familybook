@@ -23,16 +23,16 @@ pub struct PersonNameRow {
 
 fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<PersonNameRow> {
     Ok(PersonNameRow {
-        id:         row.get(0)?,
-        person_id:  row.get(1)?,
-        name_type:  row.get(2)?,
-        preferred:  row.get::<_, i64>(3)? != 0,
-        full_text:  row.get(4)?,
+        id: row.get(0)?,
+        person_id: row.get(1)?,
+        name_type: row.get(2)?,
+        preferred: row.get::<_, i64>(3)? != 0,
+        full_text: row.get(4)?,
         given_name: row.get(5)?,
-        surname:    row.get(6)?,
-        prefix:     row.get(7)?,
-        suffix:     row.get(8)?,
-        language:   row.get(9)?,
+        surname: row.get(6)?,
+        prefix: row.get(7)?,
+        suffix: row.get(8)?,
+        language: row.get(9)?,
     })
 }
 
@@ -41,11 +41,7 @@ fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<PersonNameRow> {
 // ---------------------------------------------------------------------------
 
 /// Inserta un nombre estructurado y devuelve su `id`.
-pub fn insert_person_name(
-    conn: &Connection,
-    person_id: &str,
-    name: &PersonName,
-) -> Result<i64> {
+pub fn insert_person_name(conn: &Connection, person_id: &str, name: &PersonName) -> Result<i64> {
     conn.execute(
         "
         INSERT INTO person_names
@@ -133,10 +129,10 @@ pub fn get_preferred_name(conn: &Connection, person_id: &str) -> Result<Option<P
 impl NameType {
     fn from_db_str(s: &str) -> Self {
         match s {
-            "birth"   => NameType::Birth,
+            "birth" => NameType::Birth,
             "married" => NameType::Married,
-            "aka"     => NameType::Aka,
-            _         => NameType::Unknown,
+            "aka" => NameType::Aka,
+            _ => NameType::Unknown,
         }
     }
 }
@@ -144,14 +140,14 @@ impl NameType {
 impl From<PersonNameRow> for PersonName {
     fn from(row: PersonNameRow) -> Self {
         Self {
-            name_type:  NameType::from_db_str(&row.name_type),
-            preferred:  row.preferred,
-            full_text:  row.full_text,
+            name_type: NameType::from_db_str(&row.name_type),
+            preferred: row.preferred,
+            full_text: row.full_text,
             given_name: row.given_name,
-            surname:    row.surname,
-            prefix:     row.prefix,
-            suffix:     row.suffix,
-            language:   row.language,
+            surname: row.surname,
+            prefix: row.prefix,
+            suffix: row.suffix,
+            language: row.language,
         }
     }
 }

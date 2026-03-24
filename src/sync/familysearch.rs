@@ -205,7 +205,10 @@ impl FamilySearchClient {
                 .client
                 .get(url)
                 .bearer_auth(&self.token)
-                .header("Accept", "image/jpeg, image/png, image/webp, image/gif, image/*, */*")
+                .header(
+                    "Accept",
+                    "image/jpeg, image/png, image/webp, image/gif, image/*, */*",
+                )
                 .send()
                 .await;
             match response {
@@ -215,12 +218,18 @@ impl FamilySearchClient {
                         .get("content-type")
                         .and_then(|v| v.to_str().ok())
                         .map(|s| s.split(';').next().unwrap_or(s).trim().to_string());
-                    let bytes = resp.bytes().await.with_context(|| format!("read bytes from {url}"))?;
+                    let bytes = resp
+                        .bytes()
+                        .await
+                        .with_context(|| format!("read bytes from {url}"))?;
                     return Ok((bytes.to_vec(), content_type));
                 }
                 Ok(resp) => {
                     let status = resp.status();
-                    let body = resp.text().await.unwrap_or_else(|_| String::from("<body unavailable>"));
+                    let body = resp
+                        .text()
+                        .await
+                        .unwrap_or_else(|_| String::from("<body unavailable>"));
                     last_error = Some(anyhow!(
                         "media fetch failed (attempt {attempt}/{RETRY_ATTEMPTS}, status {status}): {body}"
                     ));

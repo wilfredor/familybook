@@ -59,7 +59,7 @@ fn fresh_database_reaches_schema_v10() -> Result<()> {
 }
 
 #[test]
-fn migrates_legacy_schema_v3_to_v9() -> Result<()> {
+fn migrates_legacy_schema_v3_to_v10() -> Result<()> {
     let temp = tempdir()?;
     let db_path = temp.path().join("legacy_v3.sqlite");
     seed_legacy_v3_schema(&db_path)?;

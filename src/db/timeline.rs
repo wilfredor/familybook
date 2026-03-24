@@ -1,7 +1,8 @@
 use anyhow::{Context, Result};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
-use serde_json::Value;
+
+use crate::db::person_facts;
 
 #[derive(Debug, Serialize, Clone)]
 pub struct TimelineEntry {
@@ -78,32 +79,13 @@ pub fn get_person_timeline(
         });
     }
 
-    let mut facts_stmt = conn
-        .prepare(
-            "
-            SELECT fact_type, date_original, place_original, value_json
-            FROM person_facts
-            WHERE person_id = ?1
-            ORDER BY seq
-            ",
-        )
-        .context("prepare get_person_timeline facts")?;
-
-    let fact_rows = facts_stmt
-        .query_map(params![person_id], |row| {
-            Ok((
-                row.get::<_, Option<String>>(0)?.unwrap_or_default(),
-                row.get::<_, Option<String>>(1)?,
-                row.get::<_, Option<String>>(2)?,
-                row.get::<_, Option<String>>(3)?
-                    .unwrap_or_else(|| "{}".to_string()),
-            ))
-        })
-        .context("query get_person_timeline facts")?;
+    let fact_rows = person_facts::list_person_facts_compat(conn, person_id)
+        .with_context(|| format!("list compatible timeline facts for {person_id}"))?;
 
     for row in fact_rows {
-        let (fact_type, date_original, place_original, value_json) =
-            row.context("decode get_person_timeline facts row")?;
+        let fact_type = row.fact_type;
+        let date_original = row.date_original;
+        let place_original = row.place_original;
         let Some(year) = date_original.as_deref().and_then(extract_year) else {
             continue;
         };
@@ -116,7 +98,7 @@ pub fn get_person_timeline(
             title: fact_label,
             description: trim_to_option(date_original.as_deref()),
             place: trim_to_option(place_original.as_deref()),
-            source_url: extract_fact_url(&value_json),
+            source_url: row.fact_url,
             historical_scope: None,
         });
     }
@@ -277,51 +259,37 @@ fn family_relation_label(relation_type: &str) -> Option<&'static str> {
     }
 }
 
-fn extract_fact_url(value_json: &str) -> Option<String> {
-    let payload: Value = serde_json::from_str(value_json).unwrap_or(Value::Null);
-    let raw_value = payload.get("value");
-
-    let fact_value = match raw_value {
-        Some(Value::String(value)) => trim_to_option(Some(value.as_str())),
-        Some(Value::Object(map)) => {
-            if let Some(Value::String(value)) = map.get("text") {
-                trim_to_option(Some(value.as_str()))
-            } else if let Some(Value::String(value)) = map.get("value") {
-                trim_to_option(Some(value.as_str()))
-            } else {
-                None
-            }
-        }
-        _ => None,
-    };
-
-    fact_value.and_then(|value| {
-        if value.starts_with("http://") || value.starts_with("https://") {
-            Some(value)
-        } else {
-            None
-        }
-    })
-}
-
 fn fact_label_group(fact_type: &str) -> (String, String) {
     match fact_type {
+        "birth" => ("Birth".to_string(), "standard".to_string()),
         "http://gedcomx.org/Birth" => ("Birth".to_string(), "standard".to_string()),
+        "death" => ("Death".to_string(), "standard".to_string()),
         "http://gedcomx.org/Death" => ("Death".to_string(), "standard".to_string()),
+        "marriage" => ("Marriage".to_string(), "standard".to_string()),
         "http://gedcomx.org/Marriage" => ("Marriage".to_string(), "standard".to_string()),
+        "divorce" => ("Divorce".to_string(), "standard".to_string()),
         "http://gedcomx.org/Divorce" => ("Divorce".to_string(), "standard".to_string()),
+        "burial" => ("Burial".to_string(), "standard".to_string()),
         "http://gedcomx.org/Burial" => ("Burial".to_string(), "standard".to_string()),
+        "residence" => ("Residence".to_string(), "standard".to_string()),
         "http://gedcomx.org/Residence" => ("Residence".to_string(), "standard".to_string()),
+        "occupation" => ("Occupation".to_string(), "standard".to_string()),
         "http://gedcomx.org/Occupation" => ("Occupation".to_string(), "standard".to_string()),
+        "education" => ("Education".to_string(), "standard".to_string()),
         "http://gedcomx.org/Education" => ("Education".to_string(), "standard".to_string()),
+        "religion" => ("Religion".to_string(), "standard".to_string()),
         "http://gedcomx.org/Religion" => ("Religion".to_string(), "standard".to_string()),
+        "military" => ("Military".to_string(), "standard".to_string()),
         "http://gedcomx.org/Military" => ("Military".to_string(), "standard".to_string()),
+        "emigration" => ("Emigration".to_string(), "standard".to_string()),
         "http://gedcomx.org/Emigration" => ("Emigration".to_string(), "standard".to_string()),
+        "immigration" => ("Immigration".to_string(), "standard".to_string()),
         "http://gedcomx.org/Immigration" => ("Immigration".to_string(), "standard".to_string()),
         "http://gedcomx.org/Census" => ("Census".to_string(), "standard".to_string()),
         "http://gedcomx.org/Naturalization" => {
             ("Naturalization".to_string(), "standard".to_string())
         }
+        "christening" => ("Christening".to_string(), "standard".to_string()),
         "http://gedcomx.org/Christening" => ("Christening".to_string(), "standard".to_string()),
         "http://gedcomx.org/Baptism" => ("Baptism".to_string(), "standard".to_string()),
         "http://gedcomx.org/Confirmation" => ("Confirmation".to_string(), "standard".to_string()),

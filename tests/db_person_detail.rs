@@ -242,3 +242,46 @@ fn get_person_detail_normalizes_spouse_and_child_relation_types() -> Result<()> 
 
     Ok(())
 }
+
+#[test]
+fn get_person_detail_prefers_structured_facts_over_legacy_rows() -> Result<()> {
+    let (_tmp, conn) = setup_db()?;
+
+    insert_person(
+        &conn,
+        "P-001",
+        "Alice Example",
+        None,
+        Some("1900-01-01"),
+        None,
+    )?;
+
+    conn.execute(
+        "INSERT INTO person_facts(person_id, seq, fact_type, date_original, place_original, value_json, updated_at)
+         VALUES ('P-001', 0, 'http://gedcomx.org/Birth', '1900-01-01', 'Legacy Place', '{}', '2024-01-01T00:00:00')",
+        [],
+    )?;
+    conn.execute(
+        "INSERT INTO person_facts_v2(person_id, fact_type, date_original, place_original, value, is_primary, sort_order, updated_at)
+         VALUES ('P-001', 'birth', '1900-01-01', 'Structured Place', NULL, 1, 0, '2024-01-01T00:00:00')",
+        [],
+    )?;
+    conn.execute(
+        "INSERT INTO person_facts_v2(person_id, fact_type, date_original, place_original, value, is_primary, sort_order, updated_at)
+         VALUES ('P-001', 'LifeSketch', NULL, NULL, 'Structured biography', 0, 1, '2024-01-01T00:00:00')",
+        [],
+    )?;
+
+    let detail = get_person_detail(&conn, "P-001")?.expect("person should exist");
+
+    assert_eq!(detail.facts.len(), 2);
+    assert_eq!(detail.facts[0].fact_label, "Birth");
+    assert_eq!(
+        detail.facts[0].place_original.as_deref(),
+        Some("Structured Place")
+    );
+    let biography = detail.biography.expect("biography should exist");
+    assert_eq!(biography.text, "Structured biography");
+
+    Ok(())
+}

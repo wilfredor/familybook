@@ -11,10 +11,6 @@ use crate::domain::relationship::RelationshipDraft;
 ///
 /// Para parejas inserta filas simétricas (person1→person2 y person2→person1).
 /// Para padre-hijo inserta la fila inversa con tipo "parent".
-pub fn create_relationship(
-    conn: &Connection,
-    draft: &RelationshipDraft,
-) -> Result<()> {
-    relationships::create_relationship_typed(conn, draft)
-        .context("crear relación tipada")
+pub fn create_relationship(conn: &Connection, draft: &RelationshipDraft) -> Result<()> {
+    relationships::create_relationship_typed(conn, draft).context("crear relación tipada")
 }

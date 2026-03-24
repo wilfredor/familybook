@@ -60,6 +60,34 @@ run_step() {
 
 echo "Logs: $LOG_FILE"
 
+if ! command -v cargo >/dev/null 2>&1; then
+  echo "[FAIL] Falta 'cargo' en PATH. Instala Rust con rustup y reinicia la terminal." | tee -a "$LOG_FILE"
+  exit 127
+fi
+
+# ---------------------------------------------------------------------------
+# Cargar configuración FamilySearch beta si existe.
+# Prioridad: env.familysearch.beta > .env.familysearch.beta
+# ---------------------------------------------------------------------------
+_FS_ENV_FILE=""
+for _candidate in "env.familysearch.beta" ".env.familysearch.beta"; do
+  if [[ -f "$ROOT_DIR/$_candidate" ]]; then
+    _FS_ENV_FILE="$ROOT_DIR/$_candidate"
+    break
+  fi
+done
+
+if [[ -n "$_FS_ENV_FILE" ]]; then
+  # shellcheck source=/dev/null
+  set +u
+  # `source` the file; export-prefixed lines work in bash natively.
+  source "$_FS_ENV_FILE"
+  set -u
+  echo "FamilySearch env cargado: $_FS_ENV_FILE" | tee -a "$LOG_FILE"
+else
+  echo "FamilySearch env: no se encontro env.familysearch.beta ni .env.familysearch.beta" | tee -a "$LOG_FILE"
+fi
+
 if [[ $DEBUG_MODE -eq 1 ]]; then
   echo "Modo debug: ACTIVADO" | tee -a "$LOG_FILE"
   echo "Variables debug: FAMILYBOOK_DEBUG=1 RUST_BACKTRACE=full" | tee -a "$LOG_FILE"

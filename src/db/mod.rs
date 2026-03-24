@@ -5,9 +5,11 @@ pub mod dna;
 pub mod events;
 pub mod export;
 pub mod external_ids;
+pub mod external_payloads;
 pub mod media;
 pub mod people;
 pub mod person_detail;
+pub mod person_facts;
 pub mod person_facts_v2;
 pub mod person_names;
 pub mod relationships;
@@ -37,6 +39,8 @@ const DEFAULT_SYNC_CONFIG: [(&str, &str); 7] = [
 
 mod embedded {
     use super::embed_migrations;
+    // Refinery keeps the bootstrap SQL history aligned with the legacy Python DB.
+    // Later schema evolution happens through the idempotent Rust migrations below.
     embed_migrations!("migrations");
 }
 
@@ -68,6 +72,8 @@ pub fn read_schema_version(conn: &Connection) -> Result<i64> {
 
 pub fn ensure_schema(conn: &mut Connection) -> Result<()> {
     configure_connection(conn).context("configure sqlite connection for schema ensure")?;
+    // Step 1: run embedded SQL migrations. In practice only V1 carries schema,
+    // while V2..V9 are reserved placeholders kept to preserve refinery history.
     embedded::migrations::runner()
         .run(conn)
         .context("failed to run embedded refinery migrations")?;
@@ -76,6 +82,9 @@ pub fn ensure_schema(conn: &mut Connection) -> Result<()> {
         .transaction()
         .context("failed to open transaction for schema ensure")?;
 
+    // Step 2: apply idempotent Rust migrations for versions introduced after the
+    // original embedded SQL baseline. This keeps upgrades deterministic without
+    // rewriting existing refinery history for deployed databases.
     let current_version =
         read_schema_version_tx(&tx).context("failed to read current schema version")?;
     if current_version < 4 {

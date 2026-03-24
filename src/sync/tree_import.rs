@@ -516,7 +516,15 @@ async fn run_tree_import_inner(
 
     // Download portrait images for all imported persons
     if !summary.cancelled {
-        download_pending_portraits(client, &db_path, assets_path, &target_ids, progress_tx, &cancellation).await;
+        download_pending_portraits(
+            client,
+            &db_path,
+            assets_path,
+            &target_ids,
+            progress_tx,
+            &cancellation,
+        )
+        .await;
     }
 
     Ok(summary)
@@ -1011,44 +1019,11 @@ fn persist_person_bundle(
         "DELETE FROM person_facts WHERE person_id = ?1",
         params![&persisted_person_id],
     )
-    .with_context(|| format!("delete person_facts for {person_id}"))?;
-
-    if let Some(facts) = person.raw.get("facts").and_then(Value::as_array) {
-        for (seq, fact) in facts.iter().enumerate() {
-            let fact_type = fact
-                .get("type")
-                .and_then(Value::as_str)
-                .map(ToString::to_string);
-            let date_original = read_string(fact, "/date/original");
-            let place_original = read_string(fact, "/place/original");
-            let value_json = serde_json::to_string(fact).context("serialize fact")?;
-            #[allow(clippy::cast_possible_wrap)]
-            let seq_i64 = seq as i64;
-
-            tx.execute(
-                "
-                INSERT INTO person_facts(
-                    person_id, seq, fact_type, date_original, place_original, value_json, updated_at
-                )
-                VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7)
-                ",
-                params![
-                    &persisted_person_id,
-                    seq_i64,
-                    fact_type,
-                    date_original,
-                    place_original,
-                    value_json,
-                    now
-                ],
-            )
-            .with_context(|| format!("insert person_fact {person_id}#{seq}"))?;
-        }
-    }
+    .with_context(|| format!("delete legacy person_facts for {person_id}"))?;
 
     // -----------------------------------------------------------------------
-    // Tablas v2: person_names, person_facts_v2, person_external_ids
-    // Aditivo — no reemplaza el comportamiento anterior.
+    // Tablas estructuradas: person_names, person_facts_v2, person_external_ids
+    // Este es el camino canónico para FamilySearch.
     // -----------------------------------------------------------------------
     persist_domain_tables(&*tx, &persisted_person_id, &person.raw)?;
 
@@ -1811,7 +1786,10 @@ pub async fn download_pending_portraits(
     let media_dir = assets_path.join("media");
     for dir in [&portraits_dir, &media_dir] {
         if let Err(err) = std::fs::create_dir_all(dir) {
-            send_line(progress_tx, format!("No se pudo crear directorio {}: {err}", dir.display()));
+            send_line(
+                progress_tx,
+                format!("No se pudo crear directorio {}: {err}", dir.display()),
+            );
             return;
         }
     }
@@ -1819,40 +1797,48 @@ pub async fn download_pending_portraits(
     // Collect media items that need downloading (portraits + image memories)
     let db_path_owned = db_path.to_path_buf();
     let person_ids_owned = person_ids.to_vec();
-    let query_result = tokio::task::spawn_blocking(move || -> Result<Vec<(String, String, String, String)>> {
-        let conn = crate::db::open_connection(&db_path_owned)?;
-        let mut all = Vec::new();
-        for pid in &person_ids_owned {
-            let mut stmt = conn.prepare(
-                "SELECT media_key, person_id, remote_url, media_role FROM media_items
+    let query_result =
+        tokio::task::spawn_blocking(move || -> Result<Vec<(String, String, String, String)>> {
+            let conn = crate::db::open_connection(&db_path_owned)?;
+            let mut all = Vec::new();
+            for pid in &person_ids_owned {
+                let mut stmt = conn.prepare(
+                    "SELECT media_key, person_id, remote_url, media_role FROM media_items
                  WHERE person_id = ?1
                    AND status = 'indexed'
                    AND remote_url IS NOT NULL
-                   AND local_path IS NULL"
-            )?;
-            let rows = stmt.query_map(rusqlite::params![pid], |row| {
-                Ok((
-                    row.get::<_, String>(0)?,
-                    row.get::<_, String>(1)?,
-                    row.get::<_, String>(2)?,
-                    row.get::<_, String>(3)?,
-                ))
-            })?;
-            for row in rows {
-                all.push(row?);
+                   AND local_path IS NULL",
+                )?;
+                let rows = stmt.query_map(rusqlite::params![pid], |row| {
+                    Ok((
+                        row.get::<_, String>(0)?,
+                        row.get::<_, String>(1)?,
+                        row.get::<_, String>(2)?,
+                        row.get::<_, String>(3)?,
+                    ))
+                })?;
+                for row in rows {
+                    all.push(row?);
+                }
             }
-        }
-        Ok(all)
-    }).await;
+            Ok(all)
+        })
+        .await;
 
     let items_to_download = match query_result {
         Ok(Ok(items)) => items,
         Ok(Err(err)) => {
-            send_line(progress_tx, format!("Error consultando media pendiente: {err}"));
+            send_line(
+                progress_tx,
+                format!("Error consultando media pendiente: {err}"),
+            );
             return;
         }
         Err(err) => {
-            send_line(progress_tx, format!("Error consultando media pendiente (join): {err}"));
+            send_line(
+                progress_tx,
+                format!("Error consultando media pendiente (join): {err}"),
+            );
             return;
         }
     };
@@ -1861,11 +1847,17 @@ pub async fn download_pending_portraits(
         return;
     }
 
-    let portrait_count = items_to_download.iter().filter(|(_, _, _, role)| role == "portrait").count();
+    let portrait_count = items_to_download
+        .iter()
+        .filter(|(_, _, _, role)| role == "portrait")
+        .count();
     let other_count = items_to_download.len() - portrait_count;
     send_line(
         progress_tx,
-        format!("Descargando media: {} retrato(s), {} archivo(s)...", portrait_count, other_count),
+        format!(
+            "Descargando media: {} retrato(s), {} archivo(s)...",
+            portrait_count, other_count
+        ),
     );
 
     for (media_key, person_id, remote_url, media_role) in &items_to_download {
@@ -1876,7 +1868,10 @@ pub async fn download_pending_portraits(
         let (bytes, content_type) = match client.fetch_bytes(remote_url).await {
             Ok(pair) => pair,
             Err(err) => {
-                send_line(progress_tx, format!("Error descargando {media_role} para {person_id}: {err}"));
+                send_line(
+                    progress_tx,
+                    format!("Error descargando {media_role} para {person_id}: {err}"),
+                );
                 let db_path_owned = db_path.to_path_buf();
                 let media_key_owned = media_key.clone();
                 let now = crate::db::events::utc_now();
@@ -1899,7 +1894,13 @@ pub async fn download_pending_portraits(
 
         let safe_person_id = person_id
             .chars()
-            .map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' })
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' {
+                    c
+                } else {
+                    '_'
+                }
+            })
             .collect::<String>();
 
         let (local_path, filename) = if media_role == "portrait" {
@@ -1945,7 +1946,13 @@ fn infer_extension_from_content_type(content_type: Option<&str>) -> Option<Strin
 }
 
 fn infer_extension_from_url(url: &str) -> Option<String> {
-    let base = url.split('?').next().unwrap_or(url).split('#').next().unwrap_or(url);
+    let base = url
+        .split('?')
+        .next()
+        .unwrap_or(url)
+        .split('#')
+        .next()
+        .unwrap_or(url);
     let lower = base.to_ascii_lowercase();
     if lower.ends_with(".jpg") || lower.ends_with(".jpeg") {
         Some("jpg".to_string())
@@ -2140,6 +2147,114 @@ mod tests {
 
         Ok(())
     }
+
+    #[test]
+    fn persist_person_bundle_writes_structured_facts_and_clears_legacy_ones() -> Result<()> {
+        let temp = tempfile::tempdir().context("create temp dir")?;
+        let db_path = temp.path().join("familybook.sqlite");
+        let mut conn = db::open_connection(&db_path)?;
+        db::ensure_schema(&mut conn)?;
+
+        let now = db::events::utc_now();
+        conn.execute(
+            "
+            INSERT INTO sync_runs(started_at, status, root_person_id, generations, base_url)
+            VALUES(?1, 'running', 'P-001', 0, 'https://api.familysearch.org')
+            ",
+            params![now],
+        )
+        .context("insert sync run for structured facts test")?;
+        let run_id = conn.last_insert_rowid();
+
+        conn.execute(
+            "
+            INSERT INTO persons(person_id, raw_json, updated_at)
+            VALUES('P-001', '{}', ?1)
+            ",
+            params![db::events::utc_now()],
+        )
+        .context("insert stub person for structured facts test")?;
+        conn.execute(
+            "
+            INSERT INTO person_facts(person_id, seq, fact_type, date_original, place_original, value_json, updated_at)
+            VALUES('P-001', 0, 'Birth', '1900', 'Legacy Place', '{}', ?1)
+            ",
+            params![db::events::utc_now()],
+        )
+        .context("insert legacy person fact for structured facts test")?;
+        drop(conn);
+
+        let person = PersonData {
+            person_id: "P-001".to_string(),
+            raw: serde_json::json!({
+                "id": "P-001",
+                "display": {
+                    "name": "Test Person",
+                    "birthDate": "1900",
+                    "birthPlace": "Structured Place"
+                },
+                "gender": {
+                    "type": "http://gedcomx.org/Male"
+                },
+                "names": [{
+                    "preferred": true,
+                    "nameForms": [{
+                        "fullText": "Test Person",
+                        "parts": [
+                            { "type": "http://gedcomx.org/Given", "value": "Test" },
+                            { "type": "http://gedcomx.org/Surname", "value": "Person" }
+                        ]
+                    }]
+                }],
+                "facts": [{
+                    "type": "http://gedcomx.org/Birth",
+                    "date": { "original": "1900" },
+                    "place": { "original": "Structured Place" }
+                }]
+            }),
+        };
+        let relations = CachedRelations {
+            payload: serde_json::json!({}),
+            index: RelationIndex::default(),
+        };
+
+        persist_person_bundle(
+            &db_path,
+            run_id,
+            "P-001",
+            &person,
+            &relations,
+            &[],
+            &[],
+            &[],
+        )?;
+
+        let conn = db::open_connection(&db_path)?;
+        let legacy_count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM person_facts WHERE person_id = 'P-001'",
+            [],
+            |row| row.get(0),
+        )?;
+        let structured_count: i64 = conn.query_row(
+            "SELECT COUNT(*) FROM person_facts_v2 WHERE person_id = 'P-001'",
+            [],
+            |row| row.get(0),
+        )?;
+        let structured_place: Option<String> = conn.query_row(
+            "SELECT place_original FROM person_facts_v2 WHERE person_id = 'P-001' AND fact_type = 'birth' LIMIT 1",
+            [],
+            |row| row.get(0),
+        )?;
+
+        assert_eq!(
+            legacy_count, 0,
+            "legacy facts should be cleared on FS import"
+        );
+        assert_eq!(structured_count, 1, "structured facts should be written");
+        assert_eq!(structured_place.as_deref(), Some("Structured Place"));
+
+        Ok(())
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -2148,14 +2263,10 @@ mod tests {
 
 /// Rellena `person_names`, `person_facts_v2` y `person_external_ids` a partir
 /// del JSON crudo de FamilySearch. Se llama dentro de `persist_person_bundle`
-/// después de los inserts en tablas legacy.
+/// como camino canónico de persistencia estructurada.
 ///
 /// Usa DELETE + re-insert para ser idempotente con resync.
-fn persist_domain_tables(
-    tx: &rusqlite::Connection,
-    person_id: &str,
-    raw: &Value,
-) -> Result<()> {
+fn persist_domain_tables(tx: &rusqlite::Connection, person_id: &str, raw: &Value) -> Result<()> {
     use crate::db::{external_ids, person_facts_v2, person_names};
     use crate::sync::fs_mapper;
 

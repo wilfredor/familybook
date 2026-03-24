@@ -119,3 +119,21 @@ fn generate_book_markdown_missing_root_falls_back_to_alphabetical_first_person()
     assert!(md.contains("# Libro Genealógico de Alpha Person"));
     Ok(())
 }
+
+#[test]
+fn generate_book_markdown_reads_structured_facts_when_available() -> Result<()> {
+    let (_tmp, conn) = setup_db()?;
+
+    insert_person(&conn, "ROOT", "Juan Root")?;
+
+    conn.execute(
+        "INSERT INTO person_facts_v2(person_id, fact_type, date_original, place_original, value, is_primary, sort_order, updated_at)
+         VALUES ('ROOT', 'occupation', '1930', 'Caracas', 'Carpintero', 1, 0, '2024-01-01T00:00:00')",
+        [],
+    )?;
+
+    let md = generate_book_markdown(&conn, Some("ROOT"), "es")?;
+
+    assert!(md.contains("- **Ocupación:** 1930 · Caracas · Carpintero"));
+    Ok(())
+}

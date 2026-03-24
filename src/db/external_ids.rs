@@ -52,10 +52,7 @@ pub fn get_external_id(
 }
 
 /// Lista todos los IDs externos de una persona.
-pub fn list_external_ids(
-    conn: &Connection,
-    person_id: &str,
-) -> Result<Vec<ExternalPersonId>> {
+pub fn list_external_ids(conn: &Connection, person_id: &str) -> Result<Vec<ExternalPersonId>> {
     let mut stmt = conn
         .prepare(
             "
@@ -71,7 +68,7 @@ pub fn list_external_ids(
         .query_map(params![person_id], |row| {
             Ok(ExternalPersonId {
                 source_system: row.get(0)?,
-                external_id:   row.get(1)?,
+                external_id: row.get(1)?,
             })
         })
         .context("query list_external_ids")?

@@ -1,13 +1,13 @@
 use anyhow::{Context, Result, bail};
 use rusqlite::Connection;
 
+use super::find_duplicates::find_potential_duplicates;
 use crate::db::{external_ids, people, relationships};
 use crate::domain::dto::{
     AddPersonContext, CreatePersonRequest, CreatePersonResponse, DuplicateConfidence,
     FindDuplicatesRequest,
 };
 use crate::domain::validation::PersonValidator;
-use super::find_duplicates::find_potential_duplicates;
 
 /// Crea una persona nueva en el árbol genealógico.
 ///
@@ -61,8 +61,8 @@ pub fn create_person_in_tree(
     }
 
     // 3. Crear la persona
-    let person_id = people::create_person_full(conn, &request.draft)
-        .context("insertar persona nueva")?;
+    let person_id =
+        people::create_person_full(conn, &request.draft).context("insertar persona nueva")?;
 
     // 4. Crear relación familiar si el contexto lo indica
     let relationship_created = if request.context != AddPersonContext::Standalone {
@@ -79,8 +79,7 @@ pub fn create_person_in_tree(
 
     // 5. Guardar ID externo si viene en el borrador
     if let Some(ext) = &request.draft.external_id {
-        external_ids::upsert_external_id(conn, &person_id, ext)
-            .context("guardar ID externo")?;
+        external_ids::upsert_external_id(conn, &person_id, ext).context("guardar ID externo")?;
     }
 
     Ok(CreatePersonResponse {

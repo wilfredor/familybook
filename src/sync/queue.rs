@@ -140,8 +140,14 @@ async fn fetch_sync_bundle(
     // malformed or non-JSON responses for these endpoints. Treat failures as empty so the core
     // person data (name, relationships) is always persisted even when these calls fail.
     let notes = client.get_person_notes(person_id).await.unwrap_or_default();
-    let sources = client.get_person_sources(person_id).await.unwrap_or_default();
-    let memories = client.get_person_memories(person_id).await.unwrap_or_default();
+    let sources = client
+        .get_person_sources(person_id)
+        .await
+        .unwrap_or_default();
+    let memories = client
+        .get_person_memories(person_id)
+        .await
+        .unwrap_or_default();
 
     let snapshot = json!({
         "person": person,
@@ -182,14 +188,16 @@ pub async fn run_sync_worker(
     send_progress(&progress_tx, format!("Sync run #{run_id} iniciada"));
 
     // Reset any previously-failed entries so they are retried in this run.
-    let reset_count =
-        run_repository_op(repository.clone(), "reset failed entries", move |repo| {
-            repo.reset_failed_entries()
-        })
-        .await
-        .unwrap_or(0);
+    let reset_count = run_repository_op(repository.clone(), "reset failed entries", move |repo| {
+        repo.reset_failed_entries()
+    })
+    .await
+    .unwrap_or(0);
     if reset_count > 0 {
-        send_progress(&progress_tx, format!("{reset_count} entradas fallidas reestablecidas"));
+        send_progress(
+            &progress_tx,
+            format!("{reset_count} entradas fallidas reestablecidas"),
+        );
     }
 
     let person_ids = run_repository_op(repository.clone(), "list pending people", move |repo| {

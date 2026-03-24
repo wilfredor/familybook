@@ -119,10 +119,7 @@ fn get_tree_family_builds_fixed_levels_and_normalizes_relationships() -> Result<
     assert_eq!(tree.root.name.as_deref(), Some("Root Person"));
     assert_eq!(tree.root.is_stub, 0);
     // tree.rs returns the raw local_path so GPUI can load the file directly
-    assert_eq!(
-        tree.root.portrait_url.as_deref(),
-        Some("/tmp/P-ROOT.jpg")
-    );
+    assert_eq!(tree.root.portrait_url.as_deref(), Some("/tmp/P-ROOT.jpg"));
 
     assert_eq!(tree.levels.len(), 4);
     assert_eq!(tree.levels[0].label, "Parents");

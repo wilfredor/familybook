@@ -124,3 +124,73 @@ fn import_gedcom_persists_media_items_for_person() -> Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn import_gedcom_reimport_keeps_structured_birth_death_facts_idempotent() -> Result<()> {
+    let gedcom = r#"
+0 HEAD
+1 SOUR TEST
+1 GEDC
+2 VERS 5.5.1
+0 @I1@ INDI
+1 NAME Jane /Doe/
+1 SEX F
+1 BIRT
+2 DATE 15 MAR 1900
+2 PLAC Caracas
+1 DEAT
+2 DATE 20 APR 1980
+2 PLAC Valencia
+0 TRLR
+"#;
+
+    let (individuals, families) = parser::parse_gedcom_records(gedcom.as_bytes())?;
+
+    let tmp = tempfile::tempdir().context("create temp dir")?;
+    let db_path = tmp.path().join("familybook.sqlite");
+    let mut conn = db::open_connection(&db_path)?;
+    db::ensure_schema(&mut conn)?;
+
+    let report_1 = importer::import_gedcom(&conn, &individuals, &families)?;
+    assert!(report_1.errors.is_empty(), "unexpected first import errors");
+
+    let report_2 = importer::import_gedcom(&conn, &individuals, &families)?;
+    assert!(
+        report_2.errors.is_empty(),
+        "unexpected second import errors"
+    );
+
+    let person_id: String = conn.query_row(
+        "SELECT person_id FROM persons ORDER BY person_id LIMIT 1",
+        [],
+        |row| row.get(0),
+    )?;
+
+    let facts: Vec<(String, Option<String>, Option<String>)> = conn
+        .prepare(
+            "
+            SELECT fact_type, date_original, place_original
+            FROM person_facts_v2
+            WHERE person_id = ?1
+            ORDER BY sort_order, id
+            ",
+        )?
+        .query_map([&person_id], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?))
+        })?
+        .collect::<rusqlite::Result<Vec<_>>>()?;
+
+    assert_eq!(
+        facts.len(),
+        2,
+        "reimport should not duplicate structured facts"
+    );
+    assert_eq!(facts[0].0, "birth");
+    assert_eq!(facts[0].1.as_deref(), Some("15 MAR 1900"));
+    assert_eq!(facts[0].2.as_deref(), Some("Caracas"));
+    assert_eq!(facts[1].0, "death");
+    assert_eq!(facts[1].1.as_deref(), Some("20 APR 1980"));
+    assert_eq!(facts[1].2.as_deref(), Some("Valencia"));
+
+    Ok(())
+}

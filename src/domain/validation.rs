@@ -48,22 +48,24 @@ pub enum BlockingError {
 impl BlockingError {
     pub fn user_message(&self) -> String {
         match self {
-            BlockingError::NoNames =>
-                "Debe ingresar al menos un nombre.".into(),
-            BlockingError::EmptyFullName =>
-                "El nombre no puede quedar vacío.".into(),
-            BlockingError::NoPreferredName =>
-                "Debe marcar un nombre como preferido.".into(),
-            BlockingError::LivingPersonHasDeathFact =>
-                "Una persona viva no puede tener fecha de defunción.".into(),
-            BlockingError::LivingPersonHasBurialFact =>
-                "Una persona viva no puede tener fecha de entierro.".into(),
-            BlockingError::BirthAfterDeath { .. } =>
-                "La fecha de nacimiento es posterior a la de defunción.".into(),
-            BlockingError::BirthAfterChristening { .. } =>
-                "La fecha de nacimiento es posterior a la del bautismo.".into(),
-            BlockingError::DeathAfterBurial { .. } =>
-                "La fecha de defunción es posterior a la del entierro.".into(),
+            BlockingError::NoNames => "Debe ingresar al menos un nombre.".into(),
+            BlockingError::EmptyFullName => "El nombre no puede quedar vacío.".into(),
+            BlockingError::NoPreferredName => "Debe marcar un nombre como preferido.".into(),
+            BlockingError::LivingPersonHasDeathFact => {
+                "Una persona viva no puede tener fecha de defunción.".into()
+            }
+            BlockingError::LivingPersonHasBurialFact => {
+                "Una persona viva no puede tener fecha de entierro.".into()
+            }
+            BlockingError::BirthAfterDeath { .. } => {
+                "La fecha de nacimiento es posterior a la de defunción.".into()
+            }
+            BlockingError::BirthAfterChristening { .. } => {
+                "La fecha de nacimiento es posterior a la del bautismo.".into()
+            }
+            BlockingError::DeathAfterBurial { .. } => {
+                "La fecha de defunción es posterior a la del entierro.".into()
+            }
         }
     }
 }
@@ -87,14 +89,18 @@ pub enum ValidationWarning {
 impl ValidationWarning {
     pub fn user_message(&self) -> String {
         match self {
-            ValidationWarning::MarriageAgeTooYoung { age_years } =>
-                format!("Edad al matrimonio inusualmente baja ({age_years} años). Verifique las fechas."),
-            ValidationWarning::UnusuallyOldAtDeath { age_years } =>
-                format!("Edad al fallecer inusualmente alta ({age_years} años). Verifique las fechas."),
-            ValidationWarning::IncompleteDate { fact_type } =>
-                format!("La fecha de {} está incompleta.", fact_type.display_label()),
-            ValidationWarning::NoVitalFacts =>
-                "No se ingresaron hechos vitales (nacimiento, defunción, etc.).".into(),
+            ValidationWarning::MarriageAgeTooYoung { age_years } => format!(
+                "Edad al matrimonio inusualmente baja ({age_years} años). Verifique las fechas."
+            ),
+            ValidationWarning::UnusuallyOldAtDeath { age_years } => format!(
+                "Edad al fallecer inusualmente alta ({age_years} años). Verifique las fechas."
+            ),
+            ValidationWarning::IncompleteDate { fact_type } => {
+                format!("La fecha de {} está incompleta.", fact_type.display_label())
+            }
+            ValidationWarning::NoVitalFacts => {
+                "No se ingresaron hechos vitales (nacimiento, defunción, etc.).".into()
+            }
         }
     }
 }
@@ -114,10 +120,12 @@ pub enum DataQualitySuggestion {
 impl DataQualitySuggestion {
     pub fn user_message(&self) -> &'static str {
         match self {
-            DataQualitySuggestion::AddBirthFact =>
-                "Considera agregar la fecha y lugar de nacimiento.",
-            DataQualitySuggestion::AddSource =>
-                "Considera agregar al menos una fuente para esta persona.",
+            DataQualitySuggestion::AddBirthFact => {
+                "Considera agregar la fecha y lugar de nacimiento."
+            }
+            DataQualitySuggestion::AddSource => {
+                "Considera agregar al menos una fuente para esta persona."
+            }
         }
     }
 }
@@ -167,10 +175,14 @@ impl PersonValidator {
         }
         for fact in &draft.facts {
             if fact.fact_type == FactType::Death {
-                report.blocking.push(BlockingError::LivingPersonHasDeathFact);
+                report
+                    .blocking
+                    .push(BlockingError::LivingPersonHasDeathFact);
             }
             if fact.fact_type == FactType::Burial {
-                report.blocking.push(BlockingError::LivingPersonHasBurialFact);
+                report
+                    .blocking
+                    .push(BlockingError::LivingPersonHasBurialFact);
             }
         }
     }
@@ -178,11 +190,11 @@ impl PersonValidator {
     // --- Consistencia cronológica ---
 
     fn validate_chronology(draft: &PersonDraft, report: &mut ValidationReport) {
-        let birth_key    = Self::date_key(draft, &FactType::Birth);
-        let chr_key      = Self::date_key(draft, &FactType::Christening);
+        let birth_key = Self::date_key(draft, &FactType::Birth);
+        let chr_key = Self::date_key(draft, &FactType::Christening);
         let marriage_key = Self::date_key(draft, &FactType::Marriage);
-        let death_key    = Self::date_key(draft, &FactType::Death);
-        let burial_key   = Self::date_key(draft, &FactType::Burial);
+        let death_key = Self::date_key(draft, &FactType::Death);
+        let burial_key = Self::date_key(draft, &FactType::Burial);
 
         if let (Some(b), Some(d)) = (birth_key, death_key) {
             if b > d {
@@ -211,11 +223,13 @@ impl PersonValidator {
 
         // Advertencia: edad al matrimonio
         if let (Some(b), Some(m)) = (birth_key, marriage_key) {
-            let birth_year    = (b / 10_000) as u32;
+            let birth_year = (b / 10_000) as u32;
             let marriage_year = (m / 10_000) as u32;
             let age = marriage_year.saturating_sub(birth_year);
             if age < 14 {
-                report.warnings.push(ValidationWarning::MarriageAgeTooYoung { age_years: age });
+                report
+                    .warnings
+                    .push(ValidationWarning::MarriageAgeTooYoung { age_years: age });
             }
         }
 
@@ -225,7 +239,9 @@ impl PersonValidator {
             let death_year = (d / 10_000) as u32;
             let age = death_year.saturating_sub(birth_year);
             if age > 110 {
-                report.warnings.push(ValidationWarning::UnusuallyOldAtDeath { age_years: age });
+                report
+                    .warnings
+                    .push(ValidationWarning::UnusuallyOldAtDeath { age_years: age });
             }
         }
     }
@@ -316,7 +332,10 @@ mod tests {
     fn no_preferred_name_is_blocked() {
         let mut name = name_with_content();
         name.preferred = false;
-        let draft = PersonDraft { names: vec![name], ..Default::default() };
+        let draft = PersonDraft {
+            names: vec![name],
+            ..Default::default()
+        };
         let report = PersonValidator::validate(&draft);
         assert!(report.blocking.contains(&BlockingError::NoPreferredName));
     }
@@ -330,7 +349,11 @@ mod tests {
             ..Default::default()
         };
         let report = PersonValidator::validate(&draft);
-        assert!(report.blocking.contains(&BlockingError::LivingPersonHasDeathFact));
+        assert!(
+            report
+                .blocking
+                .contains(&BlockingError::LivingPersonHasDeathFact)
+        );
     }
 
     #[test]
@@ -376,7 +399,10 @@ mod tests {
         };
         let report = PersonValidator::validate(&draft);
         assert!(
-            report.warnings.iter().any(|w| matches!(w, ValidationWarning::UnusuallyOldAtDeath { .. })),
+            report
+                .warnings
+                .iter()
+                .any(|w| matches!(w, ValidationWarning::UnusuallyOldAtDeath { .. })),
             "expected unusual death age warning"
         );
     }
@@ -390,7 +416,10 @@ mod tests {
         };
         let report = PersonValidator::validate(&draft);
         assert!(
-            report.warnings.iter().any(|w| matches!(w, ValidationWarning::MarriageAgeTooYoung { .. })),
+            report
+                .warnings
+                .iter()
+                .any(|w| matches!(w, ValidationWarning::MarriageAgeTooYoung { .. })),
             "expected too young marriage warning"
         );
     }

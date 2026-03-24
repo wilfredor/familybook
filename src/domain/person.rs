@@ -33,24 +33,24 @@ impl Gender {
     /// Valor almacenado en la columna `persons.gender`.
     pub fn as_db_str(&self) -> &'static str {
         match self {
-            Gender::Male    => "M",
-            Gender::Female  => "F",
+            Gender::Male => "M",
+            Gender::Female => "F",
             Gender::Unknown => "U",
         }
     }
 
     pub fn from_db_str(s: &str) -> Self {
         match s {
-            "M" | "Male"   | "male"   => Gender::Male,
+            "M" | "Male" | "male" => Gender::Male,
             "F" | "Female" | "female" => Gender::Female,
-            _                         => Gender::Unknown,
+            _ => Gender::Unknown,
         }
     }
 
     pub fn display_label(&self) -> &'static str {
         match self {
-            Gender::Male    => "Masculino",
-            Gender::Female  => "Femenino",
+            Gender::Male => "Masculino",
+            Gender::Female => "Femenino",
             Gender::Unknown => "Desconocido",
         }
     }
@@ -97,8 +97,14 @@ impl PersonName {
     /// Indica si el nombre tiene contenido útil en al menos un campo.
     pub fn has_content(&self) -> bool {
         !self.full_text.trim().is_empty()
-            || self.given_name.as_deref().is_some_and(|s| !s.trim().is_empty())
-            || self.surname.as_deref().is_some_and(|s| !s.trim().is_empty())
+            || self
+                .given_name
+                .as_deref()
+                .is_some_and(|s| !s.trim().is_empty())
+            || self
+                .surname
+                .as_deref()
+                .is_some_and(|s| !s.trim().is_empty())
     }
 }
 
@@ -129,9 +135,9 @@ pub enum NameType {
 impl NameType {
     pub fn as_db_str(&self) -> &'static str {
         match self {
-            NameType::Birth   => "birth",
+            NameType::Birth => "birth",
             NameType::Married => "married",
-            NameType::Aka     => "aka",
+            NameType::Aka => "aka",
             NameType::Unknown => "unknown",
         }
     }
@@ -175,29 +181,29 @@ pub enum FactType {
 impl FactType {
     pub fn as_db_str(&self) -> &'static str {
         match self {
-            FactType::Birth       => "birth",
+            FactType::Birth => "birth",
             FactType::Christening => "christening",
-            FactType::Death       => "death",
-            FactType::Burial      => "burial",
-            FactType::Marriage    => "marriage",
-            FactType::Divorce     => "divorce",
-            FactType::Residence   => "residence",
-            FactType::Occupation  => "occupation",
-            FactType::Custom(_)   => "custom",
+            FactType::Death => "death",
+            FactType::Burial => "burial",
+            FactType::Marriage => "marriage",
+            FactType::Divorce => "divorce",
+            FactType::Residence => "residence",
+            FactType::Occupation => "occupation",
+            FactType::Custom(_) => "custom",
         }
     }
 
     pub fn display_label(&self) -> &str {
         match self {
-            FactType::Birth       => "Nacimiento",
+            FactType::Birth => "Nacimiento",
             FactType::Christening => "Bautismo / Cristianización",
-            FactType::Death       => "Defunción",
-            FactType::Burial      => "Entierro",
-            FactType::Marriage    => "Matrimonio",
-            FactType::Divorce     => "Divorcio",
-            FactType::Residence   => "Residencia",
-            FactType::Occupation  => "Ocupación",
-            FactType::Custom(s)   => s.as_str(),
+            FactType::Death => "Defunción",
+            FactType::Burial => "Entierro",
+            FactType::Marriage => "Matrimonio",
+            FactType::Divorce => "Divorcio",
+            FactType::Residence => "Residencia",
+            FactType::Occupation => "Ocupación",
+            FactType::Custom(s) => s.as_str(),
         }
     }
 
@@ -221,23 +227,23 @@ pub enum DateQualifier {
 impl DateQualifier {
     pub fn as_db_str(&self) -> &'static str {
         match self {
-            DateQualifier::Exact      => "exact",
-            DateQualifier::About      => "about",
-            DateQualifier::Estimated  => "estimated",
+            DateQualifier::Exact => "exact",
+            DateQualifier::About => "about",
+            DateQualifier::Estimated => "estimated",
             DateQualifier::Calculated => "calculated",
-            DateQualifier::Before     => "before",
-            DateQualifier::After      => "after",
+            DateQualifier::Before => "before",
+            DateQualifier::After => "after",
         }
     }
 
     pub fn display_label(&self) -> &'static str {
         match self {
-            DateQualifier::Exact      => "Exacta",
-            DateQualifier::About      => "Aproximada",
-            DateQualifier::Estimated  => "Estimada",
+            DateQualifier::Exact => "Exacta",
+            DateQualifier::About => "Aproximada",
+            DateQualifier::Estimated => "Estimada",
             DateQualifier::Calculated => "Calculada",
-            DateQualifier::Before     => "Antes de",
-            DateQualifier::After      => "Después de",
+            DateQualifier::Before => "Antes de",
+            DateQualifier::After => "Después de",
         }
     }
 }
@@ -257,15 +263,27 @@ pub struct NormalizedDate {
 
 impl NormalizedDate {
     pub fn year_only(year: i32) -> Self {
-        Self { year, month: None, day: None }
+        Self {
+            year,
+            month: None,
+            day: None,
+        }
     }
 
     pub fn year_month(year: i32, month: u32) -> Self {
-        Self { year, month: Some(month), day: None }
+        Self {
+            year,
+            month: Some(month),
+            day: None,
+        }
     }
 
     pub fn full(year: i32, month: u32, day: u32) -> Self {
-        Self { year, month: Some(month), day: Some(day) }
+        Self {
+            year,
+            month: Some(month),
+            day: Some(day),
+        }
     }
 
     /// Clave numérica para ordenación: year*10000 + month*100 + day.
@@ -280,8 +298,8 @@ impl NormalizedDate {
     pub fn to_db_str(&self) -> String {
         match (self.month, self.day) {
             (Some(m), Some(d)) => format!("{:04}-{:02}-{:02}", self.year, m, d),
-            (Some(m), None)    => format!("{:04}-{:02}", self.year, m),
-            _                  => format!("{:04}", self.year),
+            (Some(m), None) => format!("{:04}-{:02}", self.year, m),
+            _ => format!("{:04}", self.year),
         }
     }
 }

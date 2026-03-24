@@ -62,60 +62,60 @@ impl GpuiRoot {
                     .child("Acerca de FamilyBook"),
             )
             .child(
-            div()
-                .id("info-scroll")
-                .flex_grow()
-                .overflow_scroll()
-                .flex()
-                .flex_col()
-                .px_3()
-                .pb_3()
-                .gap_2()
-            .child(
                 div()
-                    .p_3()
-                    .bg(rgb(0x21252B))
-                    .border_1()
-                    .border_color(rgb(0x3E4451))
+                    .id("info-scroll")
+                    .flex_grow()
+                    .overflow_scroll()
                     .flex()
                     .flex_col()
-                    .gap_1()
+                    .px_3()
+                    .pb_3()
+                    .gap_2()
                     .child(
                         div()
-                            .text_sm()
-                            .text_color(rgb(0x9DA5B4))
-                            .child("FamilyBook \u{2014} aplicación nativa de genealogía"),
+                            .p_3()
+                            .bg(rgb(0x21252B))
+                            .border_1()
+                            .border_color(rgb(0x3E4451))
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(rgb(0x9DA5B4))
+                                    .child("FamilyBook \u{2014} aplicación nativa de genealogía"),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(0x828997))
+                                    .child(format!("Personas en memoria: {person_count}")),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(0x828997))
+                                    .child(format!("Base de datos: {}", self.db_path.display())),
+                            ),
                     )
                     .child(
                         div()
-                            .text_xs()
-                            .text_color(rgb(0x828997))
-                            .child(format!("Personas en memoria: {person_count}")),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(rgb(0x828997))
-                            .child(format!("Base de datos: {}", self.db_path.display())),
+                            .p_3()
+                            .bg(rgb(0x21252B))
+                            .border_1()
+                            .border_color(rgb(0x3E4451))
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .text_sm()
+                                    .text_color(rgb(0x9DA5B4))
+                                    .child("Conteos por tabla"),
+                            )
+                            .child(counts_section),
                     ),
-            )
-            .child(
-                div()
-                    .p_3()
-                    .bg(rgb(0x21252B))
-                    .border_1()
-                    .border_color(rgb(0x3E4451))
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(rgb(0x9DA5B4))
-                            .child("Conteos por tabla"),
-                    )
-                    .child(counts_section),
-            )
             ) // close scrollable div
     }
 }

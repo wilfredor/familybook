@@ -1,7 +1,8 @@
 use anyhow::{Context, Result};
 use rusqlite::{Connection, params};
 use serde::Serialize;
-use serde_json::Value;
+
+use crate::db::external_payloads;
 
 // ---------------------------------------------------------------------------
 // Media items
@@ -102,7 +103,7 @@ pub fn list_person_sources(conn: &Connection, person_id: &str) -> Result<Vec<Per
         let (source_key, title, citation, raw_json, updated_at) =
             row.context("decode list_person_sources row")?;
 
-        let source_url = extract_source_url(raw_json.as_deref());
+        let source_url = external_payloads::extract_source_url(raw_json.as_deref());
         out.push(PersonSourceRow {
             source_key,
             title,
@@ -112,28 +113,6 @@ pub fn list_person_sources(conn: &Connection, person_id: &str) -> Result<Vec<Per
         });
     }
     Ok(out)
-}
-
-/// Mirrors Python logic:
-/// links = raw.get("links") or {}
-/// `source_url` = links.get("description", {}).get("href") or raw.get("about") or None
-fn extract_source_url(raw_json: Option<&str>) -> Option<String> {
-    let raw: Value = serde_json::from_str(raw_json.unwrap_or("{}")).ok()?;
-    if let Some(links) = raw.get("links").and_then(|v| v.as_object())
-        && let Some(href) = links
-            .get("description")
-            .and_then(|d| d.get("href"))
-            .and_then(|h| h.as_str())
-    {
-        let trimmed = href.trim();
-        if !trimmed.is_empty() {
-            return Some(trimmed.to_string());
-        }
-    }
-    raw.get("about")
-        .and_then(|v| v.as_str())
-        .map(|s| s.trim().to_string())
-        .filter(|s| !s.is_empty())
 }
 
 // ---------------------------------------------------------------------------
@@ -257,13 +236,14 @@ pub fn list_person_memories(conn: &Connection, person_id: &str) -> Result<Vec<Pe
             media_url,
         ) = row.context("decode list_person_memories row")?;
 
-        let source_url = extract_memory_source_url(raw_json.as_deref()).or_else(|| {
-            media_url
-                .as_deref()
-                .map(str::trim)
-                .filter(|value| !value.is_empty())
-                .map(ToString::to_string)
-        });
+        let source_url =
+            external_payloads::extract_memory_source_url(raw_json.as_deref()).or_else(|| {
+                media_url
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .map(ToString::to_string)
+            });
 
         out.push(PersonMemoryRow {
             memory_key,
@@ -277,47 +257,4 @@ pub fn list_person_memories(conn: &Connection, person_id: &str) -> Result<Vec<Pe
         });
     }
     Ok(out)
-}
-
-fn extract_memory_source_url(raw_json: Option<&str>) -> Option<String> {
-    let raw: Value = serde_json::from_str(raw_json.unwrap_or("{}")).ok()?;
-
-    if let Some(links) = raw.get("links").and_then(Value::as_object) {
-        for key in [
-            "description",
-            "about",
-            "memory",
-            "artifact",
-            "image",
-            "file",
-            "download",
-            "original",
-        ] {
-            if let Some(href) = links
-                .get(key)
-                .and_then(|item| item.get("href"))
-                .and_then(Value::as_str)
-            {
-                let trimmed = href.trim();
-                if !trimmed.is_empty() {
-                    return Some(trimmed.to_string());
-                }
-            }
-        }
-
-        for item in links.values() {
-            if let Some(href) = item.get("href").and_then(Value::as_str) {
-                let trimmed = href.trim();
-                if !trimmed.is_empty() {
-                    return Some(trimmed.to_string());
-                }
-            }
-        }
-    }
-
-    raw.get("about")
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|value| !value.is_empty())
-        .map(ToString::to_string)
 }

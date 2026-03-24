@@ -3,9 +3,9 @@ use std::collections::{BTreeMap, HashSet};
 use anyhow::{Context, Result};
 use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
 use serde::Serialize;
-use serde_json::Value;
 
 use crate::db::people::decorate_portrait_url;
+use crate::db::person_facts;
 
 #[derive(Debug, Serialize, Clone)]
 pub struct PersonDetail {
@@ -204,40 +204,18 @@ fn load_person_detail_person(
 }
 
 fn list_person_detail_facts(conn: &Connection, person_id: &str) -> Result<Vec<PersonFact>> {
-    let mut stmt = conn
-        .prepare(
-            "
-            SELECT seq, fact_type, date_original, place_original, value_json
-            FROM person_facts
-            WHERE person_id = ?1
-            ORDER BY seq
-            ",
-        )
-        .context("prepare get_person_detail facts")?;
-
-    let rows = stmt
-        .query_map(params![person_id], |row| {
-            Ok((
-                row.get::<_, i64>(0)?,
-                row.get::<_, Option<String>>(1)?.unwrap_or_default(),
-                row.get::<_, Option<String>>(2)?,
-                row.get::<_, Option<String>>(3)?,
-                row.get::<_, Option<String>>(4)?
-                    .unwrap_or_else(|| "{}".to_string()),
-            ))
-        })
-        .context("query get_person_detail facts")?;
-
     let mut out = Vec::new();
+    let rows = person_facts::list_person_facts_compat(conn, person_id)
+        .with_context(|| format!("list compatible facts for {person_id}"))?;
+
     for row in rows {
-        let (seq, fact_type, date_original, place_original, value_json) =
-            row.context("decode get_person_detail facts row")?;
         if let Some(normalized) = normalize_fact(
-            seq,
-            &fact_type,
-            date_original.as_deref(),
-            place_original.as_deref(),
-            &value_json,
+            row.seq,
+            &row.fact_type,
+            row.date_original.as_deref(),
+            row.place_original.as_deref(),
+            row.fact_value,
+            row.fact_url,
         ) {
             out.push(normalized);
         }
@@ -429,13 +407,13 @@ fn normalize_fact(
     fact_type: &str,
     date_original: Option<&str>,
     place_original: Option<&str>,
-    value_json: &str,
+    fact_value: Option<String>,
+    fact_url: Option<String>,
 ) -> Option<PersonFact> {
     let fact_type = fact_type.trim().to_string();
     let (fact_label, fact_group) = fact_label_group(&fact_type);
     let date_original = trim_to_option(date_original);
     let place_original = trim_to_option(place_original);
-    let (fact_value, fact_url) = extract_fact_value(value_json);
     let has_visible_value =
         date_original.is_some() || place_original.is_some() || fact_value.is_some();
 
@@ -456,56 +434,37 @@ fn normalize_fact(
     })
 }
 
-fn extract_fact_value(value_json: &str) -> (Option<String>, Option<String>) {
-    let payload: Value = serde_json::from_str(value_json).unwrap_or_else(|e| {
-        eprintln!("warn: malformed fact value_json: {e}");
-        Value::Null
-    });
-    let raw_value = payload.get("value");
-
-    let fact_value = match raw_value {
-        Some(Value::String(v)) => trim_to_option(Some(v.as_str())),
-        Some(Value::Object(map)) => {
-            if let Some(Value::String(v)) = map.get("text") {
-                trim_to_option(Some(v.as_str()))
-            } else if let Some(Value::String(v)) = map.get("value") {
-                trim_to_option(Some(v.as_str()))
-            } else {
-                None
-            }
-        }
-        _ => None,
-    };
-
-    let fact_url = fact_value.as_ref().and_then(|v| {
-        if v.starts_with("http://") || v.starts_with("https://") {
-            Some(v.clone())
-        } else {
-            None
-        }
-    });
-
-    (fact_value, fact_url)
-}
-
 fn fact_label_group(fact_type: &str) -> (String, String) {
     match fact_type {
+        "birth" => ("Birth".to_string(), "standard".to_string()),
         "http://gedcomx.org/Birth" => ("Birth".to_string(), "standard".to_string()),
+        "death" => ("Death".to_string(), "standard".to_string()),
         "http://gedcomx.org/Death" => ("Death".to_string(), "standard".to_string()),
+        "marriage" => ("Marriage".to_string(), "standard".to_string()),
         "http://gedcomx.org/Marriage" => ("Marriage".to_string(), "standard".to_string()),
+        "divorce" => ("Divorce".to_string(), "standard".to_string()),
         "http://gedcomx.org/Divorce" => ("Divorce".to_string(), "standard".to_string()),
+        "burial" => ("Burial".to_string(), "standard".to_string()),
         "http://gedcomx.org/Burial" => ("Burial".to_string(), "standard".to_string()),
+        "residence" => ("Residence".to_string(), "standard".to_string()),
         "http://gedcomx.org/Residence" => ("Residence".to_string(), "standard".to_string()),
+        "occupation" => ("Occupation".to_string(), "standard".to_string()),
         "http://gedcomx.org/Occupation" => ("Occupation".to_string(), "standard".to_string()),
+        "education" => ("Education".to_string(), "standard".to_string()),
         "http://gedcomx.org/Education" => ("Education".to_string(), "standard".to_string()),
+        "religion" => ("Religion".to_string(), "standard".to_string()),
         "http://gedcomx.org/Religion" => ("Religion".to_string(), "standard".to_string()),
+        "military" => ("Military".to_string(), "standard".to_string()),
         "http://gedcomx.org/Military" => ("Military".to_string(), "standard".to_string()),
+        "emigration" => ("Emigration".to_string(), "standard".to_string()),
         "http://gedcomx.org/Emigration" => ("Emigration".to_string(), "standard".to_string()),
+        "immigration" => ("Immigration".to_string(), "standard".to_string()),
         "http://gedcomx.org/Immigration" => ("Immigration".to_string(), "standard".to_string()),
         "http://gedcomx.org/Census" => ("Census".to_string(), "standard".to_string()),
         "http://gedcomx.org/Naturalization" => {
             ("Naturalization".to_string(), "standard".to_string())
         }
+        "christening" => ("Christening".to_string(), "standard".to_string()),
         "http://gedcomx.org/Christening" => ("Christening".to_string(), "standard".to_string()),
         "http://gedcomx.org/Baptism" => ("Baptism".to_string(), "standard".to_string()),
         "http://gedcomx.org/Confirmation" => ("Confirmation".to_string(), "standard".to_string()),

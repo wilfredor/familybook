@@ -4,7 +4,9 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context as AnyhowContext, Result};
 use gpui::{Context, IntoElement, div, prelude::*, px, rgb};
 
-use crate::gui::{FS_CONFIG_FILENAME, FS_DEFAULT_REDIRECT_URI, GpuiRoot};
+use crate::gui::{
+    FS_CONFIG_FILENAME, FS_CONFIG_LEGACY_FILENAME, FS_DEFAULT_REDIRECT_URI, GpuiRoot,
+};
 use familybook::db;
 use familybook::sync::oauth::{FAMILYSEARCH_AUTHORIZATION_URL, FAMILYSEARCH_TOKEN_URL};
 
@@ -12,6 +14,7 @@ use familybook::sync::oauth::{FAMILYSEARCH_AUTHORIZATION_URL, FAMILYSEARCH_TOKEN
 pub(crate) struct FsRuntimeConfig {
     pub(crate) config_path: PathBuf,
     pub(crate) client_id: String,
+    pub(crate) api_base_url: String,
     pub(crate) authorization_url: String,
     pub(crate) token_url: String,
     pub(crate) redirect_uri: String,
@@ -28,8 +31,13 @@ pub(crate) struct FsConfigForm {
 pub(crate) fn read_fs_runtime_config_blocking(db_path: &Path) -> Result<FsRuntimeConfig> {
     let config_path = resolve_fs_config_path(db_path);
     let file_values = parse_env_file_if_exists(&config_path)?;
-    let (metadata_client_id, metadata_auth_url, metadata_token_url, metadata_redirect_uri, _) =
-        read_fs_metadata_defaults(db_path);
+    let (
+        metadata_client_id,
+        metadata_auth_url,
+        metadata_token_url,
+        metadata_redirect_uri,
+        metadata_api_base_url,
+    ) = read_fs_metadata_defaults(db_path);
 
     let authorization_url = pick_first_non_empty(&[
         file_values.get("FAMILYSEARCH_AUTHORIZATION_URL").cloned(),
@@ -46,6 +54,16 @@ pub(crate) fn read_fs_runtime_config_blocking(db_path: &Path) -> Result<FsRuntim
         Some(FAMILYSEARCH_TOKEN_URL.to_string()),
     ])
     .unwrap_or_else(|| FAMILYSEARCH_TOKEN_URL.to_string());
+
+    let api_base_url = pick_first_non_empty(&[
+        file_values.get("FAMILYSEARCH_API_BASE_URL").cloned(),
+        file_values.get("FS_BASE_URL").cloned(),
+        metadata_api_base_url,
+        std::env::var("FAMILYSEARCH_API_BASE_URL").ok(),
+        std::env::var("FS_BASE_URL").ok(),
+        infer_fs_api_base_url_from_identity_urls(authorization_url.as_str(), token_url.as_str()),
+    ])
+    .unwrap_or_else(|| "https://api.familysearch.org".to_string());
 
     let client_id = pick_first_non_empty(&[
         file_values.get("FAMILYSEARCH_CLIENT_ID").cloned(),
@@ -71,6 +89,7 @@ pub(crate) fn read_fs_runtime_config_blocking(db_path: &Path) -> Result<FsRuntim
     Ok(FsRuntimeConfig {
         config_path,
         client_id,
+        api_base_url,
         authorization_url,
         token_url,
         redirect_uri,
@@ -85,8 +104,7 @@ pub(crate) fn resolve_fs_config_path(db_path: &Path) -> PathBuf {
     }
 
     if let Ok(cwd) = std::env::current_dir() {
-        let candidate = cwd.join(FS_CONFIG_FILENAME);
-        if candidate.exists() {
+        if let Some(candidate) = resolve_existing_fs_config_in_dir(&cwd) {
             return candidate;
         }
     }
@@ -94,14 +112,23 @@ pub(crate) fn resolve_fs_config_path(db_path: &Path) -> PathBuf {
     if let Some(output_dir) = db_path.parent()
         && let Some(project_dir) = output_dir.parent()
     {
-        let candidate = project_dir.join(FS_CONFIG_FILENAME);
-        if candidate.exists() {
+        if let Some(candidate) = resolve_existing_fs_config_in_dir(project_dir) {
             return candidate;
         }
-        return candidate;
+        return project_dir.join(FS_CONFIG_FILENAME);
     }
 
     PathBuf::from(FS_CONFIG_FILENAME)
+}
+
+fn resolve_existing_fs_config_in_dir(dir: &Path) -> Option<PathBuf> {
+    for file_name in [FS_CONFIG_FILENAME, FS_CONFIG_LEGACY_FILENAME] {
+        let candidate = dir.join(file_name);
+        if candidate.exists() {
+            return Some(candidate);
+        }
+    }
+    None
 }
 
 pub(crate) fn parse_env_file_if_exists(path: &Path) -> Result<HashMap<String, String>> {
@@ -262,6 +289,89 @@ pub(crate) fn escape_env_value(value: &str) -> String {
     value.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
+#[cfg(test)]
+mod tests {
+    use super::{
+        read_fs_runtime_config_blocking, resolve_existing_fs_config_in_dir, resolve_fs_config_path,
+    };
+    use crate::gui::{FS_CONFIG_FILENAME, FS_CONFIG_LEGACY_FILENAME};
+
+    #[test]
+    fn resolve_existing_fs_config_in_dir_prefers_new_filename() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let dir = temp.path();
+
+        std::fs::write(dir.join(FS_CONFIG_LEGACY_FILENAME), "legacy").expect("write legacy");
+        std::fs::write(dir.join(FS_CONFIG_FILENAME), "new").expect("write new");
+
+        let resolved = resolve_existing_fs_config_in_dir(dir).expect("config should exist");
+        assert_eq!(resolved, dir.join(FS_CONFIG_FILENAME));
+    }
+
+    #[test]
+    fn resolve_fs_config_path_falls_back_to_legacy_file_if_present() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let project_dir = temp.path();
+        let output_dir = project_dir.join("target");
+        std::fs::create_dir_all(&output_dir).expect("create output dir");
+        std::fs::write(project_dir.join(FS_CONFIG_LEGACY_FILENAME), "legacy")
+            .expect("write legacy");
+
+        let db_path = output_dir.join("familybook.sqlite");
+        let resolved = resolve_fs_config_path(&db_path);
+
+        assert_eq!(resolved, project_dir.join(FS_CONFIG_LEGACY_FILENAME));
+    }
+
+    #[test]
+    fn read_fs_runtime_config_picks_explicit_api_base_url_from_file_over_inference() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let project_dir = temp.path();
+        let output_dir = project_dir.join("target");
+        std::fs::create_dir_all(&output_dir).expect("create output dir");
+
+        // beta identity URLs would normally infer "https://beta.familysearch.org",
+        // but an explicit FAMILYSEARCH_API_BASE_URL must take priority.
+        std::fs::write(
+            project_dir.join(FS_CONFIG_FILENAME),
+            "export FAMILYSEARCH_AUTHORIZATION_URL=\"https://identbeta.familysearch.org/cis-web/oauth2/v3/authorization\"\n\
+             export FAMILYSEARCH_TOKEN_URL=\"https://identbeta.familysearch.org/cis-web/oauth2/v3/token\"\n\
+             export FAMILYSEARCH_API_BASE_URL=\"https://custom-override.familysearch.org\"\n",
+        )
+        .expect("write config file");
+
+        let db_path = output_dir.join("familybook.sqlite");
+        let config = read_fs_runtime_config_blocking(&db_path).expect("read config");
+
+        assert_eq!(
+            config.api_base_url,
+            "https://custom-override.familysearch.org"
+        );
+        // Confirm inference would have given a different value without the override
+        assert!(config.authorization_url.contains("identbeta"));
+    }
+
+    #[test]
+    fn read_fs_runtime_config_infers_beta_api_base_url_when_no_explicit_override() {
+        let temp = tempfile::tempdir().expect("tempdir");
+        let project_dir = temp.path();
+        let output_dir = project_dir.join("target");
+        std::fs::create_dir_all(&output_dir).expect("create output dir");
+
+        std::fs::write(
+            project_dir.join(FS_CONFIG_FILENAME),
+            "export FAMILYSEARCH_AUTHORIZATION_URL=\"https://identbeta.familysearch.org/cis-web/oauth2/v3/authorization\"\n\
+             export FAMILYSEARCH_TOKEN_URL=\"https://identbeta.familysearch.org/cis-web/oauth2/v3/token\"\n",
+        )
+        .expect("write config file");
+
+        let db_path = output_dir.join("familybook.sqlite");
+        let config = read_fs_runtime_config_blocking(&db_path).expect("read config");
+
+        assert_eq!(config.api_base_url, "https://beta.familysearch.org");
+    }
+}
+
 impl GpuiRoot {
     pub(crate) fn render_settings(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let root_id = self.root_person_id.clone();
@@ -269,8 +379,11 @@ impl GpuiRoot {
         let fs_config_path = self.fs_config_path.display().to_string();
         let fs_connected = self.fs_connected;
         let fs_auth_in_progress = self.fs_auth_in_progress;
+        let fs_auth_pending = self.fs_pending_auth.is_some();
         let fs_status_text = if fs_auth_in_progress {
             "Conectando...".to_string()
+        } else if fs_auth_pending {
+            "Esperando callback manual".to_string()
         } else if fs_connected {
             format!(
                 "Conectado{}",
@@ -284,6 +397,8 @@ impl GpuiRoot {
         };
         let fs_status_bg = if fs_auth_in_progress {
             rgb(0x2C2B20)
+        } else if fs_auth_pending {
+            rgb(0x233041)
         } else if fs_connected {
             rgb(0x1F3A2B)
         } else {
@@ -291,6 +406,8 @@ impl GpuiRoot {
         };
         let fs_status_fg = if fs_auth_in_progress {
             rgb(0xE5C07B)
+        } else if fs_auth_pending {
+            rgb(0x7CC6FF)
         } else if fs_connected {
             rgb(0x98C379)
         } else {
@@ -300,6 +417,7 @@ impl GpuiRoot {
         let fs_authorization_input = self.fs_input_authorization_url.clone();
         let fs_token_input = self.fs_input_token_url.clone();
         let fs_redirect_input = self.fs_input_redirect_uri.clone();
+        let fs_callback_input = self.fs_input_callback_url.clone();
         let settings_root_input = self.settings_root_input.clone();
         let tree_loading = self.tree_loading;
         let people_lookup_loading = self.people_lookup_loading;
@@ -557,6 +675,24 @@ impl GpuiRoot {
                             .child("Redirect URI"),
                     )
                     .child(fs_redirect_input.clone())
+                    .when(fs_auth_pending, |section| {
+                        section
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(0x828997))
+                                    .child("Callback manual"),
+                            )
+                            .child(fs_callback_input.clone())
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(0x5C6370))
+                                    .child(
+                                        "Pega la URL final del navegador o solo la query con code y state; si el navegador muestra error tras redirigir, copia igual la URL de la barra de direcciones.",
+                                    ),
+                            )
+                    })
                     .child(
                         div()
                             .flex()
@@ -610,16 +746,18 @@ impl GpuiRoot {
                                     .text_sm()
                                     .cursor_pointer()
                                     .hover(|h| h.bg(rgb(0x2C313C)))
-                                    .when(fs_connected || fs_auth_in_progress, |d| {
+                                    .when(fs_connected || fs_auth_in_progress || fs_auth_pending, |d| {
                                         d.text_color(rgb(0x5C6370))
                                     })
                                     .child(if fs_auth_in_progress {
                                         "Conectando..."
+                                    } else if fs_auth_pending {
+                                        "Esperando callback..."
                                     } else {
                                         "Conectar con FamilySearch"
                                     })
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        if this.fs_connected || this.fs_auth_in_progress {
+                                        if this.fs_connected || this.fs_auth_in_progress || this.fs_pending_auth.is_some() {
                                             return;
                                         }
                                         if let Err(err) = this.start_fs_auth(cx) {
@@ -630,6 +768,64 @@ impl GpuiRoot {
                                         cx.notify();
                                     })),
                             )
+                            .when(fs_auth_pending, |row| {
+                                row.child(
+                                    div()
+                                        .id("fs_complete_auth_btn")
+                                        .px_3()
+                                        .py_1()
+                                        .bg(rgb(0x56B6C2))
+                                        .text_color(rgb(0x1D2126))
+                                        .text_sm()
+                                        .cursor_pointer()
+                                        .hover(|h| h.bg(rgb(0x46A6B2)))
+                                        .when(fs_auth_in_progress, |d| {
+                                            d.bg(rgb(0x5C6370)).text_color(rgb(0x3E4451))
+                                        })
+                                        .child(if fs_auth_in_progress {
+                                            "Procesando callback..."
+                                        } else {
+                                            "Completar autenticacion"
+                                        })
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            if this.fs_auth_in_progress || this.fs_pending_auth.is_none() {
+                                                return;
+                                            }
+                                            if let Err(err) = this.complete_fs_auth_from_callback(cx) {
+                                                this.set_error(format!(
+                                                    "completar oauth familysearch: {err:#}"
+                                                ));
+                                            }
+                                            cx.notify();
+                                        })),
+                                )
+                                .child(
+                                    div()
+                                        .id("fs_cancel_auth_btn")
+                                        .px_3()
+                                        .py_1()
+                                        .border_1()
+                                        .border_color(rgb(0xD19A66))
+                                        .bg(rgb(0x2F2418))
+                                        .text_color(rgb(0xD19A66))
+                                        .text_sm()
+                                        .cursor_pointer()
+                                        .hover(|h| h.bg(rgb(0x44311E)))
+                                        .when(fs_auth_in_progress, |d| {
+                                            d.border_color(rgb(0x3E4451))
+                                                .bg(rgb(0x282C34))
+                                                .text_color(rgb(0x5C6370))
+                                        })
+                                        .child("Cancelar auth")
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            if this.fs_auth_in_progress || this.fs_pending_auth.is_none() {
+                                                return;
+                                            }
+                                            this.cancel_fs_auth(cx);
+                                            cx.notify();
+                                        })),
+                                )
+                            })
                             .child(
                                 div()
                                     .id("fs_disconnect_btn")
@@ -642,17 +838,17 @@ impl GpuiRoot {
                                     .text_sm()
                                     .cursor_pointer()
                                     .hover(|h| h.bg(rgb(0x4A252E)))
-                                    .when(!fs_connected || fs_auth_in_progress, |d| {
+                                    .when(!fs_connected || fs_auth_in_progress || fs_auth_pending, |d| {
                                         d.border_color(rgb(0x3E4451))
                                             .bg(rgb(0x282C34))
                                             .text_color(rgb(0x5C6370))
                                     })
                                     .child("Desconectar")
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        if !this.fs_connected || this.fs_auth_in_progress {
+                                        if !this.fs_connected || this.fs_auth_in_progress || this.fs_pending_auth.is_some() {
                                             return;
                                         }
-                                        if let Err(err) = this.disconnect_familysearch() {
+                                        if let Err(err) = this.disconnect_familysearch(cx) {
                                             this.set_error(format!(
                                                 "desconectar familysearch: {err:#}"
                                             ));

@@ -6,7 +6,9 @@ use familybook::domain::person::{
     DateQualifier, ExternalPersonId, FactType, Gender, NormalizedDate, PersonDraft, PersonFact,
     PersonName,
 };
-use familybook::domain::relationship::{RelationshipDraft, RelationshipFact, RelationshipFactType, RelationshipType};
+use familybook::domain::relationship::{
+    RelationshipDraft, RelationshipFact, RelationshipFactType, RelationshipType,
+};
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -111,13 +113,15 @@ fn create_person_full_stores_gender_and_living() -> Result<()> {
 fn create_person_full_populates_birth_death_in_persons_row() -> Result<()> {
     let conn = open_test_db();
     let mut draft = minimal_draft("Juan", "García", Gender::Male);
-    draft.facts.push(birth_fact(1935, Some("Guadalajara, Jalisco")));
+    draft
+        .facts
+        .push(birth_fact(1935, Some("Guadalajara, Jalisco")));
     draft.facts.push(death_fact(1998));
 
     let person_id = db::people::create_person_full(&conn, &draft)?;
 
-    let (birth_date, death_date, lifespan): (Option<String>, Option<String>, Option<String>) =
-        conn.query_row(
+    let (birth_date, death_date, lifespan): (Option<String>, Option<String>, Option<String>) = conn
+        .query_row(
             "SELECT birth_date, death_date, lifespan FROM persons WHERE person_id = ?1",
             [&person_id],
             |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
@@ -228,14 +232,22 @@ fn upsert_external_id_updates_on_conflict() -> Result<()> {
     let draft = minimal_draft("Tomás", "Vega", Gender::Male);
     let person_id = db::people::create_person_full(&conn, &draft)?;
 
-    db::external_ids::upsert_external_id(&conn, &person_id, &ExternalPersonId {
-        source_system: "familysearch".into(),
-        external_id: "FS-OLD".into(),
-    })?;
-    db::external_ids::upsert_external_id(&conn, &person_id, &ExternalPersonId {
-        source_system: "familysearch".into(),
-        external_id: "FS-NEW".into(),
-    })?;
+    db::external_ids::upsert_external_id(
+        &conn,
+        &person_id,
+        &ExternalPersonId {
+            source_system: "familysearch".into(),
+            external_id: "FS-OLD".into(),
+        },
+    )?;
+    db::external_ids::upsert_external_id(
+        &conn,
+        &person_id,
+        &ExternalPersonId {
+            source_system: "familysearch".into(),
+            external_id: "FS-NEW".into(),
+        },
+    )?;
 
     let retrieved = db::external_ids::get_external_id(&conn, &person_id, "familysearch")?;
     assert_eq!(retrieved.as_deref(), Some("FS-NEW"));
@@ -249,10 +261,14 @@ fn find_person_by_external_id_returns_correct_person() -> Result<()> {
     let draft = minimal_draft("Carmen", "Delgado", Gender::Female);
     let person_id = db::people::create_person_full(&conn, &draft)?;
 
-    db::external_ids::upsert_external_id(&conn, &person_id, &ExternalPersonId {
-        source_system: "ancestry".into(),
-        external_id: "ANC-XYZ".into(),
-    })?;
+    db::external_ids::upsert_external_id(
+        &conn,
+        &person_id,
+        &ExternalPersonId {
+            source_system: "ancestry".into(),
+            external_id: "ANC-XYZ".into(),
+        },
+    )?;
 
     let found = db::external_ids::find_person_by_external_id(&conn, "ancestry", "ANC-XYZ")?;
     assert_eq!(found.as_deref(), Some(person_id.as_str()));
@@ -268,7 +284,8 @@ fn find_person_by_external_id_returns_correct_person() -> Result<()> {
 fn create_relationship_typed_couple_creates_symmetric_rows() -> Result<()> {
     let conn = open_test_db();
     let id1 = db::people::create_person_full(&conn, &minimal_draft("Hombre", "Uno", Gender::Male))?;
-    let id2 = db::people::create_person_full(&conn, &minimal_draft("Mujer", "Dos", Gender::Female))?;
+    let id2 =
+        db::people::create_person_full(&conn, &minimal_draft("Mujer", "Dos", Gender::Female))?;
 
     let draft = RelationshipDraft {
         relationship_type: RelationshipType::Couple,
@@ -280,8 +297,12 @@ fn create_relationship_typed_couple_creates_symmetric_rows() -> Result<()> {
     };
     db::relationships::create_relationship_typed(&conn, &draft)?;
 
-    assert!(db::relationships::relationship_exists(&conn, &id1, "spouse", &id2)?);
-    assert!(db::relationships::relationship_exists(&conn, &id2, "spouse", &id1)?);
+    assert!(db::relationships::relationship_exists(
+        &conn, &id1, "spouse", &id2
+    )?);
+    assert!(db::relationships::relationship_exists(
+        &conn, &id2, "spouse", &id1
+    )?);
 
     Ok(())
 }
@@ -289,8 +310,10 @@ fn create_relationship_typed_couple_creates_symmetric_rows() -> Result<()> {
 #[test]
 fn create_relationship_typed_parent_child_creates_inverse_parent_row() -> Result<()> {
     let conn = open_test_db();
-    let parent_id = db::people::create_person_full(&conn, &minimal_draft("Padre", "García", Gender::Male))?;
-    let child_id  = db::people::create_person_full(&conn, &minimal_draft("Hijo", "García", Gender::Male))?;
+    let parent_id =
+        db::people::create_person_full(&conn, &minimal_draft("Padre", "García", Gender::Male))?;
+    let child_id =
+        db::people::create_person_full(&conn, &minimal_draft("Hijo", "García", Gender::Male))?;
 
     let draft = RelationshipDraft {
         relationship_type: RelationshipType::ParentChild,
@@ -303,9 +326,13 @@ fn create_relationship_typed_parent_child_creates_inverse_parent_row() -> Result
     db::relationships::create_relationship_typed(&conn, &draft)?;
 
     // Directa: parent → child (tipo "child" desde la perspectiva del padre)
-    assert!(db::relationships::relationship_exists(&conn, &parent_id, "child", &child_id)?);
+    assert!(db::relationships::relationship_exists(
+        &conn, &parent_id, "child", &child_id
+    )?);
     // Inversa: child → parent; padre tiene Gender::Male ("M") → tipo preciso "father"
-    assert!(db::relationships::relationship_exists(&conn, &child_id, "father", &parent_id)?);
+    assert!(db::relationships::relationship_exists(
+        &conn, &child_id, "father", &parent_id
+    )?);
 
     Ok(())
 }
@@ -335,8 +362,10 @@ fn create_duplicate_relationship_returns_error() -> Result<()> {
 #[test]
 fn create_relationship_with_marriage_fact_stores_fact_row() -> Result<()> {
     let conn = open_test_db();
-    let id1 = db::people::create_person_full(&conn, &minimal_draft("Esposo", "Test", Gender::Male))?;
-    let id2 = db::people::create_person_full(&conn, &minimal_draft("Esposa", "Test", Gender::Female))?;
+    let id1 =
+        db::people::create_person_full(&conn, &minimal_draft("Esposo", "Test", Gender::Male))?;
+    let id2 =
+        db::people::create_person_full(&conn, &minimal_draft("Esposa", "Test", Gender::Female))?;
 
     let marriage = RelationshipFact {
         fact_type: RelationshipFactType::Marriage,
@@ -380,7 +409,9 @@ fn find_name_candidates_returns_matching_persons() -> Result<()> {
 
     let candidates = db::people::find_name_candidates(&conn, Some("Juan"), Some("Pérez"), 50)?;
     assert!(
-        candidates.iter().any(|c| c.full_name.as_deref() == Some("Juan Pérez")),
+        candidates
+            .iter()
+            .any(|c| c.full_name.as_deref() == Some("Juan Pérez")),
         "debería incluir 'Juan Pérez'"
     );
 

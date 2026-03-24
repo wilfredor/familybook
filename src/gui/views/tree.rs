@@ -10,11 +10,10 @@ use gpui::{
     prelude::*, px, rgb,
 };
 
-use crate::gui::{
-    GpuiRoot, H_SPACING, NAME_LINE_CHARS, NAME_MAX_CHARS, NODE_RADIUS, SIDEBAR_WIDTH,
-    V_SPACING,
-};
 use crate::gui::views::person_form::FormContext;
+use crate::gui::{
+    GpuiRoot, H_SPACING, NAME_LINE_CHARS, NAME_MAX_CHARS, NODE_RADIUS, SIDEBAR_WIDTH, V_SPACING,
+};
 
 pub(crate) fn pick_save_path(default_name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
@@ -759,7 +758,9 @@ impl GpuiRoot {
                     70.0
                 };
 
-                let portrait_path = node.portrait_url.as_deref()
+                let portrait_path = node
+                    .portrait_url
+                    .as_deref()
                     .filter(|p| std::path::Path::new(p).exists());
                 let circle: gpui::AnyElement = if let Some(path) = portrait_path {
                     let arc_path: std::sync::Arc<std::path::Path> =
@@ -860,10 +861,8 @@ impl GpuiRoot {
                 }
 
                 // Action buttons — visible at zoom >= 0.52
-                let is_menu_open =
-                    self.node_add_menu_open.as_deref() == Some(pid.as_str());
+                let is_menu_open = self.node_add_menu_open.as_deref() == Some(pid.as_str());
                 if self.zoom >= 0.52 {
-
                     let node_has_parents = node.has_parents;
                     let node_has_children = node.has_children;
                     let siblings_expanded = self.expanded_siblings.contains(&pid);
@@ -873,14 +872,10 @@ impl GpuiRoot {
                     let pid_expand_down = pid.clone();
                     let pid_siblings = pid.clone();
 
-                    let add_toggle_id =
-                        gpui::SharedString::from(format!("node-add-{node_idx}"));
-                    let exp_up_id =
-                        gpui::SharedString::from(format!("node-eu-{node_idx}"));
-                    let exp_dn_id =
-                        gpui::SharedString::from(format!("node-ed-{node_idx}"));
-                    let exp_sib_id =
-                        gpui::SharedString::from(format!("node-sib-{node_idx}"));
+                    let add_toggle_id = gpui::SharedString::from(format!("node-add-{node_idx}"));
+                    let exp_up_id = gpui::SharedString::from(format!("node-eu-{node_idx}"));
+                    let exp_dn_id = gpui::SharedString::from(format!("node-ed-{node_idx}"));
+                    let exp_sib_id = gpui::SharedString::from(format!("node-sib-{node_idx}"));
 
                     let btn_row = div()
                         .mt_1()
@@ -896,9 +891,7 @@ impl GpuiRoot {
                                 .rounded(px(3.0))
                                 .text_xs()
                                 .cursor_pointer()
-                                .hover(|h| {
-                                    h.bg(rgb(0x3A1F50)).text_color(rgb(0xE0A0F8))
-                                });
+                                .hover(|h| h.bg(rgb(0x3A1F50)).text_color(rgb(0xE0A0F8)));
                             let d = if is_menu_open {
                                 d.bg(rgb(0x3A2A4A)).text_color(rgb(0xE0B0F8))
                             } else {
@@ -912,8 +905,7 @@ impl GpuiRoot {
                                     {
                                         this.node_add_menu_open = None;
                                     } else {
-                                        this.node_add_menu_open =
-                                            Some(pid_add_toggle.clone());
+                                        this.node_add_menu_open = Some(pid_add_toggle.clone());
                                     }
                                     cx.notify();
                                 }))
@@ -973,13 +965,10 @@ impl GpuiRoot {
                                 d.text_color(rgb(0x56B6C2))
                                     .hover(|h| h.bg(rgb(0x1A3A3F)).text_color(rgb(0x88E8F0)))
                             };
-                            row.child(
-                                d.child("↔")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        cx.stop_propagation();
-                                        this.toggle_siblings_for_node(pid_siblings.clone(), cx);
-                                    })),
-                            )
+                            row.child(d.child("↔").on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.toggle_siblings_for_node(pid_siblings.clone(), cx);
+                            })))
                         });
 
                     card = card.child(btn_row);
@@ -1012,9 +1001,7 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(rgb(0x4CAF50))
                                     .cursor_pointer()
-                                    .hover(|h| {
-                                        h.bg(rgb(0x1A3A22)).text_color(rgb(0xB8E8A0))
-                                    })
+                                    .hover(|h| h.bg(rgb(0x1A3A22)).text_color(rgb(0xB8E8A0)))
                                     .child("↓ Agregar hijo")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -1035,9 +1022,7 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(rgb(0x98C379))
                                     .cursor_pointer()
-                                    .hover(|h| {
-                                        h.bg(rgb(0x1A3A22)).text_color(rgb(0xB8E8A0))
-                                    })
+                                    .hover(|h| h.bg(rgb(0x1A3A22)).text_color(rgb(0xB8E8A0)))
                                     .child("↓ Agregar hija")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -1058,9 +1043,7 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(rgb(0xAB87D0))
                                     .cursor_pointer()
-                                    .hover(|h| {
-                                        h.bg(rgb(0x3A1F50)).text_color(rgb(0xE0A0F8))
-                                    })
+                                    .hover(|h| h.bg(rgb(0x3A1F50)).text_color(rgb(0xE0A0F8)))
                                     .child("↑ Agregar padre")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -1081,9 +1064,7 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(rgb(0xC678DD))
                                     .cursor_pointer()
-                                    .hover(|h| {
-                                        h.bg(rgb(0x3A1F50)).text_color(rgb(0xE0A0F8))
-                                    })
+                                    .hover(|h| h.bg(rgb(0x3A1F50)).text_color(rgb(0xE0A0F8)))
                                     .child("↑ Agregar madre")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -1104,9 +1085,7 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(rgb(0x61AFEF))
                                     .cursor_pointer()
-                                    .hover(|h| {
-                                        h.bg(rgb(0x1F3A5E)).text_color(rgb(0x9DD0FF))
-                                    })
+                                    .hover(|h| h.bg(rgb(0x1F3A5E)).text_color(rgb(0x9DD0FF)))
                                     .child("+ Agregar cónyuge")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();

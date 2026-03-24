@@ -612,7 +612,12 @@ impl GpuiRoot {
                 .flex()
                 .justify_between()
                 .items_center()
-                .child(div().text_xs().text_color(rgb(0x9DA5B4)).child("Persona hub"))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(rgb(0x9DA5B4))
+                        .child("Persona hub"),
+                )
                 .when(hub_total_pages > 1, |d| {
                     d.child(
                         div()
@@ -727,7 +732,12 @@ impl GpuiRoot {
                 .flex()
                 .justify_between()
                 .items_center()
-                .child(div().text_xs().text_color(rgb(0x9DA5B4)).child("Agregar personas"))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(rgb(0x9DA5B4))
+                        .child("Agregar personas"),
+                )
                 .when(add_total_pages > 1, |d| {
                     d.child(
                         div()
@@ -818,9 +828,7 @@ impl GpuiRoot {
                 .when(!already_added && !is_hub, |d| {
                     d.text_color(rgb(0x9DA5B4)).hover(|h| h.bg(rgb(0x2C313C)))
                 })
-                .when(is_hub, |d| {
-                    d.text_color(rgb(0x5C6370))
-                })
+                .when(is_hub, |d| d.text_color(rgb(0x5C6370)))
                 .child(name)
                 .when(!is_hub, |d| {
                     let pid2 = pid.clone();
@@ -828,7 +836,11 @@ impl GpuiRoot {
                         div()
                             .id(("hub_add_toggle", add_start + idx))
                             .text_xs()
-                            .text_color(if already_added { rgb(0xE06C75) } else { rgb(0x61AFEF) })
+                            .text_color(if already_added {
+                                rgb(0xE06C75)
+                            } else {
+                                rgb(0x61AFEF)
+                            })
                             .child(if already_added { "✕" } else { "+" })
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if this.conn_hub_people.contains(&pid2) {
@@ -924,12 +936,7 @@ impl GpuiRoot {
                     .items_center()
                     .text_xs()
                     .text_color(rgb(0xABB2BF))
-                    .child(
-                        div()
-                            .flex_grow()
-                            .overflow_hidden()
-                            .child(name),
-                    )
+                    .child(div().flex_grow().overflow_hidden().child(name))
                     .child(
                         div()
                             .id(("hub_remove_row", idx))
@@ -950,10 +957,8 @@ impl GpuiRoot {
         selected_col = selected_col.child(selected_rows);
 
         // --- Find button ---
-        let can_search = hub_id.is_some()
-            && !hub_people.is_empty()
-            && !hub_loading
-            && !people_loading;
+        let can_search =
+            hub_id.is_some() && !hub_people.is_empty() && !hub_loading && !people_loading;
         let find_btn = div()
             .id("find_hub_btn")
             .px_3()
@@ -998,16 +1003,12 @@ impl GpuiRoot {
                 })
                 .unwrap_or_else(|| hub_id.clone().unwrap_or_default());
 
-            let mut results_div = div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(rgb(0x9DA5B4))
-                        .child(format!("Parentescos con {}:", hub_name)),
-                );
+            let mut results_div = div().flex().flex_col().gap_1().child(
+                div()
+                    .text_xs()
+                    .text_color(rgb(0x9DA5B4))
+                    .child(format!("Parentescos con {}:", hub_name)),
+            );
 
             for entry in entries.iter() {
                 let tgt_name = entry
@@ -1047,12 +1048,7 @@ impl GpuiRoot {
                             .flex_row()
                             .gap_2()
                             .items_center()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(rgb(0xABB2BF))
-                                    .child(tgt_name),
-                            )
+                            .child(div().text_xs().text_color(rgb(0xABB2BF)).child(tgt_name))
                             .child(
                                 div()
                                     .text_xs()
@@ -1063,12 +1059,8 @@ impl GpuiRoot {
 
                 if entry.found {
                     if let Some(first_path) = entry.paths.first() {
-                        let mut path_div = div()
-                            .flex()
-                            .flex_row()
-                            .flex_wrap()
-                            .gap_1()
-                            .items_center();
+                        let mut path_div =
+                            div().flex().flex_row().flex_wrap().gap_1().items_center();
 
                         for (step_idx, step) in first_path.steps.iter().enumerate() {
                             let step_name = step
@@ -1077,16 +1069,11 @@ impl GpuiRoot {
                                 .clone()
                                 .unwrap_or_else(|| step.person.person_id.clone());
                             if step_idx > 0 {
-                                path_div = path_div.child(
-                                    div().text_xs().text_color(rgb(0x5C6370)).child("›"),
-                                );
+                                path_div = path_div
+                                    .child(div().text_xs().text_color(rgb(0x5C6370)).child("›"));
                             }
-                            path_div = path_div.child(
-                                div()
-                                    .text_xs()
-                                    .text_color(rgb(0x828997))
-                                    .child(step_name),
-                            );
+                            path_div = path_div
+                                .child(div().text_xs().text_color(rgb(0x828997)).child(step_name));
                             if let Some(edge) = &step.edge_to_next {
                                 path_div = path_div.child(
                                     div()

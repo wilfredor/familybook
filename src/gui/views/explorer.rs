@@ -1,7 +1,7 @@
 use gpui::{Context, IntoElement, SharedString, div, img, prelude::*, px, rgb};
 
-use crate::gui::{GpuiRoot, ITEMS_PER_PAGE};
 use crate::gui::views::person_form::FormContext;
+use crate::gui::{GpuiRoot, ITEMS_PER_PAGE};
 
 impl GpuiRoot {
     pub(crate) fn render_explorer(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -33,7 +33,10 @@ impl GpuiRoot {
             let end = (start + ITEMS_PER_PAGE).min(total);
             filtered[start..end].iter().map(|p| (*p).clone()).collect()
         } else {
-            filtered[0..ITEMS_PER_PAGE.min(total)].iter().map(|p| (*p).clone()).collect()
+            filtered[0..ITEMS_PER_PAGE.min(total)]
+                .iter()
+                .map(|p| (*p).clone())
+                .collect()
         };
         let total_pages = total.div_ceil(ITEMS_PER_PAGE).max(1);
         let current_page = self.people_page.min(total_pages.saturating_sub(1));
@@ -50,102 +53,100 @@ impl GpuiRoot {
             .border_color(rgb(0x3E4451))
             .overflow_hidden();
 
-        list_col = list_col.child(
-            div()
-                .px_3()
-                .py_2()
-                .bg(rgb(0x282C34))
-                .border_color(rgb(0x3E4451))
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .justify_between()
-                        .child(
-                            div()
-                                .text_sm()
-                                .text_color(rgb(0xABB2BF))
-                                .child(if people_loading {
+        list_col =
+            list_col.child(
+                div()
+                    .px_3()
+                    .py_2()
+                    .bg(rgb(0x282C34))
+                    .border_color(rgb(0x3E4451))
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .child(div().text_sm().text_color(rgb(0xABB2BF)).child(
+                                if people_loading {
                                     "Personas (cargando...)".to_string()
                                 } else {
                                     format!("Personas ({total})")
-                                }),
-                        )
-                        .child(
-                            div()
-                                .id("new_person_btn")
-                                .px_2()
-                                .py_0p5()
-                                .bg(rgb(0x98C379))
-                                .text_color(rgb(0x1D2126))
-                                .text_xs()
-                                .cursor_pointer()
-                                .hover(|h| h.bg(rgb(0x7EB866)))
-                                .child("+ Nueva")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.open_person_form(FormContext::Standalone, cx);
-                                })),
-                        ),
-                )
-                .child(search_entity.clone())
-                .when(total_pages > 1, |d| {
-                    d.child(
-                        div()
-                            .flex()
-                            .gap_1()
-                            .items_center()
+                                },
+                            ))
                             .child(
                                 div()
-                                    .id("people_prev")
+                                    .id("new_person_btn")
                                     .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x3E4451))
-                                    .bg(rgb(0x21252B))
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .py_0p5()
+                                    .bg(rgb(0x98C379))
+                                    .text_color(rgb(0x1D2126))
                                     .text_xs()
-                                    .text_color(rgb(0x9DA5B4))
-                                    .child("<")
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x7EB866)))
+                                    .child("+ Nueva")
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        if this.people_page > 0 {
-                                            this.people_page -= 1;
-                                        }
-                                        cx.notify();
-                                    })),
-                            )
-                            .child(div().text_xs().text_color(rgb(0x828997)).child(format!(
-                                "{}/{}",
-                                current_page + 1,
-                                total_pages
-                            )))
-                            .child(
-                                div()
-                                    .id("people_next")
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0x3E4451))
-                                    .bg(rgb(0x21252B))
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x2C313C)))
-                                    .text_xs()
-                                    .text_color(rgb(0x9DA5B4))
-                                    .child(">")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        if this.people_page + 1 < total_pages {
-                                            this.people_page += 1;
-                                        }
-                                        cx.notify();
+                                        this.open_person_form(FormContext::Standalone, cx);
                                     })),
                             ),
                     )
-                }),
-        );
+                    .child(search_entity.clone())
+                    .when(total_pages > 1, |d| {
+                        d.child(
+                            div()
+                                .flex()
+                                .gap_1()
+                                .items_center()
+                                .child(
+                                    div()
+                                        .id("people_prev")
+                                        .px_2()
+                                        .py_1()
+                                        .border_1()
+                                        .border_color(rgb(0x3E4451))
+                                        .bg(rgb(0x21252B))
+                                        .cursor_pointer()
+                                        .hover(|h| h.bg(rgb(0x2C313C)))
+                                        .text_xs()
+                                        .text_color(rgb(0x9DA5B4))
+                                        .child("<")
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            if this.people_page > 0 {
+                                                this.people_page -= 1;
+                                            }
+                                            cx.notify();
+                                        })),
+                                )
+                                .child(div().text_xs().text_color(rgb(0x828997)).child(format!(
+                                    "{}/{}",
+                                    current_page + 1,
+                                    total_pages
+                                )))
+                                .child(
+                                    div()
+                                        .id("people_next")
+                                        .px_2()
+                                        .py_1()
+                                        .border_1()
+                                        .border_color(rgb(0x3E4451))
+                                        .bg(rgb(0x21252B))
+                                        .cursor_pointer()
+                                        .hover(|h| h.bg(rgb(0x2C313C)))
+                                        .text_xs()
+                                        .text_color(rgb(0x9DA5B4))
+                                        .child(">")
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            if this.people_page + 1 < total_pages {
+                                                this.people_page += 1;
+                                            }
+                                            cx.notify();
+                                        })),
+                                ),
+                        )
+                    }),
+            );
 
         let mut rows = div()
             .id("explorer-rows")
@@ -170,7 +171,9 @@ impl GpuiRoot {
                 for c in d.chars() {
                     if c.is_ascii_digit() {
                         buf.push(c);
-                        if buf.len() == 4 { return Some(buf); }
+                        if buf.len() == 4 {
+                            return Some(buf);
+                        }
                     } else {
                         buf.clear();
                     }
@@ -196,12 +199,7 @@ impl GpuiRoot {
                         .gap_1()
                         .child(div().text_sm().child(name))
                         .when_some(birth_year, |d, yr| {
-                            d.child(
-                                div()
-                                    .text_xs()
-                                    .text_color(rgb(0x4B5263))
-                                    .child(yr),
-                            )
+                            d.child(div().text_xs().text_color(rgb(0x4B5263)).child(yr))
                         }),
                 )
                 .child(div().text_xs().text_color(rgb(0x3E4451)).child(pid.clone()))
@@ -312,8 +310,8 @@ impl GpuiRoot {
 
         // Spinner frame cycles through 4 states driven by the sync poller notify ticks.
         let spinner_frames = ["⟳", "↻", "⟲", "↺"];
-        let spinner_frame = spinner_frames
-            [(self.sync_progress_completed as usize) % spinner_frames.len()];
+        let spinner_frame =
+            spinner_frames[(self.sync_progress_completed as usize) % spinner_frames.len()];
         let syncing_ids = &self.syncing_person_ids;
 
         let name = detail
@@ -429,179 +427,179 @@ impl GpuiRoot {
                             .gap_1()
                             .flex_1()
                             .child(div().text_lg().text_color(rgb(0xABB2BF)).child(name))
-                    .child(div().text_sm().text_color(rgb(0x828997)).child(lifespan))
-                    .child(
-                        div()
-                            .flex()
-                            .gap_2()
-                            .mt_1()
-                            .text_xs()
-                            .text_color(rgb(0x5C6370))
-                            .child(format!("ID: {}", detail.person.person_id))
-                            .when(!gender.is_empty(), |d| d.child(format!(" · {gender}")))
-                            .when(is_local_person, |d| {
-                                d.child(
-                                    div()
-                                        .px_1()
-                                        .rounded(px(3.0))
-                                        .bg(rgb(0x1E3A2B))
-                                        .text_color(rgb(0x98C379))
-                                        .child("Local"),
-                                )
-                            })
-                            .when(!is_local_person && !is_stub, |d| {
-                                d.child(
-                                    div()
-                                        .px_1()
-                                        .rounded(px(3.0))
-                                        .bg(rgb(0x1A2A3A))
-                                        .text_color(rgb(0x61AFEF))
-                                        .child("FamilySearch"),
-                                )
-                            })
-                            .when(is_stub, |d| {
-                                d.child(
-                                    div()
-                                        .px_1()
-                                        .rounded(px(3.0))
-                                        .bg(rgb(0x2C2B20))
-                                        .text_color(rgb(0xE5C07B))
-                                        .child("Sin sincronizar"),
-                                )
-                            }),
-                    )
-                    .when(!is_local_person, |d| {
-                        d.child(
-                            div()
-                                .id("fs_open_btn")
-                                .mt_1()
-                                .px_2()
-                                .py_0p5()
-                                .border_1()
-                                .border_color(rgb(0x3E4451))
-                                .bg(rgb(0x282C34))
-                                .text_xs()
-                                .text_color(rgb(0x61AFEF))
-                                .cursor_pointer()
-                                .hover(|h| h.bg(rgb(0x2C313C)))
-                                .child("Abrir en FamilySearch")
-                                .on_click(cx.listener(move |_, _, _, _| {
-                                    let _ = open::that_detached(&fs_url);
-                                })),
-                        )
-                    })
-                    .child(
-                        div()
-                            .mt_1()
-                            .flex()
-                            .gap_1()
+                            .child(div().text_sm().text_color(rgb(0x828997)).child(lifespan))
                             .child(
                                 div()
-                                    .id("person_edit_btn")
-                                    .px_2()
-                                    .py_0p5()
-                                    .border_1()
-                                    .border_color(rgb(0x3E4451))
-                                    .bg(rgb(0x21252B))
+                                    .flex()
+                                    .gap_2()
+                                    .mt_1()
                                     .text_xs()
-                                    .text_color(rgb(0x9DA5B4))
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x2C313C)))
-                                    .child("Editar")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.begin_person_edit(cx);
-                                    })),
+                                    .text_color(rgb(0x5C6370))
+                                    .child(format!("ID: {}", detail.person.person_id))
+                                    .when(!gender.is_empty(), |d| d.child(format!(" · {gender}")))
+                                    .when(is_local_person, |d| {
+                                        d.child(
+                                            div()
+                                                .px_1()
+                                                .rounded(px(3.0))
+                                                .bg(rgb(0x1E3A2B))
+                                                .text_color(rgb(0x98C379))
+                                                .child("Local"),
+                                        )
+                                    })
+                                    .when(!is_local_person && !is_stub, |d| {
+                                        d.child(
+                                            div()
+                                                .px_1()
+                                                .rounded(px(3.0))
+                                                .bg(rgb(0x1A2A3A))
+                                                .text_color(rgb(0x61AFEF))
+                                                .child("FamilySearch"),
+                                        )
+                                    })
+                                    .when(is_stub, |d| {
+                                        d.child(
+                                            div()
+                                                .px_1()
+                                                .rounded(px(3.0))
+                                                .bg(rgb(0x2C2B20))
+                                                .text_color(rgb(0xE5C07B))
+                                                .child("Sin sincronizar"),
+                                        )
+                                    }),
                             )
-                            .when(edit_mode, |d| {
+                            .when(!is_local_person, |d| {
                                 d.child(
                                     div()
-                                        .id("person_edit_save_btn")
-                                        .px_2()
-                                        .py_0p5()
-                                        .bg(rgb(0x61AFEF))
-                                        .text_xs()
-                                        .text_color(rgb(0x1D2126))
-                                        .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x529AD7)))
-                                        .child("Guardar")
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.save_person_edits(cx);
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .id("person_edit_cancel_btn")
+                                        .id("fs_open_btn")
+                                        .mt_1()
                                         .px_2()
                                         .py_0p5()
                                         .border_1()
                                         .border_color(rgb(0x3E4451))
-                                        .bg(rgb(0x21252B))
+                                        .bg(rgb(0x282C34))
                                         .text_xs()
-                                        .text_color(rgb(0x9DA5B4))
+                                        .text_color(rgb(0x61AFEF))
                                         .cursor_pointer()
                                         .hover(|h| h.bg(rgb(0x2C313C)))
-                                        .child("Cancelar")
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.cancel_person_edit(cx);
+                                        .child("Abrir en FamilySearch")
+                                        .on_click(cx.listener(move |_, _, _, _| {
+                                            let _ = open::that_detached(&fs_url);
                                         })),
                                 )
                             })
-                            // Botón Eliminar persona (solo personas locales)
-                            .when(is_local_person, |d| {
-                                let pid_for_del = fs_person_id.clone();
+                            .child(
+                                div()
+                                    .mt_1()
+                                    .flex()
+                                    .gap_1()
+                                    .child(
+                                        div()
+                                            .id("person_edit_btn")
+                                            .px_2()
+                                            .py_0p5()
+                                            .border_1()
+                                            .border_color(rgb(0x3E4451))
+                                            .bg(rgb(0x21252B))
+                                            .text_xs()
+                                            .text_color(rgb(0x9DA5B4))
+                                            .cursor_pointer()
+                                            .hover(|h| h.bg(rgb(0x2C313C)))
+                                            .child("Editar")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.begin_person_edit(cx);
+                                            })),
+                                    )
+                                    .when(edit_mode, |d| {
+                                        d.child(
+                                            div()
+                                                .id("person_edit_save_btn")
+                                                .px_2()
+                                                .py_0p5()
+                                                .bg(rgb(0x61AFEF))
+                                                .text_xs()
+                                                .text_color(rgb(0x1D2126))
+                                                .cursor_pointer()
+                                                .hover(|h| h.bg(rgb(0x529AD7)))
+                                                .child("Guardar")
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.save_person_edits(cx);
+                                                })),
+                                        )
+                                        .child(
+                                            div()
+                                                .id("person_edit_cancel_btn")
+                                                .px_2()
+                                                .py_0p5()
+                                                .border_1()
+                                                .border_color(rgb(0x3E4451))
+                                                .bg(rgb(0x21252B))
+                                                .text_xs()
+                                                .text_color(rgb(0x9DA5B4))
+                                                .cursor_pointer()
+                                                .hover(|h| h.bg(rgb(0x2C313C)))
+                                                .child("Cancelar")
+                                                .on_click(cx.listener(|this, _, _, cx| {
+                                                    this.cancel_person_edit(cx);
+                                                })),
+                                        )
+                                    })
+                                    // Botón Eliminar persona (solo personas locales)
+                                    .when(is_local_person, |d| {
+                                        let pid_for_del = fs_person_id.clone();
+                                        d.child(
+                                            div()
+                                                .id("person_delete_btn")
+                                                .px_2()
+                                                .py_0p5()
+                                                .border_1()
+                                                .border_color(rgb(0x5E2020))
+                                                .bg(rgb(0x21252B))
+                                                .text_xs()
+                                                .text_color(rgb(0xE06C75))
+                                                .cursor_pointer()
+                                                .hover(|h| h.bg(rgb(0x3D2020)))
+                                                .child("Eliminar")
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    this.person_delete_confirm =
+                                                        Some(pid_for_del.clone());
+                                                    cx.notify();
+                                                })),
+                                        )
+                                    }),
+                            )
+                            .when(is_stub && fs_connected, |d| {
+                                let pid_for_sync = fs_person_id.clone();
                                 d.child(
                                     div()
-                                        .id("person_delete_btn")
+                                        .id("fetch_from_fs_btn")
+                                        .mt_1()
                                         .px_2()
                                         .py_0p5()
                                         .border_1()
-                                        .border_color(rgb(0x5E2020))
-                                        .bg(rgb(0x21252B))
+                                        .border_color(rgb(0x4A3B1A))
+                                        .bg(rgb(0x2C2B20))
+                                        .rounded(px(4.0))
                                         .text_xs()
-                                        .text_color(rgb(0xE06C75))
+                                        .text_color(rgb(0xE5C07B))
                                         .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x3D2020)))
-                                        .child("Eliminar")
+                                        .hover(|h| h.bg(rgb(0x3A3520)))
+                                        .child("⬇ Descargar de FamilySearch")
                                         .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.person_delete_confirm =
-                                                Some(pid_for_del.clone());
-                                            cx.notify();
+                                            this.sync_single_person(pid_for_sync.clone(), cx);
                                         })),
                                 )
+                            })
+                            .when(is_stub && !fs_connected, |d| {
+                                d.child(
+                                    div()
+                                        .mt_1()
+                                        .text_xs()
+                                        .text_color(rgb(0x5C6370))
+                                        .child("Conecta a FamilySearch para descargar este perfil"),
+                                )
                             }),
-                    )
-                    .when(is_stub && fs_connected, |d| {
-                        let pid_for_sync = fs_person_id.clone();
-                        d.child(
-                            div()
-                                .id("fetch_from_fs_btn")
-                                .mt_1()
-                                .px_2()
-                                .py_0p5()
-                                .border_1()
-                                .border_color(rgb(0x4A3B1A))
-                                .bg(rgb(0x2C2B20))
-                                .rounded(px(4.0))
-                                .text_xs()
-                                .text_color(rgb(0xE5C07B))
-                                .cursor_pointer()
-                                .hover(|h| h.bg(rgb(0x3A3520)))
-                                .child("⬇ Descargar de FamilySearch")
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.sync_single_person(pid_for_sync.clone(), cx);
-                                })),
-                        )
-                    })
-                    .when(is_stub && !fs_connected, |d| {
-                        d.child(
-                            div()
-                                .mt_1()
-                                .text_xs()
-                                .text_color(rgb(0x5C6370))
-                                .child("Conecta a FamilySearch para descargar este perfil"),
-                        )
-                    }),
-            ), // close inner portrait+info div
+                    ), // close inner portrait+info div
             ); // close outer header div
 
         let edit_section: gpui::AnyElement = if edit_mode {
@@ -647,9 +645,21 @@ impl GpuiRoot {
                                         .rounded(px(4.0))
                                         .text_xs()
                                         .cursor_pointer()
-                                        .border_color(if edit_gender == "M" { rgb(0x61AFEF) } else { rgb(0x3E4451) })
-                                        .bg(if edit_gender == "M" { rgb(0x1F3A5E) } else { rgb(0x21252B) })
-                                        .text_color(if edit_gender == "M" { rgb(0x61AFEF) } else { rgb(0x828997) })
+                                        .border_color(if edit_gender == "M" {
+                                            rgb(0x61AFEF)
+                                        } else {
+                                            rgb(0x3E4451)
+                                        })
+                                        .bg(if edit_gender == "M" {
+                                            rgb(0x1F3A5E)
+                                        } else {
+                                            rgb(0x21252B)
+                                        })
+                                        .text_color(if edit_gender == "M" {
+                                            rgb(0x61AFEF)
+                                        } else {
+                                            rgb(0x828997)
+                                        })
                                         .child("♂ Hombre")
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.person_edit_gender = "M".to_string();
@@ -665,9 +675,21 @@ impl GpuiRoot {
                                         .rounded(px(4.0))
                                         .text_xs()
                                         .cursor_pointer()
-                                        .border_color(if edit_gender == "F" { rgb(0xC678DD) } else { rgb(0x3E4451) })
-                                        .bg(if edit_gender == "F" { rgb(0x3A1F50) } else { rgb(0x21252B) })
-                                        .text_color(if edit_gender == "F" { rgb(0xC678DD) } else { rgb(0x828997) })
+                                        .border_color(if edit_gender == "F" {
+                                            rgb(0xC678DD)
+                                        } else {
+                                            rgb(0x3E4451)
+                                        })
+                                        .bg(if edit_gender == "F" {
+                                            rgb(0x3A1F50)
+                                        } else {
+                                            rgb(0x21252B)
+                                        })
+                                        .text_color(if edit_gender == "F" {
+                                            rgb(0xC678DD)
+                                        } else {
+                                            rgb(0x828997)
+                                        })
                                         .child("♀ Mujer")
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.person_edit_gender = "F".to_string();
@@ -683,9 +705,25 @@ impl GpuiRoot {
                                         .rounded(px(4.0))
                                         .text_xs()
                                         .cursor_pointer()
-                                        .border_color(if edit_gender == "U" || edit_gender.is_empty() { rgb(0x98C379) } else { rgb(0x3E4451) })
-                                        .bg(if edit_gender == "U" || edit_gender.is_empty() { rgb(0x1A3A22) } else { rgb(0x21252B) })
-                                        .text_color(if edit_gender == "U" || edit_gender.is_empty() { rgb(0x98C379) } else { rgb(0x828997) })
+                                        .border_color(
+                                            if edit_gender == "U" || edit_gender.is_empty() {
+                                                rgb(0x98C379)
+                                            } else {
+                                                rgb(0x3E4451)
+                                            },
+                                        )
+                                        .bg(if edit_gender == "U" || edit_gender.is_empty() {
+                                            rgb(0x1A3A22)
+                                        } else {
+                                            rgb(0x21252B)
+                                        })
+                                        .text_color(
+                                            if edit_gender == "U" || edit_gender.is_empty() {
+                                                rgb(0x98C379)
+                                            } else {
+                                                rgb(0x828997)
+                                            },
+                                        )
                                         .child("Desc.")
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.person_edit_gender = "U".to_string();
@@ -875,12 +913,7 @@ impl GpuiRoot {
                     .flex()
                     .gap_2()
                     .text_xs()
-                    .child(
-                        div()
-                            .text_color(rgb(0x828997))
-                            .w(px(80.0))
-                            .child(label),
-                    )
+                    .child(div().text_color(rgb(0x828997)).w(px(80.0)).child(label))
                     .child(div().text_color(rgb(0xABB2BF)).child(val)),
             );
         }
@@ -932,10 +965,7 @@ impl GpuiRoot {
 
         // Diálogo de confirmación de eliminación de PERSONA
         let person_confirm_dialog: gpui::AnyElement = if has_delete_confirm {
-            let _confirm_pid = self
-                .person_delete_confirm
-                .clone()
-                .unwrap_or_default();
+            let _confirm_pid = self.person_delete_confirm.clone().unwrap_or_default();
             div()
                 .mb_2()
                 .p_3()
@@ -946,12 +976,9 @@ impl GpuiRoot {
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(rgb(0xE06C75))
-                        .child("¿Eliminar esta persona permanentemente? Esta acción no se puede deshacer."),
-                )
+                .child(div().text_xs().text_color(rgb(0xE06C75)).child(
+                    "¿Eliminar esta persona permanentemente? Esta acción no se puede deshacer.",
+                ))
                 .child(
                     div()
                         .flex()
@@ -998,84 +1025,78 @@ impl GpuiRoot {
         };
 
         // Diálogo de confirmación de eliminación de VÍNCULO
-        let rel_confirm_dialog: gpui::AnyElement = if let Some((ref _pid, ref rtype, ref rid)) =
-            rel_confirm
-        {
-            let rtype_label = match rtype.as_str() {
-                "spouse"  => "cónyuge",
-                "child"   => "hijo/a",
-                "parent"  => "padre/madre",
-                "father"  => "padre",
-                "mother"  => "madre",
-                other     => other,
+        let rel_confirm_dialog: gpui::AnyElement =
+            if let Some((ref _pid, ref rtype, ref rid)) = rel_confirm {
+                let rtype_label = match rtype.as_str() {
+                    "spouse" => "cónyuge",
+                    "child" => "hijo/a",
+                    "parent" => "padre/madre",
+                    "father" => "padre",
+                    "mother" => "madre",
+                    other => other,
+                };
+                let rel_name = detail
+                    .related_people
+                    .get(rid)
+                    .and_then(|p| p.name.clone())
+                    .unwrap_or_else(|| rid.clone());
+                div()
+                    .mb_2()
+                    .p_3()
+                    .bg(rgb(0x2A2820))
+                    .border_1()
+                    .border_color(rgb(0x5E4A15))
+                    .rounded(px(6.0))
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(div().text_xs().text_color(rgb(0xE5C07B)).child(format!(
+                        "¿Eliminar vínculo de {rtype_label} con {rel_name}?"
+                    )))
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .id("confirm_unlink_yes")
+                                    .px_3()
+                                    .py_1()
+                                    .bg(rgb(0xE5C07B))
+                                    .text_xs()
+                                    .text_color(rgb(0x1D2126))
+                                    .cursor_pointer()
+                                    .rounded(px(4.0))
+                                    .hover(|h| h.bg(rgb(0xC8A660)))
+                                    .child("Sí, desvincular")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.do_delete_relationship(cx);
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .id("confirm_unlink_no")
+                                    .px_3()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(rgb(0x3E4451))
+                                    .bg(rgb(0x21252B))
+                                    .text_xs()
+                                    .text_color(rgb(0x9DA5B4))
+                                    .cursor_pointer()
+                                    .rounded(px(4.0))
+                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .child("Cancelar")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.rel_delete_confirm = None;
+                                        cx.notify();
+                                    })),
+                            ),
+                    )
+                    .into_any_element()
+            } else {
+                div().into_any_element()
             };
-            let rel_name = detail
-                .related_people
-                .get(rid)
-                .and_then(|p| p.name.clone())
-                .unwrap_or_else(|| rid.clone());
-            div()
-                .mb_2()
-                .p_3()
-                .bg(rgb(0x2A2820))
-                .border_1()
-                .border_color(rgb(0x5E4A15))
-                .rounded(px(6.0))
-                .flex()
-                .flex_col()
-                .gap_2()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(rgb(0xE5C07B))
-                        .child(format!(
-                            "¿Eliminar vínculo de {rtype_label} con {rel_name}?"
-                        )),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .gap_2()
-                        .child(
-                            div()
-                                .id("confirm_unlink_yes")
-                                .px_3()
-                                .py_1()
-                                .bg(rgb(0xE5C07B))
-                                .text_xs()
-                                .text_color(rgb(0x1D2126))
-                                .cursor_pointer()
-                                .rounded(px(4.0))
-                                .hover(|h| h.bg(rgb(0xC8A660)))
-                                .child("Sí, desvincular")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.do_delete_relationship(cx);
-                                })),
-                        )
-                        .child(
-                            div()
-                                .id("confirm_unlink_no")
-                                .px_3()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0x3E4451))
-                                .bg(rgb(0x21252B))
-                                .text_xs()
-                                .text_color(rgb(0x9DA5B4))
-                                .cursor_pointer()
-                                .rounded(px(4.0))
-                                .hover(|h| h.bg(rgb(0x2C313C)))
-                                .child("Cancelar")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.rel_delete_confirm = None;
-                                    cx.notify();
-                                })),
-                        ),
-                )
-                .into_any_element()
-        } else {
-            div().into_any_element()
-        };
 
         let mut rels_col = div()
             .p_3()
@@ -1088,33 +1109,53 @@ impl GpuiRoot {
 
         // Cabecera de la sección
         rels_col = rels_col.child(
-            div()
-                .flex()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .text_sm()
-                        .font_weight(gpui::FontWeight::SEMIBOLD)
-                        .text_color(rgb(0x9DA5B4))
-                        .child("Parentesco"),
-                ),
+            div().flex().items_center().justify_between().child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .text_color(rgb(0x9DA5B4))
+                    .child("Parentesco"),
+            ),
         );
 
         // ── Mini-grafo de relaciones ─────────────────────────────────────
         {
-            let g_fathers  = detail.grouped_relationships.get("father").map(|v| v.as_slice()).unwrap_or(&[]);
-            let g_mothers  = detail.grouped_relationships.get("mother").map(|v| v.as_slice()).unwrap_or(&[]);
-            let g_gparents = detail.grouped_relationships.get("parent").map(|v| v.as_slice()).unwrap_or(&[]);
-            let g_spouses  = detail.grouped_relationships.get("spouses").map(|v| v.as_slice()).unwrap_or(&[]);
-            let g_children = detail.grouped_relationships.get("children").map(|v| v.as_slice()).unwrap_or(&[]);
+            let g_fathers = detail
+                .grouped_relationships
+                .get("father")
+                .map(|v| v.as_slice())
+                .unwrap_or(&[]);
+            let g_mothers = detail
+                .grouped_relationships
+                .get("mother")
+                .map(|v| v.as_slice())
+                .unwrap_or(&[]);
+            let g_gparents = detail
+                .grouped_relationships
+                .get("parent")
+                .map(|v| v.as_slice())
+                .unwrap_or(&[]);
+            let g_spouses = detail
+                .grouped_relationships
+                .get("spouses")
+                .map(|v| v.as_slice())
+                .unwrap_or(&[]);
+            let g_children = detail
+                .grouped_relationships
+                .get("children")
+                .map(|v| v.as_slice())
+                .unwrap_or(&[]);
 
-            let g_all_parents: Vec<_> = g_fathers.iter()
+            let g_all_parents: Vec<_> = g_fathers
+                .iter()
                 .chain(g_mothers.iter())
                 .chain(g_gparents.iter())
                 .collect();
 
-            let current_name = detail.person.name.clone()
+            let current_name = detail
+                .person
+                .name
+                .clone()
                 .unwrap_or_else(|| current_pid.clone());
 
             // vertical connector (built inline where needed)
@@ -1132,7 +1173,9 @@ impl GpuiRoot {
                 let mut row = div().flex().flex_wrap().gap_1().justify_center();
                 for (i, r) in g_all_parents.iter().take(4).enumerate() {
                     let pid_nav = r.related_person_id.clone();
-                    let maybe_name = detail.related_people.get(&r.related_person_id)
+                    let maybe_name = detail
+                        .related_people
+                        .get(&r.related_person_id)
                         .and_then(|p| p.name.as_deref())
                         .map(str::trim)
                         .filter(|n| !n.is_empty())
@@ -1196,7 +1239,11 @@ impl GpuiRoot {
                 .child(current_name.chars().take(22).collect::<String>());
 
             let center_row: gpui::AnyElement = if g_spouses.is_empty() {
-                div().flex().justify_center().child(person_chip).into_any_element()
+                div()
+                    .flex()
+                    .justify_center()
+                    .child(person_chip)
+                    .into_any_element()
             } else {
                 let mut row = div()
                     .flex()
@@ -1206,7 +1253,9 @@ impl GpuiRoot {
                     .child(div().w(px(10.0)).h(px(1.0)).bg(rgb(0x3E4451)));
                 for (i, r) in g_spouses.iter().take(2).enumerate() {
                     let pid_nav = r.related_person_id.clone();
-                    let maybe_name = detail.related_people.get(&r.related_person_id)
+                    let maybe_name = detail
+                        .related_people
+                        .get(&r.related_person_id)
                         .and_then(|p| p.name.as_deref())
                         .map(str::trim)
                         .filter(|n| !n.is_empty())
@@ -1257,7 +1306,9 @@ impl GpuiRoot {
                 let mut row = div().flex().flex_wrap().gap_1().justify_center();
                 for (i, r) in g_children.iter().take(6).enumerate() {
                     let pid_nav = r.related_person_id.clone();
-                    let maybe_name = detail.related_people.get(&r.related_person_id)
+                    let maybe_name = detail
+                        .related_people
+                        .get(&r.related_person_id)
                         .and_then(|p| p.name.as_deref())
                         .map(str::trim)
                         .filter(|n| !n.is_empty())
@@ -1357,95 +1408,97 @@ impl GpuiRoot {
                 .map(|v| v.as_slice())
                 .unwrap_or(&[]);
 
-            let all_parents: Vec<_> = fathers.iter().chain(mothers.iter()).chain(parents.iter()).collect();
-            let parent_link_active = rel_link_mode_clone.as_ref().is_some_and(|m| m.link_type == "parent");
+            let all_parents: Vec<_> = fathers
+                .iter()
+                .chain(mothers.iter())
+                .chain(parents.iter())
+                .collect();
+            let parent_link_active = rel_link_mode_clone
+                .as_ref()
+                .is_some_and(|m| m.link_type == "parent");
 
-            let mut group_col = div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .child(
-                            div()
-                                .text_xs()
-                                .font_weight(gpui::FontWeight::SEMIBOLD)
-                                .text_color(rgb(0x5C6370))
-                                .child("PADRES"),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .gap_1()
-                                .child(
-                                    div()
-                                        .id("link_parent_btn")
-                                        .px_2()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(rgb(0x2D4A6E))
-                                        .rounded(px(4.0))
-                                        .text_xs()
-                                        .text_color(rgb(0x61AFEF))
-                                        .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x1A2D44)))
-                                        .child("+ Vincular")
-                                        .on_click(cx.listener(move |this, _, window, cx| {
-                                            this.rel_link_mode = Some(crate::gui::RelLinkMode {
-                                                current_pid: pid_link.clone(),
-                                                link_type: "parent".to_string(),
-                                                link_type_label: "padre/madre".to_string(),
-                                            });
-                                            let fh = this.rel_link_input.read(cx).focus_handle.clone();
-                                            window.focus(&fh);
-                                            cx.notify();
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .id("add_father_btn")
-                                        .px_2()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(rgb(0x3A5E34))
-                                        .rounded(px(4.0))
-                                        .text_xs()
-                                        .text_color(rgb(0x98C379))
-                                        .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x1A3A22)))
-                                        .child("+ Padre")
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.open_person_form(
-                                                FormContext::AsFatherOf(pid_add.clone()),
-                                                cx,
-                                            );
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .id("add_mother_btn")
-                                        .px_2()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(rgb(0x3A5E34))
-                                        .rounded(px(4.0))
-                                        .text_xs()
-                                        .text_color(rgb(0x98C379))
-                                        .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x1A3A22)))
-                                        .child("+ Madre")
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.open_person_form(
-                                                FormContext::AsMotherOf(pid_add2.clone()),
-                                                cx,
-                                            );
-                                        })),
-                                ),
-                        ),
-                );
+            let mut group_col = div().flex().flex_col().gap_1().child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .text_color(rgb(0x5C6370))
+                            .child("PADRES"),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .id("link_parent_btn")
+                                    .px_2()
+                                    .py_0p5()
+                                    .border_1()
+                                    .border_color(rgb(0x2D4A6E))
+                                    .rounded(px(4.0))
+                                    .text_xs()
+                                    .text_color(rgb(0x61AFEF))
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x1A2D44)))
+                                    .child("+ Vincular")
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.rel_link_mode = Some(crate::gui::RelLinkMode {
+                                            current_pid: pid_link.clone(),
+                                            link_type: "parent".to_string(),
+                                            link_type_label: "padre/madre".to_string(),
+                                        });
+                                        let fh = this.rel_link_input.read(cx).focus_handle.clone();
+                                        window.focus(&fh);
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .id("add_father_btn")
+                                    .px_2()
+                                    .py_0p5()
+                                    .border_1()
+                                    .border_color(rgb(0x3A5E34))
+                                    .rounded(px(4.0))
+                                    .text_xs()
+                                    .text_color(rgb(0x98C379))
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x1A3A22)))
+                                    .child("+ Padre")
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.open_person_form(
+                                            FormContext::AsFatherOf(pid_add.clone()),
+                                            cx,
+                                        );
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .id("add_mother_btn")
+                                    .px_2()
+                                    .py_0p5()
+                                    .border_1()
+                                    .border_color(rgb(0x3A5E34))
+                                    .rounded(px(4.0))
+                                    .text_xs()
+                                    .text_color(rgb(0x98C379))
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x1A3A22)))
+                                    .child("+ Madre")
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.open_person_form(
+                                            FormContext::AsMotherOf(pid_add2.clone()),
+                                            cx,
+                                        );
+                                    })),
+                            ),
+                    ),
+            );
 
             // Panel de autocomplete para vincular padre/madre existente
             if parent_link_active {
@@ -1477,7 +1530,9 @@ impl GpuiRoot {
                         for c in d.chars() {
                             if c.is_ascii_digit() {
                                 buf.push(c);
-                                if buf.len() == 4 { return Some(format!("n.{buf}")); }
+                                if buf.len() == 4 {
+                                    return Some(format!("n.{buf}"));
+                                }
                             } else {
                                 buf.clear();
                             }
@@ -1503,18 +1558,10 @@ impl GpuiRoot {
                                     .items_center()
                                     .gap_2()
                                     .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(rgb(0xABB2BF))
-                                            .child(cand_name),
+                                        div().text_xs().text_color(rgb(0xABB2BF)).child(cand_name),
                                     )
                                     .when_some(cand_year, |d, yr| {
-                                        d.child(
-                                            div()
-                                                .text_xs()
-                                                .text_color(rgb(0x5C6370))
-                                                .child(yr),
-                                        )
+                                        d.child(div().text_xs().text_color(rgb(0x5C6370)).child(yr))
                                     }),
                             )
                             .child(
@@ -1599,8 +1646,16 @@ impl GpuiRoot {
                         .id(SharedString::from(name_id))
                         .flex_1()
                         .text_xs()
-                        .text_color(if is_syncing { rgb(0xE5C07B) } else { rgb(0x5C6370) })
-                        .child(if is_syncing { "Sincronizando...".to_string() } else { r.related_person_id.clone() })
+                        .text_color(if is_syncing {
+                            rgb(0xE5C07B)
+                        } else {
+                            rgb(0x5C6370)
+                        })
+                        .child(if is_syncing {
+                            "Sincronizando...".to_string()
+                        } else {
+                            r.related_person_id.clone()
+                        })
                         .into_any_element()
                 };
                 let mut row = div()
@@ -1658,11 +1713,8 @@ impl GpuiRoot {
                         .hover(|h| h.text_color(rgb(0xE06C75)))
                         .child("✕")
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.rel_delete_confirm = Some((
-                                unlink_pid.clone(),
-                                unlink_rt.clone(),
-                                unlink_rid.clone(),
-                            ));
+                            this.rel_delete_confirm =
+                                Some((unlink_pid.clone(), unlink_rt.clone(), unlink_rid.clone()));
                             cx.notify();
                         })),
                 );
@@ -1682,74 +1734,72 @@ impl GpuiRoot {
                 .map(|v| v.as_slice())
                 .unwrap_or(&[]);
 
-            let spouse_link_active = rel_link_mode_clone.as_ref().is_some_and(|m| m.link_type == "spouse");
+            let spouse_link_active = rel_link_mode_clone
+                .as_ref()
+                .is_some_and(|m| m.link_type == "spouse");
 
-            let mut group_col = div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .child(
-                            div()
-                                .text_xs()
-                                .font_weight(gpui::FontWeight::SEMIBOLD)
-                                .text_color(rgb(0x5C6370))
-                                .child("CÓNYUGE"),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .gap_1()
-                                .child(
-                                    div()
-                                        .id("link_spouse_btn")
-                                        .px_2()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(rgb(0x2D4A6E))
-                                        .rounded(px(4.0))
-                                        .text_xs()
-                                        .text_color(rgb(0x61AFEF))
-                                        .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x1A2D44)))
-                                        .child("+ Vincular")
-                                        .on_click(cx.listener(move |this, _, window, cx| {
-                                            this.rel_link_mode = Some(crate::gui::RelLinkMode {
-                                                current_pid: pid_link.clone(),
-                                                link_type: "spouse".to_string(),
-                                                link_type_label: "cónyuge".to_string(),
-                                            });
-                                            let fh = this.rel_link_input.read(cx).focus_handle.clone();
-                                            window.focus(&fh);
-                                            cx.notify();
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .id("add_spouse_btn")
-                                        .px_2()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(rgb(0x3A5E34))
-                                        .rounded(px(4.0))
-                                        .text_xs()
-                                        .text_color(rgb(0x98C379))
-                                        .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x1A3A22)))
-                                        .child("+ Nueva")
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.open_person_form(
-                                                FormContext::AsSpouseOf(pid_add.clone()),
-                                                cx,
-                                            );
-                                        })),
-                                ),
-                        ),
-                );
+            let mut group_col = div().flex().flex_col().gap_1().child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .text_color(rgb(0x5C6370))
+                            .child("CÓNYUGE"),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .id("link_spouse_btn")
+                                    .px_2()
+                                    .py_0p5()
+                                    .border_1()
+                                    .border_color(rgb(0x2D4A6E))
+                                    .rounded(px(4.0))
+                                    .text_xs()
+                                    .text_color(rgb(0x61AFEF))
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x1A2D44)))
+                                    .child("+ Vincular")
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.rel_link_mode = Some(crate::gui::RelLinkMode {
+                                            current_pid: pid_link.clone(),
+                                            link_type: "spouse".to_string(),
+                                            link_type_label: "cónyuge".to_string(),
+                                        });
+                                        let fh = this.rel_link_input.read(cx).focus_handle.clone();
+                                        window.focus(&fh);
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .id("add_spouse_btn")
+                                    .px_2()
+                                    .py_0p5()
+                                    .border_1()
+                                    .border_color(rgb(0x3A5E34))
+                                    .rounded(px(4.0))
+                                    .text_xs()
+                                    .text_color(rgb(0x98C379))
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x1A3A22)))
+                                    .child("+ Nueva")
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.open_person_form(
+                                            FormContext::AsSpouseOf(pid_add.clone()),
+                                            cx,
+                                        );
+                                    })),
+                            ),
+                    ),
+            );
 
             // Panel de autocomplete para vincular cónyuge existente
             if spouse_link_active {
@@ -1781,7 +1831,9 @@ impl GpuiRoot {
                         for c in d.chars() {
                             if c.is_ascii_digit() {
                                 buf.push(c);
-                                if buf.len() == 4 { return Some(format!("n.{buf}")); }
+                                if buf.len() == 4 {
+                                    return Some(format!("n.{buf}"));
+                                }
                             } else {
                                 buf.clear();
                             }
@@ -1807,18 +1859,10 @@ impl GpuiRoot {
                                     .items_center()
                                     .gap_2()
                                     .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(rgb(0xABB2BF))
-                                            .child(cand_name),
+                                        div().text_xs().text_color(rgb(0xABB2BF)).child(cand_name),
                                     )
                                     .when_some(cand_year, |d, yr| {
-                                        d.child(
-                                            div()
-                                                .text_xs()
-                                                .text_color(rgb(0x5C6370))
-                                                .child(yr),
-                                        )
+                                        d.child(div().text_xs().text_color(rgb(0x5C6370)).child(yr))
                                     }),
                             )
                             .child(
@@ -1903,8 +1947,16 @@ impl GpuiRoot {
                         .id(SharedString::from(name_id))
                         .flex_1()
                         .text_xs()
-                        .text_color(if is_syncing { rgb(0xE5C07B) } else { rgb(0x5C6370) })
-                        .child(if is_syncing { "Sincronizando...".to_string() } else { r.related_person_id.clone() })
+                        .text_color(if is_syncing {
+                            rgb(0xE5C07B)
+                        } else {
+                            rgb(0x5C6370)
+                        })
+                        .child(if is_syncing {
+                            "Sincronizando...".to_string()
+                        } else {
+                            r.related_person_id.clone()
+                        })
                         .into_any_element()
                 };
                 let mut row = div()
@@ -1962,11 +2014,8 @@ impl GpuiRoot {
                         .hover(|h| h.text_color(rgb(0xE06C75)))
                         .child("✕")
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.rel_delete_confirm = Some((
-                                unlink_pid.clone(),
-                                unlink_rt.clone(),
-                                unlink_rid.clone(),
-                            ));
+                            this.rel_delete_confirm =
+                                Some((unlink_pid.clone(), unlink_rt.clone(), unlink_rid.clone()));
                             cx.notify();
                         })),
                 );
@@ -1987,94 +2036,92 @@ impl GpuiRoot {
                 .map(|v| v.as_slice())
                 .unwrap_or(&[]);
 
-            let child_link_active = rel_link_mode_clone.as_ref().is_some_and(|m| m.link_type == "child");
+            let child_link_active = rel_link_mode_clone
+                .as_ref()
+                .is_some_and(|m| m.link_type == "child");
 
-            let mut group_col = div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .child(
-                            div()
-                                .text_xs()
-                                .font_weight(gpui::FontWeight::SEMIBOLD)
-                                .text_color(rgb(0x5C6370))
-                                .child("HIJOS"),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .gap_1()
-                                .child(
-                                    div()
-                                        .id("link_child_btn")
-                                        .px_2()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(rgb(0x2D4A6E))
-                                        .rounded(px(4.0))
-                                        .text_xs()
-                                        .text_color(rgb(0x61AFEF))
-                                        .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x1A2D44)))
-                                        .child("+ Vincular")
-                                        .on_click(cx.listener(move |this, _, window, cx| {
-                                            this.rel_link_mode = Some(crate::gui::RelLinkMode {
-                                                current_pid: pid_link.clone(),
-                                                link_type: "child".to_string(),
-                                                link_type_label: "hijo/a".to_string(),
-                                            });
-                                            let fh = this.rel_link_input.read(cx).focus_handle.clone();
-                                            window.focus(&fh);
-                                            cx.notify();
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .id("add_son_btn")
-                                        .px_2()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(rgb(0x3A5E34))
-                                        .rounded(px(4.0))
-                                        .text_xs()
-                                        .text_color(rgb(0x98C379))
-                                        .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x1A3A22)))
-                                        .child("+ Hijo")
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.open_person_form(
-                                                FormContext::AsSonOf(pid_add.clone()),
-                                                cx,
-                                            );
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .id("add_daughter_btn")
-                                        .px_2()
-                                        .py_0p5()
-                                        .border_1()
-                                        .border_color(rgb(0x3A5E34))
-                                        .rounded(px(4.0))
-                                        .text_xs()
-                                        .text_color(rgb(0x98C379))
-                                        .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x1A3A22)))
-                                        .child("+ Hija")
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.open_person_form(
-                                                FormContext::AsDaughterOf(pid_add2.clone()),
-                                                cx,
-                                            );
-                                        })),
-                                ),
-                        ),
-                );
+            let mut group_col = div().flex().flex_col().gap_1().child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(
+                        div()
+                            .text_xs()
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .text_color(rgb(0x5C6370))
+                            .child("HIJOS"),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .id("link_child_btn")
+                                    .px_2()
+                                    .py_0p5()
+                                    .border_1()
+                                    .border_color(rgb(0x2D4A6E))
+                                    .rounded(px(4.0))
+                                    .text_xs()
+                                    .text_color(rgb(0x61AFEF))
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x1A2D44)))
+                                    .child("+ Vincular")
+                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                        this.rel_link_mode = Some(crate::gui::RelLinkMode {
+                                            current_pid: pid_link.clone(),
+                                            link_type: "child".to_string(),
+                                            link_type_label: "hijo/a".to_string(),
+                                        });
+                                        let fh = this.rel_link_input.read(cx).focus_handle.clone();
+                                        window.focus(&fh);
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .id("add_son_btn")
+                                    .px_2()
+                                    .py_0p5()
+                                    .border_1()
+                                    .border_color(rgb(0x3A5E34))
+                                    .rounded(px(4.0))
+                                    .text_xs()
+                                    .text_color(rgb(0x98C379))
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x1A3A22)))
+                                    .child("+ Hijo")
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.open_person_form(
+                                            FormContext::AsSonOf(pid_add.clone()),
+                                            cx,
+                                        );
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .id("add_daughter_btn")
+                                    .px_2()
+                                    .py_0p5()
+                                    .border_1()
+                                    .border_color(rgb(0x3A5E34))
+                                    .rounded(px(4.0))
+                                    .text_xs()
+                                    .text_color(rgb(0x98C379))
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x1A3A22)))
+                                    .child("+ Hija")
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.open_person_form(
+                                            FormContext::AsDaughterOf(pid_add2.clone()),
+                                            cx,
+                                        );
+                                    })),
+                            ),
+                    ),
+            );
 
             // Panel de autocomplete para vincular hijo/a existente
             if child_link_active {
@@ -2106,7 +2153,9 @@ impl GpuiRoot {
                         for c in d.chars() {
                             if c.is_ascii_digit() {
                                 buf.push(c);
-                                if buf.len() == 4 { return Some(format!("n.{buf}")); }
+                                if buf.len() == 4 {
+                                    return Some(format!("n.{buf}"));
+                                }
                             } else {
                                 buf.clear();
                             }
@@ -2132,18 +2181,10 @@ impl GpuiRoot {
                                     .items_center()
                                     .gap_2()
                                     .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(rgb(0xABB2BF))
-                                            .child(cand_name),
+                                        div().text_xs().text_color(rgb(0xABB2BF)).child(cand_name),
                                     )
                                     .when_some(cand_year, |d, yr| {
-                                        d.child(
-                                            div()
-                                                .text_xs()
-                                                .text_color(rgb(0x5C6370))
-                                                .child(yr),
-                                        )
+                                        d.child(div().text_xs().text_color(rgb(0x5C6370)).child(yr))
                                     }),
                             )
                             .child(
@@ -2228,8 +2269,16 @@ impl GpuiRoot {
                         .id(SharedString::from(name_id))
                         .flex_1()
                         .text_xs()
-                        .text_color(if is_syncing { rgb(0xE5C07B) } else { rgb(0x5C6370) })
-                        .child(if is_syncing { "Sincronizando...".to_string() } else { r.related_person_id.clone() })
+                        .text_color(if is_syncing {
+                            rgb(0xE5C07B)
+                        } else {
+                            rgb(0x5C6370)
+                        })
+                        .child(if is_syncing {
+                            "Sincronizando...".to_string()
+                        } else {
+                            r.related_person_id.clone()
+                        })
                         .into_any_element()
                 };
                 let mut row = div()
@@ -2287,11 +2336,8 @@ impl GpuiRoot {
                         .hover(|h| h.text_color(rgb(0xE06C75)))
                         .child("✕")
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.rel_delete_confirm = Some((
-                                unlink_pid.clone(),
-                                unlink_rt.clone(),
-                                unlink_rid.clone(),
-                            ));
+                            this.rel_delete_confirm =
+                                Some((unlink_pid.clone(), unlink_rt.clone(), unlink_rid.clone()));
                             cx.notify();
                         })),
                 );
@@ -2553,15 +2599,20 @@ impl GpuiRoot {
 
             // Split: images vs docs (source_attachment are URL-only duplicates of source_document)
             let all_images: Vec<_> = self.person_media.iter().filter(|m| is_img(m)).collect();
-            let docs: Vec<_> = self.person_media.iter().filter(|m| {
-                if is_img(m) { return false; }
-                m.media_role.as_deref().unwrap_or("") != "source_attachment"
-            }).collect();
+            let docs: Vec<_> = self
+                .person_media
+                .iter()
+                .filter(|m| {
+                    if is_img(m) {
+                        return false;
+                    }
+                    m.media_role.as_deref().unwrap_or("") != "source_attachment"
+                })
+                .collect();
 
             // Sort images: downloaded (has local file) first, pending last
-            let (downloaded_imgs, pending_imgs): (Vec<_>, Vec<_>) = all_images
-                .into_iter()
-                .partition(|m| {
+            let (downloaded_imgs, pending_imgs): (Vec<_>, Vec<_>) =
+                all_images.into_iter().partition(|m| {
                     m.local_path
                         .as_deref()
                         .map(|p| std::path::Path::new(p).exists())
@@ -2570,7 +2621,9 @@ impl GpuiRoot {
             let pending_img_count = pending_imgs.len();
 
             let total_img_pages = downloaded_imgs.len().div_ceil(IMG_PAGE).max(1);
-            let cur_img_page = self.person_media_page.min(total_img_pages.saturating_sub(1));
+            let cur_img_page = self
+                .person_media_page
+                .min(total_img_pages.saturating_sub(1));
 
             let mut gallery = div()
                 .p_3()
@@ -2620,29 +2673,25 @@ impl GpuiRoot {
                             m.mime_type.as_deref(),
                         );
 
-                        let thumb: gpui::AnyElement =
-                            if let Some(ref path) = local_path {
-                                let arc_path: std::sync::Arc<std::path::Path> =
-                                    std::sync::Arc::from(std::path::Path::new(path));
-                                div()
-                                    .w(px(IMG_TILE))
-                                    .h(px(IMG_TILE))
-                                    .overflow_hidden()
-                                    .rounded(px(4.0))
-                                    .flex_shrink_0()
-                                    .child(
-                                        img(arc_path)
-                                            .w(px(IMG_TILE))
-                                            .h(px(IMG_TILE))
-                                            .object_fit(gpui::ObjectFit::Cover),
-                                    )
-                                    .into_any_element()
-                            } else {
-                                div()
-                                    .w(px(IMG_TILE))
-                                    .h(px(IMG_TILE))
-                                    .into_any_element()
-                            };
+                        let thumb: gpui::AnyElement = if let Some(ref path) = local_path {
+                            let arc_path: std::sync::Arc<std::path::Path> =
+                                std::sync::Arc::from(std::path::Path::new(path));
+                            div()
+                                .w(px(IMG_TILE))
+                                .h(px(IMG_TILE))
+                                .overflow_hidden()
+                                .rounded(px(4.0))
+                                .flex_shrink_0()
+                                .child(
+                                    img(arc_path)
+                                        .w(px(IMG_TILE))
+                                        .h(px(IMG_TILE))
+                                        .object_fit(gpui::ObjectFit::Cover),
+                                )
+                                .into_any_element()
+                        } else {
+                            div().w(px(IMG_TILE)).h(px(IMG_TILE)).into_any_element()
+                        };
 
                         let tile = div()
                             .id(SharedString::from(m.media_key.clone()))
@@ -2669,12 +2718,9 @@ impl GpuiRoot {
 
                 // Pending download note
                 if pending_img_count > 0 {
-                    gallery = gallery.child(
-                        div()
-                            .text_xs()
-                            .text_color(rgb(0x5C6370u32))
-                            .child(format!("+ {pending_img_count} imagen(es) pendiente(s) de descarga")),
-                    );
+                    gallery = gallery.child(div().text_xs().text_color(rgb(0x5C6370u32)).child(
+                        format!("+ {pending_img_count} imagen(es) pendiente(s) de descarga"),
+                    ));
                 }
 
                 // Image pagination
@@ -2706,16 +2752,11 @@ impl GpuiRoot {
                                         cx.notify();
                                     })),
                             )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(rgb(0x5C6370))
-                                    .child(format!(
-                                        "{}/{}",
-                                        cur_img_page + 1,
-                                        total_img_pages
-                                    )),
-                            )
+                            .child(div().text_xs().text_color(rgb(0x5C6370)).child(format!(
+                                "{}/{}",
+                                cur_img_page + 1,
+                                total_img_pages
+                            )))
                             .child(
                                 div()
                                     .id("mgal_next")
@@ -2743,12 +2784,8 @@ impl GpuiRoot {
             // ── Document list ─────────────────────────────────────────────
             if !docs.is_empty() {
                 if !downloaded_imgs.is_empty() || pending_img_count > 0 {
-                    gallery = gallery.child(
-                        div()
-                            .mt_1()
-                            .border_b_1()
-                            .border_color(rgb(0x3E4451u32)),
-                    );
+                    gallery =
+                        gallery.child(div().mt_1().border_b_1().border_color(rgb(0x3E4451u32)));
                 }
                 gallery = gallery.child(
                     div()
@@ -2759,8 +2796,7 @@ impl GpuiRoot {
                 for m in docs.iter().take(DOC_LIMIT) {
                     let role = m.media_role.as_deref().unwrap_or("");
                     let mime = m.mime_type.as_deref().unwrap_or("");
-                    let title =
-                        clean_media_title(m.title.as_deref(), Some(role), Some(mime));
+                    let title = clean_media_title(m.title.as_deref(), Some(role), Some(mime));
                     let has_local = m
                         .local_path
                         .as_deref()
@@ -2874,11 +2910,13 @@ impl GpuiRoot {
     }
 }
 
-fn date_hint_inline(validity: crate::gui::views::person_form::DateValidity) -> impl gpui::IntoElement {
+fn date_hint_inline(
+    validity: crate::gui::views::person_form::DateValidity,
+) -> impl gpui::IntoElement {
     use crate::gui::views::person_form::DateValidity;
     let (color, text) = match validity {
-        DateValidity::Empty   => (rgb(0x3E4451u32), ""),
-        DateValidity::Valid   => (rgb(0x98C379u32), "✓"),
+        DateValidity::Empty => (rgb(0x3E4451u32), ""),
+        DateValidity::Valid => (rgb(0x98C379u32), "✓"),
         DateValidity::Partial => (rgb(0xE5C07Bu32), "⚠ Incompleta"),
         DateValidity::Invalid => (rgb(0xE06C75u32), "✗ Formato inválido — Ej: 15 MAR 1935"),
     };

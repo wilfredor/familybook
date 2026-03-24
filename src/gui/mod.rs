@@ -16,7 +16,7 @@ use familybook::db::status::StatusPayload;
 use familybook::db::tree::{FamilyTree, PedigreeTree};
 use familybook::domain::relationship::{RelationshipDraft, RelationshipType};
 use familybook::sync::familysearch::FamilySearchClient;
-use familybook::sync::oauth::{PkceChallenge, start_local_callback_server_with_path};
+use familybook::sync::oauth::{PkceChallenge, parse_oauth_callback_input};
 use familybook::sync::queue::SyncProgressEvent;
 use familybook::sync::tree_import::TreeImportRequest;
 use gpui::{
@@ -57,14 +57,14 @@ use tokio_util::sync::CancellationToken;
 
 pub(crate) mod views;
 
-use views::person_form::PersonFormState;
 use views::data::{
     backup_full_7z_archive, backup_full_zip_archive, ensure_assets_path, import_sqlite_from_7z,
     import_sqlite_from_zip,
 };
+use views::person_form::PersonFormState;
 use views::settings::{
-    FsConfigForm, infer_fs_api_base_url_from_identity_urls, read_fs_runtime_config_blocking,
-    write_fs_config_file,
+    FsConfigForm, FsRuntimeConfig, infer_fs_api_base_url_from_identity_urls,
+    read_fs_runtime_config_blocking, write_fs_config_file,
 };
 use views::sync::parse_generation_input;
 use views::tree::{GraphLayout, NodePoint, layout_from_sources, pick_save_path};
@@ -79,7 +79,8 @@ pub(crate) const NAME_LINE_CHARS: usize = 18;
 pub(crate) const SIDEBAR_WIDTH: f32 = 188.0;
 pub(crate) const ZED_UI_FONT: &str = "SF Pro Text";
 pub(crate) const ZED_MONO_FONT: &str = "SF Mono";
-pub(crate) const FS_CONFIG_FILENAME: &str = ".env.familysearch.beta";
+pub(crate) const FS_CONFIG_FILENAME: &str = "env.familysearch.beta";
+pub(crate) const FS_CONFIG_LEGACY_FILENAME: &str = ".env.familysearch.beta";
 pub(crate) const FS_DEFAULT_REDIRECT_URI: &str = "http://127.0.0.1:53682/callback";
 
 fn shared_worker_runtime() -> Result<&'static tokio::runtime::Runtime> {
@@ -115,35 +116,35 @@ fn run_inner(db_path: PathBuf, assets_path: PathBuf, startup_error: Option<Strin
             base: assets_path.clone(),
         })
         .run(move |cx: &mut App| {
-        let bounds = Bounds::centered(None, size(px(1360.0), px(860.0)), cx);
-        let db_for_window = db_path.clone();
-        let assets_for_window = assets_path.clone();
-        let startup_error = startup_error.clone();
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                ..Default::default()
-            },
-            move |_, cx| {
-                let db_path = db_for_window.clone();
-                let assets_path = assets_for_window.clone();
-                let startup_error = startup_error.clone();
-                cx.new(move |cx| GpuiRoot::new(db_path, assets_path, startup_error.clone(), cx))
-            },
-        )
-        .map(|_| ())
-        .unwrap_or_else(|err| {
-            eprintln!("open gpui window failed: {err}");
+            let bounds = Bounds::centered(None, size(px(1360.0), px(860.0)), cx);
+            let db_for_window = db_path.clone();
+            let assets_for_window = assets_path.clone();
+            let startup_error = startup_error.clone();
+            cx.open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    ..Default::default()
+                },
+                move |_, cx| {
+                    let db_path = db_for_window.clone();
+                    let assets_path = assets_for_window.clone();
+                    let startup_error = startup_error.clone();
+                    cx.new(move |cx| GpuiRoot::new(db_path, assets_path, startup_error.clone(), cx))
+                },
+            )
+            .map(|_| ())
+            .unwrap_or_else(|err| {
+                eprintln!("open gpui window failed: {err}");
+            });
+            // Quit the process when the last window is closed
+            cx.on_window_closed(|cx| {
+                if cx.windows().is_empty() {
+                    cx.quit();
+                }
+            })
+            .detach();
+            cx.activate(true);
         });
-        // Quit the process when the last window is closed
-        cx.on_window_closed(|cx| {
-            if cx.windows().is_empty() {
-                cx.quit();
-            }
-        })
-        .detach();
-        cx.activate(true);
-    });
     Ok(())
 }
 
@@ -371,7 +372,11 @@ impl Render for GpuiTextInput {
 
         // Show cursor at the correct byte position within the content
         let display_text: String = if is_empty {
-            if is_focused { "|".to_string() } else { self.placeholder.to_string() }
+            if is_focused {
+                "|".to_string()
+            } else {
+                self.placeholder.to_string()
+            }
         } else if is_focused {
             let pos = self.selected_range.start.min(self.content.len());
             let before = self.content.get(..pos).unwrap_or("");
@@ -658,6 +663,12 @@ impl FsSessionSnapshot {
     }
 }
 
+#[derive(Debug, Clone)]
+pub(crate) struct PendingFsAuth {
+    pub(crate) config: FsRuntimeConfig,
+    pub(crate) pkce: PkceChallenge,
+}
+
 /// Estado del panel de "Vincular persona existente" en la sección Parentesco.
 #[derive(Debug, Clone)]
 pub(crate) struct RelLinkMode {
@@ -714,7 +725,7 @@ pub(crate) struct GpuiRoot {
     // Explorer
     pub(crate) person_detail: Option<Arc<PersonDetail>>,
     pub(crate) person_detail_loading: bool,
-    pub(crate) person_nav_history: Vec<String>,   // stack of previous person IDs for back navigation
+    pub(crate) person_nav_history: Vec<String>, // stack of previous person IDs for back navigation
     pub(crate) person_edit_mode: bool,
     pub(crate) person_edit_input_name: Entity<GpuiTextInput>,
     pub(crate) person_edit_gender: String,
@@ -814,7 +825,9 @@ pub(crate) struct GpuiRoot {
     pub(crate) fs_input_authorization_url: Entity<GpuiTextInput>,
     pub(crate) fs_input_token_url: Entity<GpuiTextInput>,
     pub(crate) fs_input_redirect_uri: Entity<GpuiTextInput>,
+    pub(crate) fs_input_callback_url: Entity<GpuiTextInput>,
     pub(crate) settings_root_input: Entity<GpuiTextInput>,
+    pub(crate) fs_pending_auth: Option<PendingFsAuth>,
     pub(crate) fs_auth_in_progress: bool,
     pub(crate) fs_auth_rx: Option<StdReceiver<FsAuthEvent>>,
     pub(crate) fs_auth_poller_running: bool,
@@ -866,7 +879,8 @@ pub(crate) struct GpuiRoot {
 
     // Sibling expansion in tree
     pub(crate) expanded_siblings: std::collections::HashSet<String>,
-    pub(crate) siblings_cache: std::collections::HashMap<String, Vec<familybook::db::tree::PersonSummary>>,
+    pub(crate) siblings_cache:
+        std::collections::HashMap<String, Vec<familybook::db::tree::PersonSummary>>,
 
     // Auto-enrich: tracks the root person for which we already triggered a background
     // stub-sync, so we don't re-trigger it on every subsequent tree reload.
@@ -885,14 +899,17 @@ impl GpuiRoot {
         let tree_search_input = cx.new(|cx| GpuiTextInput::new(cx, "Buscar raíz por nombre o ID"));
         let pf_given_name = cx.new(|cx| GpuiTextInput::new(cx, "Nombre(s)..."));
         let pf_surname = cx.new(|cx| GpuiTextInput::new(cx, "Apellido(s)..."));
-        let pf_birth_date = cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · MAR 1935 · 1935 · ABT 1920"));
+        let pf_birth_date =
+            cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · MAR 1935 · 1935 · ABT 1920"));
         let pf_birth_place = cx.new(|cx| GpuiTextInput::new(cx, "Ciudad, País..."));
-        let pf_death_date = cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · ABT 1960 · BEF 1980"));
+        let pf_death_date =
+            cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · ABT 1960 · BEF 1980"));
         let pf_death_place = cx.new(|cx| GpuiTextInput::new(cx, "Ciudad, País..."));
         let conn_source_input = cx.new(|cx| GpuiTextInput::new(cx, "Filtrar..."));
         let conn_target_input = cx.new(|cx| GpuiTextInput::new(cx, "Filtrar..."));
         let conn_hub_person_input = cx.new(|cx| GpuiTextInput::new(cx, "Buscar persona hub..."));
-        let conn_hub_add_input = cx.new(|cx| GpuiTextInput::new(cx, "Buscar persona para agregar..."));
+        let conn_hub_add_input =
+            cx.new(|cx| GpuiTextInput::new(cx, "Buscar persona para agregar..."));
         let historical_input_title = cx.new(|cx| GpuiTextInput::new(cx, "Título del evento..."));
         let historical_input_start_year = cx.new(|cx| GpuiTextInput::new(cx, "Año inicio..."));
         let historical_input_end_year = cx.new(|cx| GpuiTextInput::new(cx, "Año fin..."));
@@ -907,16 +924,16 @@ impl GpuiRoot {
         let person_edit_input_name = cx.new(|cx| GpuiTextInput::new(cx, "Nombre"));
         let person_edit_input_birth_date =
             cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · ABT 1920"));
-        let person_edit_input_birth_place =
-            cx.new(|cx| GpuiTextInput::new(cx, "Ciudad, País..."));
+        let person_edit_input_birth_place = cx.new(|cx| GpuiTextInput::new(cx, "Ciudad, País..."));
         let person_edit_input_death_date =
             cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · ABT 1960"));
-        let person_edit_input_death_place =
-            cx.new(|cx| GpuiTextInput::new(cx, "Ciudad, País..."));
+        let person_edit_input_death_place = cx.new(|cx| GpuiTextInput::new(cx, "Ciudad, País..."));
         let fs_input_client_id = cx.new(|cx| GpuiTextInput::new(cx, "Client ID"));
         let fs_input_authorization_url = cx.new(|cx| GpuiTextInput::new(cx, "Authorization URL"));
         let fs_input_token_url = cx.new(|cx| GpuiTextInput::new(cx, "Token URL"));
         let fs_input_redirect_uri = cx.new(|cx| GpuiTextInput::new(cx, "Redirect URI"));
+        let fs_input_callback_url =
+            cx.new(|cx| GpuiTextInput::new(cx, "Pega la URL final o code=...&state=..."));
         let settings_root_input =
             cx.new(|cx| GpuiTextInput::new(cx, "Person ID raiz (local, ej. KW7S-BBQ)"));
         let sync_input_root = cx.new(|cx| GpuiTextInput::new(cx, "Person ID raiz (FamilySearch)"));
@@ -1042,7 +1059,9 @@ impl GpuiRoot {
             fs_input_authorization_url,
             fs_input_token_url,
             fs_input_redirect_uri,
+            fs_input_callback_url,
             settings_root_input,
+            fs_pending_auth: None,
             fs_auth_in_progress: false,
             fs_auth_rx: None,
             fs_auth_poller_running: false,
@@ -1224,7 +1243,11 @@ impl GpuiRoot {
             Self::load_tree_snapshot(&self.db_path, &normalized_root, self.pedigree_depth as u32)?;
         self.family_tree = snapshot.family_tree;
         self.pedigree = snapshot.pedigree;
-        self.layout = layout_from_sources(self.pedigree.as_ref(), self.family_tree.as_ref(), &self.siblings_cache);
+        self.layout = layout_from_sources(
+            self.pedigree.as_ref(),
+            self.family_tree.as_ref(),
+            &self.siblings_cache,
+        );
         self.root_person_id = snapshot.root_person_id.clone();
         self.selected_person_id = Some(snapshot.root_person_id);
         Ok(())
@@ -2051,52 +2074,57 @@ impl GpuiRoot {
         } else {
             let db_path = self.db_path.clone();
             let pid = person_id.clone();
-            let _ = cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-                let mut cx = cx.clone();
-                async move {
-                    let result = cx
-                        .background_executor()
-                        .spawn(async move {
-                            let conn = familybook::db::open_connection(&db_path)
-                                .context("open db for siblings")?;
-                            familybook::db::tree::get_person_siblings(&conn, &pid)
-                        })
-                        .await;
+            let _ = cx.spawn(
+                move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                    let mut cx = cx.clone();
+                    async move {
+                        let result = cx
+                            .background_executor()
+                            .spawn(async move {
+                                let conn = familybook::db::open_connection(&db_path)
+                                    .context("open db for siblings")?;
+                                familybook::db::tree::get_person_siblings(&conn, &pid)
+                            })
+                            .await;
 
-                    let _ = this.update(&mut cx, |this, cx: &mut gpui::Context<Self>| {
-                        match result {
-                            Ok(list) if list.is_empty() => {
-                                this.set_info("No se encontraron hermanos en la base de datos");
-                            }
-                            Ok(list) => {
-                                let n = list.len();
-                                this.expanded_siblings.insert(person_id.clone());
-                                this.siblings_cache.insert(person_id.clone(), list);
-                                this.layout = layout_from_sources(
-                                    this.pedigree.as_ref(),
-                                    this.family_tree.as_ref(),
-                                    &this.siblings_cache,
-                                );
-                                // Pan to center the node + siblings cluster
-                                if let Some(layout) = &this.layout {
-                                    if let Some(node) = layout.nodes.iter().find(|nd| nd.person_id == person_id) {
-                                        // Siblings span to the left: node_x down to node_x - n*H_SPACING
-                                        let cluster_center_x = node.center.x - (n as f32 * H_SPACING) / 2.0;
-                                        let target_pan_x = -cluster_center_x * this.zoom;
-                                        let target_pan_y = -node.center.y * this.zoom;
-                                        this.animate_pan_to(target_pan_x, target_pan_y, cx);
-                                    }
+                        let _ = this.update(&mut cx, |this, cx: &mut gpui::Context<Self>| {
+                            match result {
+                                Ok(list) if list.is_empty() => {
+                                    this.set_info("No se encontraron hermanos en la base de datos");
                                 }
-                                this.set_info(format!("{n} hermano(s) mostrado(s)"));
+                                Ok(list) => {
+                                    let n = list.len();
+                                    this.expanded_siblings.insert(person_id.clone());
+                                    this.siblings_cache.insert(person_id.clone(), list);
+                                    this.layout = layout_from_sources(
+                                        this.pedigree.as_ref(),
+                                        this.family_tree.as_ref(),
+                                        &this.siblings_cache,
+                                    );
+                                    // Pan to center the node + siblings cluster
+                                    if let Some(layout) = &this.layout {
+                                        if let Some(node) =
+                                            layout.nodes.iter().find(|nd| nd.person_id == person_id)
+                                        {
+                                            // Siblings span to the left: node_x down to node_x - n*H_SPACING
+                                            let cluster_center_x =
+                                                node.center.x - (n as f32 * H_SPACING) / 2.0;
+                                            let target_pan_x = -cluster_center_x * this.zoom;
+                                            let target_pan_y = -node.center.y * this.zoom;
+                                            this.animate_pan_to(target_pan_x, target_pan_y, cx);
+                                        }
+                                    }
+                                    this.set_info(format!("{n} hermano(s) mostrado(s)"));
+                                }
+                                Err(err) => {
+                                    this.set_error(format!("Error cargando hermanos: {err:#}"));
+                                }
                             }
-                            Err(err) => {
-                                this.set_error(format!("Error cargando hermanos: {err:#}"));
-                            }
-                        }
-                        cx.notify();
-                    });
-                }
-            });
+                            cx.notify();
+                        });
+                    }
+                },
+            );
         }
     }
 
@@ -2167,7 +2195,11 @@ impl GpuiRoot {
     /// Navigate to a person detail, pushing the current person onto the back-stack.
     fn load_person_detail_for_id(&mut self, person_id: String, cx: &mut Context<Self>) {
         // Push the currently viewed person onto the back-navigation stack
-        if let Some(current) = self.person_detail.as_ref().map(|d| d.person.person_id.clone()) {
+        if let Some(current) = self
+            .person_detail
+            .as_ref()
+            .map(|d| d.person.person_id.clone())
+        {
             if current != person_id {
                 self.person_nav_history.push(current);
                 // Cap history depth at 20 to avoid unbounded growth
@@ -2307,7 +2339,11 @@ impl GpuiRoot {
         self.person_edit_input_name.update(cx, |input, _| {
             input.set_content(detail.person.name.clone().unwrap_or_default());
         });
-        self.person_edit_gender = detail.person.gender.clone().unwrap_or_else(|| "U".to_string());
+        self.person_edit_gender = detail
+            .person
+            .gender
+            .clone()
+            .unwrap_or_else(|| "U".to_string());
         self.person_edit_input_birth_date.update(cx, |input, _| {
             input.set_content(detail.person.birth_date.clone().unwrap_or_default());
         });
@@ -2356,7 +2392,11 @@ impl GpuiRoot {
         let name = normalize(self.person_edit_input_name.read(cx).content().to_string());
         let gender = {
             let g = self.person_edit_gender.trim().to_string();
-            if g.is_empty() || g == "U" { None } else { Some(g) }
+            if g.is_empty() || g == "U" {
+                None
+            } else {
+                Some(g)
+            }
         };
         let birth_date = normalize(
             self.person_edit_input_birth_date
@@ -2484,11 +2524,7 @@ impl GpuiRoot {
 
     /// Vincula una persona existente (`related_pid`) a la persona actual
     /// con el tipo de relación especificado en `rel_link_mode`.
-    pub(crate) fn do_link_existing_person(
-        &mut self,
-        related_pid: String,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn do_link_existing_person(&mut self, related_pid: String, cx: &mut Context<Self>) {
         let Some(mode) = self.rel_link_mode.take() else {
             return;
         };
@@ -2549,7 +2585,12 @@ impl GpuiRoot {
     /// Ejecuta validación rápida del formulario de edición de persona
     /// (sin persistir) y actualiza `person_edit_validation`.
     pub(crate) fn validate_person_edit_form(&mut self, cx: &mut Context<Self>) {
-        let name = self.person_edit_input_name.read(cx).content().trim().to_string();
+        let name = self
+            .person_edit_input_name
+            .read(cx)
+            .content()
+            .trim()
+            .to_string();
         let birth_date = self
             .person_edit_input_birth_date
             .read(cx)
@@ -2583,10 +2624,7 @@ impl GpuiRoot {
                     ));
                 }
                 if d - b > 130 {
-                    warnings.push(format!(
-                        "Edad al morir inusualmente alta: {} años",
-                        d - b
-                    ));
+                    warnings.push(format!("Edad al morir inusualmente alta: {} años", d - b));
                 }
             }
         }
@@ -2818,7 +2856,9 @@ impl GpuiRoot {
         let progress_for_task = progress.clone();
         let progress_for_poll = progress.clone();
 
-        let (tx, rx) = tokio::sync::oneshot::channel::<Result<familybook::sync::historical::HistoricalSyncReport>>();
+        let (tx, rx) = tokio::sync::oneshot::channel::<
+            Result<familybook::sync::historical::HistoricalSyncReport>,
+        >();
         runtime.spawn(async move {
             let result = familybook::sync::historical::sync_historical_events_from_service(
                 &db_path,
@@ -2839,19 +2879,24 @@ impl GpuiRoot {
                 async move {
                     loop {
                         let processed = progress_for_poll.load(Ordering::Relaxed);
-                        let still_loading = this.update(&mut cx, |this, cx| {
-                            this.historical_sync_progress = Some((processed, total));
-                            cx.notify();
-                            this.historical_sync_loading
-                        }).unwrap_or(false);
-                        if !still_loading { break; }
+                        let still_loading = this
+                            .update(&mut cx, |this, cx| {
+                                this.historical_sync_progress = Some((processed, total));
+                                cx.notify();
+                                this.historical_sync_loading
+                            })
+                            .unwrap_or(false);
+                        if !still_loading {
+                            break;
+                        }
                         cx.background_executor()
                             .timer(Duration::from_millis(400))
                             .await;
                     }
                 }
             }
-        }).detach();
+        })
+        .detach();
 
         cx.spawn(
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
@@ -2860,7 +2905,8 @@ impl GpuiRoot {
                     let result = cx
                         .background_executor()
                         .spawn(async move {
-                            rx.await.unwrap_or_else(|_| Err(anyhow::anyhow!("worker panicked")))
+                            rx.await
+                                .unwrap_or_else(|_| Err(anyhow::anyhow!("worker panicked")))
                         })
                         .await;
 
@@ -3141,7 +3187,11 @@ impl GpuiRoot {
                     .spawn(async move {
                         let conn = db::open_connection(&db_path)?;
                         let entries = db::connection::get_hub_connection_view(
-                            &conn, &hub_id, &target_ids, 15, 3,
+                            &conn,
+                            &hub_id,
+                            &target_ids,
+                            15,
+                            3,
                         )
                         .context("get hub connections")?;
                         Ok::<_, anyhow::Error>(Arc::new(entries))
@@ -3265,12 +3315,7 @@ impl GpuiRoot {
 
     fn load_fs_api_base_url_for_worker(&self) -> Result<String> {
         let config = read_fs_runtime_config_blocking(&self.db_path)?;
-        let inferred = infer_fs_api_base_url_from_identity_urls(
-            config.authorization_url.as_str(),
-            config.token_url.as_str(),
-        )
-        .unwrap_or_else(|| "https://api.familysearch.org".to_string());
-        Ok(inferred)
+        Ok(config.api_base_url)
     }
 
     fn enqueue_stub_sync_queue(db_path: &Path, limit: usize) -> Result<(usize, usize)> {
@@ -3375,7 +3420,11 @@ impl GpuiRoot {
                 );
             }
             // Reload the currently open person detail so names appear immediately.
-            if let Some(pid) = self.person_detail.as_ref().map(|d| d.person.person_id.clone()) {
+            if let Some(pid) = self
+                .person_detail
+                .as_ref()
+                .map(|d| d.person.person_id.clone())
+            {
                 self.load_person_detail_for_id(pid, cx);
             }
             // Start a follow-up sync pass in case the person was enqueued while a previous sync
@@ -3629,87 +3678,92 @@ impl GpuiRoot {
     }
 
     fn start_fs_auth(&mut self, cx: &mut Context<Self>) -> Result<()> {
+        if self.fs_auth_in_progress || self.fs_pending_auth.is_some() {
+            return Ok(());
+        }
+
+        let config = read_fs_runtime_config_blocking(&self.db_path)?;
+        if config.client_id.trim().is_empty() {
+            anyhow::bail!(
+                "Falta client_id de FamilySearch. Define FAMILYSEARCH_CLIENT_ID o fs_client_id."
+            );
+        }
+
+        reqwest::Url::parse(config.redirect_uri.trim())
+            .context("parse familysearch redirect uri")?;
+
+        let pkce = PkceChallenge::new();
+        let mut auth_url = reqwest::Url::parse(config.authorization_url.trim())
+            .context("parse familysearch authorization url")?;
+        auth_url
+            .query_pairs_mut()
+            .append_pair("response_type", "code")
+            .append_pair("client_id", &config.client_id)
+            .append_pair("redirect_uri", config.redirect_uri.trim())
+            .append_pair("scope", "openid offline_access")
+            .append_pair("code_challenge", &pkce.code_challenge)
+            .append_pair("code_challenge_method", "S256")
+            .append_pair("state", &pkce.state);
+
+        open::that_detached(auth_url.as_str()).context("open familysearch auth url")?;
+
+        self.fs_pending_auth = Some(PendingFsAuth { config, pkce });
+        self.fs_input_callback_url.update(cx, |input, _| {
+            input.clear();
+        });
+        self.push_sync_log(
+            "Autenticacion FamilySearch iniciada. Completa el login en el navegador y pega la URL final en la app."
+                .to_string(),
+        );
+        self.set_info(
+            "Completa el login en el navegador y pega la URL final en Ajustes para terminar la autenticacion."
+                .to_string(),
+        );
+
+        Ok(())
+    }
+
+    fn complete_fs_auth_from_callback(&mut self, cx: &mut Context<Self>) -> Result<()> {
         if self.fs_auth_in_progress {
             return Ok(());
         }
 
+        let pending = self
+            .fs_pending_auth
+            .clone()
+            .ok_or_else(|| anyhow!("No hay autenticacion FamilySearch pendiente."))?;
+        let callback_input = self
+            .fs_input_callback_url
+            .read(cx)
+            .content()
+            .trim()
+            .to_string();
+        let callback =
+            parse_oauth_callback_input(&callback_input, pending.config.redirect_uri.trim())?;
+
+        if callback.state != pending.pkce.state {
+            anyhow::bail!("oauth state mismatch");
+        }
+
+        let runtime = shared_worker_runtime()
+            .map_err(|err| anyhow!("obtener runtime worker para auth: {err:#}"))?;
         let db_path = self.db_path.clone();
         let (auth_tx, auth_rx) = mpsc::channel::<FsAuthEvent>();
         self.fs_auth_rx = Some(auth_rx);
         self.fs_auth_in_progress = true;
-        self.push_sync_log("Iniciando autenticacion FamilySearch...".to_string());
+        self.push_sync_log("Procesando callback FamilySearch dentro de GPUI...".to_string());
         self.start_fs_auth_poller(cx);
-
-        let runtime = match shared_worker_runtime() {
-            Ok(runtime) => runtime,
-            Err(err) => {
-                self.fs_auth_in_progress = false;
-                self.fs_auth_rx = None;
-                self.fs_auth_poller_running = false;
-                return Err(anyhow!("obtener runtime worker para auth: {err:#}"));
-            }
-        };
 
         runtime.spawn(async move {
             let result: Result<Option<String>> = async {
-                let config = read_fs_runtime_config_blocking(&db_path)?;
-                if config.client_id.trim().is_empty() {
-                    anyhow::bail!(
-                        "Falta client_id de FamilySearch. Define FAMILYSEARCH_CLIENT_ID o fs_client_id."
-                    );
-                }
-
-                let redirect_url = reqwest::Url::parse(config.redirect_uri.trim())
-                    .context("parse familysearch redirect uri")?;
-                let callback_port = redirect_url.port_or_known_default().ok_or_else(|| {
-                    anyhow!("redirect_uri debe incluir puerto (ejemplo: {FS_DEFAULT_REDIRECT_URI})")
-                })?;
-                let callback_path = if redirect_url.path().trim().is_empty() {
-                    "/".to_string()
-                } else {
-                    redirect_url.path().to_string()
-                };
-                let redirect_host = redirect_url.host_str().unwrap_or_default().to_ascii_lowercase();
-                if redirect_host != "127.0.0.1" && redirect_host != "localhost" {
-                    anyhow::bail!("redirect_uri host debe ser localhost o 127.0.0.1");
-                }
-
-                let pkce = PkceChallenge::new();
-                let (callback_task, callback_rx) =
-                    start_local_callback_server_with_path(callback_port, &callback_path);
-
-                let mut auth_url = reqwest::Url::parse(config.authorization_url.trim())
-                    .context("parse familysearch authorization url")?;
-                auth_url
-                    .query_pairs_mut()
-                    .append_pair("response_type", "code")
-                    .append_pair("client_id", &config.client_id)
-                    .append_pair("redirect_uri", config.redirect_uri.trim())
-                    .append_pair("scope", "openid offline_access")
-                    .append_pair("code_challenge", &pkce.code_challenge)
-                    .append_pair("code_challenge_method", "S256")
-                    .append_pair("state", &pkce.state);
-
-                open::that_detached(auth_url.as_str()).context("open familysearch auth url")?;
-
-                let callback = tokio::time::timeout(Duration::from_secs(240), callback_rx)
-                    .await
-                    .context("timeout waiting oauth callback")?
-                    .map_err(|_| anyhow!("oauth callback channel closed"))?;
-                callback_task.await.context("join oauth callback task")??;
-
-                if callback.state != pkce.state {
-                    anyhow::bail!("oauth state mismatch");
-                }
-
                 let token_response = reqwest::Client::new()
-                    .post(config.token_url.trim())
+                    .post(pending.config.token_url.trim())
                     .form(&[
                         ("grant_type", "authorization_code"),
-                        ("client_id", config.client_id.as_str()),
+                        ("client_id", pending.config.client_id.as_str()),
                         ("code", callback.code.as_str()),
-                        ("redirect_uri", config.redirect_uri.trim()),
-                        ("code_verifier", pkce.code_verifier.as_str()),
+                        ("redirect_uri", pending.config.redirect_uri.trim()),
+                        ("code_verifier", pending.pkce.code_verifier.as_str()),
                     ])
                     .send()
                     .await
@@ -3736,17 +3790,14 @@ impl GpuiRoot {
                     .map(ToString::to_string)
                     .ok_or_else(|| anyhow!("oauth response missing access_token"))?;
 
-                let api_base_url = infer_fs_api_base_url_from_identity_urls(
-                    config.authorization_url.as_str(),
-                    config.token_url.as_str(),
+                let username = FamilySearchClient::new_with_base_url(
+                    access_token.clone(),
+                    pending.config.api_base_url.clone(),
                 )
-                .unwrap_or_else(|| "https://api.familysearch.org".to_string());
-
-                let username = FamilySearchClient::new_with_base_url(access_token.clone(), api_base_url)
-                    .get_current_user_name()
-                    .await
-                    .ok()
-                    .flatten();
+                .get_current_user_name()
+                .await
+                .ok()
+                .flatten();
 
                 let db_path_for_write = db_path.clone();
                 let token_for_write = access_token.clone();
@@ -3787,6 +3838,16 @@ impl GpuiRoot {
         Ok(())
     }
 
+    fn cancel_fs_auth(&mut self, cx: &mut Context<Self>) {
+        self.fs_pending_auth = None;
+        self.fs_auth_in_progress = false;
+        self.fs_auth_rx = None;
+        self.fs_input_callback_url.update(cx, |input, _| {
+            input.clear();
+        });
+        self.set_info("Autenticacion FamilySearch cancelada.".to_string());
+    }
+
     fn drain_fs_auth_events(&mut self, cx: &mut Context<Self>) {
         while let Some(rx) = self.fs_auth_rx.as_ref() {
             let event = match rx.try_recv() {
@@ -3803,6 +3864,10 @@ impl GpuiRoot {
                 FsAuthEvent::Success { username } => {
                     self.fs_auth_in_progress = false;
                     self.fs_auth_rx = None;
+                    self.fs_pending_auth = None;
+                    self.fs_input_callback_url.update(cx, |input, _| {
+                        input.clear();
+                    });
                     self.fs_connected = true;
                     self.fs_username = username.clone();
                     self.push_sync_log("Autenticacion FamilySearch completada.".to_string());
@@ -3964,7 +4029,7 @@ impl GpuiRoot {
         Ok(())
     }
 
-    fn disconnect_familysearch(&mut self) -> Result<()> {
+    fn disconnect_familysearch(&mut self, cx: &mut Context<Self>) -> Result<()> {
         if let Some(token) = self.sync_cancel_token.as_ref() {
             token.cancel();
         }
@@ -3978,9 +4043,13 @@ impl GpuiRoot {
         self.fs_username = None;
         self.reset_sync_runtime_state();
         self.sync_poller_running = false;
+        self.fs_pending_auth = None;
         self.fs_auth_in_progress = false;
         self.fs_auth_rx = None;
         self.fs_auth_poller_running = false;
+        self.fs_input_callback_url.update(cx, |input, _| {
+            input.clear();
+        });
         self.set_info("Sesion FamilySearch desconectada.".to_string());
         Ok(())
     }
@@ -4422,12 +4491,7 @@ impl GpuiRoot {
                     .h(px(5.0))
                     .bg(rgb(0x2A3F5E))
                     .flex()
-                    .child(
-                        div()
-                            .h_full()
-                            .w(px(fill_w))
-                            .bg(rgb(0x61AFEF)),
-                    ),
+                    .child(div().h_full().w(px(fill_w)).bg(rgb(0x61AFEF))),
             )
             // counter
             .child(
@@ -4542,12 +4606,7 @@ impl GpuiRoot {
                             .pt_2()
                             .pb_1()
                             .text_color(rgb(0x5C6370))
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .font_weight(FontWeight::BOLD)
-                                    .child(*title),
-                            ),
+                            .child(div().text_xs().font_weight(FontWeight::BOLD).child(*title)),
                     );
                 }
                 SidebarItem::Nav(v) => {

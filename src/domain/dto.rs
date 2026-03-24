@@ -14,21 +14,30 @@ pub enum AddPersonContext {
     /// Alta sin vincular a nadie.
     Standalone,
     /// Nueva persona será cónyuge de `person_id`.
-    AsSpouseOf { person_id: String, person_name: String },
+    AsSpouseOf {
+        person_id: String,
+        person_name: String,
+    },
     /// Nueva persona será hijo/a de `person_id`.
-    AsChildOf { parent_id: String, parent_name: String },
+    AsChildOf {
+        parent_id: String,
+        parent_name: String,
+    },
     /// Nueva persona será padre/madre de `person_id`.
-    AsParentOf { child_id: String, child_name: String },
+    AsParentOf {
+        child_id: String,
+        child_name: String,
+    },
 }
 
 impl AddPersonContext {
     /// Etiqueta del encabezado del modal.
     pub fn header_label(&self) -> &'static str {
         match self {
-            Self::Standalone            => "Agregar persona",
-            Self::AsSpouseOf { .. }    => "Agregar cónyuge",
-            Self::AsChildOf { .. }     => "Agregar hijo/a",
-            Self::AsParentOf { .. }    => "Agregar padre/madre",
+            Self::Standalone => "Agregar persona",
+            Self::AsSpouseOf { .. } => "Agregar cónyuge",
+            Self::AsChildOf { .. } => "Agregar hijo/a",
+            Self::AsParentOf { .. } => "Agregar padre/madre",
         }
     }
 
@@ -110,13 +119,17 @@ impl FindDuplicatesRequest {
     pub fn from_draft(draft: &PersonDraft) -> Self {
         let preferred = draft.names.iter().find(|n| n.preferred);
         let given_name = preferred.and_then(|n| n.given_name.clone());
-        let surname    = preferred.and_then(|n| n.surname.clone());
+        let surname = preferred.and_then(|n| n.surname.clone());
 
-        let birth_fact = draft.facts.iter().find(|f| {
-            f.fact_type == crate::domain::person::FactType::Birth
-        });
-        let birth_year  = birth_fact.and_then(|f| f.date_normalized.as_ref()).map(|d| d.year);
-        let birth_place = birth_fact.and_then(|f| f.place_normalized.clone())
+        let birth_fact = draft
+            .facts
+            .iter()
+            .find(|f| f.fact_type == crate::domain::person::FactType::Birth);
+        let birth_year = birth_fact
+            .and_then(|f| f.date_normalized.as_ref())
+            .map(|d| d.year);
+        let birth_place = birth_fact
+            .and_then(|f| f.place_normalized.clone())
             .or_else(|| birth_fact.and_then(|f| f.place_original.clone()));
 
         Self {
@@ -175,7 +188,7 @@ impl DuplicateConfidence {
 
     pub fn label(&self) -> &'static str {
         match self {
-            Self::LowConfidence     => "Baja coincidencia",
+            Self::LowConfidence => "Baja coincidencia",
             Self::PossibleDuplicate => "Posible duplicado",
             Self::ProbableDuplicate => "Probable duplicado",
         }

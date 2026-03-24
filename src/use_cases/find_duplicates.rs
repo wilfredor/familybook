@@ -1,9 +1,9 @@
 use anyhow::{Context, Result};
 use rusqlite::Connection;
 
+use super::matcher::{DuplicateMatcher, ScoredCandidate};
 use crate::db::people;
 use crate::domain::dto::{DuplicateCandidate, FindDuplicatesRequest};
-use super::matcher::{DuplicateMatcher, ScoredCandidate};
 
 /// Máximo de candidatos a evaluar desde la DB.
 const CANDIDATE_FETCH_LIMIT: u32 = 60;
@@ -36,14 +36,14 @@ pub fn find_potential_duplicates(
     let candidates = ranked
         .into_iter()
         .map(|sc| DuplicateCandidate {
-            person_id:    sc.row.person_id,
-            full_name:    sc.row.full_name.unwrap_or_default(),
-            gender:       sc.row.gender.unwrap_or_default(),
+            person_id: sc.row.person_id,
+            full_name: sc.row.full_name.unwrap_or_default(),
+            gender: sc.row.gender.unwrap_or_default(),
             birth_display: sc.row.birth_year.map(|y| y.to_string()),
             death_display: None,
-            context_note:  None,
-            score:         sc.score,
-            confidence:    sc.confidence,
+            context_note: None,
+            score: sc.score,
+            confidence: sc.confidence,
         })
         .collect();
 

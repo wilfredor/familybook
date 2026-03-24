@@ -75,7 +75,11 @@ impl GpuiRoot {
                         .py_1()
                         .border_1()
                         .border_color(rgb(0x3E4451))
-                        .bg(if picker_open { rgb(0x2C313C) } else { rgb(0x21252B) })
+                        .bg(if picker_open {
+                            rgb(0x2C313C)
+                        } else {
+                            rgb(0x21252B)
+                        })
                         .text_xs()
                         .text_color(rgb(0x61AFEF))
                         .cursor_pointer()

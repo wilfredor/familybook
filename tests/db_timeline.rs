@@ -202,3 +202,29 @@ fn get_person_timeline_includes_facts_and_family_events() -> Result<()> {
 
     Ok(())
 }
+
+#[test]
+fn get_person_timeline_reads_structured_facts_when_available() -> Result<()> {
+    let (_tmp, conn) = setup_db()?;
+    insert_person(
+        &conn,
+        "P-001",
+        "Root Person",
+        Some("1900-01-01"),
+        Some("Lisboa"),
+        None,
+        None,
+    )?;
+
+    conn.execute(
+        "INSERT INTO person_facts_v2(person_id, fact_type, date_original, place_original, value, is_primary, sort_order, updated_at)
+         VALUES ('P-001', 'residence', '1920-05-01', 'Madrid', 'https://example.com/fact-v2', 0, 0, '2024-01-01T00:00:00')",
+        [],
+    )?;
+
+    let timeline = get_person_timeline(&conn, "P-001")?.expect("person should exist");
+
+    assert!(timeline.iter().any(|entry| entry.title == "Residence"
+        && entry.source_url.as_deref() == Some("https://example.com/fact-v2")));
+    Ok(())
+}

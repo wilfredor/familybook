@@ -141,12 +141,9 @@ impl GpuiRoot {
                     .text_color(rgb(0xABB2BF))
                     .child("Importar de FamilySearch"),
             )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(rgb(0x5C6370))
-                    .child("Conecta con FamilySearch e importa el árbol a partir de una persona central."),
-            )
+            .child(div().text_xs().text_color(rgb(0x5C6370)).child(
+                "Conecta con FamilySearch e importa el árbol a partir de una persona central.",
+            ))
             .child(
                 div()
                     .id("wizard_fs_btn")

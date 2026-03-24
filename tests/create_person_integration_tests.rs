@@ -7,9 +7,7 @@ use familybook::domain::person::{
     ExternalPersonId, FactType, Gender, NormalizedDate, PersonDraft, PersonFact, PersonName,
 };
 use familybook::domain::relationship::{RelationshipDraft, RelationshipType};
-use familybook::use_cases::{
-    attach_source, create_person, create_relationship, find_duplicates,
-};
+use familybook::use_cases::{attach_source, create_person, create_relationship, find_duplicates};
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -100,7 +98,10 @@ fn create_person_as_spouse_creates_relationship() -> Result<()> {
 
     assert!(resp.relationship_created);
     assert!(db::relationships::relationship_exists(
-        &conn, &resp.person_id, "spouse", &spouse_id
+        &conn,
+        &resp.person_id,
+        "spouse",
+        &spouse_id
     )?);
     Ok(())
 }
@@ -109,10 +110,8 @@ fn create_person_as_spouse_creates_relationship() -> Result<()> {
 fn create_person_as_child_of_creates_parent_child_relationship() -> Result<()> {
     let conn = open_test_db();
 
-    let parent_id = db::people::create_person_full(
-        &conn,
-        &draft("Pedro", "Ruiz", Gender::Male, Some(1910)),
-    )?;
+    let parent_id =
+        db::people::create_person_full(&conn, &draft("Pedro", "Ruiz", Gender::Male, Some(1910)))?;
 
     let req = CreatePersonRequest {
         draft: draft("Carlos", "Ruiz", Gender::Male, Some(1940)),
@@ -127,11 +126,17 @@ fn create_person_as_child_of_creates_parent_child_relationship() -> Result<()> {
     assert!(resp.relationship_created);
     // El padre tiene al hijo como "child"
     assert!(db::relationships::relationship_exists(
-        &conn, &parent_id, "child", &resp.person_id
+        &conn,
+        &parent_id,
+        "child",
+        &resp.person_id
     )?);
     // El hijo tiene al padre como "father" (padre con Gender::Male → "M" → tipo preciso)
     assert!(db::relationships::relationship_exists(
-        &conn, &resp.person_id, "father", &parent_id
+        &conn,
+        &resp.person_id,
+        "father",
+        &parent_id
     )?);
     Ok(())
 }
@@ -140,10 +145,8 @@ fn create_person_as_child_of_creates_parent_child_relationship() -> Result<()> {
 fn create_person_as_parent_of_creates_correct_relationship() -> Result<()> {
     let conn = open_test_db();
 
-    let child_id = db::people::create_person_full(
-        &conn,
-        &draft("Laura", "Vega", Gender::Female, Some(1970)),
-    )?;
+    let child_id =
+        db::people::create_person_full(&conn, &draft("Laura", "Vega", Gender::Female, Some(1970)))?;
 
     let req = CreatePersonRequest {
         draft: draft("Elena", "Vega", Gender::Female, Some(1945)),
@@ -157,7 +160,10 @@ fn create_person_as_parent_of_creates_correct_relationship() -> Result<()> {
 
     assert!(resp.relationship_created);
     assert!(db::relationships::relationship_exists(
-        &conn, &resp.person_id, "child", &child_id
+        &conn,
+        &resp.person_id,
+        "child",
+        &child_id
     )?);
     Ok(())
 }
@@ -189,7 +195,12 @@ fn create_person_with_no_names_fails() {
     let req = standalone_request(PersonDraft::default());
     let result = create_person::create_person_in_tree(&conn, req);
     assert!(result.is_err());
-    assert!(result.unwrap_err().to_string().contains("validación fallida"));
+    assert!(
+        result
+            .unwrap_err()
+            .to_string()
+            .contains("validación fallida")
+    );
 }
 
 #[test]
@@ -230,10 +241,8 @@ fn create_person_blocked_on_probable_duplicate() -> Result<()> {
 fn create_person_with_override_bypasses_duplicate_block() -> Result<()> {
     let conn = open_test_db();
 
-    let existing_id = db::people::create_person_full(
-        &conn,
-        &draft("Juan", "Pérez", Gender::Male, Some(1935)),
-    )?;
+    let existing_id =
+        db::people::create_person_full(&conn, &draft("Juan", "Pérez", Gender::Male, Some(1935)))?;
 
     // Mismo draft pero con override
     let req = CreatePersonRequest {
@@ -262,7 +271,10 @@ fn find_duplicates_returns_probable_for_exact_match() -> Result<()> {
     };
     let candidates = find_duplicates::find_potential_duplicates(&conn, &req)?;
 
-    assert!(!candidates.is_empty(), "debería encontrar al menos una coincidencia");
+    assert!(
+        !candidates.is_empty(),
+        "debería encontrar al menos una coincidencia"
+    );
     assert_eq!(
         candidates[0].confidence,
         familybook::domain::dto::DuplicateConfidence::ProbableDuplicate
@@ -273,7 +285,10 @@ fn find_duplicates_returns_probable_for_exact_match() -> Result<()> {
 #[test]
 fn find_duplicates_returns_empty_for_unrelated_name() -> Result<()> {
     let conn = open_test_db();
-    db::people::create_person_full(&conn, &draft("Zulema", "Quispe", Gender::Female, Some(1980)))?;
+    db::people::create_person_full(
+        &conn,
+        &draft("Zulema", "Quispe", Gender::Female, Some(1980)),
+    )?;
 
     let req = familybook::domain::dto::FindDuplicatesRequest {
         given_name: Some("Carlos".into()),
@@ -308,8 +323,31 @@ fn create_relationship_use_case_works() -> Result<()> {
     };
     create_relationship::create_relationship(&conn, &rel)?;
 
-    assert!(db::relationships::relationship_exists(&conn, &id1, "spouse", &id2)?);
+    assert!(db::relationships::relationship_exists(
+        &conn, &id1, "spouse", &id2
+    )?);
     Ok(())
+}
+
+#[test]
+fn create_relationship_fails_with_clear_error_for_missing_person() {
+    let conn = open_test_db();
+    let existing_id = db::people::create_person_full(&conn, &draft("A", "B", Gender::Male, None))
+        .expect("seed person");
+
+    let rel = RelationshipDraft {
+        relationship_type: RelationshipType::Couple,
+        person1_id: existing_id,
+        person2_id: "GED-4044040".to_string(),
+        facts: vec![],
+        notes: vec![],
+        source_keys: vec![],
+    };
+
+    let err = create_relationship::create_relationship(&conn, &rel)
+        .expect_err("missing person should fail");
+
+    assert!(err.to_string().contains("person2 no existe"));
 }
 
 // ---------------------------------------------------------------------------
@@ -319,10 +357,8 @@ fn create_relationship_use_case_works() -> Result<()> {
 #[test]
 fn attach_source_is_idempotent() -> Result<()> {
     let conn = open_test_db();
-    let person_id = db::people::create_person_full(
-        &conn,
-        &draft("Marcos", "León", Gender::Male, None),
-    )?;
+    let person_id =
+        db::people::create_person_full(&conn, &draft("Marcos", "León", Gender::Male, None))?;
 
     // Insertar una fuente manualmente
     let now = "2024-01-01T00:00:00";

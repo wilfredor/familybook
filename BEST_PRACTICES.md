@@ -102,10 +102,11 @@ anyhow::ensure!(is_safe_identifier(table_name), "unsafe table name: {table_name}
 ### Regla: las migraciones son irreversibles y deben ser idempotentes
 
 Cada nueva migración debe:
-1. Estar en `src/db/mod.rs` como función `apply_migration_vN()`
+1. Respetar la estrategia híbrida actual: `migrations/V1__initial_schema.sql` para bootstrap y `src/db/mod.rs` para migraciones idempotentes posteriores.
 2. Usar `CREATE TABLE IF NOT EXISTS` y `CREATE INDEX IF NOT EXISTS`
-3. Verificar columnas antes de agregarlas con `table_has_column()`
-4. Tener un test en `tests/db_migrations.rs`
+3. Verificar columnas antes de agregarlas con `table_has_column()` cuando aplique
+4. Actualizar `SCHEMA_VERSION` si cambia el esquema efectivo
+5. Tener un test en `tests/db_migrations.rs`
 
 ```rust
 fn apply_migration_v10(tx: &Transaction<'_>) -> Result<()> {
@@ -348,7 +349,7 @@ fn schema_upgrade_is_idempotent() -> Result<()> {
 ### Regla: nombre de test = `verb_subject_condition`
 
 ```
-fresh_database_reaches_schema_v9
+fresh_database_reaches_schema_v10
 search_people_by_partial_name_returns_matches
 import_gedcom_skips_duplicate_person
 bfs_finds_path_between_distant_relatives
@@ -397,6 +398,14 @@ count += 1;
 // procesamos en lotes para no exceder la cuota de la API.
 let batch_size = 100;
 ```
+
+### Regla: OAuth desktop sin listener local
+
+Para FamilySearch en la app de escritorio:
+
+- No abrir servidores HTTP locales (`localhost`, `127.0.0.1`) para capturar callbacks.
+- Mantener el flujo en GPUI: iniciar auth en navegador y completar pegando la URL final o query en la app.
+- Si se cambia `redirect_uri`, asegurar compatibilidad en `parse_oauth_callback_input` y sus tests.
 
 ### Regla: usa `// ---` para dividir secciones lógicas en funciones largas
 
@@ -461,6 +470,12 @@ Antes de hacer merge, verifica:
 
 ## Referencia Rápida
 
+Entrada recomendada por plataforma para build/test/run:
+
+- macOS / Linux: `./compile_and_run.sh`
+- Windows CMD / PowerShell con políticas restrictivas: `compile_and_run.cmd`
+- Windows PowerShell sin bloqueo de ejecución: `powershell -ExecutionPolicy Bypass -File .\compile_and_run.ps1`
+
 ```bash
 # Formatear
 cargo fmt
@@ -480,4 +495,4 @@ cargo build --release
 
 ---
 
-*Última actualización: 2026-03-22*
+*Última actualización: 2026-03-24*

@@ -2,7 +2,9 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use anyhow::{Context, Result};
 use rusqlite::{Connection, OptionalExtension};
-use serde_json::Value;
+
+use crate::db::external_payloads;
+use crate::db::person_facts;
 
 struct BookI18n {
     lang: &'static str,
@@ -103,10 +105,10 @@ struct Relationships {
 }
 
 struct FactRow {
-    fact_type: Option<String>,
+    fact_type: String,
     date_original: Option<String>,
     place_original: Option<String>,
-    value_json: Option<String>,
+    fact_value: Option<String>,
 }
 
 struct SourceRow {
@@ -255,7 +257,7 @@ pub fn generate_book_markdown(
         let url = if source_has_url_column {
             value.as_deref().and_then(trim_non_empty)
         } else {
-            source_url_from_raw_json(value.as_deref())
+            external_payloads::extract_source_url(value.as_deref())
         };
         sources_index
             .entry(person_id)
@@ -263,34 +265,26 @@ pub fn generate_book_markdown(
             .push(SourceRow { title, url });
     }
 
-    let mut facts_stmt = conn
-        .prepare(
-            "
-            SELECT person_id, fact_type, date_original, place_original, value_json
-            FROM person_facts
-            ORDER BY person_id, seq
-            ",
-        )
-        .context("prepare book facts")?;
-
-    let fact_rows = facts_stmt
-        .query_map([], |row| {
-            Ok((
-                row.get::<_, String>(0)?,
-                FactRow {
-                    fact_type: row.get(1)?,
-                    date_original: row.get(2)?,
-                    place_original: row.get(3)?,
-                    value_json: row.get(4)?,
-                },
-            ))
-        })
-        .context("query book facts")?;
-
     let mut facts_index: HashMap<String, Vec<FactRow>> = HashMap::new();
-    for row in fact_rows {
-        let (person_id, fact) = row.context("decode book fact row")?;
-        facts_index.entry(person_id).or_default().push(fact);
+    for person_id in persons.keys() {
+        let facts = person_facts::list_person_facts_compat(conn, person_id)
+            .with_context(|| format!("list book facts for {person_id}"))?;
+
+        if facts.is_empty() {
+            continue;
+        }
+
+        let mapped = facts
+            .into_iter()
+            .map(|fact| FactRow {
+                fact_type: fact.fact_type,
+                date_original: fact.date_original,
+                place_original: fact.place_original,
+                fact_value: fact.fact_value,
+            })
+            .collect();
+
+        facts_index.insert(person_id.clone(), mapped);
     }
 
     let ordered_pids: Vec<String>;
@@ -490,8 +484,7 @@ pub fn generate_book_markdown(
             lines.push(String::new());
 
             for fact in person_facts {
-                let fact_type = fact.fact_type.as_deref().unwrap_or("");
-                let label = fact_label(lx, fact_type);
+                let label = fact_label(lx, &fact.fact_type);
                 let mut parts = Vec::new();
 
                 if let Some(date_original) = fact.date_original.as_deref()
@@ -504,11 +497,8 @@ pub fn generate_book_markdown(
                 {
                     parts.push(place_original.to_string());
                 }
-                if let Some(value_json) = fact.value_json.as_deref()
-                    && let Ok(parsed) = serde_json::from_str::<Value>(value_json)
-                    && let Some(value_str) = parsed.as_str()
-                {
-                    let trimmed = value_str.trim();
+                if let Some(fact_value) = fact.fact_value.as_deref() {
+                    let trimmed = fact_value.trim();
                     if !trimmed.is_empty() {
                         parts.push(trimmed.to_string());
                     }
@@ -692,44 +682,70 @@ fn generation_name(lx: &BookI18n, generation: i32) -> String {
 fn fact_label(lx: &BookI18n, raw: &str) -> String {
     match lx.lang {
         "es" => match raw {
+            "birth" => "Nacimiento".to_string(),
             "Birth" => "Nacimiento".to_string(),
+            "death" => "Fallecimiento".to_string(),
             "Death" => "Fallecimiento".to_string(),
+            "burial" => "Entierro".to_string(),
             "Burial" => "Entierro".to_string(),
+            "christening" => "Bautismo".to_string(),
             "Christening" => "Bautismo".to_string(),
+            "occupation" => "Ocupación".to_string(),
             "Occupation" => "Ocupación".to_string(),
+            "residence" => "Residencia".to_string(),
             "Residence" => "Residencia".to_string(),
+            "immigration" => "Inmigración".to_string(),
             "Immigration" => "Inmigración".to_string(),
+            "emigration" => "Emigración".to_string(),
             "Emigration" => "Emigración".to_string(),
+            "religion" => "Religión".to_string(),
             "Ethnicity" => "Etnia".to_string(),
             "Religion" => "Religión".to_string(),
             "NationalId" => "ID nacional".to_string(),
             "LifeSketch" => "Boceto de vida".to_string(),
             "Affiliation" => "Afiliación".to_string(),
+            "marriage" => "Matrimonio".to_string(),
             "Marriage" => "Matrimonio".to_string(),
+            "divorce" => "Divorcio".to_string(),
             "Divorce" => "Divorcio".to_string(),
+            "military" => "Servicio militar".to_string(),
             "Military" => "Servicio militar".to_string(),
+            "education" => "Educación".to_string(),
             "Education" => "Educación".to_string(),
             "Graduation" => "Graduación".to_string(),
             "Event" => "Evento".to_string(),
             _ => raw.to_string(),
         },
         _ => match raw {
+            "birth" => "Birth".to_string(),
             "Birth" => "Birth".to_string(),
+            "death" => "Death".to_string(),
             "Death" => "Death".to_string(),
+            "burial" => "Burial".to_string(),
             "Burial" => "Burial".to_string(),
+            "christening" => "Christening".to_string(),
             "Christening" => "Christening".to_string(),
+            "occupation" => "Occupation".to_string(),
             "Occupation" => "Occupation".to_string(),
+            "residence" => "Residence".to_string(),
             "Residence" => "Residence".to_string(),
+            "immigration" => "Immigration".to_string(),
             "Immigration" => "Immigration".to_string(),
+            "emigration" => "Emigration".to_string(),
             "Emigration" => "Emigration".to_string(),
             "Ethnicity" => "Ethnicity".to_string(),
+            "religion" => "Religion".to_string(),
             "Religion" => "Religion".to_string(),
             "NationalId" => "National ID".to_string(),
             "LifeSketch" => "Life sketch".to_string(),
             "Affiliation" => "Affiliation".to_string(),
+            "marriage" => "Marriage".to_string(),
             "Marriage" => "Marriage".to_string(),
+            "divorce" => "Divorce".to_string(),
             "Divorce" => "Divorce".to_string(),
+            "military" => "Military service".to_string(),
             "Military" => "Military service".to_string(),
+            "education" => "Education".to_string(),
             "Education" => "Education".to_string(),
             "Graduation" => "Graduation".to_string(),
             "Event" => "Event".to_string(),
@@ -751,39 +767,6 @@ fn gender_label(lx: &BookI18n, raw: &str) -> String {
             _ => raw.to_string(),
         },
     }
-}
-
-fn source_url_from_raw_json(raw_json: Option<&str>) -> Option<String> {
-    let raw = raw_json?;
-    let parsed = serde_json::from_str::<Value>(raw).ok()?;
-
-    if let Some(url) = parsed.get("url").and_then(Value::as_str) {
-        let trimmed = url.trim();
-        if !trimmed.is_empty() {
-            return Some(trimmed.to_string());
-        }
-    }
-
-    if let Some(url) = parsed
-        .get("links")
-        .and_then(|v| v.get("description"))
-        .and_then(|v| v.get("href"))
-        .and_then(Value::as_str)
-    {
-        let trimmed = url.trim();
-        if !trimmed.is_empty() {
-            return Some(trimmed.to_string());
-        }
-    }
-
-    if let Some(url) = parsed.get("about").and_then(Value::as_str) {
-        let trimmed = url.trim();
-        if !trimmed.is_empty() {
-            return Some(trimmed.to_string());
-        }
-    }
-
-    None
 }
 
 fn trim_non_empty(value: &str) -> Option<String> {

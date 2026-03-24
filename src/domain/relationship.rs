@@ -45,16 +45,16 @@ impl RelationshipType {
     /// Valor almacenado en `relationships.relation_type`.
     pub fn as_db_str(&self) -> &'static str {
         match self {
-            RelationshipType::Couple          => "spouse",
-            RelationshipType::ParentChild     => "child",
+            RelationshipType::Couple => "spouse",
+            RelationshipType::ParentChild => "child",
             RelationshipType::ChildAndParents { .. } => "child",
         }
     }
 
     pub fn display_label(&self) -> &'static str {
         match self {
-            RelationshipType::Couple          => "Cónyuge",
-            RelationshipType::ParentChild     => "Padre/Madre → Hijo",
+            RelationshipType::Couple => "Cónyuge",
+            RelationshipType::ParentChild => "Padre/Madre → Hijo",
             RelationshipType::ChildAndParents { .. } => "Hijo con ambos padres",
         }
     }
@@ -85,19 +85,19 @@ pub enum RelationshipFactType {
 impl RelationshipFactType {
     pub fn as_db_str(&self) -> &'static str {
         match self {
-            RelationshipFactType::Marriage   => "marriage",
-            RelationshipFactType::Divorce    => "divorce",
+            RelationshipFactType::Marriage => "marriage",
+            RelationshipFactType::Divorce => "divorce",
             RelationshipFactType::Separation => "separation",
-            RelationshipFactType::Custom(_)  => "custom",
+            RelationshipFactType::Custom(_) => "custom",
         }
     }
 
     pub fn display_label(&self) -> &str {
         match self {
-            RelationshipFactType::Marriage   => "Matrimonio",
-            RelationshipFactType::Divorce    => "Divorcio",
+            RelationshipFactType::Marriage => "Matrimonio",
+            RelationshipFactType::Divorce => "Divorcio",
             RelationshipFactType::Separation => "Separación",
-            RelationshipFactType::Custom(s)  => s.as_str(),
+            RelationshipFactType::Custom(s) => s.as_str(),
         }
     }
 }

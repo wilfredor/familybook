@@ -17,6 +17,7 @@ impl GpuiRoot {
         let runs = self.sync_runs.clone();
         let fs_connected = self.fs_connected;
         let fs_auth_in_progress = self.fs_auth_in_progress;
+        let fs_auth_pending = self.fs_pending_auth.is_some();
         let sync_loading = self.sync_loading;
         let sync_running = self.sync_running;
         let worker_status = if sync_running {
@@ -40,6 +41,8 @@ impl GpuiRoot {
         };
         let auth_badge_bg = if fs_auth_in_progress {
             rgb(0x2C2B20)
+        } else if fs_auth_pending {
+            rgb(0x233041)
         } else if fs_connected {
             rgb(0x1F3A2B)
         } else {
@@ -47,6 +50,8 @@ impl GpuiRoot {
         };
         let auth_badge_fg = if fs_auth_in_progress {
             rgb(0xE5C07B)
+        } else if fs_auth_pending {
+            rgb(0x7CC6FF)
         } else if fs_connected {
             rgb(0x98C379)
         } else {
@@ -54,6 +59,8 @@ impl GpuiRoot {
         };
         let auth_text = if fs_auth_in_progress {
             "Conectando...".to_string()
+        } else if fs_auth_pending {
+            "Esperando callback manual".to_string()
         } else if fs_connected {
             format!(
                 "Conectado{}",
@@ -82,7 +89,7 @@ impl GpuiRoot {
                     if this.fs_auth_in_progress {
                         return;
                     }
-                    if let Err(err) = this.disconnect_familysearch() {
+                    if let Err(err) = this.disconnect_familysearch(cx) {
                         this.set_error(format!("desconectar familysearch: {err:#}"));
                     }
                     cx.notify();
@@ -100,16 +107,23 @@ impl GpuiRoot {
                 .text_sm()
                 .cursor_pointer()
                 .hover(|h| h.bg(rgb(0x2C313C)))
-                .when(fs_auth_in_progress || sync_running, |d| {
-                    d.text_color(rgb(0x5C6370))
-                })
+                .when(
+                    fs_auth_in_progress || fs_auth_pending || sync_running,
+                    |d| d.text_color(rgb(0x5C6370)),
+                )
                 .child(if fs_auth_in_progress {
                     "Conectando..."
+                } else if fs_auth_pending {
+                    "Completa el callback en Ajustes"
                 } else {
                     "Conectar con FamilySearch"
                 })
                 .on_click(cx.listener(|this, _, _, cx| {
-                    if this.fs_auth_in_progress || this.sync_running || this.fs_connected {
+                    if this.fs_auth_in_progress
+                        || this.fs_pending_auth.is_some()
+                        || this.sync_running
+                        || this.fs_connected
+                    {
                         return;
                     }
                     if let Err(err) = this.start_fs_auth(cx) {
@@ -244,183 +258,196 @@ impl GpuiRoot {
         );
 
         if fs_connected || sync_running {
-        col = col.child(
-            div()
-                .p_3()
-                .bg(rgb(0x21252B))
-                .border_1()
-                .border_color(rgb(0x3E4451))
-                .flex()
-                .flex_col()
-                .gap_2()
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(rgb(0x9DA5B4))
-                        .child("Acciones de worker"),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .gap_2()
-                        .child(
-                            div()
-                                .id("sync_start_incremental_btn")
-                                .px_3()
-                                .py_1()
-                                .bg(rgb(0x61AFEF))
-                                .text_color(rgb(0x1D2126))
-                                .text_sm()
-                                .cursor_pointer()
-                                .hover(|h| h.bg(rgb(0x529AD7)))
-                                .when(!fs_connected || sync_running, |d| {
-                                    d.bg(rgb(0x5C6370)).text_color(rgb(0x3E4451))
-                                })
-                                .child("\u{21BA} Iniciar sincronización")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    if !this.fs_connected || this.sync_running {
-                                        return;
-                                    }
-                                    if let Err(err) = this.start_sync_worker(FsWorkerMode::Sync, cx)
-                                    {
-                                        this.set_error(format!(
-                                            "iniciar sync incremental: {err:#}"
-                                        ));
-                                    }
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            div()
-                                .id("sync_start_stub_btn")
-                                .px_3()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0xE5C07B))
-                                .bg(rgb(0x2C2B20))
-                                .text_color(rgb(0xE5C07B))
-                                .text_sm()
-                                .cursor_pointer()
-                                .hover(|h| h.bg(rgb(0x3A3628)))
-                                .when(!fs_connected || sync_running || stub_count <= 0, |d| {
-                                    d.border_color(rgb(0x3E4451))
-                                        .bg(rgb(0x282C34))
-                                        .text_color(rgb(0x5C6370))
-                                })
-                                .child("Sincronizar perfiles faltantes")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    if !this.fs_connected
-                                        || this.sync_running
-                                        || this.sync_stub_count <= 0
-                                    {
-                                        return;
-                                    }
-                                    if let Err(err) =
-                                        this.start_sync_worker(FsWorkerMode::StubSync, cx)
-                                    {
-                                        this.set_error(format!(
-                                            "iniciar sync perfiles faltantes: {err:#}"
-                                        ));
-                                    }
-                                    cx.notify();
-                                })),
-                        )
-                        .child(
-                            div()
-                                .id("sync_stop_btn")
-                                .px_3()
-                                .py_1()
-                                .border_1()
-                                .border_color(rgb(0xFCA5A5))
-                                .bg(rgb(0x2C1E22))
-                                .text_color(rgb(0xF28B98))
-                                .text_sm()
-                                .cursor_pointer()
-                                .hover(|h| h.bg(rgb(0x4A252E)))
-                                .when(!sync_running, |d| {
-                                    d.border_color(rgb(0x3E4451))
-                                        .bg(rgb(0x282C34))
-                                        .text_color(rgb(0x5C6370))
-                                })
-                                .child("Detener proceso")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    if !this.sync_running {
-                                        return;
-                                    }
-                                    this.request_stop_sync_worker();
-                                    cx.notify();
-                                })),
-                        ),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(rgb(0x828997))
-                        .child("Importar árbol desde raíz (FamilySearch)"),
-                )
-                .child(div().w(px(280.0)).child(sync_input_root.clone()))
-                .child(
-                    div()
-                        .flex()
-                        .gap_2()
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap_1()
-                                .w(px(88.0))
-                                .child(div().text_xs().text_color(rgb(0x828997)).child("Ancestros"))
-                                .child(sync_input_ancestors.clone()),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap_1()
-                                .w(px(88.0))
-                                .child(div().text_xs().text_color(rgb(0x828997)).child("Laterales"))
-                                .child(sync_input_collateral.clone()),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap_1()
-                                .w(px(88.0))
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(rgb(0x828997))
-                                        .child("Descendientes"),
-                                )
-                                .child(sync_input_descendants.clone()),
-                        ),
-                )
-                .child(
-                    div()
-                        .id("sync_start_import_btn")
-                        .px_3()
-                        .py_1()
-                        .bg(rgb(0x98C379))
-                        .text_color(rgb(0x1D2126))
-                        .text_sm()
-                        .cursor_pointer()
-                        .hover(|h| h.bg(rgb(0x7EB866)))
-                        .when(!fs_connected || sync_running, |d| {
-                            d.bg(rgb(0x5C6370)).text_color(rgb(0x3E4451))
-                        })
-                        .child("\u{2193} Importar árbol desde raíz")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if !this.fs_connected || this.sync_running {
-                                return;
-                            }
-                            if let Err(err) = this.start_sync_worker(FsWorkerMode::ImportTree, cx) {
-                                this.set_error(format!("iniciar importacion: {err:#}"));
-                            }
-                            cx.notify();
-                        })),
-                ),
-        );
+            col = col.child(
+                div()
+                    .p_3()
+                    .bg(rgb(0x21252B))
+                    .border_1()
+                    .border_color(rgb(0x3E4451))
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(rgb(0x9DA5B4))
+                            .child("Acciones de worker"),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .id("sync_start_incremental_btn")
+                                    .px_3()
+                                    .py_1()
+                                    .bg(rgb(0x61AFEF))
+                                    .text_color(rgb(0x1D2126))
+                                    .text_sm()
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x529AD7)))
+                                    .when(!fs_connected || sync_running, |d| {
+                                        d.bg(rgb(0x5C6370)).text_color(rgb(0x3E4451))
+                                    })
+                                    .child("\u{21BA} Iniciar sincronización")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if !this.fs_connected || this.sync_running {
+                                            return;
+                                        }
+                                        if let Err(err) =
+                                            this.start_sync_worker(FsWorkerMode::Sync, cx)
+                                        {
+                                            this.set_error(format!(
+                                                "iniciar sync incremental: {err:#}"
+                                            ));
+                                        }
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .id("sync_start_stub_btn")
+                                    .px_3()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(rgb(0xE5C07B))
+                                    .bg(rgb(0x2C2B20))
+                                    .text_color(rgb(0xE5C07B))
+                                    .text_sm()
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x3A3628)))
+                                    .when(!fs_connected || sync_running || stub_count <= 0, |d| {
+                                        d.border_color(rgb(0x3E4451))
+                                            .bg(rgb(0x282C34))
+                                            .text_color(rgb(0x5C6370))
+                                    })
+                                    .child("Sincronizar perfiles faltantes")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if !this.fs_connected
+                                            || this.sync_running
+                                            || this.sync_stub_count <= 0
+                                        {
+                                            return;
+                                        }
+                                        if let Err(err) =
+                                            this.start_sync_worker(FsWorkerMode::StubSync, cx)
+                                        {
+                                            this.set_error(format!(
+                                                "iniciar sync perfiles faltantes: {err:#}"
+                                            ));
+                                        }
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .id("sync_stop_btn")
+                                    .px_3()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(rgb(0xFCA5A5))
+                                    .bg(rgb(0x2C1E22))
+                                    .text_color(rgb(0xF28B98))
+                                    .text_sm()
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x4A252E)))
+                                    .when(!sync_running, |d| {
+                                        d.border_color(rgb(0x3E4451))
+                                            .bg(rgb(0x282C34))
+                                            .text_color(rgb(0x5C6370))
+                                    })
+                                    .child("Detener proceso")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if !this.sync_running {
+                                            return;
+                                        }
+                                        this.request_stop_sync_worker();
+                                        cx.notify();
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(0x828997))
+                            .child("Importar árbol desde raíz (FamilySearch)"),
+                    )
+                    .child(div().w(px(280.0)).child(sync_input_root.clone()))
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    .w(px(88.0))
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(rgb(0x828997))
+                                            .child("Ancestros"),
+                                    )
+                                    .child(sync_input_ancestors.clone()),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    .w(px(88.0))
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(rgb(0x828997))
+                                            .child("Laterales"),
+                                    )
+                                    .child(sync_input_collateral.clone()),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    .w(px(88.0))
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(rgb(0x828997))
+                                            .child("Descendientes"),
+                                    )
+                                    .child(sync_input_descendants.clone()),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .id("sync_start_import_btn")
+                            .px_3()
+                            .py_1()
+                            .bg(rgb(0x98C379))
+                            .text_color(rgb(0x1D2126))
+                            .text_sm()
+                            .cursor_pointer()
+                            .hover(|h| h.bg(rgb(0x7EB866)))
+                            .when(!fs_connected || sync_running, |d| {
+                                d.bg(rgb(0x5C6370)).text_color(rgb(0x3E4451))
+                            })
+                            .child("\u{2193} Importar árbol desde raíz")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if !this.fs_connected || this.sync_running {
+                                    return;
+                                }
+                                if let Err(err) =
+                                    this.start_sync_worker(FsWorkerMode::ImportTree, cx)
+                                {
+                                    this.set_error(format!("iniciar importacion: {err:#}"));
+                                }
+                                cx.notify();
+                            })),
+                    ),
+            );
         } // end if fs_connected || sync_running
 
         col = col.child(

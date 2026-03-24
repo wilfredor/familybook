@@ -39,9 +39,7 @@ pub fn draft_from_fs_json(person_id: &str, raw: &Value) -> PersonDraft {
 
 fn extract_living(raw: &Value) -> bool {
     // FamilySearch devuelve "living": true | false en el JSON raíz
-    raw.get("living")
-        .and_then(Value::as_bool)
-        .unwrap_or(false)
+    raw.get("living").and_then(Value::as_bool).unwrap_or(false)
 }
 
 // ---------------------------------------------------------------------------
@@ -50,9 +48,7 @@ fn extract_living(raw: &Value) -> bool {
 
 fn extract_gender(raw: &Value) -> Gender {
     // Opción 1: campo estructurado {"gender": {"type": "http://gedcomx.org/Male"}}
-    let structured = raw
-        .pointer("/gender/type")
-        .and_then(Value::as_str);
+    let structured = raw.pointer("/gender/type").and_then(Value::as_str);
 
     // Opción 2: campo display "/display/gender" → "Male" | "Female" | "Unknown"
     let display = raw.pointer("/display/gender").and_then(Value::as_str);
@@ -63,7 +59,7 @@ fn extract_gender(raw: &Value) -> Gender {
 
 fn fs_gender_to_db(raw: &str) -> &str {
     match raw {
-        s if s.ends_with("/Male")   || s.eq_ignore_ascii_case("male")   => "M",
+        s if s.ends_with("/Male") || s.eq_ignore_ascii_case("male") => "M",
         s if s.ends_with("/Female") || s.eq_ignore_ascii_case("female") => "F",
         _ => "U",
     }
@@ -94,9 +90,7 @@ fn extract_names(raw: &Value) -> Vec<PersonName> {
 }
 
 fn map_name(name_val: &Value) -> PersonName {
-    let name_type = map_name_type(
-        name_val.get("type").and_then(Value::as_str).unwrap_or(""),
-    );
+    let name_type = map_name_type(name_val.get("type").and_then(Value::as_str).unwrap_or(""));
 
     let preferred = name_val
         .get("preferred")
@@ -140,12 +134,16 @@ fn map_name(name_val: &Value) -> PersonName {
 }
 
 fn extract_name_parts(parts: &[Value]) -> (Option<String>, Option<String>) {
-    let mut given  = None::<String>;
+    let mut given = None::<String>;
     let mut surname = None::<String>;
 
     for part in parts {
         let type_uri = part.get("type").and_then(Value::as_str).unwrap_or("");
-        let value    = part.get("value").and_then(Value::as_str).unwrap_or("").trim();
+        let value = part
+            .get("value")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .trim();
         if value.is_empty() {
             continue;
         }
@@ -161,9 +159,15 @@ fn extract_name_parts(parts: &[Value]) -> (Option<String>, Option<String>) {
 }
 
 fn map_name_type(uri: &str) -> NameType {
-    if uri.ends_with("/BirthName")    { return NameType::Birth; }
-    if uri.ends_with("/MarriedName")  { return NameType::Married; }
-    if uri.ends_with("/AlsoKnownAs")  { return NameType::Aka; }
+    if uri.ends_with("/BirthName") {
+        return NameType::Birth;
+    }
+    if uri.ends_with("/MarriedName") {
+        return NameType::Married;
+    }
+    if uri.ends_with("/AlsoKnownAs") {
+        return NameType::Aka;
+    }
     NameType::Unknown
 }
 
@@ -208,7 +212,7 @@ fn extract_facts(raw: &Value) -> Vec<PersonFact> {
 }
 
 fn map_fact(fact_val: &Value, is_first: bool) -> PersonFact {
-    let type_uri  = fact_val.get("type").and_then(Value::as_str).unwrap_or("");
+    let type_uri = fact_val.get("type").and_then(Value::as_str).unwrap_or("");
     let fact_type = map_fact_type(type_uri);
 
     // Fecha original (texto libre del usuario / FS)
@@ -220,14 +224,9 @@ fn map_fact(fact_val: &Value, is_first: bool) -> PersonFact {
         .map(str::to_owned);
 
     // Fecha formal de FS: "+1935-03-15" → NormalizedDate
-    let formal = fact_val
-        .pointer("/date/formal")
-        .and_then(Value::as_str);
+    let formal = fact_val.pointer("/date/formal").and_then(Value::as_str);
 
-    let (date_normalized, date_qualifier) = parse_fs_date_fields(
-        formal,
-        date_original.as_deref(),
-    );
+    let (date_normalized, date_qualifier) = parse_fs_date_fields(formal, date_original.as_deref());
 
     // Lugar
     let place_original = fact_val
@@ -262,16 +261,15 @@ fn map_fact_type(uri: &str) -> FactType {
     // Eliminar el prefijo de namespace para comparar sólo el fragmento
     let fragment = uri.rsplit('/').next().unwrap_or(uri);
     match fragment {
-        "Birth"            => FactType::Birth,
-        "Death"            => FactType::Death,
-        "Burial"           => FactType::Burial,
-        "Christening"
-        | "Baptism"        => FactType::Christening,
-        "Marriage"         => FactType::Marriage,
-        "Divorce"          => FactType::Divorce,
-        "Residence"        => FactType::Residence,
-        "Occupation"       => FactType::Occupation,
-        other              => FactType::Custom(other.to_string()),
+        "Birth" => FactType::Birth,
+        "Death" => FactType::Death,
+        "Burial" => FactType::Burial,
+        "Christening" | "Baptism" => FactType::Christening,
+        "Marriage" => FactType::Marriage,
+        "Divorce" => FactType::Divorce,
+        "Residence" => FactType::Residence,
+        "Occupation" => FactType::Occupation,
+        other => FactType::Custom(other.to_string()),
     }
 }
 
@@ -288,7 +286,8 @@ fn parse_fs_date_fields(
 
     // Intentar detectar calificador desde el texto original primero,
     // luego desde el prefijo de la fecha formal.
-    let qualifier = original.and_then(parse_qualifier_from_original)
+    let qualifier = original
+        .and_then(parse_qualifier_from_original)
         .or_else(|| formal.and_then(parse_qualifier_from_formal))
         // Si hay fecha normalizada pero sin calificador detectado → Exact
         .or_else(|| normalized.as_ref().map(|_| DateQualifier::Exact));
@@ -299,7 +298,9 @@ fn parse_fs_date_fields(
 /// Parsea `+YYYY[-MM[-DD]]` o `A+YYYY[-MM[-DD]]` (approximate prefix).
 fn parse_formal_date(formal: &str) -> Option<NormalizedDate> {
     // Remover prefijos de calidad antes del signo
-    let s = formal.trim().trim_start_matches(|c: char| c.is_alphabetic());
+    let s = formal
+        .trim()
+        .trim_start_matches(|c: char| c.is_alphabetic());
     let s = s.trim_start_matches('+').trim_start_matches('-');
 
     let parts: Vec<&str> = s.split('-').collect();
@@ -308,7 +309,7 @@ fn parse_formal_date(formal: &str) -> Option<NormalizedDate> {
         return None;
     }
     let month = parts.get(1).and_then(|m| m.parse::<u32>().ok());
-    let day   = parts.get(2).and_then(|d| d.parse::<u32>().ok());
+    let day = parts.get(2).and_then(|d| d.parse::<u32>().ok());
     Some(NormalizedDate { year, month, day })
 }
 
@@ -320,19 +321,33 @@ fn parse_qualifier_from_original(original: &str) -> Option<DateQualifier> {
     if lower.starts_with("abt") || lower.starts_with("ca") || lower.starts_with("cir") {
         return Some(DateQualifier::About);
     }
-    if lower.starts_with("bef") { return Some(DateQualifier::Before); }
-    if lower.starts_with("aft") { return Some(DateQualifier::After); }
-    if lower.starts_with("est") { return Some(DateQualifier::Estimated); }
-    if lower.starts_with("cal") { return Some(DateQualifier::Calculated); }
+    if lower.starts_with("bef") {
+        return Some(DateQualifier::Before);
+    }
+    if lower.starts_with("aft") {
+        return Some(DateQualifier::After);
+    }
+    if lower.starts_with("est") {
+        return Some(DateQualifier::Estimated);
+    }
+    if lower.starts_with("cal") {
+        return Some(DateQualifier::Calculated);
+    }
     None
 }
 
 /// Detecta calificador desde la fecha formal de FS (prefijos de una letra).
 fn parse_qualifier_from_formal(formal: &str) -> Option<DateQualifier> {
     let s = formal.trim();
-    if s.starts_with('A') { return Some(DateQualifier::About); }
-    if s.starts_with('B') { return Some(DateQualifier::Before); }
-    if s.starts_with('F') { return Some(DateQualifier::After); } // "F" de "Following"?
+    if s.starts_with('A') {
+        return Some(DateQualifier::About);
+    }
+    if s.starts_with('B') {
+        return Some(DateQualifier::Before);
+    }
+    if s.starts_with('F') {
+        return Some(DateQualifier::After);
+    } // "F" de "Following"?
     None
 }
 
@@ -370,7 +385,10 @@ mod tests {
 
     #[test]
     fn map_fact_type_marriage() {
-        assert_eq!(map_fact_type("http://gedcomx.org/Marriage"), FactType::Marriage);
+        assert_eq!(
+            map_fact_type("http://gedcomx.org/Marriage"),
+            FactType::Marriage
+        );
     }
 
     #[test]
@@ -480,9 +498,15 @@ mod tests {
         assert_eq!(birth.fact_type, FactType::Birth);
         assert_eq!(birth.date_original.as_deref(), Some("15 Mar 1935"));
         assert_eq!(birth.date_normalized.as_ref().map(|d| d.year), Some(1935));
-        assert_eq!(birth.date_normalized.as_ref().and_then(|d| d.month), Some(3));
+        assert_eq!(
+            birth.date_normalized.as_ref().and_then(|d| d.month),
+            Some(3)
+        );
         assert_eq!(birth.date_qualifier, Some(DateQualifier::Exact));
-        assert_eq!(birth.place_original.as_deref(), Some("Guadalajara, Jalisco, México"));
+        assert_eq!(
+            birth.place_original.as_deref(),
+            Some("Guadalajara, Jalisco, México")
+        );
 
         let death = &facts[1];
         assert_eq!(death.fact_type, FactType::Death);

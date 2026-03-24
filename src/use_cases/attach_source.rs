@@ -7,11 +7,7 @@ use crate::db::events::utc_now;
 ///
 /// `source_key` debe ser una clave ya presente en `person_sources`.
 /// Si la persona ya tiene esa fuente, devuelve `Ok(())` sin insertar de nuevo.
-pub fn attach_source(
-    conn: &Connection,
-    person_id: &str,
-    source_key: &str,
-) -> Result<()> {
+pub fn attach_source(conn: &Connection, person_id: &str, source_key: &str) -> Result<()> {
     // Verificar que la persona existe
     let person_exists: bool = conn
         .query_row(

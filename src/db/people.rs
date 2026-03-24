@@ -308,25 +308,39 @@ pub fn create_person_full(
     use crate::db::{person_facts_v2, person_names};
 
     let person_id = allocate_local_person_id(conn)?;
-    let now       = super::events::utc_now();
+    let now = super::events::utc_now();
 
     // Nombre preferido para poblar los campos legacy de `persons`
-    let preferred = draft.names.iter().find(|n| n.preferred)
+    let preferred = draft
+        .names
+        .iter()
+        .find(|n| n.preferred)
         .or_else(|| draft.names.first());
 
-    let display_name   = preferred.map(|n| n.full_text.as_str());
-    let birth_fact = draft.facts.iter().find(|f| f.fact_type == crate::domain::person::FactType::Birth);
-    let death_fact = draft.facts.iter().find(|f| f.fact_type == crate::domain::person::FactType::Death);
+    let display_name = preferred.map(|n| n.full_text.as_str());
+    let birth_fact = draft
+        .facts
+        .iter()
+        .find(|f| f.fact_type == crate::domain::person::FactType::Birth);
+    let death_fact = draft
+        .facts
+        .iter()
+        .find(|f| f.fact_type == crate::domain::person::FactType::Death);
 
-    let birth_date  = birth_fact.and_then(|f| f.date_normalized.as_ref()).map(|d| d.to_db_str());
-    let birth_place = birth_fact.and_then(|f| f.place_normalized.as_ref().or(f.place_original.as_ref())).map(String::as_str);
-    let death_date  = death_fact.and_then(|f| f.date_normalized.as_ref()).map(|d| d.to_db_str());
-    let death_place = death_fact.and_then(|f| f.place_normalized.as_ref().or(f.place_original.as_ref())).map(String::as_str);
+    let birth_date = birth_fact
+        .and_then(|f| f.date_normalized.as_ref())
+        .map(|d| d.to_db_str());
+    let birth_place = birth_fact
+        .and_then(|f| f.place_normalized.as_ref().or(f.place_original.as_ref()))
+        .map(String::as_str);
+    let death_date = death_fact
+        .and_then(|f| f.date_normalized.as_ref())
+        .map(|d| d.to_db_str());
+    let death_place = death_fact
+        .and_then(|f| f.place_normalized.as_ref().or(f.place_original.as_ref()))
+        .map(String::as_str);
 
-    let lifespan = build_lifespan(
-        birth_date.as_deref(),
-        death_date.as_deref(),
-    );
+    let lifespan = build_lifespan(birth_date.as_deref(), death_date.as_deref());
 
     conn.execute(
         "
@@ -393,11 +407,11 @@ pub fn create_person_full(
 /// Fila mínima para el algoritmo de matching de duplicados.
 #[derive(Debug, Clone)]
 pub struct CandidateRow {
-    pub person_id:  String,
-    pub full_name:  Option<String>,
+    pub person_id: String,
+    pub full_name: Option<String>,
     pub given_name: Option<String>,
-    pub surname:    Option<String>,
-    pub gender:     Option<String>,
+    pub surname: Option<String>,
+    pub gender: Option<String>,
     pub birth_year: Option<i32>,
     pub birth_place: Option<String>,
 }
@@ -413,9 +427,9 @@ pub fn find_name_candidates(
     // Construimos un patrón LIKE por el término más específico disponible
     let search_term = match (given_name, surname) {
         (Some(g), Some(s)) => format!("%{}%{}%", g.trim(), s.trim()),
-        (Some(g), None)    => format!("%{}%", g.trim()),
-        (None, Some(s))    => format!("%{}%", s.trim()),
-        (None, None)       => return Ok(vec![]),
+        (Some(g), None) => format!("%{}%", g.trim()),
+        (None, Some(s)) => format!("%{}%", s.trim()),
+        (None, None) => return Ok(vec![]),
     };
     let pattern = search_term.to_lowercase();
 
@@ -442,7 +456,7 @@ pub fn find_name_candidates(
         )
         .context("prepare find_name_candidates")?;
 
-    let given_pattern   = given_name.map(|g| format!("%{}%", g.trim().to_lowercase()));
+    let given_pattern = given_name.map(|g| format!("%{}%", g.trim().to_lowercase()));
     let surname_pattern = surname.map(|s| format!("%{}%", s.trim().to_lowercase()));
 
     let rows = stmt
@@ -455,12 +469,12 @@ pub fn find_name_candidates(
             ],
             |row| {
                 Ok(CandidateRow {
-                    person_id:   row.get(0)?,
-                    full_name:   row.get(1)?,
-                    given_name:  row.get(2)?,
-                    surname:     row.get(3)?,
-                    gender:      row.get(4)?,
-                    birth_year:  row.get(5)?,
+                    person_id: row.get(0)?,
+                    full_name: row.get(1)?,
+                    given_name: row.get(2)?,
+                    surname: row.get(3)?,
+                    gender: row.get(4)?,
+                    birth_year: row.get(5)?,
                     birth_place: row.get(6)?,
                 })
             },
@@ -493,29 +507,53 @@ pub fn delete_person_cascade(conn: &Connection, person_id: &str) -> Result<usize
     )
     .context("delete relationships for person")?;
 
-    conn.execute("DELETE FROM person_facts_v2 WHERE person_id = ?1", params![person_id])
-        .context("delete person_facts_v2")?;
+    conn.execute(
+        "DELETE FROM person_facts_v2 WHERE person_id = ?1",
+        params![person_id],
+    )
+    .context("delete person_facts_v2")?;
 
-    conn.execute("DELETE FROM person_facts WHERE person_id = ?1", params![person_id])
-        .context("delete person_facts")?;
+    conn.execute(
+        "DELETE FROM person_facts WHERE person_id = ?1",
+        params![person_id],
+    )
+    .context("delete person_facts")?;
 
-    conn.execute("DELETE FROM person_names WHERE person_id = ?1", params![person_id])
-        .context("delete person_names")?;
+    conn.execute(
+        "DELETE FROM person_names WHERE person_id = ?1",
+        params![person_id],
+    )
+    .context("delete person_names")?;
 
-    conn.execute("DELETE FROM person_notes WHERE person_id = ?1", params![person_id])
-        .context("delete person_notes")?;
+    conn.execute(
+        "DELETE FROM person_notes WHERE person_id = ?1",
+        params![person_id],
+    )
+    .context("delete person_notes")?;
 
-    conn.execute("DELETE FROM person_external_ids WHERE person_id = ?1", params![person_id])
-        .context("delete person_external_ids")?;
+    conn.execute(
+        "DELETE FROM person_external_ids WHERE person_id = ?1",
+        params![person_id],
+    )
+    .context("delete person_external_ids")?;
 
-    conn.execute("DELETE FROM person_sync_state WHERE person_id = ?1", params![person_id])
-        .context("delete person_sync_state")?;
+    conn.execute(
+        "DELETE FROM person_sync_state WHERE person_id = ?1",
+        params![person_id],
+    )
+    .context("delete person_sync_state")?;
 
-    conn.execute("DELETE FROM media_items WHERE person_id = ?1", params![person_id])
-        .context("delete media_items")?;
+    conn.execute(
+        "DELETE FROM media_items WHERE person_id = ?1",
+        params![person_id],
+    )
+    .context("delete media_items")?;
 
     let affected = conn
-        .execute("DELETE FROM persons WHERE person_id = ?1", params![person_id])
+        .execute(
+            "DELETE FROM persons WHERE person_id = ?1",
+            params![person_id],
+        )
         .context("delete person row")?;
 
     Ok(affected)
