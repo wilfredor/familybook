@@ -3,6 +3,9 @@ use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use rand::RngCore;
 use sha2::{Digest, Sha256};
+use tokio::sync::mpsc;
+
+pub use super::oauth_server;
 
 pub const FAMILYSEARCH_AUTHORIZATION_URL: &str =
     "https://ident.familysearch.org/cis-web/oauth2/v3/authorization";
@@ -86,6 +89,27 @@ pub fn parse_oauth_callback_input(raw_input: &str, redirect_uri: &str) -> Result
     }
 
     Ok(OAuthCallback { code, state })
+}
+
+/// Wait for a callback result with timeout
+pub async fn wait_for_callback(
+    rx: mpsc::Receiver<oauth_server::OAuthCallbackResult>,
+    timeout_secs: u64,
+) -> Result<OAuthCallback> {
+    let mut rx = rx;
+    let timeout = std::time::Duration::from_secs(timeout_secs);
+    
+    match tokio::time::timeout(timeout, rx.recv()).await {
+        Ok(Some(result)) => {
+            log::info!("OAuth callback received successfully");
+            Ok(OAuthCallback {
+                code: result.code,
+                state: result.state,
+            })
+        }
+        Ok(None) => bail!("oauth callback channel closed"),
+        Err(_) => bail!("oauth callback timeout after {} seconds", timeout_secs),
+    }
 }
 
 fn normalize_callback_input(raw_input: &str, redirect_uri: &reqwest::Url) -> Result<reqwest::Url> {

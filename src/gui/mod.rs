@@ -16,7 +16,7 @@ use familybook::db::status::StatusPayload;
 use familybook::db::tree::{FamilyTree, PedigreeTree};
 use familybook::domain::relationship::{RelationshipDraft, RelationshipType};
 use familybook::sync::familysearch::FamilySearchClient;
-use familybook::sync::oauth::{PkceChallenge, parse_oauth_callback_input};
+use familybook::sync::oauth::{PkceChallenge, parse_oauth_callback_input, OAuthCallback};
 use familybook::sync::queue::SyncProgressEvent;
 use familybook::sync::tree_import::TreeImportRequest;
 use gpui::{
@@ -833,6 +833,7 @@ pub(crate) struct GpuiRoot {
     pub(crate) fs_auth_in_progress: bool,
     pub(crate) fs_auth_rx: Option<StdReceiver<FsAuthEvent>>,
     pub(crate) fs_auth_poller_running: bool,
+    pub(crate) fs_callback_rx: Option<tokio::sync::mpsc::Receiver<familybook::sync::oauth_server::OAuthCallbackResult>>,
 
     // Tree view
     pub(crate) pedigree_depth: usize,
@@ -1069,6 +1070,7 @@ impl GpuiRoot {
             fs_auth_in_progress: false,
             fs_auth_rx: None,
             fs_auth_poller_running: false,
+            fs_callback_rx: None,
             pedigree_depth: 8,
             dna_person_id: None,
             dna_person_picker_open: false,
@@ -3700,6 +3702,17 @@ impl GpuiRoot {
         reqwest::Url::parse(config.redirect_uri.trim())
             .context("parse familysearch redirect uri")?;
 
+        // Try to start callback server in background
+        // If it fails, we'll use manual callback fallback
+        let callback_rx = familybook::sync::oauth_server::start_callback_server(
+            config.redirect_uri.trim()
+                .trim_start_matches("http://")
+                .trim_start_matches("https://")
+                .split('/')
+                .next()
+                .unwrap_or("127.0.0.1:53682")
+        ).ok();
+
         let pkce = PkceChallenge::new();
         let mut auth_url = reqwest::Url::parse(config.authorization_url.trim())
             .context("parse familysearch authorization url")?;
@@ -3715,16 +3728,20 @@ impl GpuiRoot {
 
         open::that_detached(auth_url.as_str()).context("open familysearch auth url")?;
 
-        self.fs_pending_auth = Some(PendingFsAuth { config, pkce });
+        self.fs_pending_auth = Some(PendingFsAuth { 
+            config, 
+            pkce,
+        });
+        self.fs_callback_rx = callback_rx;
         self.fs_input_callback_url.update(cx, |input, _| {
             input.clear();
         });
         self.push_sync_log(
-            "Autenticacion FamilySearch iniciada. Completa el login en el navegador y pega la URL final en la app."
+            "Autenticacion FamilySearch iniciada. Abriendo navegador..."
                 .to_string(),
         );
         self.set_info(
-            "Completa el login en el navegador y pega la URL final en Ajustes para terminar la autenticacion."
+            "Completa el login en el navegador. Si el navegador se abre correctamente, la autenticación será automática."
                 .to_string(),
         );
 
@@ -3740,14 +3757,59 @@ impl GpuiRoot {
             .fs_pending_auth
             .clone()
             .ok_or_else(|| anyhow!("No hay autenticacion FamilySearch pendiente."))?;
-        let callback_input = self
-            .fs_input_callback_url
-            .read(cx)
-            .content()
-            .trim()
-            .to_string();
-        let callback =
-            parse_oauth_callback_input(&callback_input, pending.config.redirect_uri.trim())?;
+        
+        // Try to get callback from server first (non-blocking check)
+        let callback = if let Some(mut rx) = self.fs_callback_rx.take() {
+            match rx.try_recv() {
+                Ok(result) => {
+                    log::info!("Callback received from OAuth server");
+                    OAuthCallback {
+                        code: result.code,
+                        state: result.state,
+                    }
+                }
+                Err(tokio::sync::mpsc::error::TryRecvError::Empty) => {
+                    // No callback yet, fall back to manual input
+                    let callback_input = self
+                        .fs_input_callback_url
+                        .read(cx)
+                        .content()
+                        .trim()
+                        .to_string();
+                    
+                    if callback_input.is_empty() {
+                        self.fs_callback_rx = Some(rx);
+                        anyhow::bail!("Esperando callback del navegador o entrada manual. Por favor ingresa la URL del callback.");
+                    }
+                    
+                    parse_oauth_callback_input(&callback_input, pending.config.redirect_uri.trim())?
+                }
+                Err(tokio::sync::mpsc::error::TryRecvError::Disconnected) => {
+                    // Fallback to manual
+                    let callback_input = self
+                        .fs_input_callback_url
+                        .read(cx)
+                        .content()
+                        .trim()
+                        .to_string();
+                    
+                    if callback_input.is_empty() {
+                        anyhow::bail!("El servidor de callback se desconectó y no hay entrada manual.");
+                    }
+                    
+                    parse_oauth_callback_input(&callback_input, pending.config.redirect_uri.trim())?
+                }
+            }
+        } else {
+            // No callback_rx, use manual input
+            let callback_input = self
+                .fs_input_callback_url
+                .read(cx)
+                .content()
+                .trim()
+                .to_string();
+            parse_oauth_callback_input(&callback_input, pending.config.redirect_uri.trim())?
+        };
 
         if callback.state != pending.pkce.state {
             anyhow::bail!("oauth state mismatch");
@@ -3906,6 +3968,10 @@ impl GpuiRoot {
                     let should_stop = this
                         .update(&mut cx, |this, cx| {
                             this.drain_fs_auth_events(cx);
+                            
+                            // Check for auto callback
+                            this.check_auto_oauth_callback(cx);
+                            
                             cx.notify();
                             !this.fs_auth_in_progress && this.fs_auth_rx.is_none()
                         })
@@ -3925,6 +3991,46 @@ impl GpuiRoot {
             }
         })
         .detach();
+    }
+
+    fn check_auto_oauth_callback(&mut self, cx: &mut Context<Self>) {
+        // Check if we have a pending auth with a callback receiver
+        if self.fs_auth_in_progress || self.fs_pending_auth.is_none() || self.fs_callback_rx.is_none() {
+            return;
+        }
+
+        // Try to receive callback without blocking
+        if let Some(mut rx) = self.fs_callback_rx.take() {
+            match rx.try_recv() {
+                Ok(result) => {
+                    log::info!("Auto-received OAuth callback from server");
+                    self.push_sync_log("Callback recibido automáticamente del navegador.".to_string());
+                    
+                    // Create a synthetic callback input and process it
+                    let callback_url = format!(
+                        "code={}&state={}",
+                        result.code, result.state
+                    );
+                    
+                    self.fs_input_callback_url.update(cx, |input, _| {
+                        input.set_content(callback_url);
+                    });
+                    
+                    // Automatically complete the auth
+                    if let Err(err) = self.complete_fs_auth_from_callback(cx) {
+                        self.set_error(format!("procesar callback FamilySearch: {err:#}"));
+                    }
+                }
+                Err(tokio::sync::mpsc::error::TryRecvError::Empty) => {
+                    // Still waiting for callback, put receiver back
+                    self.fs_callback_rx = Some(rx);
+                }
+                Err(tokio::sync::mpsc::error::TryRecvError::Disconnected) => {
+                    // Receiver disconnected, just proceed without it
+                    log::debug!("OAuth callback receiver disconnected");
+                }
+            }
+        }
     }
 
     fn load_fs_settings_if_needed(&mut self, cx: &mut Context<Self>) {
