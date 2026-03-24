@@ -1934,13 +1934,34 @@ pub async fn download_pending_portraits(
 }
 
 fn infer_extension_from_content_type(content_type: Option<&str>) -> Option<String> {
-    match content_type? {
+    let ct = content_type?.to_ascii_lowercase();
+    match ct.as_str() {
         ct if ct.contains("jpeg") || ct.contains("jpg") => Some("jpg".to_string()),
         ct if ct.contains("png") => Some("png".to_string()),
         ct if ct.contains("gif") => Some("gif".to_string()),
         ct if ct.contains("webp") => Some("webp".to_string()),
         ct if ct.contains("bmp") => Some("bmp".to_string()),
         ct if ct.contains("tiff") => Some("tif".to_string()),
+        ct if ct.contains("pdf") => Some("pdf".to_string()),
+        ct if ct.contains("msword") => Some("doc".to_string()),
+        ct if ct.contains("officedocument.wordprocessingml") => Some("docx".to_string()),
+        ct if ct.contains("officedocument.spreadsheetml") => Some("xlsx".to_string()),
+        ct if ct.contains("officedocument.presentationml") => Some("pptx".to_string()),
+        ct if ct.contains("excel") => Some("xls".to_string()),
+        ct if ct.contains("powerpoint") => Some("ppt".to_string()),
+        ct if ct.contains("text/plain") => Some("txt".to_string()),
+        ct if ct.contains("json") => Some("json".to_string()),
+        ct if ct.contains("xml") => Some("xml".to_string()),
+        ct if ct.contains("mpeg") || ct.contains("mp3") => Some("mp3".to_string()),
+        ct if ct.contains("wav") => Some("wav".to_string()),
+        ct if ct.contains("ogg") => Some("ogg".to_string()),
+        ct if ct.contains("aac") => Some("aac".to_string()),
+        ct if ct.contains("flac") => Some("flac".to_string()),
+        ct if ct.contains("mp4") => Some("mp4".to_string()),
+        ct if ct.contains("webm") => Some("webm".to_string()),
+        ct if ct.contains("quicktime") => Some("mov".to_string()),
+        ct if ct.contains("x-msvideo") => Some("avi".to_string()),
+        ct if ct.contains("x-matroska") => Some("mkv".to_string()),
         _ => None,
     }
 }
@@ -1962,6 +1983,50 @@ fn infer_extension_from_url(url: &str) -> Option<String> {
         Some("gif".to_string())
     } else if lower.ends_with(".webp") {
         Some("webp".to_string())
+    } else if lower.ends_with(".bmp") {
+        Some("bmp".to_string())
+    } else if lower.ends_with(".tif") || lower.ends_with(".tiff") {
+        Some("tif".to_string())
+    } else if lower.ends_with(".pdf") {
+        Some("pdf".to_string())
+    } else if lower.ends_with(".txt") {
+        Some("txt".to_string())
+    } else if lower.ends_with(".json") {
+        Some("json".to_string())
+    } else if lower.ends_with(".xml") {
+        Some("xml".to_string())
+    } else if lower.ends_with(".doc") {
+        Some("doc".to_string())
+    } else if lower.ends_with(".docx") {
+        Some("docx".to_string())
+    } else if lower.ends_with(".xls") {
+        Some("xls".to_string())
+    } else if lower.ends_with(".xlsx") {
+        Some("xlsx".to_string())
+    } else if lower.ends_with(".ppt") {
+        Some("ppt".to_string())
+    } else if lower.ends_with(".pptx") {
+        Some("pptx".to_string())
+    } else if lower.ends_with(".mp3") {
+        Some("mp3".to_string())
+    } else if lower.ends_with(".wav") {
+        Some("wav".to_string())
+    } else if lower.ends_with(".ogg") {
+        Some("ogg".to_string())
+    } else if lower.ends_with(".aac") {
+        Some("aac".to_string())
+    } else if lower.ends_with(".flac") {
+        Some("flac".to_string())
+    } else if lower.ends_with(".mp4") {
+        Some("mp4".to_string())
+    } else if lower.ends_with(".webm") {
+        Some("webm".to_string())
+    } else if lower.ends_with(".mov") {
+        Some("mov".to_string())
+    } else if lower.ends_with(".avi") {
+        Some("avi".to_string())
+    } else if lower.ends_with(".mkv") {
+        Some("mkv".to_string())
     } else {
         None
     }

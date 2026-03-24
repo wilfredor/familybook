@@ -2565,7 +2565,7 @@ impl GpuiRoot {
             div().into_any_element()
         };
 
-        // Media section — redesigned: image grid + document list
+        // Media section: unified gallery for images, documents and other files
         let media_section: gpui::AnyElement = if !self.person_media.is_empty() {
             fn is_img(m: &familybook::db::media::MediaItemRow) -> bool {
                 // Primary: role is the most reliable signal — set during sync from media type
@@ -2589,38 +2589,94 @@ impl GpuiRoot {
                 false
             }
 
+            fn is_audio(m: &familybook::db::media::MediaItemRow) -> bool {
+                let role = m.media_role.as_deref().unwrap_or("");
+                let mime = m.mime_type.as_deref().unwrap_or("");
+                role.contains("audio") || mime.starts_with("audio/")
+            }
+
+            fn is_video(m: &familybook::db::media::MediaItemRow) -> bool {
+                let role = m.media_role.as_deref().unwrap_or("");
+                let mime = m.mime_type.as_deref().unwrap_or("");
+                role.contains("video") || mime.starts_with("video/")
+            }
+
             const IMG_COLS: usize = 3;
             const IMG_TILE: f32 = 130.0;
             const TILE_GAP: f32 = 6.0;
             const IMG_PAGE: usize = IMG_COLS * 4; // 12 per page
-            const DOC_LIMIT: usize = 30;
 
             let total_media = self.person_media.len();
 
-            // Split: images vs docs (source_attachment are URL-only duplicates of source_document)
-            let all_images: Vec<_> = self.person_media.iter().filter(|m| is_img(m)).collect();
-            let docs: Vec<_> = self
+            // Keep a single gallery; hide source_attachment because it duplicates source_document.
+            let mut seen_media = std::collections::HashSet::<String>::new();
+            let mut gallery_items: Vec<&familybook::db::media::MediaItemRow> = Vec::new();
+            for m in self
                 .person_media
                 .iter()
-                .filter(|m| {
-                    if is_img(m) {
-                        return false;
-                    }
-                    m.media_role.as_deref().unwrap_or("") != "source_attachment"
+                .filter(|m| m.media_role.as_deref().unwrap_or("") != "source_attachment")
+            {
+                let remote_key = m
+                    .remote_url
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(|s| format!("remote:{s}"));
+                let local_key = m
+                    .local_path
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(|s| format!("local:{s}"));
+                let memory_key = m
+                    .memory_key
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(|s| format!("memory:{s}"));
+                let source_key = m
+                    .source_key
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|s| !s.is_empty())
+                    .map(|s| format!("source:{s}"));
+
+                let dedupe_key = remote_key
+                    .or(local_key)
+                    .or(memory_key)
+                    .or(source_key)
+                    .unwrap_or_else(|| format!("media:{}", m.media_key));
+
+                if seen_media.insert(dedupe_key) {
+                    gallery_items.push(m);
+                }
+            }
+            let deduped_count = total_media.saturating_sub(gallery_items.len());
+
+            let selected_media_filter = self.person_media_filter;
+            let filtered_items: Vec<&familybook::db::media::MediaItemRow> = gallery_items
+                .iter()
+                .copied()
+                .filter(|m| match selected_media_filter {
+                    1 => is_img(m),
+                    2 => !is_img(m) && !is_audio(m) && !is_video(m),
+                    3 => is_audio(m),
+                    4 => is_video(m),
+                    _ => true,
                 })
                 .collect();
 
-            // Sort images: downloaded (has local file) first, pending last
-            let (downloaded_imgs, pending_imgs): (Vec<_>, Vec<_>) =
-                all_images.into_iter().partition(|m| {
+            let pending_count = filtered_items
+                .iter()
+                .filter(|m| {
                     m.local_path
                         .as_deref()
-                        .map(|p| std::path::Path::new(p).exists())
-                        .unwrap_or(false)
-                });
-            let pending_img_count = pending_imgs.len();
+                        .map(|p| !std::path::Path::new(p).exists())
+                        .unwrap_or(true)
+                })
+                .count();
 
-            let total_img_pages = downloaded_imgs.len().div_ceil(IMG_PAGE).max(1);
+            let total_img_pages = filtered_items.len().div_ceil(IMG_PAGE).max(1);
             let cur_img_page = self
                 .person_media_page
                 .min(total_img_pages.saturating_sub(1));
@@ -2650,63 +2706,348 @@ impl GpuiRoot {
                                 .bg(rgb(0x2C313Cu32))
                                 .text_xs()
                                 .text_color(rgb(0x5C6370))
-                                .child(format!("{total_media}")),
+                                .child(format!("{}/{}", filtered_items.len(), gallery_items.len())),
                         ),
                 );
 
-            // ── Image grid (downloaded only) ──────────────────────────────
-            if !downloaded_imgs.is_empty() || pending_img_count > 0 {
-                let page_imgs: Vec<_> = downloaded_imgs
+            if !is_local_person {
+                if fs_connected {
+                    let pid_for_media_refresh = fs_person_id.clone();
+                    let is_syncing_this_person = syncing_ids.contains(&fs_person_id);
+                    gallery = gallery.child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .id("media_refresh_from_fs_btn")
+                                    .px_2()
+                                    .py_0p5()
+                                    .rounded(px(4.0))
+                                    .border_1()
+                                    .border_color(rgb(0x4A3B1A))
+                                    .bg(rgb(0x2C2B20))
+                                    .text_xs()
+                                    .text_color(rgb(0xE5C07B))
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(rgb(0x3A3520)))
+                                    .when(self.sync_running || is_syncing_this_person, |d| {
+                                        d.bg(rgb(0x282C34))
+                                            .border_color(rgb(0x3E4451))
+                                            .text_color(rgb(0x5C6370))
+                                    })
+                                    .child(if is_syncing_this_person {
+                                        "Revisando FamilySearch..."
+                                    } else {
+                                        "Revisar faltantes en FamilySearch"
+                                    })
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        if this.sync_running {
+                                            return;
+                                        }
+                                        this.sync_single_person(pid_for_media_refresh.clone(), cx);
+                                        cx.notify();
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(rgb(0x5C6370u32))
+                                    .child("Busca nuevos media/documentos y descarga pendientes"),
+                            ),
+                    );
+                } else {
+                    gallery = gallery.child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(0x5C6370u32))
+                            .child("Conecta FamilySearch para revisar y traer media faltante"),
+                    );
+                }
+            }
+
+            if deduped_count > 0 {
+                gallery = gallery.child(
+                    div()
+                        .text_xs()
+                        .text_color(rgb(0x5C6370u32))
+                        .child(format!("{deduped_count} duplicado(s) oculto(s)")),
+                );
+            }
+
+            let filter_buttons = [
+                (0u8, "Todos"),
+                (1u8, "Imagenes"),
+                (2u8, "Documentos"),
+                (3u8, "Audio"),
+                (4u8, "Video"),
+            ];
+            let mut filter_row = div().flex().flex_row().gap_1().flex_wrap();
+            for (value, label) in filter_buttons {
+                let active = selected_media_filter == value;
+                filter_row = filter_row.child(
+                    div()
+                        .id(SharedString::from(format!("mfilter_{value}")))
+                        .px_2()
+                        .py_0p5()
+                        .rounded(px(3.0))
+                        .border_1()
+                        .border_color(rgb(0x3E4451u32))
+                        .bg(if active {
+                            rgb(0x3E4451u32)
+                        } else {
+                            rgb(0x2C313Cu32)
+                        })
+                        .cursor_pointer()
+                        .hover(|h| h.bg(rgb(0x3A404Cu32)))
+                        .text_xs()
+                        .text_color(if active {
+                            rgb(0xABB2BFu32)
+                        } else {
+                            rgb(0x828997u32)
+                        })
+                        .child(label)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.person_media_filter = value;
+                            this.person_media_page = 0;
+                            cx.notify();
+                        })),
+                );
+            }
+            gallery = gallery.child(filter_row);
+
+            // Unified gallery grid (images + docs/files)
+            if !filtered_items.is_empty() {
+                let page_items: Vec<_> = filtered_items
                     .iter()
                     .skip(cur_img_page * IMG_PAGE)
                     .take(IMG_PAGE)
                     .collect();
 
                 let mut rows: Vec<gpui::AnyElement> = Vec::new();
-                for row_items in page_imgs.chunks(IMG_COLS) {
+                for row_items in page_items.chunks(IMG_COLS) {
                     let mut row = div().flex().flex_row().gap(px(TILE_GAP));
                     for m in row_items {
+                        let media_key = m.media_key.clone();
+                        let is_selected = self.person_media_selected_key.as_deref()
+                            == Some(media_key.as_str());
+                        let role = m.media_role.as_deref().unwrap_or("");
+                        let mime = m.mime_type.as_deref().unwrap_or("");
+                        let remote_url = m.remote_url.clone();
+                        let has_local = m
+                            .local_path
+                            .as_deref()
+                            .map(|p| std::path::Path::new(p).exists())
+                            .unwrap_or(false);
+                        let is_image = is_img(m);
                         let local_path = m.local_path.clone();
                         let title = clean_media_title(
                             m.title.as_deref(),
                             m.media_role.as_deref(),
                             m.mime_type.as_deref(),
                         );
+                        let open_target = if has_local {
+                            local_path.clone()
+                        } else {
+                            remote_url.clone()
+                        };
+                        let open_target_for_button = open_target.clone();
+                        let can_open = open_target.is_some();
 
-                        let thumb: gpui::AnyElement = if let Some(ref path) = local_path {
-                            let arc_path: std::sync::Arc<std::path::Path> =
-                                std::sync::Arc::from(std::path::Path::new(path));
+                        let file_hint = local_path
+                            .as_deref()
+                            .or(remote_url.as_deref())
+                            .and_then(|value| {
+                                let base = value
+                                    .split('?')
+                                    .next()
+                                    .unwrap_or(value)
+                                    .split('#')
+                                    .next()
+                                    .unwrap_or(value);
+                                let ext = base.rsplit('.').next().unwrap_or("").trim();
+                                if ext.is_empty() || ext == base {
+                                    None
+                                } else {
+                                    Some(ext.to_ascii_uppercase())
+                                }
+                            })
+                            .unwrap_or_else(|| {
+                                if mime.starts_with("audio/") || role.contains("audio") {
+                                    "AUDIO".to_string()
+                                } else if mime.starts_with("video/") || role.contains("video") {
+                                    "VIDEO".to_string()
+                                } else if mime.contains("pdf") || role.contains("pdf") {
+                                    "PDF".to_string()
+                                } else {
+                                    "MEDIA".to_string()
+                                }
+                            });
+
+                        let (icon, type_label, type_color) = if mime.contains("pdf") || role.contains("pdf") {
+                            ("📄", "PDF", rgb(0xE5C07Bu32))
+                        } else if mime.starts_with("audio/") || role.contains("audio") {
+                            ("🎵", "audio", rgb(0xC678DDu32))
+                        } else if mime.starts_with("video/") || role.contains("video") {
+                            ("🎬", "video", rgb(0x56B6C2u32))
+                        } else if role.contains("attachment") {
+                            ("🔗", "enlace", rgb(0x56B6C2u32))
+                        } else if role.starts_with("memory_") {
+                            ("📝", "memoria", rgb(0x828997u32))
+                        } else if role.starts_with("source_") {
+                            ("📚", "fuente", rgb(0x828997u32))
+                        } else if is_image {
+                            ("🖼", "imagen", rgb(0x98C379u32))
+                        } else {
+                            ("📄", "doc", rgb(0x828997u32))
+                        };
+
+                        let thumb: gpui::AnyElement = if is_image && has_local {
+                            if let Some(path) = local_path.as_ref() {
+                                let arc_path: std::sync::Arc<std::path::Path> =
+                                    std::sync::Arc::from(std::path::Path::new(path));
+                                div()
+                                    .w(px(IMG_TILE))
+                                    .h(px(IMG_TILE))
+                                    .overflow_hidden()
+                                    .rounded(px(4.0))
+                                    .flex_shrink_0()
+                                    .child(
+                                        img(arc_path)
+                                            .w(px(IMG_TILE))
+                                            .h(px(IMG_TILE))
+                                            .object_fit(gpui::ObjectFit::Cover),
+                                    )
+                                    .into_any_element()
+                            } else {
+                                div()
+                                    .w(px(IMG_TILE))
+                                    .h(px(IMG_TILE))
+                                    .rounded(px(4.0))
+                                    .bg(rgb(0x2C313Cu32))
+                                    .into_any_element()
+                            }
+                        } else {
+                            let availability_label = if has_local { "local" } else { "remoto" };
                             div()
                                 .w(px(IMG_TILE))
                                 .h(px(IMG_TILE))
-                                .overflow_hidden()
                                 .rounded(px(4.0))
-                                .flex_shrink_0()
+                                .bg(rgb(0x2C313Cu32))
+                                .flex()
+                                .flex_col()
+                                .items_center()
+                                .justify_center()
+                                .gap_1()
                                 .child(
-                                    img(arc_path)
-                                        .w(px(IMG_TILE))
-                                        .h(px(IMG_TILE))
-                                        .object_fit(gpui::ObjectFit::Cover),
+                                    div()
+                                        .text_2xl()
+                                        .text_color(rgb(0x9DA5B4u32))
+                                        .child(icon),
+                                )
+                                .child(
+                                    div()
+                                        .px_1()
+                                        .rounded(px(3.0))
+                                        .bg(rgb(0x21252Bu32))
+                                        .text_xs()
+                                        .text_color(type_color)
+                                        .child(type_label),
+                                )
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(rgb(0x5C6370u32))
+                                        .child(availability_label),
+                                )
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(rgb(0x828997u32))
+                                        .child(file_hint.clone()),
                                 )
                                 .into_any_element()
-                        } else {
-                            div().w(px(IMG_TILE)).h(px(IMG_TILE)).into_any_element()
                         };
 
                         let tile = div()
-                            .id(SharedString::from(m.media_key.clone()))
+                            .id(SharedString::from(media_key.clone()))
                             .flex()
                             .flex_col()
                             .gap(px(3.0))
+                            .px_0p5()
+                            .py_0p5()
+                            .rounded(px(4.0))
+                            .cursor_pointer()
+                            .when(is_selected, |d| {
+                                d.bg(rgb(0x1F3A5Eu32)).border_1().border_color(rgb(0x61AFEFu32))
+                            })
+                            .when(!is_selected, |d| d.hover(|h| h.bg(rgb(0x2C313Cu32))))
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.person_media_selected_key = Some(media_key.clone());
+                                cx.notify();
+                            }))
                             .child(thumb)
                             .child(
                                 div()
                                     .w(px(IMG_TILE))
-                                    .h(px(32.0))
+                                    .h(px(56.0))
                                     .overflow_hidden()
-                                    .text_xs()
-                                    .text_color(rgb(0x9DA5B4u32))
-                                    .child(title),
+                                    .flex()
+                                    .flex_col()
+                                    .gap_0p5()
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(rgb(0x9DA5B4u32))
+                                            .child(title.chars().take(44).collect::<String>()),
+                                    )
+                                    .child(
+                                        div()
+                                            .w_fit()
+                                            .px_1()
+                                            .rounded(px(3.0))
+                                            .bg(rgb(0x2C313Cu32))
+                                            .text_xs()
+                                            .text_color(type_color)
+                                            .child(type_label),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(rgb(0x5C6370u32))
+                                            .child(if can_open {
+                                                if has_local {
+                                                    "Abrir local"
+                                                } else {
+                                                    "Abrir remoto"
+                                                }
+                                            } else {
+                                                "Sin enlace"
+                                            }),
+                                    )
+                                    .when(can_open, |d| {
+                                        d.child(
+                                            div()
+                                                .w_fit()
+                                                .px_1()
+                                                .rounded(px(3.0))
+                                                .bg(rgb(0x3E4451u32))
+                                                .text_xs()
+                                                .text_color(rgb(0xABB2BFu32))
+                                                .cursor_pointer()
+                                                .hover(|h| h.bg(rgb(0x4B5263u32)))
+                                                .child("Abrir")
+                                                .on_click(cx.listener(move |this, _, _, cx| {
+                                                    if let Some(target) = open_target_for_button.as_deref()
+                                                        && let Err(err) = open::that_detached(target)
+                                                    {
+                                                        this.set_error(format!("abrir media: {err:#}"));
+                                                        cx.notify();
+                                                    }
+                                                })),
+                                        )
+                                    ),
                             );
                         row = row.child(tile);
                     }
@@ -2716,14 +3057,12 @@ impl GpuiRoot {
                     gallery = gallery.child(row_el);
                 }
 
-                // Pending download note
-                if pending_img_count > 0 {
+                if pending_count > 0 {
                     gallery = gallery.child(div().text_xs().text_color(rgb(0x5C6370u32)).child(
-                        format!("+ {pending_img_count} imagen(es) pendiente(s) de descarga"),
+                        format!("+ {pending_count} elemento(s) pendiente(s) o sin archivo local"),
                     ));
                 }
 
-                // Image pagination
                 if total_img_pages > 1 {
                     gallery = gallery.child(
                         div()
@@ -2779,109 +3118,13 @@ impl GpuiRoot {
                             ),
                     );
                 }
-            }
-
-            // ── Document list ─────────────────────────────────────────────
-            if !docs.is_empty() {
-                if !downloaded_imgs.is_empty() || pending_img_count > 0 {
-                    gallery =
-                        gallery.child(div().mt_1().border_b_1().border_color(rgb(0x3E4451u32)));
-                }
+            } else {
                 gallery = gallery.child(
                     div()
                         .text_xs()
                         .text_color(rgb(0x5C6370u32))
-                        .child(format!("Documentos y otros ({})", docs.len())),
+                        .child("No hay elementos para este filtro"),
                 );
-                for m in docs.iter().take(DOC_LIMIT) {
-                    let role = m.media_role.as_deref().unwrap_or("");
-                    let mime = m.mime_type.as_deref().unwrap_or("");
-                    let title = clean_media_title(m.title.as_deref(), Some(role), Some(mime));
-                    let has_local = m
-                        .local_path
-                        .as_deref()
-                        .map(|p| std::path::Path::new(p).exists())
-                        .unwrap_or(false);
-
-                    let icon = if role.contains("audio") || mime.starts_with("audio/") {
-                        "🎵"
-                    } else if role.contains("video") || mime.starts_with("video/") {
-                        "🎬"
-                    } else if role.contains("attachment") {
-                        "🔗"
-                    } else {
-                        "📄"
-                    };
-                    let type_label = if mime.contains("pdf") || role.contains("pdf") {
-                        "PDF"
-                    } else if mime.starts_with("audio/") || role.contains("audio") {
-                        "audio"
-                    } else if mime.starts_with("video/") || role.contains("video") {
-                        "video"
-                    } else if role.contains("attachment") {
-                        "enlace"
-                    } else if role.starts_with("memory_") {
-                        "memoria"
-                    } else if role.starts_with("source_") {
-                        "fuente"
-                    } else {
-                        "doc"
-                    };
-                    let type_color = if mime.contains("pdf") {
-                        rgb(0xE5C07Bu32)
-                    } else if mime.starts_with("audio/") || role.contains("audio") {
-                        rgb(0xC678DDu32)
-                    } else if mime.starts_with("video/") || role.contains("video") {
-                        rgb(0x56B6C2u32)
-                    } else {
-                        rgb(0x828997u32)
-                    };
-
-                    gallery = gallery.child(
-                        div()
-                            .id(SharedString::from(m.media_key.clone()))
-                            .flex()
-                            .items_center()
-                            .gap_2()
-                            .py_0p5()
-                            .child(div().text_sm().flex_shrink_0().child(icon))
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .overflow_hidden()
-                                    .text_xs()
-                                    .text_color(rgb(0x9DA5B4u32))
-                                    .child(title.chars().take(52).collect::<String>()),
-                            )
-                            .child(
-                                div()
-                                    .px_1()
-                                    .rounded(px(3.0))
-                                    .bg(rgb(0x2C313Cu32))
-                                    .text_xs()
-                                    .text_color(type_color)
-                                    .flex_shrink_0()
-                                    .child(type_label),
-                            )
-                            .when(has_local, |d| {
-                                d.child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(rgb(0x4CAF50u32))
-                                        .flex_shrink_0()
-                                        .child("●"),
-                                )
-                            }),
-                    );
-                }
-                if docs.len() > DOC_LIMIT {
-                    gallery = gallery.child(
-                        div()
-                            .text_xs()
-                            .text_color(rgb(0x5C6370u32))
-                            .child(format!("… {} más", docs.len() - DOC_LIMIT)),
-                    );
-                }
             }
 
             gallery.into_any_element()

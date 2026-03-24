@@ -740,6 +740,8 @@ pub(crate) struct GpuiRoot {
     pub(crate) person_timeline: Vec<familybook::db::timeline::TimelineEntry>,
     pub(crate) people_page: usize,
     pub(crate) person_media_page: usize,
+    pub(crate) person_media_filter: u8, // 0=all, 1=image, 2=document, 3=audio, 4=video
+    pub(crate) person_media_selected_key: Option<String>,
     pub(crate) people_last_filter: String,
     pub(crate) auto_edit_after_load: bool,
     // Historical
@@ -986,6 +988,8 @@ impl GpuiRoot {
             person_timeline: Vec::new(),
             people_page: 0,
             person_media_page: 0,
+            person_media_filter: 0,
+            person_media_selected_key: None,
             people_last_filter: String::new(),
             auto_edit_after_load: false,
             historical_events: Vec::new(),
@@ -1597,6 +1601,8 @@ impl GpuiRoot {
         self.layout = None;
         self.person_detail = None;
         self.person_media.clear();
+        self.person_media_filter = 0;
+        self.person_media_selected_key = None;
         self.person_notes.clear();
         self.person_sources.clear();
         self.person_memories.clear();
@@ -2231,6 +2237,8 @@ impl GpuiRoot {
         self.person_detail_loading = true;
         self.person_media.clear();
         self.person_media_page = 0;
+        self.person_media_filter = 0;
+        self.person_media_selected_key = None;
         self.person_notes.clear();
         self.person_sources.clear();
         self.person_memories.clear();
