@@ -3704,13 +3704,15 @@ impl GpuiRoot {
 
         // Try to start callback server in background
         // If it fails, we'll use manual callback fallback
+        let runtime = shared_worker_runtime()?;
         let callback_rx = familybook::sync::oauth_server::start_callback_server(
             config.redirect_uri.trim()
                 .trim_start_matches("http://")
                 .trim_start_matches("https://")
                 .split('/')
                 .next()
-                .unwrap_or("127.0.0.1:53682")
+                .unwrap_or("127.0.0.1:53682"),
+            runtime
         ).ok();
 
         let pkce = PkceChallenge::new();

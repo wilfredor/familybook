@@ -11,7 +11,10 @@ pub struct OAuthCallbackResult {
 
 /// Starts a local HTTP server listening for OAuth callbacks on the given address.
 /// Returns a channel receiver that will be populated when a callback is received.
-pub fn start_callback_server(listen_addr: &str) -> Result<mpsc::Receiver<OAuthCallbackResult>> {
+pub fn start_callback_server(
+    listen_addr: &str,
+    runtime: &tokio::runtime::Runtime,
+) -> Result<mpsc::Receiver<OAuthCallbackResult>> {
     let (tx, rx) = mpsc::channel(1);
     
     // Parse address
@@ -26,8 +29,8 @@ pub fn start_callback_server(listen_addr: &str) -> Result<mpsc::Receiver<OAuthCa
     
     log::info!("OAuth callback server listening on {}", listen_addr);
     
-    // Spawn async task to handle incoming connections
-    tokio::spawn(async move {
+    // Spawn async task to handle incoming connections within the provided runtime
+    runtime.spawn(async move {
         if let Err(e) = handle_callback_loop(listener, tx).await {
             log::error!("OAuth callback server error: {}", e);
         }
