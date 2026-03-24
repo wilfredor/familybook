@@ -2995,7 +2995,6 @@ impl GpuiRoot {
                             )
                             .child(
                                 div()
-                                    .w_fit()
                                     .px_1()
                                     .rounded(px(3.0))
                                     .bg(rgb(0x2C313Cu32))
@@ -3008,14 +3007,12 @@ impl GpuiRoot {
                         if can_open {
                             footer = footer.child(
                                 div()
-                                    .w_fit()
                                     .px_1()
                                     .rounded(px(3.0))
                                     .bg(rgb(0x3E4451u32))
                                     .text_xs()
                                     .text_color(rgb(0xABB2BFu32))
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x4B5263u32)))
                                     .child("Abrir")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if let Some(target) = open_target_for_button.as_deref()
