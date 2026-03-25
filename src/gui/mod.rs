@@ -4021,7 +4021,10 @@ impl GpuiRoot {
                             this.check_auto_oauth_callback(cx);
 
                             cx.notify();
-                            !this.fs_auth_in_progress && this.fs_auth_rx.is_none()
+                            !this.fs_auth_in_progress
+                                && this.fs_auth_rx.is_none()
+                                && this.fs_callback_rx.is_none()
+                                && this.fs_pending_auth.is_none()
                         })
                         .unwrap_or(true);
 
