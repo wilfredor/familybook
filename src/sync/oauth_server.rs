@@ -114,7 +114,9 @@ async fn handle_connection(
     if !path.starts_with("/callback") {
         eprintln!("DEBUG: OAuth: path doesn't start with /callback, sending 404");
         log::debug!("OAuth: path doesn't start with /callback, sending 404");
-        send_error_response(stream, "404 Not Found").await.ok();
+        if let Err(e) = send_error_response(stream, "404 Not Found").await {
+            eprintln!("DEBUG: Failed to send 404 response: {}", e);
+        }
         return Ok(());
     }
     
@@ -124,7 +126,9 @@ async fn handle_connection(
     } else {
         eprintln!("DEBUG: OAuth: no query string found, sending 400");
         log::debug!("OAuth: no query string found, sending 400");
-        send_error_response(stream, "400 Bad Request").await.ok();
+        if let Err(e) = send_error_response(stream, "400 Bad Request").await {
+            eprintln!("DEBUG: Failed to send 400 response: {}", e);
+        }
         return Ok(());
     };
     
@@ -144,8 +148,17 @@ async fn handle_connection(
             log::info!("OAuth: successful callback received, code and state present");
             // Send success response
             eprintln!("DEBUG: Sending success response to browser");
-            send_success_response(stream).await.ok();
-            eprintln!("DEBUG: Success response sent");
+            match send_success_response(stream).await {
+                Ok(_) => {
+                    eprintln!("DEBUG: Success response sent successfully");
+                    log::info!("OAuth: successfully sent response to browser");
+                }
+                Err(e) => {
+                    eprintln!("DEBUG: FAILED to send success response: {}", e);
+                    log::error!("OAuth: failed to send success response: {}", e);
+                    return Err(e);
+                }
+            }
             
             // Send result through channel
             let result = OAuthCallbackResult { code, state };
@@ -165,7 +178,9 @@ async fn handle_connection(
         _ => {
             eprintln!("DEBUG: OAuth: missing code or state, sending 400");
             log::debug!("OAuth: missing code or state, sending 400");
-            send_error_response(stream, "400 Bad Request: missing code or state").await.ok();
+            if let Err(e) = send_error_response(stream, "400 Bad Request: missing code or state").await {
+                eprintln!("DEBUG: Failed to send 400 response: {}", e);
+            }
             Ok(())
         }
     }
@@ -218,12 +233,7 @@ fn percent_decode(s: &str) -> String {
 }
 
 async fn send_success_response(stream: &mut tokio::net::TcpStream) -> Result<()> {
-    let response = "HTTP/1.1 200 OK\r\n\
-        Content-Type: text/html; charset=utf-8\r\n\
-        Content-Length: 200\r\n\
-        Connection: close\r\n\
-        \r\n\
-        <html>\
+    let body = "<html>\
         <head><title>Authorization Successful</title></head>\
         <body>\
         <h1>Authorization Successful</h1>\
@@ -231,8 +241,23 @@ async fn send_success_response(stream: &mut tokio::net::TcpStream) -> Result<()>
         </body>\
         </html>";
     
+    let response = format!(
+        "HTTP/1.1 200 OK\r\n\
+        Content-Type: text/html; charset=utf-8\r\n\
+        Content-Length: {}\r\n\
+        Connection: close\r\n\
+        \r\n\
+        {}",
+        body.len(),
+        body
+    );
+    
+    eprintln!("DEBUG: Sending response ({} bytes):\n{}", response.len(), response);
     stream.write_all(response.as_bytes()).await
         .context("failed to write success response")?;
+    stream.flush().await
+        .context("failed to flush success response")?;
+    eprintln!("DEBUG: Response flushed successfully");
     Ok(())
 }
 
@@ -249,8 +274,12 @@ async fn send_error_response(stream: &mut tokio::net::TcpStream, error: &str) ->
         error
     );
     
+    eprintln!("DEBUG: Sending error response:\n{}", response);
     stream.write_all(response.as_bytes()).await
         .context("failed to write error response")?;
+    stream.flush().await
+        .context("failed to flush error response")?;
+    eprintln!("DEBUG: Error response flushed");
     Ok(())
 }
 
