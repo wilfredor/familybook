@@ -56,6 +56,12 @@ pub fn start_callback_server(
     });
     eprintln!("DEBUG: runtime.spawn() completed, returning receiver");
     
+    // CRITICAL: Give the runtime time to actually start the spawned task
+    // on one of its worker threads. Without this, the browser may connect
+    // before the listener is actually listening.
+    std::thread::sleep(std::time::Duration::from_millis(100));
+    eprintln!("DEBUG: Finished sleep, callback server should be ready");
+    
     Ok(rx)
 }
 
