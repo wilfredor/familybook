@@ -834,6 +834,7 @@ pub(crate) struct GpuiRoot {
     pub(crate) fs_auth_rx: Option<StdReceiver<FsAuthEvent>>,
     pub(crate) fs_auth_poller_running: bool,
     pub(crate) fs_callback_rx: Option<StdReceiver<familybook::sync::oauth_server::OAuthCallbackResult>>,
+    pub(crate) fs_auto_callback_received: bool,
 
     // Tree view
     pub(crate) pedigree_depth: usize,
@@ -1071,6 +1072,7 @@ impl GpuiRoot {
             fs_auth_rx: None,
             fs_auth_poller_running: false,
             fs_callback_rx: None,
+            fs_auto_callback_received: false,
             pedigree_depth: 8,
             dna_person_id: None,
             dna_person_picker_open: false,
@@ -3745,6 +3747,7 @@ impl GpuiRoot {
             pkce,
         });
         self.fs_callback_rx = callback_rx;
+        self.fs_auto_callback_received = false;
         self.fs_input_callback_url.update(cx, |input, _| {
             input.clear();
         });
@@ -3761,37 +3764,6 @@ impl GpuiRoot {
         );
 
         Ok(())
-    }
-
-    fn complete_fs_auth_from_callback_with_callback_ready(&mut self, cx: &mut Context<Self>) -> Result<()> {
-        if self.fs_auth_in_progress {
-            return Ok(());
-        }
-
-        let pending = self
-            .fs_pending_auth
-            .clone()
-            .ok_or_else(|| anyhow!("No hay autenticacion FamilySearch pendiente."))?;
-        
-        // Callback already processed from auto-receiver, just use manual input field
-        let callback_input = self
-            .fs_input_callback_url
-            .read(cx)
-            .content()
-            .trim()
-            .to_string();
-        
-        if callback_input.is_empty() {
-            anyhow::bail!("Callback URL está vacío");
-        }
-        
-        let callback = parse_oauth_callback_input(&callback_input, pending.config.redirect_uri.trim())?;
-        
-        if callback.state != pending.pkce.state {
-            anyhow::bail!("oauth state mismatch");
-        }
-
-        self.execute_fs_token_exchange(cx, pending, callback)
     }
 
     fn complete_fs_auth_from_callback(&mut self, cx: &mut Context<Self>) -> Result<()> {
@@ -3990,6 +3962,7 @@ impl GpuiRoot {
                     self.fs_auth_in_progress = false;
                     self.fs_auth_rx = None;
                     self.fs_pending_auth = None;
+                    self.fs_auto_callback_received = false;
                     self.fs_input_callback_url.update(cx, |input, _| {
                         input.clear();
                     });
@@ -4004,6 +3977,7 @@ impl GpuiRoot {
                 FsAuthEvent::Failed(err) => {
                     self.fs_auth_in_progress = false;
                     self.fs_auth_rx = None;
+                    self.fs_auto_callback_received = false;
                     self.push_sync_log(format!("Error de autenticacion FamilySearch: {err}"));
                     self.set_error(err);
                 }
@@ -4050,7 +4024,7 @@ impl GpuiRoot {
 
     fn check_auto_oauth_callback(&mut self, cx: &mut Context<Self>) {
         // Check if we have a pending auth with a callback receiver
-        if self.fs_auth_in_progress || self.fs_pending_auth.is_none() {
+        if self.fs_auth_in_progress || self.fs_pending_auth.is_none() || self.fs_auto_callback_received {
             return;
         }
         
@@ -4066,18 +4040,28 @@ impl GpuiRoot {
                     log::info!("Auto-received OAuth callback from server");
                     self.push_sync_log("Callback recibido automáticamente del navegador.".to_string());
                     
-                    // Create a synthetic callback input and process it
-                    let callback_url = format!(
-                        "code={}&state={}",
-                        result.code, result.state
-                    );
+                    // Mark that we received callback automatically to prevent double-processing
+                    self.fs_auto_callback_received = true;
                     
-                    self.fs_input_callback_url.update(cx, |input, _| {
-                        input.set_content(callback_url);
-                    });
+                    let pending = self
+                        .fs_pending_auth
+                        .clone()
+                        .expect("fs_pending_auth should exist");
                     
-                    // Process the callback (receiver already consumed, skip trying to read it again)
-                    if let Err(err) = self.complete_fs_auth_from_callback_with_callback_ready(cx) {
+                    let callback = OAuthCallback {
+                        code: result.code,
+                        state: result.state,
+                    };
+                    
+                    // Validate state
+                    if callback.state != pending.pkce.state {
+                        self.set_error("oauth state mismatch en callback automático".to_string());
+                        return;
+                    }
+                    
+                    log::info!("State validation passed, proceeding with token exchange");
+                    // Process the callback directly
+                    if let Err(err) = self.execute_fs_token_exchange(cx, pending, callback) {
                         self.set_error(format!("procesar callback FamilySearch: {err:#}"));
                     }
                 }
@@ -4222,6 +4206,7 @@ impl GpuiRoot {
         self.fs_auth_in_progress = false;
         self.fs_auth_rx = None;
         self.fs_auth_poller_running = false;
+        self.fs_auto_callback_received = false;
         self.fs_input_callback_url.update(cx, |input, _| {
             input.clear();
         });
