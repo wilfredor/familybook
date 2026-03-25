@@ -18,21 +18,29 @@ pub fn start_callback_server(
     let (tx, rx) = mpsc::channel();
     
     // Parse address
-    let socket_addr: SocketAddr = listen_addr.parse()
-        .context("failed to parse listen address")?;
+    let addr = if listen_addr == "localhost:53682" || listen_addr.starts_with("localhost:") {
+        listen_addr.replace("localhost", "127.0.0.1")
+    } else {
+        listen_addr.to_string()
+    };
+    
+    let socket_addr: SocketAddr = addr.parse()
+        .context(format!("failed to parse listen address: {}", addr))?;
     
     // Bind listener (synchronously)
     let listener = TcpListener::bind(socket_addr)
-        .context("failed to bind callback server")?;
+        .context(format!("failed to bind callback server on {}", addr))?;
     listener.set_nonblocking(true)
         .context("failed to set listener non-blocking")?;
     
-    log::info!("OAuth callback server listening on {}", listen_addr);
+    log::info!("OAuth callback server listening on {} (resolved from {})", addr, listen_addr);
+    eprintln!("DEBUG: OAuth callback server listening on {} (resolved from {})", addr, listen_addr);
     
     // Spawn async task to handle incoming connections within the provided runtime
     runtime.spawn(async move {
         if let Err(e) = handle_callback_loop(listener, tx).await {
             log::error!("OAuth callback server error: {}", e);
+            eprintln!("DEBUG: OAuth callback server error: {}", e);
         }
     });
     
@@ -43,9 +51,11 @@ async fn handle_callback_loop(listener: TcpListener, tx: mpsc::Sender<OAuthCallb
     let listener = tokio::net::TcpListener::from_std(listener)
         .context("failed to convert to tokio listener")?;
     
+    log::debug!("Entering OAuth callback loop");
     loop {
         match listener.accept().await {
-            Ok((mut stream, _addr)) => {
+            Ok((mut stream, addr)) => {
+                log::debug!("OAuth callback: accepted connection from {}", addr);
                 let tx_clone = tx.clone();
                 tokio::spawn(async move {
                     if let Err(e) = handle_connection(&mut stream, &tx_clone).await {
@@ -70,10 +80,12 @@ async fn handle_connection(
         .context("failed to read from stream")?;
     
     if n == 0 {
+        log::debug!("OAuth: received empty read");
         return Ok(());
     }
     
     let request = String::from_utf8_lossy(&buffer[..n]);
+    log::debug!("OAuth: received request:\n{}", request);
     
     // Parse HTTP request line
     let request_line = request.lines().next().unwrap_or("");
@@ -84,8 +96,11 @@ async fn handle_connection(
         .nth(1)
         .unwrap_or("/");
     
+    log::debug!("OAuth: path = {}", path);
+    
     // Parse query string
     if !path.starts_with("/callback") {
+        log::debug!("OAuth: path doesn't start with /callback, sending 404");
         send_error_response(stream, "404 Not Found").await.ok();
         return Ok(());
     }
@@ -94,26 +109,36 @@ async fn handle_connection(
     let query_string = if let Some(q) = path.split('?').nth(1) {
         q
     } else {
+        log::debug!("OAuth: no query string found, sending 400");
         send_error_response(stream, "400 Bad Request").await.ok();
         return Ok(());
     };
+    
+    log::debug!("OAuth: query_string = {}", query_string);
     
     // Parse code and state from query string
     let code = parse_query_param(query_string, "code");
     let state = parse_query_param(query_string, "state");
     
+    log::debug!("OAuth: code={:?}, state={:?}", code.is_some(), state.is_some());
+    
     match (code, state) {
         (Some(code), Some(state)) => {
+            log::info!("OAuth: successful callback received, code and state present");
             // Send success response
             send_success_response(stream).await.ok();
             
             // Send result through channel
             let result = OAuthCallbackResult { code, state };
-            let _ = tx.send(result);
+            match tx.send(result) {
+                Ok(_) => log::info!("OAuth: successfully sent callback through channel"),
+                Err(e) => log::error!("OAuth: failed to send callback through channel: {}", e),
+            }
             
             Ok(())
         }
         _ => {
+            log::debug!("OAuth: missing code or state, sending 400");
             send_error_response(stream, "400 Bad Request: missing code or state").await.ok();
             Ok(())
         }

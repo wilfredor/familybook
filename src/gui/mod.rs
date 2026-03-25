@@ -3705,7 +3705,7 @@ impl GpuiRoot {
         // Try to start callback server in background
         // If it fails, we'll use manual callback fallback
         let runtime = shared_worker_runtime()?;
-        let callback_rx = familybook::sync::oauth_server::start_callback_server(
+        let callback_rx = match familybook::sync::oauth_server::start_callback_server(
             config.redirect_uri.trim()
                 .trim_start_matches("http://")
                 .trim_start_matches("https://")
@@ -3713,7 +3713,17 @@ impl GpuiRoot {
                 .next()
                 .unwrap_or("127.0.0.1:53682"),
             runtime
-        ).ok();
+        ) {
+            Ok(rx) => {
+                log::info!("OAuth callback server started successfully");
+                Some(rx)
+            }
+            Err(e) => {
+                log::warn!("Failed to start OAuth callback server: {}", e);
+                eprintln!("DEBUG: Failed to start OAuth callback server: {}", e);
+                None
+            }
+        };
 
         let pkce = PkceChallenge::new();
         let mut auth_url = reqwest::Url::parse(config.authorization_url.trim())
@@ -4037,7 +4047,12 @@ impl GpuiRoot {
 
     fn check_auto_oauth_callback(&mut self, cx: &mut Context<Self>) {
         // Check if we have a pending auth with a callback receiver
-        if self.fs_auth_in_progress || self.fs_pending_auth.is_none() || self.fs_callback_rx.is_none() {
+        if self.fs_auth_in_progress || self.fs_pending_auth.is_none() {
+            return;
+        }
+        
+        if self.fs_callback_rx.is_none() {
+            log::debug!("check_auto_oauth_callback: fs_callback_rx is None");
             return;
         }
 
@@ -4064,6 +4079,7 @@ impl GpuiRoot {
                     }
                 }
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
+                    log::debug!("check_auto_oauth_callback: TryRecvError::Empty");
                     // Still waiting for callback, put receiver back
                     self.fs_callback_rx = Some(rx);
                 }
