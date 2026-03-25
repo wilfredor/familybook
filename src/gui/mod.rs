@@ -835,6 +835,7 @@ pub(crate) struct GpuiRoot {
     pub(crate) fs_auth_poller_running: bool,
     pub(crate) fs_callback_rx: Option<StdReceiver<familybook::sync::oauth_server::OAuthCallbackResult>>,
     pub(crate) fs_auto_callback_received: bool,
+    pub(crate) fs_pending_auth_started: Option<std::time::Instant>,
 
     // Tree view
     pub(crate) pedigree_depth: usize,
@@ -1073,6 +1074,7 @@ impl GpuiRoot {
             fs_auth_poller_running: false,
             fs_callback_rx: None,
             fs_auto_callback_received: false,
+            fs_pending_auth_started: None,
             pedigree_depth: 8,
             dna_person_id: None,
             dna_person_picker_open: false,
@@ -3756,6 +3758,7 @@ impl GpuiRoot {
         });
         self.fs_callback_rx = callback_rx;
         self.fs_auto_callback_received = false;
+        self.fs_pending_auth_started = Some(std::time::Instant::now());
         self.fs_input_callback_url.update(cx, |input, _| {
             input.clear();
         });
@@ -3945,6 +3948,7 @@ impl GpuiRoot {
 
     fn cancel_fs_auth(&mut self, cx: &mut Context<Self>) {
         self.fs_pending_auth = None;
+        self.fs_pending_auth_started = None;
         self.fs_auth_in_progress = false;
         self.fs_auth_rx = None;
         self.fs_input_callback_url.update(cx, |input, _| {
@@ -3970,6 +3974,7 @@ impl GpuiRoot {
                     self.fs_auth_in_progress = false;
                     self.fs_auth_rx = None;
                     self.fs_pending_auth = None;
+                    self.fs_pending_auth_started = None;
                     self.fs_auto_callback_received = false;
                     self.fs_input_callback_url.update(cx, |input, _| {
                         input.clear();
@@ -3985,6 +3990,7 @@ impl GpuiRoot {
                 FsAuthEvent::Failed(err) => {
                     self.fs_auth_in_progress = false;
                     self.fs_auth_rx = None;
+                    self.fs_pending_auth_started = None;
                     self.fs_auto_callback_received = false;
                     self.push_sync_log(format!("Error de autenticacion FamilySearch: {err}"));
                     self.set_error(err);
@@ -4031,6 +4037,23 @@ impl GpuiRoot {
     }
 
     fn check_auto_oauth_callback(&mut self, cx: &mut Context<Self>) {
+        // If a pending auth was started, check for timeout first
+        if let Some(start) = self.fs_pending_auth_started {
+            if !self.fs_auto_callback_received && !self.fs_auth_in_progress && self.fs_pending_auth.is_some() {
+                const TIMEOUT_SECS: u64 = 15;
+                if start.elapsed() > Duration::from_secs(TIMEOUT_SECS) {
+                    log::info!("OAuth callback timeout reached ({}s)", TIMEOUT_SECS);
+                    self.push_sync_log("Tiempo de espera para callback agotado. Por favor reintenta.".to_string());
+                    // Cancel pending auth and clear receiver so UI falls back to manual
+                    self.fs_pending_auth = None;
+                    self.fs_callback_rx = None;
+                    self.fs_pending_auth_started = None;
+                    self.set_error("oauth callback timeout".to_string());
+                    return;
+                }
+            }
+        }
+
         // Check if we have a pending auth with a callback receiver
         if self.fs_auth_in_progress || self.fs_pending_auth.is_none() || self.fs_auto_callback_received {
             return;
@@ -4067,6 +4090,9 @@ impl GpuiRoot {
                         return;
                     }
                     
+                    // Clear pending start timestamp — we're processing it now
+                    self.fs_pending_auth_started = None;
+
                     log::info!("State validation passed, proceeding with token exchange");
                     // Process the callback directly
                     if let Err(err) = self.execute_fs_token_exchange(cx, pending, callback) {
