@@ -3748,6 +3748,9 @@ impl GpuiRoot {
         self.fs_input_callback_url.update(cx, |input, _| {
             input.clear();
         });
+        
+        // Start polling for OAuth callback even before user manually completes it
+        self.start_fs_auth_poller(cx);
         self.push_sync_log(
             "Autenticacion FamilySearch iniciada. Abriendo navegador..."
                 .to_string(),
