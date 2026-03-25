@@ -296,6 +296,44 @@ mod tests {
     };
     use crate::gui::{FS_CONFIG_FILENAME, FS_CONFIG_LEGACY_FILENAME};
 
+    struct EnvGuard {
+        key: &'static str,
+        original: Option<String>,
+    }
+
+    impl EnvGuard {
+        #[allow(dead_code)]
+        fn set(key: &'static str, value: &str) -> Self {
+            let original = std::env::var(key).ok();
+            unsafe {
+                std::env::set_var(key, value);
+            }
+            EnvGuard { key, original }
+        }
+
+        fn unset(key: &'static str) -> Self {
+            let original = std::env::var(key).ok();
+            unsafe {
+                std::env::remove_var(key);
+            }
+            EnvGuard { key, original }
+        }
+    }
+
+    impl Drop for EnvGuard {
+        fn drop(&mut self) {
+            if let Some(original) = &self.original {
+                unsafe {
+                    std::env::set_var(self.key, original);
+                }
+            } else {
+                unsafe {
+                    std::env::remove_var(self.key);
+                }
+            }
+        }
+    }
+
     #[test]
     fn resolve_existing_fs_config_in_dir_prefers_new_filename() {
         let temp = tempfile::tempdir().expect("tempdir");
@@ -308,14 +346,66 @@ mod tests {
         assert_eq!(resolved, dir.join(FS_CONFIG_FILENAME));
     }
 
+    struct FileGuard {
+        original_path: std::path::PathBuf,
+        backup_path: std::path::PathBuf,
+        backed_up: bool,
+    }
+
+    impl FileGuard {
+        fn backup_if_exists(path: &std::path::Path) -> Option<Self> {
+            if !path.exists() {
+                return None;
+            }
+
+            // Use a timestamp-based suffix to avoid collisions
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            let backup_path = path.to_path_buf().with_file_name(format!(
+                "{}.bk{}",
+                path.file_name().unwrap_or_default().to_string_lossy(),
+                now
+            ));
+
+            match std::fs::rename(&path, &backup_path) {
+                Ok(_) => Some(FileGuard {
+                    original_path: path.to_path_buf(),
+                    backup_path,
+                    backed_up: true,
+                }),
+                Err(_) => None,
+            }
+        }
+    }
+
+    impl Drop for FileGuard {
+        fn drop(&mut self) {
+            if self.backed_up && self.backup_path.exists() {
+                // Remove any file at original path
+                let _ = std::fs::remove_file(&self.original_path);
+                // Restore backup
+                let _ = std::fs::rename(&self.backup_path, &self.original_path);
+            }
+        }
+    }
+
     #[test]
     fn resolve_fs_config_path_falls_back_to_legacy_file_if_present() {
+        let cwd = std::env::current_dir().expect("current dir");
+        // Temporarily backup any existing config files in current dir
+        let _backup1 = FileGuard::backup_if_exists(&cwd.join(FS_CONFIG_FILENAME));
+        let _backup2 = FileGuard::backup_if_exists(&cwd.join(FS_CONFIG_LEGACY_FILENAME));
+
         let temp = tempfile::tempdir().expect("tempdir");
         let project_dir = temp.path();
         let output_dir = project_dir.join("target");
         std::fs::create_dir_all(&output_dir).expect("create output dir");
         std::fs::write(project_dir.join(FS_CONFIG_LEGACY_FILENAME), "legacy")
             .expect("write legacy");
+
+        let _guard1 = EnvGuard::unset("FAMILYSEARCH_CONFIG_PATH");
 
         let db_path = output_dir.join("familybook.sqlite");
         let resolved = resolve_fs_config_path(&db_path);
@@ -325,6 +415,13 @@ mod tests {
 
     #[test]
     fn read_fs_runtime_config_picks_explicit_api_base_url_from_file_over_inference() {
+        let cwd = std::env::current_dir().expect("current dir");
+        // Temporarily backup any existing config files in current dir
+        let _backup1 = FileGuard::backup_if_exists(&cwd.join(FS_CONFIG_FILENAME));
+        let _backup2 = FileGuard::backup_if_exists(&cwd.join(FS_CONFIG_LEGACY_FILENAME));
+
+        let _guard1 = EnvGuard::unset("FAMILYSEARCH_CONFIG_PATH");
+        let _guard2 = EnvGuard::unset("FAMILYSEARCH_API_BASE_URL");
         let temp = tempfile::tempdir().expect("tempdir");
         let project_dir = temp.path();
         let output_dir = project_dir.join("target");
@@ -353,6 +450,9 @@ mod tests {
 
     #[test]
     fn read_fs_runtime_config_infers_beta_api_base_url_when_no_explicit_override() {
+        let _guard1 = EnvGuard::unset("FAMILYSEARCH_CONFIG_PATH");
+        let _guard2 = EnvGuard::unset("FAMILYSEARCH_API_BASE_URL");
+        let _guard3 = EnvGuard::unset("FS_BASE_URL");
         let temp = tempfile::tempdir().expect("tempdir");
         let project_dir = temp.path();
         let output_dir = project_dir.join("target");

@@ -98,7 +98,7 @@ pub async fn wait_for_callback(
 ) -> Result<OAuthCallback> {
     let mut rx = rx;
     let timeout = std::time::Duration::from_secs(timeout_secs);
-    
+
     match tokio::time::timeout(timeout, rx.recv()).await {
         Ok(Some(result)) => {
             log::info!("OAuth callback received successfully");

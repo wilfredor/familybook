@@ -2641,7 +2641,10 @@ impl GpuiRoot {
                     .filter(|s| !s.is_empty())
                     .map(|s| format!("source:{}", s));
 
-                let dedupe_key = remote_key.or(local_key).or(memory_key).or(source_key)
+                let dedupe_key = remote_key
+                    .or(local_key)
+                    .or(memory_key)
+                    .or(source_key)
                     .unwrap_or_else(|| format!("media:{}", m.media_key));
 
                 if seen_media.insert(dedupe_key) {
@@ -2679,7 +2682,7 @@ impl GpuiRoot {
                         .as_deref()
                         .map(|url| !url.trim().is_empty())
                         .unwrap_or(false);
-                    
+
                     if !has_local && !has_remote {
                         return false; // Skip items with no accessible source
                     }
@@ -2804,12 +2807,9 @@ impl GpuiRoot {
             }
 
             if pending_count > 0 {
-                gallery = gallery.child(
-                    div()
-                        .text_xs()
-                        .text_color(rgb(0x5C6370u32))
-                        .child(format!("{pending_count} elemento(s) remoto(s) pendiente(s) de descargar")),
-                );
+                gallery = gallery.child(div().text_xs().text_color(rgb(0x5C6370u32)).child(
+                    format!("{pending_count} elemento(s) remoto(s) pendiente(s) de descargar"),
+                ));
             }
 
             let filter_buttons = [
@@ -2985,18 +2985,8 @@ impl GpuiRoot {
                                 .items_center()
                                 .justify_center()
                                 .gap_1()
-                                .child(
-                                    div()
-                                        .text_xl()
-                                        .text_color(rgb(0x98C37990u32))
-                                        .child("🖼"),
-                                )
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(rgb(0x5C6370u32))
-                                        .child("remoto"),
-                                )
+                                .child(div().text_xl().text_color(rgb(0x98C37990u32)).child("🖼"))
+                                .child(div().text_xs().text_color(rgb(0x5C6370u32)).child("remoto"))
                                 .into_any_element()
                         } else if is_audio {
                             // Audio: large icon + ▶ Reproducir button
@@ -3034,7 +3024,9 @@ impl GpuiRoot {
                                             if let Some(target) = open_target_for_audio.as_deref() {
                                                 // Try to open with default player
                                                 if let Err(err) = open::that_detached(target) {
-                                                    this.set_error(format!("Error al reproducir audio: {err:#}"));
+                                                    this.set_error(format!(
+                                                        "Error al reproducir audio: {err:#}"
+                                                    ));
                                                     cx.notify();
                                                 }
                                             }

@@ -15,33 +15,47 @@ pub fn start_callback_server(
     listen_addr: &str,
     runtime: &tokio::runtime::Runtime,
 ) -> Result<mpsc::Receiver<OAuthCallbackResult>> {
-    eprintln!("DEBUG: start_callback_server called with listen_addr={}", listen_addr);
+    eprintln!(
+        "DEBUG: start_callback_server called with listen_addr={}",
+        listen_addr
+    );
     let (tx, rx) = mpsc::channel();
-    
+
     // Parse address
     let addr = if listen_addr == "localhost:53682" || listen_addr.starts_with("localhost:") {
         listen_addr.replace("localhost", "127.0.0.1")
     } else {
         listen_addr.to_string()
     };
-    
+
     eprintln!("DEBUG: Resolved address: {}", addr);
-    
-    let socket_addr: SocketAddr = addr.parse()
+
+    let socket_addr: SocketAddr = addr
+        .parse()
         .context(format!("failed to parse listen address: {}", addr))?;
-    
+
     eprintln!("DEBUG: Parsed socket address: {}", socket_addr);
-    
-    log::info!("OAuth callback server starting bind on {} (resolved from {})", addr, listen_addr);
+
+    log::info!(
+        "OAuth callback server starting bind on {} (resolved from {})",
+        addr,
+        listen_addr
+    );
     eprintln!("DEBUG: Spawning callback loop in runtime (async bind inside task)");
 
     // Spawn async task which will bind using tokio::net::TcpListener inside the runtime.
     let addr_clone = socket_addr;
     runtime.spawn(async move {
-        eprintln!("DEBUG: Async task: attempting to bind tokio listener to {}", addr_clone);
+        eprintln!(
+            "DEBUG: Async task: attempting to bind tokio listener to {}",
+            addr_clone
+        );
         match tokio::net::TcpListener::bind(addr_clone).await {
             Ok(listener) => {
-                eprintln!("DEBUG: Async task: successfully bound tokio listener to {}", addr_clone);
+                eprintln!(
+                    "DEBUG: Async task: successfully bound tokio listener to {}",
+                    addr_clone
+                );
                 if let Err(e) = handle_callback_loop(listener, tx).await {
                     log::error!("OAuth callback server error: {}", e);
                     eprintln!("DEBUG: OAuth callback server error: {}", e);
@@ -62,7 +76,10 @@ pub fn start_callback_server(
     Ok(rx)
 }
 
-async fn handle_callback_loop(listener: tokio::net::TcpListener, tx: mpsc::Sender<OAuthCallbackResult>) -> Result<()> {
+async fn handle_callback_loop(
+    listener: tokio::net::TcpListener,
+    tx: mpsc::Sender<OAuthCallbackResult>,
+) -> Result<()> {
     eprintln!("DEBUG: Successfully have tokio listener, entering accept loop");
     log::debug!("Entering OAuth callback loop");
     loop {
@@ -94,33 +111,32 @@ async fn handle_connection(
 ) -> Result<()> {
     eprintln!("DEBUG: handle_connection started");
     let mut buffer = [0; 4096];
-    let n = stream.read(&mut buffer).await
+    let n = stream
+        .read(&mut buffer)
+        .await
         .context("failed to read from stream")?;
-    
+
     eprintln!("DEBUG: Read {} bytes from stream", n);
-    
+
     if n == 0 {
         eprintln!("DEBUG: OAuth: received empty read");
         log::debug!("OAuth: received empty read");
         return Ok(());
     }
-    
+
     let request = String::from_utf8_lossy(&buffer[..n]);
     eprintln!("DEBUG: OAuth: received request:\n{}", request);
     log::debug!("OAuth: received request:\n{}", request);
-    
+
     // Parse HTTP request line
     let request_line = request.lines().next().unwrap_or("");
-    
+
     // Extract path from request line (e.g., "GET /callback?code=...&state=... HTTP/1.1")
-    let path = request_line
-        .split(' ')
-        .nth(1)
-        .unwrap_or("/");
-    
+    let path = request_line.split(' ').nth(1).unwrap_or("/");
+
     eprintln!("DEBUG: OAuth: path = {}", path);
     log::debug!("OAuth: path = {}", path);
-    
+
     // Parse query string
     if !path.starts_with("/callback") {
         eprintln!("DEBUG: OAuth: path doesn't start with /callback, sending 404");
@@ -130,7 +146,7 @@ async fn handle_connection(
         }
         return Ok(());
     }
-    
+
     // Extract query string
     let query_string = if let Some(q) = path.split('?').nth(1) {
         q
@@ -142,17 +158,25 @@ async fn handle_connection(
         }
         return Ok(());
     };
-    
+
     eprintln!("DEBUG: OAuth: query_string = {}", query_string);
     log::debug!("OAuth: query_string = {}", query_string);
-    
+
     // Parse code and state from query string
     let code = parse_query_param(query_string, "code");
     let state = parse_query_param(query_string, "state");
-    
-    eprintln!("DEBUG: OAuth: code={:?}, state={:?}", code.is_some(), state.is_some());
-    log::debug!("OAuth: code={:?}, state={:?}", code.is_some(), state.is_some());
-    
+
+    eprintln!(
+        "DEBUG: OAuth: code={:?}, state={:?}",
+        code.is_some(),
+        state.is_some()
+    );
+    log::debug!(
+        "OAuth: code={:?}, state={:?}",
+        code.is_some(),
+        state.is_some()
+    );
+
     match (code, state) {
         (Some(code), Some(state)) => {
             eprintln!("DEBUG: OAuth: successful callback received, code and state present");
@@ -170,7 +194,7 @@ async fn handle_connection(
                     return Err(e);
                 }
             }
-            
+
             // Send result through channel
             let result = OAuthCallbackResult { code, state };
             match tx.send(result) {
@@ -179,17 +203,22 @@ async fn handle_connection(
                     log::info!("OAuth: successfully sent callback through channel");
                 }
                 Err(e) => {
-                    eprintln!("DEBUG: OAuth: failed to send callback through channel: {}", e);
+                    eprintln!(
+                        "DEBUG: OAuth: failed to send callback through channel: {}",
+                        e
+                    );
                     log::error!("OAuth: failed to send callback through channel: {}", e);
                 }
             }
-            
+
             Ok(())
         }
         _ => {
             eprintln!("DEBUG: OAuth: missing code or state, sending 400");
             log::debug!("OAuth: missing code or state, sending 400");
-            if let Err(e) = send_error_response(stream, "400 Bad Request: missing code or state").await {
+            if let Err(e) =
+                send_error_response(stream, "400 Bad Request: missing code or state").await
+            {
                 eprintln!("DEBUG: Failed to send 400 response: {}", e);
             }
             Ok(())
@@ -214,13 +243,13 @@ fn parse_query_param(query_string: &str, param_name: &str) -> Option<String> {
 fn percent_decode(s: &str) -> String {
     let mut result = String::new();
     let mut chars = s.chars();
-    
+
     while let Some(c) = chars.next() {
         if c == '%' {
             // Try to parse the next two hex characters
             let hex1 = chars.next();
             let hex2 = chars.next();
-            
+
             if let (Some(h1), Some(h2)) = (hex1, hex2) {
                 if let Ok(byte_str) = format!("{}{}", h1, h2).parse::<u8>() {
                     if let Ok(s) = String::from_utf8(vec![byte_str]) {
@@ -231,15 +260,19 @@ fn percent_decode(s: &str) -> String {
             }
             // If parsing failed, keep the % and the characters
             result.push('%');
-            if let Some(h) = hex1 { result.push(h); }
-            if let Some(h) = hex2 { result.push(h); }
+            if let Some(h) = hex1 {
+                result.push(h);
+            }
+            if let Some(h) = hex2 {
+                result.push(h);
+            }
         } else if c == '+' {
             result.push(' ');
         } else {
             result.push(c);
         }
     }
-    
+
     result
 }
 
@@ -251,7 +284,7 @@ async fn send_success_response(stream: &mut tokio::net::TcpStream) -> Result<()>
         <p>You can close this window and return to FamilyBook.</p>\
         </body>\
         </html>";
-    
+
     let response = format!(
         "HTTP/1.1 200 OK\r\n\
         Content-Type: text/html; charset=utf-8\r\n\
@@ -262,11 +295,19 @@ async fn send_success_response(stream: &mut tokio::net::TcpStream) -> Result<()>
         body.len(),
         body
     );
-    
-    eprintln!("DEBUG: Sending response ({} bytes):\n{}", response.len(), response);
-    stream.write_all(response.as_bytes()).await
+
+    eprintln!(
+        "DEBUG: Sending response ({} bytes):\n{}",
+        response.len(),
+        response
+    );
+    stream
+        .write_all(response.as_bytes())
+        .await
         .context("failed to write success response")?;
-    stream.flush().await
+    stream
+        .flush()
+        .await
         .context("failed to flush success response")?;
     eprintln!("DEBUG: Response flushed successfully");
     Ok(())
@@ -284,11 +325,15 @@ async fn send_error_response(stream: &mut tokio::net::TcpStream, error: &str) ->
         error.len(),
         error
     );
-    
+
     eprintln!("DEBUG: Sending error response:\n{}", response);
-    stream.write_all(response.as_bytes()).await
+    stream
+        .write_all(response.as_bytes())
+        .await
         .context("failed to write error response")?;
-    stream.flush().await
+    stream
+        .flush()
+        .await
         .context("failed to flush error response")?;
     eprintln!("DEBUG: Error response flushed");
     Ok(())
@@ -302,7 +347,10 @@ mod tests {
     fn test_parse_query_param() {
         let query = "code=abc123&state=xyz789&other=value";
         assert_eq!(parse_query_param(query, "code"), Some("abc123".to_string()));
-        assert_eq!(parse_query_param(query, "state"), Some("xyz789".to_string()));
+        assert_eq!(
+            parse_query_param(query, "state"),
+            Some("xyz789".to_string())
+        );
         assert_eq!(parse_query_param(query, "other"), Some("value".to_string()));
         assert_eq!(parse_query_param(query, "missing"), None);
     }
