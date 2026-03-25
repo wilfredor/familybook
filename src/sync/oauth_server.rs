@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, anyhow};
-use std::net::{TcpListener, SocketAddr};
+use std::net::SocketAddr;
 use std::sync::mpsc;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -32,45 +32,38 @@ pub fn start_callback_server(
     
     eprintln!("DEBUG: Parsed socket address: {}", socket_addr);
     
-    // Bind listener (synchronously, blocking mode)
-    // Important: DO NOT set non-blocking here. tokio::net::TcpListener::from_std()
-    // expects a blocking listener and will manage non-blocking internally.
-    eprintln!("DEBUG: Attempting to bind to {}", socket_addr);
-    let listener = TcpListener::bind(socket_addr)
-        .context(format!("failed to bind callback server on {}", addr))?;
-    
-    eprintln!("DEBUG: Successfully bound listener to {}", socket_addr);
-    eprintln!("DEBUG: Listener local address: {:?}", listener.local_addr());
-    
-    log::info!("OAuth callback server listening on {} (resolved from {})", addr, listen_addr);
-    eprintln!("DEBUG: OAuth callback server listening on {} (resolved from {})", addr, listen_addr);
-    
-    // Spawn async task to handle incoming connections within the provided runtime
-    eprintln!("DEBUG: Spawning callback loop in runtime");
+    log::info!("OAuth callback server starting bind on {} (resolved from {})", addr, listen_addr);
+    eprintln!("DEBUG: Spawning callback loop in runtime (async bind inside task)");
+
+    // Spawn async task which will bind using tokio::net::TcpListener inside the runtime.
+    let addr_clone = socket_addr;
     runtime.spawn(async move {
-        eprintln!("DEBUG: Inside runtime.spawn() closure");
-        if let Err(e) = handle_callback_loop(listener, tx).await {
-            log::error!("OAuth callback server error: {}", e);
-            eprintln!("DEBUG: OAuth callback server error: {}", e);
+        eprintln!("DEBUG: Async task: attempting to bind tokio listener to {}", addr_clone);
+        match tokio::net::TcpListener::bind(addr_clone).await {
+            Ok(listener) => {
+                eprintln!("DEBUG: Async task: successfully bound tokio listener to {}", addr_clone);
+                if let Err(e) = handle_callback_loop(listener, tx).await {
+                    log::error!("OAuth callback server error: {}", e);
+                    eprintln!("DEBUG: OAuth callback server error: {}", e);
+                }
+            }
+            Err(e) => {
+                log::error!("failed to bind callback server on {}: {}", addr_clone, e);
+                eprintln!("DEBUG: failed to bind tokio listener: {}", e);
+            }
         }
     });
+
     eprintln!("DEBUG: runtime.spawn() completed, returning receiver");
-    
-    // CRITICAL: Give the runtime time to actually start the spawned task
-    // on one of its worker threads. Without this, the browser may connect
-    // before the listener is actually listening.
+    // Give a short moment for the task to start
     std::thread::sleep(std::time::Duration::from_millis(500));
-    eprintln!("DEBUG: Finished sleep, callback server should be ready");
-    
+    eprintln!("DEBUG: Finished sleep, callback server task should be running (if bind succeeded)");
+
     Ok(rx)
 }
 
-async fn handle_callback_loop(listener: TcpListener, tx: mpsc::Sender<OAuthCallbackResult>) -> Result<()> {
-    eprintln!("DEBUG: Converting std::net::TcpListener to tokio::net::TcpListener...");
-    let listener = tokio::net::TcpListener::from_std(listener)
-        .context("failed to convert to tokio listener")?;
-    
-    eprintln!("DEBUG: Successfully converted to tokio listener, entering accept loop");
+async fn handle_callback_loop(listener: tokio::net::TcpListener, tx: mpsc::Sender<OAuthCallbackResult>) -> Result<()> {
+    eprintln!("DEBUG: Successfully have tokio listener, entering accept loop");
     log::debug!("Entering OAuth callback loop");
     loop {
         eprintln!("DEBUG: Waiting for connection...");
