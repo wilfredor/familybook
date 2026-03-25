@@ -3750,6 +3750,37 @@ impl GpuiRoot {
         Ok(())
     }
 
+    fn complete_fs_auth_from_callback_with_callback_ready(&mut self, cx: &mut Context<Self>) -> Result<()> {
+        if self.fs_auth_in_progress {
+            return Ok(());
+        }
+
+        let pending = self
+            .fs_pending_auth
+            .clone()
+            .ok_or_else(|| anyhow!("No hay autenticacion FamilySearch pendiente."))?;
+        
+        // Callback already processed from auto-receiver, just use manual input field
+        let callback_input = self
+            .fs_input_callback_url
+            .read(cx)
+            .content()
+            .trim()
+            .to_string();
+        
+        if callback_input.is_empty() {
+            anyhow::bail!("Callback URL está vacío");
+        }
+        
+        let callback = parse_oauth_callback_input(&callback_input, pending.config.redirect_uri.trim())?;
+        
+        if callback.state != pending.pkce.state {
+            anyhow::bail!("oauth state mismatch");
+        }
+
+        self.execute_fs_token_exchange(cx, pending, callback)
+    }
+
     fn complete_fs_auth_from_callback(&mut self, cx: &mut Context<Self>) -> Result<()> {
         if self.fs_auth_in_progress {
             return Ok(());
@@ -3817,6 +3848,15 @@ impl GpuiRoot {
             anyhow::bail!("oauth state mismatch");
         }
 
+        self.execute_fs_token_exchange(cx, pending, callback)
+    }
+
+    fn execute_fs_token_exchange(
+        &mut self,
+        cx: &mut Context<Self>,
+        pending: PendingFsAuth,
+        callback: OAuthCallback,
+    ) -> Result<()> {
         let runtime = shared_worker_runtime()
             .map_err(|err| anyhow!("obtener runtime worker para auth: {err:#}"))?;
         let db_path = self.db_path.clone();
@@ -4018,8 +4058,8 @@ impl GpuiRoot {
                         input.set_content(callback_url);
                     });
                     
-                    // Automatically complete the auth
-                    if let Err(err) = self.complete_fs_auth_from_callback(cx) {
+                    // Process the callback (receiver already consumed, skip trying to read it again)
+                    if let Err(err) = self.complete_fs_auth_from_callback_with_callback_ready(cx) {
                         self.set_error(format!("procesar callback FamilySearch: {err:#}"));
                     }
                 }
