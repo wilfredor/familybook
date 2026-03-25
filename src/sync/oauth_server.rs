@@ -27,11 +27,11 @@ pub fn start_callback_server(
     let socket_addr: SocketAddr = addr.parse()
         .context(format!("failed to parse listen address: {}", addr))?;
     
-    // Bind listener (synchronously)
+    // Bind listener (synchronously, blocking mode)
+    // Important: DO NOT set non-blocking here. tokio::net::TcpListener::from_std()
+    // expects a blocking listener and will manage non-blocking internally.
     let listener = TcpListener::bind(socket_addr)
         .context(format!("failed to bind callback server on {}", addr))?;
-    listener.set_nonblocking(true)
-        .context("failed to set listener non-blocking")?;
     
     log::info!("OAuth callback server listening on {} (resolved from {})", addr, listen_addr);
     eprintln!("DEBUG: OAuth callback server listening on {} (resolved from {})", addr, listen_addr);
