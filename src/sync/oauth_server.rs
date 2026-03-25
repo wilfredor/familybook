@@ -15,6 +15,7 @@ pub fn start_callback_server(
     listen_addr: &str,
     runtime: &tokio::runtime::Runtime,
 ) -> Result<mpsc::Receiver<OAuthCallbackResult>> {
+    eprintln!("DEBUG: start_callback_server called with listen_addr={}", listen_addr);
     let (tx, rx) = mpsc::channel();
     
     // Parse address
@@ -24,25 +25,36 @@ pub fn start_callback_server(
         listen_addr.to_string()
     };
     
+    eprintln!("DEBUG: Resolved address: {}", addr);
+    
     let socket_addr: SocketAddr = addr.parse()
         .context(format!("failed to parse listen address: {}", addr))?;
+    
+    eprintln!("DEBUG: Parsed socket address: {}", socket_addr);
     
     // Bind listener (synchronously, blocking mode)
     // Important: DO NOT set non-blocking here. tokio::net::TcpListener::from_std()
     // expects a blocking listener and will manage non-blocking internally.
+    eprintln!("DEBUG: Attempting to bind to {}", socket_addr);
     let listener = TcpListener::bind(socket_addr)
         .context(format!("failed to bind callback server on {}", addr))?;
+    
+    eprintln!("DEBUG: Successfully bound listener to {}", socket_addr);
+    eprintln!("DEBUG: Listener local address: {:?}", listener.local_addr());
     
     log::info!("OAuth callback server listening on {} (resolved from {})", addr, listen_addr);
     eprintln!("DEBUG: OAuth callback server listening on {} (resolved from {})", addr, listen_addr);
     
     // Spawn async task to handle incoming connections within the provided runtime
+    eprintln!("DEBUG: Spawning callback loop in runtime");
     runtime.spawn(async move {
+        eprintln!("DEBUG: Inside runtime.spawn() closure");
         if let Err(e) = handle_callback_loop(listener, tx).await {
             log::error!("OAuth callback server error: {}", e);
             eprintln!("DEBUG: OAuth callback server error: {}", e);
         }
     });
+    eprintln!("DEBUG: runtime.spawn() completed, returning receiver");
     
     Ok(rx)
 }
