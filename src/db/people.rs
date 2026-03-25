@@ -4,7 +4,7 @@ use serde::Serialize;
 
 /// A person row as returned by `list_people` / `count_people` queries.
 /// Field names match the Python JSON contract exactly.
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct PersonRow {
     pub person_id: String,
     pub name: Option<String>,

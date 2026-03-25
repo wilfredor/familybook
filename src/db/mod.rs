@@ -7,6 +7,7 @@ pub mod events;
 pub mod export;
 pub mod external_ids;
 pub mod external_payloads;
+pub mod mappers;
 pub mod media;
 pub mod people;
 pub mod person_detail;
