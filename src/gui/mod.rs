@@ -3707,13 +3707,21 @@ impl GpuiRoot {
         // Try to start callback server in background
         // If it fails, we'll use manual callback fallback
         let runtime = shared_worker_runtime()?;
+        
+        let redirect_uri_trimmed = config.redirect_uri.trim();
+        eprintln!("DEBUG: start_fs_auth - redirect_uri = {}", redirect_uri_trimmed);
+        
+        let listen_addr = redirect_uri_trimmed
+            .trim_start_matches("http://")
+            .trim_start_matches("https://")
+            .split('/')
+            .next()
+            .unwrap_or("127.0.0.1:53682");
+        
+        eprintln!("DEBUG: start_fs_auth - extracted listen_addr = {}", listen_addr);
+        
         let callback_rx = match familybook::sync::oauth_server::start_callback_server(
-            config.redirect_uri.trim()
-                .trim_start_matches("http://")
-                .trim_start_matches("https://")
-                .split('/')
-                .next()
-                .unwrap_or("127.0.0.1:53682"),
+            listen_addr,
             runtime
         ) {
             Ok(rx) => {
