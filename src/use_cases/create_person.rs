@@ -1,29 +1,34 @@
 use anyhow::{Context, Result, bail};
-use rusqlite::Connection;
 
 use super::find_duplicates::find_potential_duplicates;
-use crate::db::{external_ids, people, relationships};
 use crate::domain::dto::{
     AddPersonContext, CreatePersonRequest, CreatePersonResponse, DuplicateConfidence,
     FindDuplicatesRequest,
 };
+use crate::domain::repository::{ExternalIdRepository, PersonRepository, RelationshipRepository};
 use crate::domain::validation::PersonValidator;
 
-/// Crea una persona nueva en el árbol genealógico.
+/// Crea una persona nueva en el arbol genealogico.
 ///
 /// Flujo:
-/// 1. Validar el borrador (errores bloqueantes → error inmediato).
-/// 2. Buscar duplicados probables no resueltos → error si los hay.
+/// 1. Validar el borrador (errores bloqueantes -> error inmediato).
+/// 2. Buscar duplicados probables no resueltos -> error si los hay.
 /// 3. Insertar la persona (names, facts, notas).
-/// 4. Crear la relación familiar si el contexto lo requiere.
+/// 4. Crear la relacion familiar si el contexto lo requiere.
 /// 5. Guardar el ID externo si viene en el borrador.
 ///
 /// Devuelve el `person_id` asignado y la lista de advertencias.
+///
+/// # Dependency Inversion
+///
+/// This function depends on repository *traits* rather than on a concrete
+/// `rusqlite::Connection`.  The caller is responsible for providing an
+/// implementation (e.g. the SQLite adapter in `db::adapters`).
 pub fn create_person_in_tree(
-    conn: &Connection,
+    repo: &(impl PersonRepository + RelationshipRepository + ExternalIdRepository),
     request: CreatePersonRequest,
 ) -> Result<CreatePersonResponse> {
-    // 1. Validación de dominio
+    // 1. Validacion de dominio
     let report = PersonValidator::validate(&request.draft);
     if !report.is_valid() {
         bail!(
@@ -37,10 +42,10 @@ pub fn create_person_in_tree(
         );
     }
 
-    // 2. Detección de duplicados probables no resueltos
+    // 2. Deteccion de duplicados probables no resueltos
     let dup_req = FindDuplicatesRequest::from_draft(&request.draft);
-    let candidates = find_potential_duplicates(conn, &dup_req)
-        .context("búsqueda de duplicados previa al guardado")?;
+    let candidates = find_potential_duplicates(repo, &dup_req)
+        .context("busqueda de duplicados previa al guardado")?;
 
     let unresolved: Vec<_> = candidates
         .iter()
@@ -61,14 +66,15 @@ pub fn create_person_in_tree(
     }
 
     // 3. Crear la persona
-    let person_id =
-        people::create_person_full(conn, &request.draft).context("insertar persona nueva")?;
+    let person_id = repo
+        .create_person(&request.draft)
+        .context("insertar persona nueva")?;
 
-    // 4. Crear relación familiar si el contexto lo indica
+    // 4. Crear relacion familiar si el contexto lo indica
     let relationship_created = if request.context != AddPersonContext::Standalone {
         if let Some(rel_draft) = request.context.into_relationship_draft(&person_id) {
-            relationships::create_relationship_typed(conn, &rel_draft)
-                .context("crear relación familiar")?;
+            repo.create_relationship(&rel_draft)
+                .context("crear relacion familiar")?;
             true
         } else {
             false
@@ -79,7 +85,8 @@ pub fn create_person_in_tree(
 
     // 5. Guardar ID externo si viene en el borrador
     if let Some(ext) = &request.draft.external_id {
-        external_ids::upsert_external_id(conn, &person_id, ext).context("guardar ID externo")?;
+        repo.upsert_external_id(&person_id, ext)
+            .context("guardar ID externo")?;
     }
 
     Ok(CreatePersonResponse {

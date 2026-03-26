@@ -535,20 +535,7 @@ pub(crate) fn person_year_span(person: &PersonSummary) -> Option<String> {
 }
 
 pub(crate) fn extract_year_from_text(value: &str) -> Option<i32> {
-    let chars = value.chars().collect::<Vec<_>>();
-    if chars.len() < 4 {
-        return None;
-    }
-    for idx in 0..=chars.len() - 4 {
-        let slice = chars[idx..idx + 4].iter().collect::<String>();
-        if slice.chars().all(|ch| ch.is_ascii_digit())
-            && let Ok(year) = slice.parse::<i32>()
-            && (1000..=2200).contains(&year)
-        {
-            return Some(year);
-        }
-    }
-    None
+    familybook::domain::text::extract_year(value)
 }
 
 pub(crate) fn extract_last_year_from_text(value: &str) -> Option<i32> {

@@ -197,6 +197,52 @@ pub fn create_person(conn: &Connection, name: Option<&str>) -> Result<String> {
     Ok(person_id)
 }
 
+/// Idempotent upsert of a person row with all core fields.
+///
+/// Used by import pipelines (GEDCOM, FamilySearch) that build person data
+/// from external formats. On conflict, updates all mutable fields.
+pub fn upsert_person_row(
+    conn: &Connection,
+    person_id: &str,
+    name: Option<&str>,
+    gender: Option<&str>,
+    lifespan: Option<&str>,
+    birth_date: Option<&str>,
+    birth_place: Option<&str>,
+    death_date: Option<&str>,
+    death_place: Option<&str>,
+    raw_json: &str,
+    now: &str,
+) -> Result<()> {
+    conn.execute(
+        "
+        INSERT INTO persons(
+            person_id, name, gender, lifespan,
+            birth_date, birth_place, death_date, death_place,
+            raw_json, updated_at
+        )
+        VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+        ON CONFLICT(person_id) DO UPDATE SET
+            name = excluded.name,
+            gender = excluded.gender,
+            lifespan = excluded.lifespan,
+            birth_date = excluded.birth_date,
+            birth_place = excluded.birth_place,
+            death_date = excluded.death_date,
+            death_place = excluded.death_place,
+            raw_json = excluded.raw_json,
+            updated_at = excluded.updated_at
+        ",
+        params![
+            person_id, name, gender, lifespan,
+            birth_date, birth_place, death_date, death_place,
+            raw_json, now,
+        ],
+    )
+    .with_context(|| format!("upsert person {person_id}"))?;
+    Ok(())
+}
+
 fn allocate_local_person_id(conn: &Connection) -> Result<String> {
     let count: i64 = conn
         .query_row("SELECT COUNT(*) FROM persons", [], |row| row.get(0))
@@ -261,31 +307,9 @@ pub fn update_person_profile(
 }
 
 /// Derive a "YYYY-YYYY" lifespan string from birth and death date strings.
+/// Delegates to the canonical implementation in `domain::text`.
 fn build_lifespan(birth_date: Option<&str>, death_date: Option<&str>) -> Option<String> {
-    let birth_year = extract_year_from_date(birth_date);
-    let death_year = extract_year_from_date(death_date);
-    match (birth_year, death_year) {
-        (Some(b), Some(d)) => Some(format!("{b}-{d}")),
-        (Some(b), None) => Some(format!("{b}-")),
-        (None, Some(d)) => Some(format!("-{d}")),
-        (None, None) => None,
-    }
-}
-
-fn extract_year_from_date(value: Option<&str>) -> Option<i64> {
-    let text = value?.trim();
-    if text.is_empty() {
-        return None;
-    }
-    for token in text.split(|c: char| !c.is_ascii_digit()) {
-        if token.len() == 4
-            && let Ok(year) = token.parse::<i64>()
-            && (1000..=2100).contains(&year)
-        {
-            return Some(year);
-        }
-    }
-    None
+    crate::domain::text::build_lifespan(birth_date, death_date)
 }
 
 // ---------------------------------------------------------------------------
@@ -404,17 +428,9 @@ pub fn create_person_full(
 // find_name_candidates — búsqueda para detección de duplicados
 // ---------------------------------------------------------------------------
 
-/// Fila mínima para el algoritmo de matching de duplicados.
-#[derive(Debug, Clone)]
-pub struct CandidateRow {
-    pub person_id: String,
-    pub full_name: Option<String>,
-    pub given_name: Option<String>,
-    pub surname: Option<String>,
-    pub gender: Option<String>,
-    pub birth_year: Option<i32>,
-    pub birth_place: Option<String>,
-}
+/// Backward-compatible re-export. The canonical definition now lives in
+/// `domain::repository::CandidateRow` (Dependency Inversion Principle).
+pub type CandidateRow = crate::domain::repository::CandidateRow;
 
 /// Devuelve hasta `limit` personas cuyo nombre (en `persons.name`) contenga
 /// alguno de los términos de búsqueda. Base para el scoring de duplicados.

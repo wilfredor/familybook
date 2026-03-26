@@ -129,7 +129,7 @@ pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
         .prepare(
             "SELECT person_id, relation_type, related_person_id
              FROM relationships
-             WHERE relation_type IN ('father', 'mother', 'children', 'spouses')
+             WHERE relation_type IN ('father', 'mother', 'child', 'children', 'spouse', 'spouses')
              ORDER BY person_id, relation_type, related_person_id",
         )
         .context("prepare export_gedcom relationships")?;
@@ -185,13 +185,13 @@ pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
                     .or_default()
                     .insert(rel.person_id.clone());
             }
-            "children" => {
+            "child" | "children" => {
                 parent_to_children
                     .entry(rel.person_id.clone())
                     .or_default()
                     .insert(rel.related_person_id.clone());
             }
-            "spouses" => {
+            "spouse" | "spouses" => {
                 let a = rel.person_id.clone();
                 let b = rel.related_person_id.clone();
                 let pair = if a <= b { (a, b) } else { (b, a) };

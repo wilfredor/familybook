@@ -43,11 +43,15 @@ pub enum RelationshipType {
 
 impl RelationshipType {
     /// Valor almacenado en `relationships.relation_type`.
+    ///
+    /// Uses the **plural** convention (`"spouses"`, `"children"`) to stay
+    /// consistent with the FamilySearch import pipeline in `tree_import.rs`
+    /// and the query code in `person_detail`, `export`, and `book`.
     pub fn as_db_str(&self) -> &'static str {
         match self {
-            RelationshipType::Couple => "spouse",
-            RelationshipType::ParentChild => "child",
-            RelationshipType::ChildAndParents { .. } => "child",
+            RelationshipType::Couple => "spouses",
+            RelationshipType::ParentChild => "children",
+            RelationshipType::ChildAndParents { .. } => "children",
         }
     }
 

@@ -1,7 +1,5 @@
-use unicode_normalization::UnicodeNormalization;
-
-use crate::db::people::CandidateRow;
 use crate::domain::dto::{DuplicateConfidence, FindDuplicatesRequest};
+use crate::domain::repository::CandidateRow;
 
 // ---------------------------------------------------------------------------
 // Umbrales
@@ -211,12 +209,9 @@ fn bigrams(s: &str) -> impl Iterator<Item = (char, char)> + '_ {
     (0..chars.len().saturating_sub(1)).map(move |i| (chars[i], chars[i + 1]))
 }
 
-/// Normaliza a minúsculas sin diacríticos para comparación robusta.
+/// Delegates to the canonical text normalisation in `domain::text`.
 fn normalize_text(s: &str) -> String {
-    s.nfd()
-        .filter(|c| c.is_alphabetic() || c.is_whitespace())
-        .flat_map(|c| c.to_lowercase())
-        .collect()
+    crate::domain::text::normalize_for_identity(s)
 }
 
 // ---------------------------------------------------------------------------

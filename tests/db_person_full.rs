@@ -298,10 +298,10 @@ fn create_relationship_typed_couple_creates_symmetric_rows() -> Result<()> {
     db::relationships::create_relationship_typed(&conn, &draft)?;
 
     assert!(db::relationships::relationship_exists(
-        &conn, &id1, "spouse", &id2
+        &conn, &id1, "spouses", &id2
     )?);
     assert!(db::relationships::relationship_exists(
-        &conn, &id2, "spouse", &id1
+        &conn, &id2, "spouses", &id1
     )?);
 
     Ok(())
@@ -325,9 +325,9 @@ fn create_relationship_typed_parent_child_creates_inverse_parent_row() -> Result
     };
     db::relationships::create_relationship_typed(&conn, &draft)?;
 
-    // Directa: parent → child (tipo "child" desde la perspectiva del padre)
+    // Directa: parent -> children (tipo "children" desde la perspectiva del padre)
     assert!(db::relationships::relationship_exists(
-        &conn, &parent_id, "child", &child_id
+        &conn, &parent_id, "children", &child_id
     )?);
     // Inversa: child → parent; padre tiene Gender::Male ("M") → tipo preciso "father"
     assert!(db::relationships::relationship_exists(

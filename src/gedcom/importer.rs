@@ -5,7 +5,6 @@ use anyhow::{Context, Result};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
 
 use crate::db;
 use crate::db::{external_ids, person_facts_v2, person_names};
@@ -376,48 +375,20 @@ fn upsert_person(
     let lifespan = build_lifespan(indi.birth_date.as_deref(), indi.death_date.as_deref());
     let raw_json = build_person_raw_json(indi, fsid)?;
 
-    conn.execute(
-        "
-        INSERT INTO persons(
-            person_id,
-            name,
-            gender,
-            lifespan,
-            birth_date,
-            birth_place,
-            death_date,
-            death_place,
-            raw_json,
-            updated_at
-        )
-        VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
-        ON CONFLICT(person_id) DO UPDATE SET
-            name = excluded.name,
-            gender = excluded.gender,
-            lifespan = excluded.lifespan,
-            birth_date = excluded.birth_date,
-            birth_place = excluded.birth_place,
-            death_date = excluded.death_date,
-            death_place = excluded.death_place,
-            raw_json = excluded.raw_json,
-            updated_at = excluded.updated_at
-        ",
-        params![
-            person_id,
-            cleaned_name,
-            gender,
-            lifespan,
-            indi.birth_date,
-            indi.birth_place,
-            indi.death_date,
-            indi.death_place,
-            raw_json,
-            now,
-        ],
+    // Delegate SQL to the db layer (SRP).
+    db::people::upsert_person_row(
+        conn,
+        person_id,
+        cleaned_name,
+        gender.as_deref(),
+        lifespan.as_deref(),
+        indi.birth_date.as_deref(),
+        indi.birth_place.as_deref(),
+        indi.death_date.as_deref(),
+        indi.death_place.as_deref(),
+        &raw_json,
+        now,
     )
-    .with_context(|| format!("upsert person {person_id}"))?;
-
-    Ok(())
 }
 
 fn upsert_relationship(
@@ -427,27 +398,8 @@ fn upsert_relationship(
     related_person_id: &str,
     now: &str,
 ) -> Result<()> {
-    conn.execute(
-        "
-        INSERT INTO relationships(
-            person_id,
-            relation_type,
-            related_person_id,
-            value_json,
-            fs_relationship_id,
-            updated_at
-        )
-        VALUES(?1, ?2, ?3, '{}', NULL, ?4)
-        ON CONFLICT(person_id, relation_type, related_person_id) DO UPDATE SET
-            value_json = excluded.value_json,
-            updated_at = excluded.updated_at
-        ",
-        params![person_id, relation_type, related_person_id, now],
-    )
-    .with_context(|| {
-        format!("upsert relationship {person_id}:{relation_type}:{related_person_id}")
-    })?;
-    Ok(())
+    // Delegate to the canonical implementation in the db layer (SRP).
+    db::relationships::upsert_relationship(conn, person_id, relation_type, related_person_id, now)
 }
 
 #[allow(clippy::too_many_lines)]
@@ -731,15 +683,7 @@ fn normalize_gender(value: Option<&str>) -> Option<String> {
 }
 
 fn build_lifespan(birth_date: Option<&str>, death_date: Option<&str>) -> Option<String> {
-    let birth_year = extract_year(birth_date);
-    let death_year = extract_year(death_date);
-
-    match (birth_year, death_year) {
-        (Some(b), Some(d)) => Some(format!("{b}-{d}")),
-        (Some(b), None) => Some(format!("{b}-")),
-        (None, Some(d)) => Some(format!("-{d}")),
-        (None, None) => None,
-    }
+    crate::domain::text::build_lifespan(birth_date, death_date)
 }
 
 fn clean_gedcom_name(name: Option<&str>) -> Option<String> {
@@ -759,41 +703,11 @@ fn clean_gedcom_name(name: Option<&str>) -> Option<String> {
 }
 
 fn extract_year(value: Option<&str>) -> Option<i64> {
-    let text = value?.trim();
-    if text.is_empty() {
-        return None;
-    }
-
-    for token in text.split(|c: char| !c.is_ascii_digit()) {
-        if token.len() == 4
-            && let Ok(year) = token.parse::<i64>()
-            && (1000..=2100).contains(&year)
-        {
-            return Some(year);
-        }
-    }
-
-    None
+    crate::domain::text::extract_year_opt(value).map(i64::from)
 }
 
 fn normalize_text(value: &str) -> String {
-    let lowered = value.trim().to_lowercase();
-    let no_accents: String = lowered.nfd().filter(|ch| !is_combining_mark(*ch)).collect();
-
-    let mut normalized = String::new();
-    let mut prev_space = false;
-    for ch in no_accents.chars() {
-        let keep = ch.is_ascii_alphanumeric();
-        if keep {
-            normalized.push(ch);
-            prev_space = false;
-        } else if !prev_space {
-            normalized.push(' ');
-            prev_space = true;
-        }
-    }
-
-    normalized.split_whitespace().collect::<Vec<_>>().join(" ")
+    crate::domain::text::normalize_for_identity(value)
 }
 
 fn is_http_url(value: &str) -> bool {

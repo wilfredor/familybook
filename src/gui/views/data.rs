@@ -40,12 +40,6 @@ impl GpuiRoot {
             )
             .child(
                 div()
-                    .text_xs()
-                    .text_color(rgb(0x828997))
-                    .child("Importa o exporta datos de FamilyBook."),
-            )
-            .child(
-                div()
                     .p_3()
 
                     .bg(rgb(0x21252B))

@@ -2606,9 +2606,10 @@ impl GpuiRoot {
             const TILE_GAP: f32 = 6.0;
             const IMG_PAGE: usize = IMG_COLS * 4; // 12 per page
 
-            // Deduplication is handled below: filter missing files and organize by type
-            // and organize by type
-            // Build deduped gallery_items (unique by remote/local/memory/source) and skip source_attachment
+            // Deduplication: build ALL possible identity keys for each item and
+            // skip the item if ANY key was already seen.  This prevents the same
+            // asset from appearing twice when it has both a remote_url and a
+            // local_path, or when it's referenced from both a memory and a source.
             let mut seen_media = std::collections::HashSet::<String>::new();
             let mut gallery_items: Vec<&familybook::db::media::MediaItemRow> = Vec::new();
             for m in self
@@ -2616,51 +2617,45 @@ impl GpuiRoot {
                 .iter()
                 .filter(|m| m.media_role.as_deref().unwrap_or("") != "source_attachment")
             {
-                let remote_key = m
-                    .remote_url
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(|s| format!("remote:{}", s));
-                let local_key = m
+                let mut keys: Vec<String> = Vec::new();
+                if let Some(s) = m.remote_url.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                    keys.push(format!("remote:{s}"));
+                }
+                if let Some(s) = m.local_path.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                    keys.push(format!("local:{s}"));
+                }
+                if let Some(s) = m.memory_key.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                    keys.push(format!("memory:{s}"));
+                }
+                if let Some(s) = m.source_key.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+                    keys.push(format!("source:{s}"));
+                }
+                if keys.is_empty() {
+                    keys.push(format!("media:{}", m.media_key));
+                }
+
+                // Skip if ANY key was already seen (= this asset appeared before)
+                let already_seen = keys.iter().any(|k| seen_media.contains(k));
+                if already_seen {
+                    continue;
+                }
+                // Mark ALL keys as seen so future items with overlapping keys are caught
+                for k in keys {
+                    seen_media.insert(k);
+                }
+
+                let has_local = m
                     .local_path
                     .as_deref()
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(|s| format!("local:{}", s));
-                let memory_key = m
-                    .memory_key
+                    .map(|p| std::path::Path::new(p).exists())
+                    .unwrap_or(false);
+                let has_remote = m
+                    .remote_url
                     .as_deref()
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(|s| format!("memory:{}", s));
-                let source_key = m
-                    .source_key
-                    .as_deref()
-                    .map(str::trim)
-                    .filter(|s| !s.is_empty())
-                    .map(|s| format!("source:{}", s));
-
-                let dedupe_key = remote_key
-                    .or(local_key)
-                    .or(memory_key)
-                    .or(source_key)
-                    .unwrap_or_else(|| format!("media:{}", m.media_key));
-
-                if seen_media.insert(dedupe_key) {
-                    let has_local = m
-                        .local_path
-                        .as_deref()
-                        .map(|p| std::path::Path::new(p).exists())
-                        .unwrap_or(false);
-                    let has_remote = m
-                        .remote_url
-                        .as_deref()
-                        .map(|url| !url.trim().is_empty())
-                        .unwrap_or(false);
-                    if has_local || has_remote {
-                        gallery_items.push(m);
-                    }
+                    .map(|url| !url.trim().is_empty())
+                    .unwrap_or(false);
+                if has_local || has_remote {
+                    gallery_items.push(m);
                 }
             }
 

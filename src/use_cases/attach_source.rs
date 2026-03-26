@@ -1,52 +1,33 @@
-use anyhow::{Context, Result, bail};
-use rusqlite::Connection;
+use anyhow::{Result, bail};
 
-use crate::db::events::utc_now;
+use crate::domain::repository::{PersonRepository, SourceRepository};
 
 /// Asocia una fuente existente a una persona, evitando duplicados.
 ///
 /// `source_key` debe ser una clave ya presente en `person_sources`.
 /// Si la persona ya tiene esa fuente, devuelve `Ok(())` sin insertar de nuevo.
-pub fn attach_source(conn: &Connection, person_id: &str, source_key: &str) -> Result<()> {
+///
+/// # SOLID improvements
+///
+/// - **Single Responsibility**: raw SQL moved to `db::sources`; this function
+///   contains only orchestration logic.
+/// - **Dependency Inversion**: accepts repository traits instead of a concrete
+///   `rusqlite::Connection`.
+pub fn attach_source(
+    repo: &(impl PersonRepository + SourceRepository),
+    person_id: &str,
+    source_key: &str,
+) -> Result<()> {
     // Verificar que la persona existe
-    let person_exists: bool = conn
-        .query_row(
-            "SELECT EXISTS(SELECT 1 FROM persons WHERE person_id = ?1)",
-            [person_id],
-            |row| row.get(0),
-        )
-        .context("verificar existencia de persona")?;
-
-    if !person_exists {
+    if !repo.person_exists(person_id)? {
         bail!("persona no encontrada: {person_id}");
     }
 
-    // Verificar duplicado de fuente
-    let already_attached: bool = conn
-        .query_row(
-            "SELECT EXISTS(
-                SELECT 1 FROM person_sources
-                WHERE person_id = ?1 AND source_key = ?2
-             )",
-            [person_id, source_key],
-            |row| row.get(0),
-        )
-        .context("verificar fuente existente")?;
-
-    if already_attached {
-        // Idempotente: no es un error, solo no hacemos nada
+    // Verificar duplicado de fuente (idempotente)
+    if repo.is_source_attached(person_id, source_key)? {
         return Ok(());
     }
 
-    let now = utc_now();
-    conn.execute(
-        "
-        INSERT INTO person_sources (person_id, source_key, title, citation, raw_json, updated_at)
-        VALUES (?1, ?2, NULL, NULL, '{}', ?3)
-        ",
-        rusqlite::params![person_id, source_key, now],
-    )
-    .context("insertar person_source")?;
-
+    repo.insert_source_link(person_id, source_key)?;
     Ok(())
 }

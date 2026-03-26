@@ -119,7 +119,9 @@ fn build_relationship_graph(conn: &Connection) -> Result<HashMap<String, Vec<(St
     let reverse_labels: HashMap<&str, &str> = [
         ("father", "child"),
         ("mother", "child"),
+        ("child", "parent"),
         ("children", "parent"),
+        ("spouse", "spouse"),
         ("spouses", "spouse"),
     ]
     .iter()

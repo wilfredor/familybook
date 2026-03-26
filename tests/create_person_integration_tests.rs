@@ -100,7 +100,7 @@ fn create_person_as_spouse_creates_relationship() -> Result<()> {
     assert!(db::relationships::relationship_exists(
         &conn,
         &resp.person_id,
-        "spouse",
+        "spouses",
         &spouse_id
     )?);
     Ok(())
@@ -124,11 +124,11 @@ fn create_person_as_child_of_creates_parent_child_relationship() -> Result<()> {
     let resp = create_person::create_person_in_tree(&conn, req)?;
 
     assert!(resp.relationship_created);
-    // El padre tiene al hijo como "child"
+    // El padre tiene al hijo como "children"
     assert!(db::relationships::relationship_exists(
         &conn,
         &parent_id,
-        "child",
+        "children",
         &resp.person_id
     )?);
     // El hijo tiene al padre como "father" (padre con Gender::Male → "M" → tipo preciso)
@@ -162,7 +162,7 @@ fn create_person_as_parent_of_creates_correct_relationship() -> Result<()> {
     assert!(db::relationships::relationship_exists(
         &conn,
         &resp.person_id,
-        "child",
+        "children",
         &child_id
     )?);
     Ok(())
@@ -324,7 +324,7 @@ fn create_relationship_use_case_works() -> Result<()> {
     create_relationship::create_relationship(&conn, &rel)?;
 
     assert!(db::relationships::relationship_exists(
-        &conn, &id1, "spouse", &id2
+        &conn, &id1, "spouses", &id2
     )?);
     Ok(())
 }

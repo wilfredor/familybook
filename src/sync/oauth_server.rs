@@ -28,20 +28,20 @@ pub fn start_callback_server(
         listen_addr.to_string()
     };
 
-    eprintln!("DEBUG: Resolved address: {}", addr);
+    log::debug!("Resolved address: {}", addr);
 
     let socket_addr: SocketAddr = addr
         .parse()
         .context(format!("failed to parse listen address: {}", addr))?;
 
-    eprintln!("DEBUG: Parsed socket address: {}", socket_addr);
+    log::debug!("Parsed socket address: {}", socket_addr);
 
     log::info!(
         "OAuth callback server starting bind on {} (resolved from {})",
         addr,
         listen_addr
     );
-    eprintln!("DEBUG: Spawning callback loop in runtime (async bind inside task)");
+    log::debug!("Spawning callback loop in runtime (async bind inside task)");
 
     // Spawn async task which will bind using tokio::net::TcpListener inside the runtime.
     let addr_clone = socket_addr;
@@ -58,20 +58,20 @@ pub fn start_callback_server(
                 );
                 if let Err(e) = handle_callback_loop(listener, tx).await {
                     log::error!("OAuth callback server error: {}", e);
-                    eprintln!("DEBUG: OAuth callback server error: {}", e);
+                    log::debug!("OAuth callback server error: {}", e);
                 }
             }
             Err(e) => {
                 log::error!("failed to bind callback server on {}: {}", addr_clone, e);
-                eprintln!("DEBUG: failed to bind tokio listener: {}", e);
+                log::debug!("failed to bind tokio listener: {}", e);
             }
         }
     });
 
-    eprintln!("DEBUG: runtime.spawn() completed, returning receiver");
+    log::debug!("runtime.spawn() completed, returning receiver");
     // Give a short moment for the task to start
     std::thread::sleep(std::time::Duration::from_millis(500));
-    eprintln!("DEBUG: Finished sleep, callback server task should be running (if bind succeeded)");
+    log::debug!("Finished sleep, callback server task should be running (if bind succeeded)");
 
     Ok(rx)
 }
@@ -80,24 +80,24 @@ async fn handle_callback_loop(
     listener: tokio::net::TcpListener,
     tx: mpsc::Sender<OAuthCallbackResult>,
 ) -> Result<()> {
-    eprintln!("DEBUG: Successfully have tokio listener, entering accept loop");
+    log::debug!("Successfully have tokio listener, entering accept loop");
     log::debug!("Entering OAuth callback loop");
     loop {
-        eprintln!("DEBUG: Waiting for connection...");
+        log::debug!("Waiting for connection...");
         match listener.accept().await {
             Ok((mut stream, addr)) => {
-                eprintln!("DEBUG: OAuth callback: accepted connection from {}", addr);
+                log::debug!("OAuth callback: accepted connection from {}", addr);
                 log::debug!("OAuth callback: accepted connection from {}", addr);
                 let tx_clone = tx.clone();
                 tokio::spawn(async move {
                     if let Err(e) = handle_connection(&mut stream, &tx_clone).await {
-                        eprintln!("DEBUG: Error handling callback connection: {}", e);
+                        log::debug!("Error handling callback connection: {}", e);
                         log::warn!("Error handling callback connection: {}", e);
                     }
                 });
             }
             Err(e) => {
-                eprintln!("DEBUG: Error accepting connection: {}", e);
+                log::debug!("Error accepting connection: {}", e);
                 log::error!("Error accepting connection: {}", e);
                 return Err(anyhow!("Callback server error: {}", e));
             }
@@ -109,23 +109,23 @@ async fn handle_connection(
     stream: &mut tokio::net::TcpStream,
     tx: &mpsc::Sender<OAuthCallbackResult>,
 ) -> Result<()> {
-    eprintln!("DEBUG: handle_connection started");
+    log::debug!("handle_connection started");
     let mut buffer = [0; 4096];
     let n = stream
         .read(&mut buffer)
         .await
         .context("failed to read from stream")?;
 
-    eprintln!("DEBUG: Read {} bytes from stream", n);
+    log::debug!("Read {} bytes from stream", n);
 
     if n == 0 {
-        eprintln!("DEBUG: OAuth: received empty read");
+        log::debug!("OAuth: received empty read");
         log::debug!("OAuth: received empty read");
         return Ok(());
     }
 
     let request = String::from_utf8_lossy(&buffer[..n]);
-    eprintln!("DEBUG: OAuth: received request:\n{}", request);
+    log::debug!("OAuth: received request:\n{}", request);
     log::debug!("OAuth: received request:\n{}", request);
 
     // Parse HTTP request line
@@ -134,15 +134,15 @@ async fn handle_connection(
     // Extract path from request line (e.g., "GET /callback?code=...&state=... HTTP/1.1")
     let path = request_line.split(' ').nth(1).unwrap_or("/");
 
-    eprintln!("DEBUG: OAuth: path = {}", path);
+    log::debug!("OAuth: path = {}", path);
     log::debug!("OAuth: path = {}", path);
 
     // Parse query string
     if !path.starts_with("/callback") {
-        eprintln!("DEBUG: OAuth: path doesn't start with /callback, sending 404");
+        log::debug!("OAuth: path doesn't start with /callback, sending 404");
         log::debug!("OAuth: path doesn't start with /callback, sending 404");
         if let Err(e) = send_error_response(stream, "404 Not Found").await {
-            eprintln!("DEBUG: Failed to send 404 response: {}", e);
+            log::debug!("Failed to send 404 response: {}", e);
         }
         return Ok(());
     }
@@ -151,15 +151,15 @@ async fn handle_connection(
     let query_string = if let Some(q) = path.split('?').nth(1) {
         q
     } else {
-        eprintln!("DEBUG: OAuth: no query string found, sending 400");
+        log::debug!("OAuth: no query string found, sending 400");
         log::debug!("OAuth: no query string found, sending 400");
         if let Err(e) = send_error_response(stream, "400 Bad Request").await {
-            eprintln!("DEBUG: Failed to send 400 response: {}", e);
+            log::debug!("Failed to send 400 response: {}", e);
         }
         return Ok(());
     };
 
-    eprintln!("DEBUG: OAuth: query_string = {}", query_string);
+    log::debug!("OAuth: query_string = {}", query_string);
     log::debug!("OAuth: query_string = {}", query_string);
 
     // Parse code and state from query string
@@ -179,17 +179,17 @@ async fn handle_connection(
 
     match (code, state) {
         (Some(code), Some(state)) => {
-            eprintln!("DEBUG: OAuth: successful callback received, code and state present");
+            log::debug!("OAuth: successful callback received, code and state present");
             log::info!("OAuth: successful callback received, code and state present");
             // Send success response
-            eprintln!("DEBUG: Sending success response to browser");
+            log::debug!("Sending success response to browser");
             match send_success_response(stream).await {
                 Ok(_) => {
-                    eprintln!("DEBUG: Success response sent successfully");
+                    log::debug!("Success response sent successfully");
                     log::info!("OAuth: successfully sent response to browser");
                 }
                 Err(e) => {
-                    eprintln!("DEBUG: FAILED to send success response: {}", e);
+                    log::debug!("FAILED to send success response: {}", e);
                     log::error!("OAuth: failed to send success response: {}", e);
                     return Err(e);
                 }
@@ -199,7 +199,7 @@ async fn handle_connection(
             let result = OAuthCallbackResult { code, state };
             match tx.send(result) {
                 Ok(_) => {
-                    eprintln!("DEBUG: OAuth: successfully sent callback through channel");
+                    log::debug!("OAuth: successfully sent callback through channel");
                     log::info!("OAuth: successfully sent callback through channel");
                 }
                 Err(e) => {
@@ -214,12 +214,12 @@ async fn handle_connection(
             Ok(())
         }
         _ => {
-            eprintln!("DEBUG: OAuth: missing code or state, sending 400");
+            log::debug!("OAuth: missing code or state, sending 400");
             log::debug!("OAuth: missing code or state, sending 400");
             if let Err(e) =
                 send_error_response(stream, "400 Bad Request: missing code or state").await
             {
-                eprintln!("DEBUG: Failed to send 400 response: {}", e);
+                log::debug!("Failed to send 400 response: {}", e);
             }
             Ok(())
         }
@@ -309,7 +309,7 @@ async fn send_success_response(stream: &mut tokio::net::TcpStream) -> Result<()>
         .flush()
         .await
         .context("failed to flush success response")?;
-    eprintln!("DEBUG: Response flushed successfully");
+    log::debug!("Response flushed successfully");
     Ok(())
 }
 
@@ -326,7 +326,7 @@ async fn send_error_response(stream: &mut tokio::net::TcpStream, error: &str) ->
         error
     );
 
-    eprintln!("DEBUG: Sending error response:\n{}", response);
+    log::debug!("Sending error response:\n{}", response);
     stream
         .write_all(response.as_bytes())
         .await
@@ -335,7 +335,7 @@ async fn send_error_response(stream: &mut tokio::net::TcpStream, error: &str) ->
         .flush()
         .await
         .context("failed to flush error response")?;
-    eprintln!("DEBUG: Error response flushed");
+    log::debug!("Error response flushed");
     Ok(())
 }
 
