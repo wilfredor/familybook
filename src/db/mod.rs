@@ -1,3 +1,4 @@
+pub mod adapters;
 pub mod book;
 pub mod connection;
 pub mod dedupe;
@@ -14,6 +15,7 @@ pub mod person_facts_v2;
 pub mod person_names;
 pub mod relationships;
 pub mod runs;
+pub mod sources;
 pub mod status;
 pub mod sync;
 pub mod timeline;

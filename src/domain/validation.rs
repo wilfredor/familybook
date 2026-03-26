@@ -1,7 +1,7 @@
 use super::person::{FactType, PersonDraft};
 
 // ---------------------------------------------------------------------------
-// Informe de validación
+// Informe de validacion
 // ---------------------------------------------------------------------------
 
 /// Resultado completo de validar un `PersonDraft`.
@@ -27,21 +27,21 @@ impl ValidationReport {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum BlockingError {
-    /// No se proporcionó ningún nombre.
+    /// No se proporciono ningun nombre.
     NoNames,
-    /// El nombre preferido no tiene contenido útil.
+    /// El nombre preferido no tiene contenido util.
     EmptyFullName,
-    /// Ningún nombre está marcado como preferido.
+    /// Ningun nombre esta marcado como preferido.
     NoPreferredName,
-    /// Persona marcada como viva pero tiene hecho de defunción.
+    /// Persona marcada como viva pero tiene hecho de defuncion.
     LivingPersonHasDeathFact,
     /// Persona marcada como viva pero tiene hecho de entierro.
     LivingPersonHasBurialFact,
-    /// La fecha de nacimiento es posterior a la de defunción.
+    /// La fecha de nacimiento es posterior a la de defuncion.
     BirthAfterDeath { birth_key: i64, death_key: i64 },
     /// La fecha de nacimiento es posterior a la de bautismo.
     BirthAfterChristening { birth_key: i64, chr_key: i64 },
-    /// La fecha de defunción es posterior a la de entierro.
+    /// La fecha de defuncion es posterior a la de entierro.
     DeathAfterBurial { death_key: i64, burial_key: i64 },
 }
 
@@ -49,22 +49,22 @@ impl BlockingError {
     pub fn user_message(&self) -> String {
         match self {
             BlockingError::NoNames => "Debe ingresar al menos un nombre.".into(),
-            BlockingError::EmptyFullName => "El nombre no puede quedar vacío.".into(),
+            BlockingError::EmptyFullName => "El nombre no puede quedar vacio.".into(),
             BlockingError::NoPreferredName => "Debe marcar un nombre como preferido.".into(),
             BlockingError::LivingPersonHasDeathFact => {
-                "Una persona viva no puede tener fecha de defunción.".into()
+                "Una persona viva no puede tener fecha de defuncion.".into()
             }
             BlockingError::LivingPersonHasBurialFact => {
                 "Una persona viva no puede tener fecha de entierro.".into()
             }
             BlockingError::BirthAfterDeath { .. } => {
-                "La fecha de nacimiento es posterior a la de defunción.".into()
+                "La fecha de nacimiento es posterior a la de defuncion.".into()
             }
             BlockingError::BirthAfterChristening { .. } => {
                 "La fecha de nacimiento es posterior a la del bautismo.".into()
             }
             BlockingError::DeathAfterBurial { .. } => {
-                "La fecha de defunción es posterior a la del entierro.".into()
+                "La fecha de defuncion es posterior a la del entierro.".into()
             }
         }
     }
@@ -76,11 +76,11 @@ impl BlockingError {
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ValidationWarning {
-    /// Edad estimada al matrimonio menor a 14 años.
+    /// Edad estimada al matrimonio menor a 14 anos.
     MarriageAgeTooYoung { age_years: u32 },
-    /// Edad estimada al fallecer mayor a 110 años.
+    /// Edad estimada al fallecer mayor a 110 anos.
     UnusuallyOldAtDeath { age_years: u32 },
-    /// El hecho tiene fecha pero está sin día o mes.
+    /// El hecho tiene fecha pero esta sin dia o mes.
     IncompleteDate { fact_type: FactType },
     /// No se ingresaron hechos vitales.
     NoVitalFacts,
@@ -90,16 +90,16 @@ impl ValidationWarning {
     pub fn user_message(&self) -> String {
         match self {
             ValidationWarning::MarriageAgeTooYoung { age_years } => format!(
-                "Edad al matrimonio inusualmente baja ({age_years} años). Verifique las fechas."
+                "Edad al matrimonio inusualmente baja ({age_years} anos). Verifique las fechas."
             ),
             ValidationWarning::UnusuallyOldAtDeath { age_years } => format!(
-                "Edad al fallecer inusualmente alta ({age_years} años). Verifique las fechas."
+                "Edad al fallecer inusualmente alta ({age_years} anos). Verifique las fechas."
             ),
             ValidationWarning::IncompleteDate { fact_type } => {
-                format!("La fecha de {} está incompleta.", fact_type.display_label())
+                format!("La fecha de {} esta incompleta.", fact_type.display_label())
             }
             ValidationWarning::NoVitalFacts => {
-                "No se ingresaron hechos vitales (nacimiento, defunción, etc.).".into()
+                "No se ingresaron hechos vitales (nacimiento, defuncion, etc.).".into()
             }
         }
     }
@@ -131,26 +131,26 @@ impl DataQualitySuggestion {
 }
 
 // ---------------------------------------------------------------------------
-// Validador
+// Open/Closed Principle: ValidationRule trait
 // ---------------------------------------------------------------------------
 
-pub struct PersonValidator;
+/// A single, composable validation rule.
+///
+/// New rules can be added by implementing this trait without modifying existing
+/// rule structs -- satisfying the **Open/Closed Principle**.
+pub trait ValidationRule {
+    fn check(&self, draft: &PersonDraft, report: &mut ValidationReport);
+}
 
-impl PersonValidator {
-    pub fn validate(draft: &PersonDraft) -> ValidationReport {
-        let mut report = ValidationReport::default();
+// ---------------------------------------------------------------------------
+// Concrete rules
+// ---------------------------------------------------------------------------
 
-        Self::validate_names(draft, &mut report);
-        Self::validate_living_vs_facts(draft, &mut report);
-        Self::validate_chronology(draft, &mut report);
-        Self::validate_quality(draft, &mut report);
+/// Names must be present, non-empty, and have a preferred entry.
+pub struct NameRule;
 
-        report
-    }
-
-    // --- Nombres ---
-
-    fn validate_names(draft: &PersonDraft, report: &mut ValidationReport) {
+impl ValidationRule for NameRule {
+    fn check(&self, draft: &PersonDraft, report: &mut ValidationReport) {
         if draft.names.is_empty() {
             report.blocking.push(BlockingError::NoNames);
             return;
@@ -166,10 +166,13 @@ impl PersonValidator {
             report.blocking.push(BlockingError::NoPreferredName);
         }
     }
+}
 
-    // --- Vivo vs. hechos de muerte ---
+/// Living persons must not have death-related facts.
+pub struct LivingVsFactsRule;
 
-    fn validate_living_vs_facts(draft: &PersonDraft, report: &mut ValidationReport) {
+impl ValidationRule for LivingVsFactsRule {
+    fn check(&self, draft: &PersonDraft, report: &mut ValidationReport) {
         if !draft.living {
             return;
         }
@@ -186,15 +189,18 @@ impl PersonValidator {
             }
         }
     }
+}
 
-    // --- Consistencia cronológica ---
+/// Chronological consistency between life events.
+pub struct ChronologyRule;
 
-    fn validate_chronology(draft: &PersonDraft, report: &mut ValidationReport) {
-        let birth_key = Self::date_key(draft, &FactType::Birth);
-        let chr_key = Self::date_key(draft, &FactType::Christening);
-        let marriage_key = Self::date_key(draft, &FactType::Marriage);
-        let death_key = Self::date_key(draft, &FactType::Death);
-        let burial_key = Self::date_key(draft, &FactType::Burial);
+impl ValidationRule for ChronologyRule {
+    fn check(&self, draft: &PersonDraft, report: &mut ValidationReport) {
+        let birth_key = date_key(draft, &FactType::Birth);
+        let chr_key = date_key(draft, &FactType::Christening);
+        let marriage_key = date_key(draft, &FactType::Marriage);
+        let death_key = date_key(draft, &FactType::Death);
+        let burial_key = date_key(draft, &FactType::Burial);
 
         if let (Some(b), Some(d)) = (birth_key, death_key) {
             if b > d {
@@ -245,15 +251,18 @@ impl PersonValidator {
             }
         }
     }
+}
 
-    // --- Sugerencias de calidad ---
+/// Data-quality suggestions and warnings about incomplete dates.
+pub struct QualityRule;
 
-    fn validate_quality(draft: &PersonDraft, report: &mut ValidationReport) {
+impl ValidationRule for QualityRule {
+    fn check(&self, draft: &PersonDraft, report: &mut ValidationReport) {
         if draft.facts.is_empty() {
             report.warnings.push(ValidationWarning::NoVitalFacts);
         }
 
-        if Self::date_key(draft, &FactType::Birth).is_none() {
+        if date_key(draft, &FactType::Birth).is_none() {
             report.suggestions.push(DataQualitySuggestion::AddBirthFact);
         }
 
@@ -272,16 +281,52 @@ impl PersonValidator {
             }
         }
     }
+}
 
-    // --- Utilidad ---
+// ---------------------------------------------------------------------------
+// Shared helper
+// ---------------------------------------------------------------------------
 
-    fn date_key(draft: &PersonDraft, fact_type: &FactType) -> Option<i64> {
-        draft
-            .facts
-            .iter()
-            .find(|f| &f.fact_type == fact_type)
-            .and_then(|f| f.date_normalized.as_ref())
-            .map(|d| d.sort_key())
+fn date_key(draft: &PersonDraft, fact_type: &FactType) -> Option<i64> {
+    draft
+        .facts
+        .iter()
+        .find(|f| &f.fact_type == fact_type)
+        .and_then(|f| f.date_normalized.as_ref())
+        .map(|d| d.sort_key())
+}
+
+// ---------------------------------------------------------------------------
+// Validador (facade)
+// ---------------------------------------------------------------------------
+
+/// Default set of validation rules applied to every `PersonDraft`.
+///
+/// To extend validation, implement `ValidationRule` on a new struct and add
+/// it to the `DEFAULT_RULES` slice -- no existing code needs to change.
+const DEFAULT_RULES: &[&dyn ValidationRule] = &[
+    &NameRule,
+    &LivingVsFactsRule,
+    &ChronologyRule,
+    &QualityRule,
+];
+
+pub struct PersonValidator;
+
+impl PersonValidator {
+    /// Validate a draft using the default rule set.
+    pub fn validate(draft: &PersonDraft) -> ValidationReport {
+        Self::validate_with(draft, DEFAULT_RULES)
+    }
+
+    /// Validate a draft using a custom rule set (useful for testing or
+    /// specialised workflows).
+    pub fn validate_with(draft: &PersonDraft, rules: &[&dyn ValidationRule]) -> ValidationReport {
+        let mut report = ValidationReport::default();
+        for rule in rules {
+            rule.check(draft, &mut report);
+        }
+        report
     }
 }
 
@@ -297,9 +342,9 @@ mod tests {
     fn name_with_content() -> PersonName {
         PersonName {
             preferred: true,
-            full_text: "Juan Pérez".into(),
+            full_text: "Juan Perez".into(),
             given_name: Some("Juan".into()),
-            surname: Some("Pérez".into()),
+            surname: Some("Perez".into()),
             ..Default::default()
         }
     }
@@ -422,5 +467,20 @@ mod tests {
                 .any(|w| matches!(w, ValidationWarning::MarriageAgeTooYoung { .. })),
             "expected too young marriage warning"
         );
+    }
+
+    // OCP: validate_with allows custom rule sets
+    #[test]
+    fn validate_with_custom_rules() {
+        struct AlwaysBlockRule;
+        impl ValidationRule for AlwaysBlockRule {
+            fn check(&self, _draft: &PersonDraft, report: &mut ValidationReport) {
+                report.blocking.push(BlockingError::NoNames);
+            }
+        }
+
+        let draft = valid_draft();
+        let report = PersonValidator::validate_with(&draft, &[&AlwaysBlockRule]);
+        assert!(!report.is_valid(), "custom rule should block");
     }
 }

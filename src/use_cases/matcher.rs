@@ -1,7 +1,7 @@
 use unicode_normalization::UnicodeNormalization;
 
-use crate::db::people::CandidateRow;
 use crate::domain::dto::{DuplicateConfidence, FindDuplicatesRequest};
+use crate::domain::repository::CandidateRow;
 
 // ---------------------------------------------------------------------------
 // Umbrales

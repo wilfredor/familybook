@@ -1,30 +1,34 @@
 use anyhow::{Context, Result};
-use rusqlite::Connection;
 
 use super::matcher::{DuplicateMatcher, ScoredCandidate};
-use crate::db::people;
 use crate::domain::dto::{DuplicateCandidate, FindDuplicatesRequest};
+use crate::domain::repository::PersonRepository;
 
-/// Máximo de candidatos a evaluar desde la DB.
+/// Maximo de candidatos a evaluar desde la DB.
 const CANDIDATE_FETCH_LIMIT: u32 = 60;
 
-/// Busca personas existentes que podrían ser la misma que se intenta crear.
+/// Busca personas existentes que podrian ser la misma que se intenta crear.
 ///
 /// - Consulta hasta `CANDIDATE_FETCH_LIMIT` registros por nombre.
-/// - Puntúa cada uno con `DuplicateMatcher::score`.
+/// - Puntua cada uno con `DuplicateMatcher::score`.
 /// - Descarta los de baja confianza (score < 0.40).
 /// - Devuelve ordenados de mayor a menor score.
+///
+/// # Dependency Inversion
+///
+/// Accepts any `PersonRepository` implementation instead of a concrete
+/// database connection, making this function testable with mock repositories.
 pub fn find_potential_duplicates(
-    conn: &Connection,
+    repo: &impl PersonRepository,
     req: &FindDuplicatesRequest,
 ) -> Result<Vec<DuplicateCandidate>> {
-    let raw = people::find_name_candidates(
-        conn,
-        req.given_name.as_deref(),
-        req.surname.as_deref(),
-        CANDIDATE_FETCH_LIMIT,
-    )
-    .context("query name candidates for duplicate search")?;
+    let raw = repo
+        .find_name_candidates(
+            req.given_name.as_deref(),
+            req.surname.as_deref(),
+            CANDIDATE_FETCH_LIMIT,
+        )
+        .context("query name candidates for duplicate search")?;
 
     let scored: Vec<ScoredCandidate> = raw
         .into_iter()

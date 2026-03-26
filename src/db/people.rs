@@ -404,17 +404,9 @@ pub fn create_person_full(
 // find_name_candidates — búsqueda para detección de duplicados
 // ---------------------------------------------------------------------------
 
-/// Fila mínima para el algoritmo de matching de duplicados.
-#[derive(Debug, Clone)]
-pub struct CandidateRow {
-    pub person_id: String,
-    pub full_name: Option<String>,
-    pub given_name: Option<String>,
-    pub surname: Option<String>,
-    pub gender: Option<String>,
-    pub birth_year: Option<i32>,
-    pub birth_place: Option<String>,
-}
+/// Backward-compatible re-export. The canonical definition now lives in
+/// `domain::repository::CandidateRow` (Dependency Inversion Principle).
+pub type CandidateRow = crate::domain::repository::CandidateRow;
 
 /// Devuelve hasta `limit` personas cuyo nombre (en `persons.name`) contenga
 /// alguno de los términos de búsqueda. Base para el scoring de duplicados.
