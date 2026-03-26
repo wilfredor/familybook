@@ -2,27 +2,26 @@
 ///
 /// This adapter bridges the concrete SQLite operations (in `src/db/*.rs`)
 /// with the abstract repository traits (in `src/domain/repositories.rs`).
-/// 
+///
 /// Note: SQLite connections are not thread-safe, so we store a reference
 /// that's valid for the scope of use (typically within spawn_blocking tasks).
-
 use anyhow::Result;
 use rusqlite::Connection;
 
-use crate::domain::repositories::*;
+use crate::db::events::HistoricalEvent;
+use crate::db::people::{PersonLookupRow, PersonProfileUpdate, PersonRow};
+use crate::db::person_detail::PersonDetail;
+use crate::db::relationships::RelationshipRow;
 use crate::domain::person::PersonDraft;
 use crate::domain::relationship::RelationshipDraft;
-use crate::db::people::{PersonRow, PersonLookupRow, PersonProfileUpdate};
-use crate::db::relationships::RelationshipRow;
-use crate::db::events::HistoricalEvent;
-use crate::db::person_detail::PersonDetail;
+use crate::domain::repositories::*;
 
 // ============================================================================
 // Sqlite Person Repository
 // ============================================================================
 
 /// SQLite-backed implementation of person repository.
-/// 
+///
 /// Stores a reference to the connection. Safe to use within spawn_blocking
 /// where the connection is guaranteed to be on a dedicated thread.
 pub struct SqlitePersonRepository<'conn> {
@@ -106,7 +105,12 @@ impl<'conn> RelationshipQueries for SqliteRelationshipRepository<'conn> {
         relation_type: &str,
         person2_id: &str,
     ) -> Result<bool> {
-        crate::db::relationships::relationship_exists(self.conn, person1_id, relation_type, person2_id)
+        crate::db::relationships::relationship_exists(
+            self.conn,
+            person1_id,
+            relation_type,
+            person2_id,
+        )
     }
 }
 
@@ -121,7 +125,12 @@ impl<'conn> RelationshipCommands for SqliteRelationshipRepository<'conn> {
         relation_type: &str,
         person2_id: &str,
     ) -> Result<()> {
-        crate::db::relationships::delete_relationship(self.conn, person1_id, relation_type, person2_id)
+        crate::db::relationships::delete_relationship(
+            self.conn,
+            person1_id,
+            relation_type,
+            person2_id,
+        )
     }
 }
 
@@ -168,7 +177,13 @@ impl<'conn> EventQueries for SqliteEventRepository<'conn> {
         scope: Option<&str>,
         place_query: Option<&str>,
     ) -> Result<usize> {
-        crate::db::events::count_historical_events(self.conn, start_year, end_year, scope, place_query)
+        crate::db::events::count_historical_events(
+            self.conn,
+            start_year,
+            end_year,
+            scope,
+            place_query,
+        )
     }
 }
 

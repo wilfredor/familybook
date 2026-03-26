@@ -1,37 +1,31 @@
 /// Repository abstraction layer.
-/// 
+///
 /// Traits define the contract for CRUD operations on domain entities.
 /// This decouples business logic from persistence implementation (SQLite, in-memory, etc).
-/// 
+///
 /// Usage:
 /// - Tests can inject `MockPersonRepository` without DB
 /// - Future implementations can swap SQLite for PostgreSQL, MongoDB, etc.
 /// - Use Cases depend on traits, not concrete types
-
 use anyhow::Result;
 
 use super::person::PersonDraft;
 use super::relationship::RelationshipDraft;
+use crate::db::events::HistoricalEvent;
 use crate::db::people::PersonRow;
 use crate::db::relationships::RelationshipRow;
-use crate::db::events::HistoricalEvent;
 
 // ============================================================================
 // Person Repository
 // ============================================================================
 
 /// Trait for querying persons (read-only operations).
-/// 
+///
 /// Separated from PersonCommands to enforce Interface Segregation Principle (ISP):
 /// clients that only need to read shouldn't depend on write methods.
 pub trait PersonQueries {
     /// List persons with optional full-text search and pagination.
-    fn list_people(
-        &self,
-        query: &str,
-        limit: u32,
-        offset: u32,
-    ) -> Result<Vec<PersonRow>>;
+    fn list_people(&self, query: &str, limit: u32, offset: u32) -> Result<Vec<PersonRow>>;
 
     /// Count persons matching optional search query.
     fn count_people(&self, query: &str) -> Result<i64>;
@@ -40,7 +34,10 @@ pub trait PersonQueries {
     fn get_person(&self, person_id: &str) -> Result<Option<PersonRow>>;
 
     /// Get full person details (from person_detail view with JOINs).
-    fn get_person_detail(&self, person_id: &str) -> Result<Option<crate::db::person_detail::PersonDetail>>;
+    fn get_person_detail(
+        &self,
+        person_id: &str,
+    ) -> Result<Option<crate::db::person_detail::PersonDetail>>;
 
     /// List all persons for lookup (minimal columns).
     fn list_people_lookup(&self) -> Result<Vec<crate::db::people::PersonLookupRow>>;
@@ -169,7 +166,6 @@ impl<T: EventQueries + EventCommands + ?Sized> EventRepository for T {}
 #[cfg(test)]
 pub mod mocks {
     use super::*;
-    use std::collections::HashMap;
     use std::sync::Mutex;
 
     /// In-memory mock repository for testing.

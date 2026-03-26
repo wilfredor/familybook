@@ -1,5 +1,9 @@
 use gpui::{Hsla, rgb};
 
+fn c(hex: u32) -> Hsla {
+    rgb(hex).into()
+}
+
 #[derive(Debug, Clone)]
 pub struct BackgroundTokens {
     pub app: Hsla,
