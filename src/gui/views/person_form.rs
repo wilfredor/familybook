@@ -659,9 +659,11 @@ impl GpuiRoot {
                     .flex()
                     .items_center()
                     .justify_center()
+                    .px_2()
                     .child(
                         div()
-                            .w(px(480.0))
+                            .max_w(px(480.0))
+                            .w_full()
                             .flex()
                             .flex_col()
                             .bg(rgb(0x282C34))
