@@ -5,7 +5,7 @@ use anyhow::{Context, Result};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};
+use unicode_normalization::UnicodeNormalization;
 
 use crate::db;
 use crate::db::{external_ids, person_facts_v2, person_names};
@@ -731,15 +731,7 @@ fn normalize_gender(value: Option<&str>) -> Option<String> {
 }
 
 fn build_lifespan(birth_date: Option<&str>, death_date: Option<&str>) -> Option<String> {
-    let birth_year = extract_year(birth_date);
-    let death_year = extract_year(death_date);
-
-    match (birth_year, death_year) {
-        (Some(b), Some(d)) => Some(format!("{b}-{d}")),
-        (Some(b), None) => Some(format!("{b}-")),
-        (None, Some(d)) => Some(format!("-{d}")),
-        (None, None) => None,
-    }
+    crate::domain::text::build_lifespan(birth_date, death_date)
 }
 
 fn clean_gedcom_name(name: Option<&str>) -> Option<String> {
@@ -759,41 +751,11 @@ fn clean_gedcom_name(name: Option<&str>) -> Option<String> {
 }
 
 fn extract_year(value: Option<&str>) -> Option<i64> {
-    let text = value?.trim();
-    if text.is_empty() {
-        return None;
-    }
-
-    for token in text.split(|c: char| !c.is_ascii_digit()) {
-        if token.len() == 4
-            && let Ok(year) = token.parse::<i64>()
-            && (1000..=2100).contains(&year)
-        {
-            return Some(year);
-        }
-    }
-
-    None
+    crate::domain::text::extract_year_opt(value).map(i64::from)
 }
 
 fn normalize_text(value: &str) -> String {
-    let lowered = value.trim().to_lowercase();
-    let no_accents: String = lowered.nfd().filter(|ch| !is_combining_mark(*ch)).collect();
-
-    let mut normalized = String::new();
-    let mut prev_space = false;
-    for ch in no_accents.chars() {
-        let keep = ch.is_ascii_alphanumeric();
-        if keep {
-            normalized.push(ch);
-            prev_space = false;
-        } else if !prev_space {
-            normalized.push(' ');
-            prev_space = true;
-        }
-    }
-
-    normalized.split_whitespace().collect::<Vec<_>>().join(" ")
+    crate::domain::text::normalize_for_identity(value)
 }
 
 fn is_http_url(value: &str) -> bool {

@@ -321,14 +321,5 @@ fn trim_to_option(value: Option<&str>) -> Option<String> {
 }
 
 fn extract_year(s: &str) -> Option<i64> {
-    s.split(|c: char| !c.is_ascii_digit()).find_map(|chunk| {
-        if chunk.len() == 4 {
-            chunk
-                .parse::<i64>()
-                .ok()
-                .filter(|year| (1000..=2100).contains(year))
-        } else {
-            None
-        }
-    })
+    crate::domain::text::extract_year(s).map(i64::from)
 }

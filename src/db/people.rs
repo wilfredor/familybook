@@ -261,31 +261,9 @@ pub fn update_person_profile(
 }
 
 /// Derive a "YYYY-YYYY" lifespan string from birth and death date strings.
+/// Delegates to the canonical implementation in `domain::text`.
 fn build_lifespan(birth_date: Option<&str>, death_date: Option<&str>) -> Option<String> {
-    let birth_year = extract_year_from_date(birth_date);
-    let death_year = extract_year_from_date(death_date);
-    match (birth_year, death_year) {
-        (Some(b), Some(d)) => Some(format!("{b}-{d}")),
-        (Some(b), None) => Some(format!("{b}-")),
-        (None, Some(d)) => Some(format!("-{d}")),
-        (None, None) => None,
-    }
-}
-
-fn extract_year_from_date(value: Option<&str>) -> Option<i64> {
-    let text = value?.trim();
-    if text.is_empty() {
-        return None;
-    }
-    for token in text.split(|c: char| !c.is_ascii_digit()) {
-        if token.len() == 4
-            && let Ok(year) = token.parse::<i64>()
-            && (1000..=2100).contains(&year)
-        {
-            return Some(year);
-        }
-    }
-    None
+    crate::domain::text::build_lifespan(birth_date, death_date)
 }
 
 // ---------------------------------------------------------------------------

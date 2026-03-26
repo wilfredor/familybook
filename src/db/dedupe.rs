@@ -1,7 +1,14 @@
 use anyhow::{Context, Result};
 use rusqlite::{Connection, params};
 use serde::Serialize;
-use unicode_normalization::UnicodeNormalization;
+
+// Re-export canonical implementations from the shared text module.
+pub use crate::domain::text::{extract_year, normalize_for_identity as normalize_text_for_identity};
+
+/// Convenience alias: extract year as i32 from text.
+pub fn extract_year_from_text(value: &str) -> Option<i32> {
+    extract_year(value)
+}
 
 // ---------------------------------------------------------------------------
 // Types
@@ -38,42 +45,8 @@ pub struct DupeCandidateList {
 // Normalization helpers
 // ---------------------------------------------------------------------------
 
-/// NFD normalize, strip combining marks, lowercase, collapse whitespace.
-#[must_use]
-pub fn normalize_text_for_identity(name: &str) -> String {
-    // NFD decompose, drop combining marks (Unicode category M)
-    let decomposed: String = name
-        .nfd()
-        .filter(|c| !unicode_normalization::char::is_combining_mark(*c))
-        .collect();
-    // lowercase + compact whitespace
-    let lower = decomposed.to_lowercase();
-
-    lower.split_whitespace().collect::<Vec<_>>().join(" ")
-}
-
-/// Extract first 4-digit number in range 1000..=2100 from a text value.
-#[must_use]
-pub fn extract_year_from_text(value: &str) -> Option<i32> {
-    let bytes = value.as_bytes();
-    let mut i = 0;
-    while i + 3 < bytes.len() {
-        // Find a run of 4 digits
-        if bytes[i..i + 4].iter().all(u8::is_ascii_digit) {
-            let num: i32 = value[i..i + 4].parse().ok()?;
-            if (1000..=2100).contains(&num) {
-                // Make sure digit 5 (if present) is not a digit (so it's exactly 4)
-                let before_ok = i == 0 || !bytes[i - 1].is_ascii_digit();
-                let after_ok = i + 4 >= bytes.len() || !bytes[i + 4].is_ascii_digit();
-                if before_ok && after_ok {
-                    return Some(num);
-                }
-            }
-        }
-        i += 1;
-    }
-    None
-}
+// normalize_text_for_identity and extract_year_from_text are now re-exported
+// from domain::text at the top of this file (DRY consolidation).
 
 // ---------------------------------------------------------------------------
 // Main query
