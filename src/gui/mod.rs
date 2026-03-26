@@ -394,6 +394,7 @@ impl Render for GpuiTextInput {
             .key_context("TextInput")
             .track_focus(&focus_handle)
             .cursor(CursorStyle::IBeam)
+            .w_full()
             .px_2()
             .py_1()
             .border_1()

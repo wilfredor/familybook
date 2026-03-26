@@ -289,6 +289,7 @@ impl GpuiRoot {
             }));
 
         let basic_section = div()
+            .w_full()
             .flex()
             .flex_col()
             .gap_2()
@@ -303,6 +304,7 @@ impl GpuiRoot {
             .child(gender_row)
             .child(
                 div()
+                    .w_full()
                     .flex()
                     .flex_col()
                     .gap_1()
@@ -311,6 +313,7 @@ impl GpuiRoot {
             )
             .child(
                 div()
+                    .w_full()
                     .flex()
                     .flex_col()
                     .gap_1()
@@ -330,6 +333,7 @@ impl GpuiRoot {
         let birth_date_validity = validate_date(&birth_date_raw);
 
         let birth_section = div()
+            .w_full()
             .flex()
             .flex_col()
             .child(
@@ -361,11 +365,13 @@ impl GpuiRoot {
             .when(birth_open, |d| {
                 d.child(
                     div()
+                        .w_full()
                         .flex()
                         .flex_col()
                         .gap_1()
                         .child(
                             div()
+                                .w_full()
                                 .flex()
                                 .flex_col()
                                 .gap_0p5()
@@ -384,6 +390,7 @@ impl GpuiRoot {
 
         let death_section: gpui::AnyElement = if !living {
             div()
+                .w_full()
                 .flex()
                 .flex_col()
                 .child(
@@ -415,11 +422,13 @@ impl GpuiRoot {
                 .when(death_open, |d| {
                     d.child(
                         div()
+                            .w_full()
                             .flex()
                             .flex_col()
                             .gap_1()
                             .child(
                                 div()
+                                    .w_full()
                                     .flex()
                                     .flex_col()
                                     .gap_0p5()
