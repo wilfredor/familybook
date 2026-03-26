@@ -111,6 +111,36 @@ pub fn create_relationship_typed(conn: &Connection, draft: &RelationshipDraft) -
     Ok(())
 }
 
+/// Idempotent upsert of a raw relationship row.
+///
+/// Used by import pipelines (GEDCOM, FamilySearch) that need to insert
+/// relationships without the full `RelationshipDraft` ceremony.
+pub fn upsert_relationship(
+    conn: &Connection,
+    person_id: &str,
+    relation_type: &str,
+    related_person_id: &str,
+    now: &str,
+) -> Result<()> {
+    conn.execute(
+        "
+        INSERT INTO relationships(
+            person_id, relation_type, related_person_id,
+            value_json, fs_relationship_id, updated_at
+        )
+        VALUES(?1, ?2, ?3, '{}', NULL, ?4)
+        ON CONFLICT(person_id, relation_type, related_person_id) DO UPDATE SET
+            value_json = excluded.value_json,
+            updated_at = excluded.updated_at
+        ",
+        params![person_id, relation_type, related_person_id, now],
+    )
+    .with_context(|| {
+        format!("upsert relationship {person_id}:{relation_type}:{related_person_id}")
+    })?;
+    Ok(())
+}
+
 fn ensure_person_exists(conn: &Connection, person_id: &str, role: &str) -> Result<()> {
     let exists = conn
         .query_row(

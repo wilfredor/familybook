@@ -427,27 +427,8 @@ fn upsert_relationship(
     related_person_id: &str,
     now: &str,
 ) -> Result<()> {
-    conn.execute(
-        "
-        INSERT INTO relationships(
-            person_id,
-            relation_type,
-            related_person_id,
-            value_json,
-            fs_relationship_id,
-            updated_at
-        )
-        VALUES(?1, ?2, ?3, '{}', NULL, ?4)
-        ON CONFLICT(person_id, relation_type, related_person_id) DO UPDATE SET
-            value_json = excluded.value_json,
-            updated_at = excluded.updated_at
-        ",
-        params![person_id, relation_type, related_person_id, now],
-    )
-    .with_context(|| {
-        format!("upsert relationship {person_id}:{relation_type}:{related_person_id}")
-    })?;
-    Ok(())
+    // Delegate to the canonical implementation in the db layer (SRP).
+    db::relationships::upsert_relationship(conn, person_id, relation_type, related_person_id, now)
 }
 
 #[allow(clippy::too_many_lines)]

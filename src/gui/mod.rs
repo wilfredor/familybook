@@ -4890,20 +4890,7 @@ impl GpuiRoot {
     }
 }
 
-/// Extrae el año de un texto de fecha libre ("15 MAR 1935", "1935", etc.).
+/// Extrae el anio de un texto de fecha libre ("15 MAR 1935", "1935", etc.).
 fn extract_year_from_text(text: &str) -> Option<i32> {
-    let text = text.trim();
-    if text.is_empty() {
-        return None;
-    }
-    for token in text.split(|c: char| !c.is_ascii_digit()) {
-        if token.len() == 4 {
-            if let Ok(year) = token.parse::<i32>() {
-                if (1000..=2100).contains(&year) {
-                    return Some(year);
-                }
-            }
-        }
-    }
-    None
+    familybook::domain::text::extract_year(text)
 }
