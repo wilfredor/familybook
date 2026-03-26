@@ -1,5 +1,5 @@
 use anyhow::{Context, Result, anyhow};
-use rusqlite::{Connection, params};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
 /// A person row as returned by `list_people` / `count_people` queries.
@@ -177,6 +177,22 @@ pub fn list_people_lookup(conn: &Connection) -> Result<Vec<PersonLookupRow>> {
         .context("collect list_people_lookup")?;
 
     Ok(rows)
+}
+
+/// Get a single person by ID. Returns `None` if person doesn't exist.
+pub fn get_person(conn: &Connection, person_id: &str) -> Result<Option<PersonRow>> {
+    let sql = format!(
+        "{SELECT_CLAUSE}
+        WHERE p.person_id = ?1"
+    );
+    let mut stmt = conn.prepare(&sql).context("prepare get_person")?;
+
+    stmt.query_row(
+        rusqlite::params![person_id],
+        |row| map_row(row),
+    )
+    .optional()
+    .context("query get_person")
 }
 
 /// Create a new person locally with an auto-generated GED-XXXXXXX ID.
@@ -573,4 +589,20 @@ pub fn delete_person_cascade(conn: &Connection, person_id: &str) -> Result<usize
         .context("delete person row")?;
 
     Ok(affected)
+}
+
+// ============================================================================
+// Repository wrapper functions
+// ============================================================================
+
+/// Insert a person from a draft. Wrapper for use by PersonRepository trait.
+/// Delegates to `create_person_full` which handles names and facts.
+pub fn insert_person(conn: &Connection, draft: &crate::domain::person::PersonDraft) -> Result<String> {
+    create_person_full(conn, draft)
+}
+
+/// Delete a person by ID. Wrapper matching PersonRepository trait signature.
+pub fn delete_person(conn: &Connection, person_id: &str) -> Result<()> {
+    delete_person_cascade(conn, person_id)?;
+    Ok(())
 }

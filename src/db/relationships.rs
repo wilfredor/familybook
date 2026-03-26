@@ -318,3 +318,58 @@ pub fn delete_relationship_pair(
 
     Ok(())
 }
+
+// ============================================================================
+// Type aliases and repository wrappers
+// ============================================================================
+
+/// Alias for compatibility with repository trait.
+pub type RelationshipRow = RelationshipSummary;
+
+/// Get a single relationship. Wrapper for repository trait.
+pub fn get_relationship(
+    conn: &Connection,
+    person1_id: &str,
+    relation_type: &str,
+    person2_id: &str,
+) -> Result<Option<RelationshipRow>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT person_id, relation_type, related_person_id, updated_at
+             FROM relationships
+             WHERE person_id = ?1 AND relation_type = ?2 AND related_person_id = ?3",
+        )
+        .context("prepare get_relationship")?;
+
+    stmt.query_row(
+        params![person1_id, relation_type, person2_id],
+        |row| {
+            Ok(RelationshipSummary {
+                person_id: row.get(0)?,
+                relation_type: row.get(1)?,
+                related_person_id: row.get(2)?,
+                updated_at: row.get(3)?,
+            })
+        },
+    )
+    .optional()
+    .context("query get_relationship")
+}
+
+/// List relationships for a person. Wrapper for repository trait.
+pub fn list_relationships(
+    conn: &Connection,
+    person_id: &str,
+) -> Result<Vec<RelationshipRow>> {
+    list_relationships_for(conn, person_id)
+}
+
+/// Delete a relationship by components. Wrapper for repository trait.
+pub fn delete_relationship(
+    conn: &Connection,
+    person1_id: &str,
+    relation_type: &str,
+    person2_id: &str,
+) -> Result<()> {
+    delete_relationship_pair(conn, person1_id, relation_type, person2_id)
+}

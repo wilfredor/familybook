@@ -14,6 +14,7 @@ pub mod person_facts;
 pub mod person_facts_v2;
 pub mod person_names;
 pub mod relationships;
+pub mod repository;
 pub mod runs;
 pub mod sources;
 pub mod status;

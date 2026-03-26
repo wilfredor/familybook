@@ -292,3 +292,42 @@ fn epoch_to_iso(secs: u64) -> String {
     let y = if mo <= 2 { y + 1 } else { y };
     format!("{y:04}-{mo:02}-{d:02}T{h:02}:{m:02}:{s:02}Z")
 }
+
+// ============================================================================
+// Repository wrapper functions
+// ============================================================================
+
+/// Insert a new historical event. Wrapper for repository trait.
+pub fn insert_event(
+    conn: &Connection,
+    event_key: &str,
+    scope: &str,
+    title: &str,
+    description: Option<&str>,
+    start_year: i64,
+    end_year: i64,
+    source_url: Option<&str>,
+) -> Result<()> {
+    let params = UpsertEventParams {
+        event_key: event_key.to_string(),
+        scope: scope.to_string(),
+        title: title.to_string(),
+        description: description.map(|s| s.to_string()),
+        start_year,
+        end_year,
+        source_url: source_url.map(|s| s.to_string()),
+        match_terms: Vec::new(),
+    };
+    upsert_historical_event(conn, &params)?;
+    Ok(())
+}
+
+/// Delete a historical event by key. Wrapper for repository trait.
+pub fn delete_event(conn: &Connection, event_key: &str) -> Result<()> {
+    conn.execute(
+        "DELETE FROM historical_events WHERE event_key = ?1",
+        params![event_key],
+    )
+    .context("delete historical_event")?;
+    Ok(())
+}
