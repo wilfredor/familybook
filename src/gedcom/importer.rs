@@ -5,7 +5,6 @@ use anyhow::{Context, Result};
 use rusqlite::{Connection, params};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use unicode_normalization::UnicodeNormalization;
 
 use crate::db;
 use crate::db::{external_ids, person_facts_v2, person_names};
