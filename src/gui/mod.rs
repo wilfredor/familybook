@@ -3737,7 +3737,7 @@ impl GpuiRoot {
                 }
                 Err(e) => {
                     log::warn!("Failed to start OAuth callback server: {}", e);
-                    eprintln!("DEBUG: Failed to start OAuth callback server: {}", e);
+                    log::debug!("Failed to start OAuth callback server: {}", e);
                     None
                 }
             };

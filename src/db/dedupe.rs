@@ -216,7 +216,7 @@ pub fn list_duplicate_candidates(
                 // Death year scoring
                 match (left.death_year, right.death_year) {
                     (Some(dy_l), Some(dy_r)) => {
-                        let diff = (dy_l - dy_r).abs();
+                        let diff = dy_l.abs_diff(dy_r);
                         if diff == 0 {
                             score += 20;
                             reasons.push("death_year_exact".to_string());
@@ -323,7 +323,7 @@ pub fn ignore_duplicate_pair(
         (person_id_b, person_id_a)
     };
 
-    let now = chrono_now();
+    let now = super::events::utc_now();
 
     conn.execute(
         "INSERT INTO duplicate_pair_ignored(person_id_a, person_id_b, reason, created_at)
@@ -338,33 +338,5 @@ pub fn ignore_duplicate_pair(
     Ok(())
 }
 
-fn chrono_now() -> String {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    let secs = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    // Format as ISO-8601 UTC (approximate, seconds only)
-    let (y, mo, d, h, mi, s) = epoch_to_parts(secs);
-    format!("{y:04}-{mo:02}-{d:02}T{h:02}:{mi:02}:{s:02}Z")
-}
-
-#[allow(clippy::many_single_char_names)]
-const fn epoch_to_parts(secs: u64) -> (u64, u64, u64, u64, u64, u64) {
-    let s = secs % 60;
-    let m = (secs / 60) % 60;
-    let h = (secs / 3600) % 24;
-    let days = secs / 86400;
-    // Gregorian calendar computation
-    let z = days + 719_468;
-    let era = z / 146_097;
-    let doe = z % 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
-    let y = yoe + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = doy - (153 * mp + 2) / 5 + 1;
-    let mo = if mp < 10 { mp + 3 } else { mp - 9 };
-    let y = if mo <= 2 { y + 1 } else { y };
-    (y, mo, d, h, m, s)
+// chrono_now() removed -- reuses super::events::utc_now() instead (DRY).
 }
