@@ -50,22 +50,24 @@ pub fn create_relationship_typed(conn: &Connection, draft: &RelationshipDraft) -
     )
     .context("insert relationship (direct)")?;
 
-    // Para pareja insertamos la fila inversa para que la búsqueda sea simétrica
-    if draft.db_relation_type() == "spouse" {
+    // Para pareja insertamos la fila inversa para que la busqueda sea simetrica.
+    // Handle both "spouse" (legacy) and "spouses" (current convention).
+    if matches!(draft.db_relation_type(), "spouse" | "spouses") {
         conn.execute(
             "
             INSERT OR IGNORE INTO relationships
                 (person_id, relation_type, related_person_id, value_json, updated_at)
             VALUES (?1, ?2, ?3, '{}', ?4)
             ",
-            params![draft.person2_id, "spouse", draft.person1_id, now,],
+            params![draft.person2_id, draft.db_relation_type(), draft.person1_id, now,],
         )
         .context("insert relationship (inverse spouse)")?;
     }
 
-    // Para padre-hijo: determinar si el padre es 'father' o 'mother' por género,
-    // o usar 'parent' como fallback si el género no está disponible.
-    if draft.db_relation_type() == "child" {
+    // Para padre-hijo: determinar si el padre es 'father' o 'mother' por genero,
+    // o usar 'parent' como fallback si el genero no esta disponible.
+    // Handle both "child" (legacy) and "children" (current convention).
+    if matches!(draft.db_relation_type(), "child" | "children") {
         // Lookup parent gender to store a precise inverse type
         let parent_gender: Option<String> = conn
             .query_row(
@@ -260,9 +262,9 @@ pub fn delete_relationship_pair(
     // Para parent-child, el inverso puede ser "parent", "father", o "mother"
     // dependiendo de cuando fue creado el vínculo. Eliminamos todos los posibles.
     let inverse_types: Vec<&str> = match relation_type {
-        "spouse" => vec!["spouse"],
-        "child" => vec!["parent", "father", "mother"],
-        "parent" | "father" | "mother" => vec!["child"],
+        "spouse" | "spouses" => vec!["spouse", "spouses"],
+        "child" | "children" => vec!["parent", "father", "mother"],
+        "parent" | "father" | "mother" => vec!["child", "children"],
         other => vec![other],
     };
 

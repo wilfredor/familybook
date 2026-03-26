@@ -282,7 +282,7 @@ fn list_person_detail_relationships(
             FROM relationships r
             JOIN persons p ON p.person_id = r.person_id
             WHERE r.related_person_id = ?1
-              AND r.relation_type = 'children'
+              AND r.relation_type IN ('child', 'children')
 
             UNION
 
@@ -304,7 +304,7 @@ fn list_person_detail_relationships(
                 r.fs_relationship_id
             FROM relationships r
             WHERE r.related_person_id = ?1
-              AND r.relation_type = 'spouses'
+              AND r.relation_type IN ('spouse', 'spouses')
 
             ORDER BY relation_type, related_person_id
             ",

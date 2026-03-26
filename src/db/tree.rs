@@ -129,8 +129,8 @@ pub fn get_tree_family(conn: &Connection, root_id: &str) -> Result<Option<Family
             row.context("decode get_tree_family relationships row")?;
         match normalize_family_relation(&relation_type) {
             Some("father" | "mother") => parents.push(related_person_id),
-            Some("spouse") => spouses.push(related_person_id),
-            Some("child") => children.push(related_person_id),
+            Some("spouse" | "spouses") => spouses.push(related_person_id),
+            Some("child" | "children") => children.push(related_person_id),
             _ => {}
         }
     }
