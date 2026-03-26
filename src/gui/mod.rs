@@ -891,6 +891,9 @@ pub(crate) struct GpuiRoot {
     // Auto-enrich: tracks the root person for which we already triggered a background
     // stub-sync, so we don't re-trigger it on every subsequent tree reload.
     pub(crate) last_auto_enriched_root: Option<String>,
+
+    // Theme (wired to Cmd+Shift+L / Ctrl+Shift+L toggle)
+    pub(crate) theme: crate::gui::theme::AppTheme,
 }
 
 impl GpuiRoot {
@@ -1107,6 +1110,7 @@ impl GpuiRoot {
             expanded_siblings: std::collections::HashSet::new(),
             siblings_cache: std::collections::HashMap::new(),
             last_auto_enriched_root: None,
+            theme: crate::gui::theme::AppTheme::new(crate::gui::theme::ThemeMode::Dark),
         };
 
         if let Err(err) = ensure_assets_path(&this.assets_path) {
@@ -4500,6 +4504,12 @@ impl GpuiRoot {
         }
 
         match key.as_str() {
+            "l" if mods.shift => {
+                self.theme.toggle_mode();
+                cx.notify();
+                cx.stop_propagation();
+                return;
+            }
             "f" => {
                 self.on_navigate_to(View::Explorer, window, cx);
                 let handle = self.search_input.read(cx).focus_handle.clone();
@@ -4573,6 +4583,7 @@ impl Render for GpuiRoot {
         let has_modal = self.person_form.is_some();
         let sync_running = self.sync_running;
 
+        let t = &self.theme;
         let content_row = div()
             .flex_grow()
             .h_full()
@@ -4580,15 +4591,15 @@ impl Render for GpuiRoot {
             .flex_row()
             .font_family(ZED_UI_FONT)
             .line_height(px(18.0))
-            .text_color(rgb(0xABB2BF))
+            .text_color(t.tokens.colors.text.primary)
             .child(sidebar)
             .child(
                 div().flex_grow().h_full().p_2().child(
                     div()
                         .size_full()
                         .border_1()
-                        .border_color(rgb(0x3E4451))
-                        .bg(rgb(0x282C34))
+                        .border_color(t.tokens.colors.border.default)
+                        .bg(t.tokens.colors.bg.panel)
                         .overflow_hidden()
                         .shadow_sm()
                         .child(content),
@@ -4600,13 +4611,13 @@ impl Render for GpuiRoot {
             .flex_col()
             .size_full()
             .relative()
-            .bg(rgb(0x1D2126))
+            .bg(t.tokens.colors.bg.app)
             .on_key_down(cx.listener(Self::on_global_key_down))
             .child(
                 div()
                     .h(px(34.0))
                     .border_b_1()
-                    .border_color(rgb(0x3E4451))
+                    .border_color(t.tokens.colors.border.default)
                     .child(top_chrome),
             );
 
