@@ -197,6 +197,52 @@ pub fn create_person(conn: &Connection, name: Option<&str>) -> Result<String> {
     Ok(person_id)
 }
 
+/// Idempotent upsert of a person row with all core fields.
+///
+/// Used by import pipelines (GEDCOM, FamilySearch) that build person data
+/// from external formats. On conflict, updates all mutable fields.
+pub fn upsert_person_row(
+    conn: &Connection,
+    person_id: &str,
+    name: Option<&str>,
+    gender: Option<&str>,
+    lifespan: Option<&str>,
+    birth_date: Option<&str>,
+    birth_place: Option<&str>,
+    death_date: Option<&str>,
+    death_place: Option<&str>,
+    raw_json: &str,
+    now: &str,
+) -> Result<()> {
+    conn.execute(
+        "
+        INSERT INTO persons(
+            person_id, name, gender, lifespan,
+            birth_date, birth_place, death_date, death_place,
+            raw_json, updated_at
+        )
+        VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
+        ON CONFLICT(person_id) DO UPDATE SET
+            name = excluded.name,
+            gender = excluded.gender,
+            lifespan = excluded.lifespan,
+            birth_date = excluded.birth_date,
+            birth_place = excluded.birth_place,
+            death_date = excluded.death_date,
+            death_place = excluded.death_place,
+            raw_json = excluded.raw_json,
+            updated_at = excluded.updated_at
+        ",
+        params![
+            person_id, name, gender, lifespan,
+            birth_date, birth_place, death_date, death_place,
+            raw_json, now,
+        ],
+    )
+    .with_context(|| format!("upsert person {person_id}"))?;
+    Ok(())
+}
+
 fn allocate_local_person_id(conn: &Connection) -> Result<String> {
     let count: i64 = conn
         .query_row("SELECT COUNT(*) FROM persons", [], |row| row.get(0))

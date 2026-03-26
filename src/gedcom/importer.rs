@@ -376,48 +376,20 @@ fn upsert_person(
     let lifespan = build_lifespan(indi.birth_date.as_deref(), indi.death_date.as_deref());
     let raw_json = build_person_raw_json(indi, fsid)?;
 
-    conn.execute(
-        "
-        INSERT INTO persons(
-            person_id,
-            name,
-            gender,
-            lifespan,
-            birth_date,
-            birth_place,
-            death_date,
-            death_place,
-            raw_json,
-            updated_at
-        )
-        VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
-        ON CONFLICT(person_id) DO UPDATE SET
-            name = excluded.name,
-            gender = excluded.gender,
-            lifespan = excluded.lifespan,
-            birth_date = excluded.birth_date,
-            birth_place = excluded.birth_place,
-            death_date = excluded.death_date,
-            death_place = excluded.death_place,
-            raw_json = excluded.raw_json,
-            updated_at = excluded.updated_at
-        ",
-        params![
-            person_id,
-            cleaned_name,
-            gender,
-            lifespan,
-            indi.birth_date,
-            indi.birth_place,
-            indi.death_date,
-            indi.death_place,
-            raw_json,
-            now,
-        ],
+    // Delegate SQL to the db layer (SRP).
+    db::people::upsert_person_row(
+        conn,
+        person_id,
+        cleaned_name,
+        gender.as_deref(),
+        lifespan.as_deref(),
+        indi.birth_date.as_deref(),
+        indi.birth_place.as_deref(),
+        indi.death_date.as_deref(),
+        indi.death_place.as_deref(),
+        &raw_json,
+        now,
     )
-    .with_context(|| format!("upsert person {person_id}"))?;
-
-    Ok(())
 }
 
 fn upsert_relationship(
