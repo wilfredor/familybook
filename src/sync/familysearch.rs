@@ -307,6 +307,35 @@ impl FamilySearchClient {
     }
 }
 
+// ── PersonDataProvider impl ──────────────────────────────────────────────────
+
+#[async_trait::async_trait]
+impl crate::sync::provider::PersonDataProvider for FamilySearchClient {
+    async fn get_person(&self, id: &str) -> anyhow::Result<PersonData> {
+        self.get_person(id).await
+    }
+
+    async fn get_person_relationships_payload(&self, id: &str) -> anyhow::Result<serde_json::Value> {
+        self.get_person_relationships_payload(id).await
+    }
+
+    async fn get_person_notes(&self, id: &str) -> anyhow::Result<Vec<NoteData>> {
+        self.get_person_notes(id).await
+    }
+
+    async fn get_person_sources(&self, id: &str) -> anyhow::Result<Vec<SourceData>> {
+        self.get_person_sources(id).await
+    }
+
+    async fn get_person_memories(&self, id: &str) -> anyhow::Result<Vec<MemoryData>> {
+        self.get_person_memories(id).await
+    }
+
+    async fn fetch_bytes(&self, url: &str) -> anyhow::Result<(Vec<u8>, Option<String>)> {
+        self.fetch_bytes(url).await
+    }
+}
+
 fn extract_array(root: &Value, keys: &[&str]) -> Vec<Value> {
     for key in keys {
         if let Some(items) = root.get(*key).and_then(Value::as_array) {

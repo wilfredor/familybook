@@ -9,6 +9,7 @@ backup-7z = ["dep:sevenz-rust"]
 
 [dependencies]
 anyhow = "1.0"
+async-trait = "0.1"
 clap = { version = "4.5", features = ["derive"] }
 env_logger = { version = "0.11", default-features = false }
 log = "0.4"

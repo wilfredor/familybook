@@ -1,0 +1,278 @@
+use super::*;
+
+impl GpuiRoot {
+    pub(super) fn load_people_lookup(&mut self) -> Result<()> {
+        let snapshot =
+            Self::load_people_lookup_snapshot(&self.db_path, Some(self.root_person_id.as_str()))?;
+        self.person_lookup = snapshot.people;
+        if let Some(root) = snapshot.root_person_id {
+            self.root_person_id = root.clone();
+            self.selected_person_id = Some(root);
+        }
+        Ok(())
+    }
+
+    pub(super) fn load_people_lookup_snapshot(
+        db_path: &Path,
+        preferred_root: Option<&str>,
+    ) -> Result<PeopleLookupSnapshot> {
+        let conn = db::open_connection(db_path)
+            .with_context(|| format!("open db {}", db_path.display()))?;
+        let people = db::people::list_people_lookup(&conn).context("list people lookup")?;
+        let default_root: Option<String> = conn
+            .query_row(
+                "SELECT value FROM metadata WHERE key = 'default_root_person_id' LIMIT 1",
+                [],
+                |row| row.get(0),
+            )
+            .ok();
+
+        let has_person =
+            |person_id: &str| people.iter().any(|person| person.person_id == person_id);
+        let preferred = preferred_root
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(|value| value.to_uppercase())
+            .filter(|value| has_person(value));
+        let fallback = default_root
+            .map(|value| value.trim().to_uppercase())
+            .filter(|value| !value.is_empty())
+            .filter(|value| has_person(value));
+        let root_person_id = preferred
+            .or(fallback)
+            .or_else(|| people.first().map(|person| person.person_id.clone()));
+
+        Ok(PeopleLookupSnapshot {
+            people,
+            root_person_id,
+        })
+    }
+
+    pub(super) fn load_people_lookup_async(&mut self, reload_tree_after: bool, cx: &mut Context<Self>) {
+        if self.people_lookup_loading {
+            return;
+        }
+        self.people_lookup_loading = true;
+        cx.notify();
+
+        let db_path = self.db_path.clone();
+        let current_root = self.root_person_id.clone();
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            Self::load_people_lookup_snapshot(&db_path, Some(current_root.as_str()))
+                        })
+                        .await;
+
+                    this.update(&mut cx, |this, cx| {
+                        this.people_lookup_loading = false;
+                        match result {
+                            Ok(snapshot) => {
+                                let previous_root = this.root_person_id.clone();
+                                this.person_lookup = snapshot.people;
+                                if let Some(root) = snapshot.root_person_id {
+                                    // Track whether this is the very first load (no selection yet
+                                    // and nobody being viewed) so we can navigate to root once.
+                                    let is_initial = this.selected_person_id.is_none()
+                                        && this.person_detail.is_none()
+                                        && !this.person_detail_loading;
+                                    this.root_person_id = root.clone();
+                                    if this.selected_person_id.is_none() {
+                                        this.selected_person_id = Some(root.clone());
+                                    }
+                                    this.sync_input_root.update(cx, |input, _| {
+                                        input.set_content(root.clone());
+                                    });
+                                    this.settings_root_input.update(cx, |input, _| {
+                                        input.set_content(root.clone());
+                                    });
+                                    if reload_tree_after
+                                        || this.layout.is_none()
+                                        || previous_root != this.root_person_id
+                                    {
+                                        // Never navigate from within a background tree reload —
+                                        // pass false so load_tree_for_root_async only updates the
+                                        // layout without touching the explorer's current person.
+                                        this.load_tree_for_root_async(root.clone(), false, cx);
+                                    }
+                                    // Navigate to root only on initial app load.
+                                    if is_initial {
+                                        this.load_person_detail_for_id(root, cx);
+                                    }
+                                }
+                            }
+                            Err(err) => this.set_error(format!("cargar personas: {err:#}")),
+                        }
+                        cx.notify();
+                    })
+                    .ok();
+                }
+            },
+        )
+        .detach();
+    }
+
+    pub(super) fn load_tree_for_root(&mut self, root_id: String) -> Result<()> {
+        let normalized_root = root_id.trim().to_uppercase();
+        let snapshot =
+            Self::load_tree_snapshot(&self.db_path, &normalized_root, self.pedigree_depth as u32)?;
+        self.family_tree = snapshot.family_tree;
+        self.pedigree = snapshot.pedigree;
+        self.layout = layout_from_sources(
+            self.pedigree.as_ref(),
+            self.family_tree.as_ref(),
+            &self.siblings_cache,
+        );
+        self.root_person_id = snapshot.root_person_id.clone();
+        self.selected_person_id = Some(snapshot.root_person_id);
+        Ok(())
+    }
+
+    pub(super) fn load_tree_snapshot(db_path: &Path, root_id: &str, depth: u32) -> Result<TreeLoadSnapshot> {
+        let conn = db::open_connection(db_path)
+            .with_context(|| format!("open db {}", db_path.display()))?;
+        let family_tree = db::tree::get_tree_family(&conn, root_id)
+            .context("query family tree")?
+            .map(Arc::new);
+        let pedigree = db::tree::get_pedigree(&conn, root_id, depth)
+            .context("query pedigree")?
+            .map(Arc::new);
+
+        Self::persist_default_root_person_id_value(db_path, root_id)?;
+        Ok(TreeLoadSnapshot {
+            root_person_id: root_id.to_string(),
+            family_tree,
+            pedigree,
+        })
+    }
+
+    pub(super) fn load_tree_for_root_async(
+        &mut self,
+        root_id: String,
+        load_person_detail: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let normalized_root = root_id.trim().to_uppercase();
+        if normalized_root.is_empty() {
+            self.set_error("ID raíz inválido: vacío.");
+            cx.notify();
+            return;
+        }
+
+        self.tree_loading = true;
+        cx.notify();
+
+        let db_path = self.db_path.clone();
+        let depth = self.pedigree_depth as u32;
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let root_for_query = normalized_root.clone();
+                    let result =
+                        cx.background_executor()
+                            .spawn(async move {
+                                Self::load_tree_snapshot(&db_path, &root_for_query, depth)
+                            })
+                            .await;
+
+                    this.update(&mut cx, |this, cx| {
+                        this.tree_loading = false;
+                        match result {
+                            Ok(snapshot) => {
+                                let root = snapshot.root_person_id.clone();
+                                this.family_tree = snapshot.family_tree;
+                                this.pedigree = snapshot.pedigree;
+                                this.expanded_siblings.clear();
+                                this.siblings_cache.clear();
+                                this.layout = layout_from_sources(
+                                    this.pedigree.as_ref(),
+                                    this.family_tree.as_ref(),
+                                    &this.siblings_cache,
+                                );
+                                this.root_person_id = root.clone();
+                                this.animate_pan_to(0.0, 0.0, cx);
+                                // Automatically enrich any stub nodes visible in this tree
+                                // layout (parents, spouses, children, siblings) by syncing
+                                // them from FamilySearch in the background.
+                                let root_for_enrich = root.clone();
+                                this.enqueue_and_auto_sync_layout_stubs(&root_for_enrich, cx);
+                                this.sync_input_root.update(cx, |input, _| {
+                                    input.set_content(root.clone());
+                                });
+                                this.settings_root_input.update(cx, |input, _| {
+                                    input.set_content(root.clone());
+                                });
+                                // Only navigate to root if the caller signalled intent
+                                // (selected_person_id already set to this root) or if
+                                // there is no selection yet (initial load).
+                                let should_navigate = load_person_detail
+                                    && (this.selected_person_id.is_none()
+                                        || this.selected_person_id.as_deref()
+                                            == Some(root.as_str()));
+                                if this.selected_person_id.is_none() {
+                                    this.selected_person_id = Some(root.clone());
+                                }
+                                if should_navigate {
+                                    this.load_person_detail_for_id(root, cx);
+                                }
+                            }
+                            Err(err) => this
+                                .set_error(format!("cargar arbol para {normalized_root}: {err:#}")),
+                        }
+                        cx.notify();
+                    })
+                    .ok();
+                }
+            },
+        )
+        .detach();
+    }
+
+    pub(super) fn persist_default_root_person_id_value(db_path: &Path, root_person_id: &str) -> Result<()> {
+        let conn = db::open_connection(db_path)
+            .with_context(|| format!("open db {}", db_path.display()))?;
+        conn.execute(
+            "INSERT INTO metadata(key, value) VALUES('default_root_person_id', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [root_person_id],
+        )
+        .context("upsert metadata.default_root_person_id")?;
+        Ok(())
+    }
+
+    pub(super) fn apply_root_from_settings(&mut self, cx: &mut Context<Self>) {
+        let requested_root = self
+            .settings_root_input
+            .read(cx)
+            .content()
+            .trim()
+            .to_uppercase();
+        if requested_root.is_empty() {
+            self.set_error("ID raíz inválido: escribe un Person ID.");
+            cx.notify();
+            return;
+        }
+
+        if !self
+            .person_lookup
+            .iter()
+            .any(|person| person.person_id == requested_root)
+        {
+            self.set_error(format!(
+                "ID raíz inválido: '{requested_root}' no existe en la base local."
+            ));
+            cx.notify();
+            return;
+        }
+
+        self.selected_person_id = Some(requested_root.clone());
+        self.load_tree_for_root_async(requested_root.clone(), true, cx);
+        self.set_info(format!("Cambiando raíz del árbol a {requested_root}..."));
+        cx.notify();
+    }
+}

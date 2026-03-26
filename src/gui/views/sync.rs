@@ -164,6 +164,7 @@ impl GpuiRoot {
             .flex_col()
             .bg(rgb(0x282C34))
             .overflow_scroll()
+            .scrollbar_width(px(12.0))
             .p_3()
             .gap_2();
 
@@ -485,31 +486,58 @@ impl GpuiRoot {
                 ),
         );
 
+        let log_count = self.sync_log.len();
         let mut log_list = div()
             .id("sync_log_list")
             .flex()
             .flex_col()
-            .gap_1()
-            .overflow_scroll()
-            .max_h(px(220.0));
+            .overflow_y_scroll()
+            .scrollbar_width(px(12.0))
+            .min_h(px(120.0))
+            .max_h(px(400.0))
+            .bg(rgb(0x1D2126))
+            .border_1()
+            .border_color(rgb(0x3E4451))
+            .p_1()
+            .w_full();
         if self.sync_log.is_empty() {
             log_list = log_list.child(
                 div()
                     .text_xs()
                     .text_color(rgb(0x5C6370))
+                    .p_2()
                     .child("No hay eventos aun."),
             );
         } else {
-            for entry in self.sync_log.iter().rev().take(120) {
+            for entry in self.sync_log.iter().rev().take(500) {
+                let text_color = if entry.summary.contains("Error")
+                    || entry.summary.contains("error")
+                    || entry.summary.contains("⚠")
+                    || entry.summary.contains("ADVERTENCIA")
+                {
+                    rgb(0xE06C75)
+                } else if entry.summary.contains("✓")
+                    || entry.summary.contains("importada")
+                    || entry.summary.contains("completada")
+                    || entry.summary.contains("confirmada")
+                {
+                    rgb(0x98C379)
+                } else if entry.summary.contains("Descubriendo")
+                    || entry.summary.contains("Descargando")
+                    || entry.summary.contains("Preparando")
+                {
+                    rgb(0x61AFEF)
+                } else {
+                    rgb(0xA9B6CC)
+                };
+
                 log_list = log_list.child(
                     div()
-                        .p_1p5()
-                        .bg(rgb(0x282C34))
-                        .border_1()
-                        .border_color(rgb(0x3E4451))
+                        .px_1p5()
+                        .py_0p5()
                         .text_xs()
-                        .text_color(rgb(0xA9B6CC))
-                        .child(format!("[{}] {}", entry.id, entry.summary)),
+                        .text_color(text_color)
+                        .child(format!("[{:>4}] {}", entry.id, entry.summary)),
                 );
             }
         }
@@ -524,9 +552,21 @@ impl GpuiRoot {
                 .gap_2()
                 .child(
                     div()
-                        .text_sm()
-                        .text_color(rgb(0x9DA5B4))
-                        .child("Log de progreso"),
+                        .flex()
+                        .justify_between()
+                        .items_center()
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(rgb(0x9DA5B4))
+                                .child("Log de importación"),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(rgb(0x5C6370))
+                                .child(format!("{} entradas", log_count)),
+                        ),
                 )
                 .child(log_list),
         );
@@ -554,6 +594,7 @@ impl GpuiRoot {
                 .flex_col()
                 .gap_1()
                 .overflow_scroll()
+                .scrollbar_width(px(12.0))
                 .max_h(px(280.0));
 
             for run in &runs {

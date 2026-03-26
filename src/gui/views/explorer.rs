@@ -1,4 +1,4 @@
-use gpui::{Context, IntoElement, SharedString, div, img, prelude::*, px, rgb};
+use gpui::{ClipboardItem, Context, CursorStyle, IntoElement, MouseButton, SharedString, div, img, prelude::*, px, rgb};
 
 use crate::gui::views::person_form::FormContext;
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE};
@@ -426,7 +426,17 @@ impl GpuiRoot {
                             .flex_col()
                             .gap_1()
                             .flex_1()
-                            .child(div().text_lg().text_color(rgb(0xABB2BF)).child(name))
+                            .child({
+                                let name_copy = name.clone();
+                                div()
+                                    .text_lg()
+                                    .text_color(rgb(0xABB2BF))
+                                    .cursor(CursorStyle::PointingHand)
+                                    .on_mouse_down(MouseButton::Left, cx.listener(move |_, _, _, cx| {
+                                        cx.write_to_clipboard(ClipboardItem::new_string(name_copy.clone()));
+                                    }))
+                                    .child(name)
+                            })
                             .child(div().text_sm().text_color(rgb(0x828997)).child(lifespan))
                             .child(
                                 div()
@@ -435,7 +445,15 @@ impl GpuiRoot {
                                     .mt_1()
                                     .text_xs()
                                     .text_color(rgb(0x5C6370))
-                                    .child(format!("ID: {}", detail.person.person_id))
+                                    .child({
+                                        let pid = detail.person.person_id.clone();
+                                        div()
+                                            .cursor(CursorStyle::PointingHand)
+                                            .on_mouse_down(MouseButton::Left, cx.listener(move |_, _, _, cx| {
+                                                cx.write_to_clipboard(ClipboardItem::new_string(pid.clone()));
+                                            }))
+                                            .child(format!("ID: {}", detail.person.person_id))
+                                    })
                                     .when(!gender.is_empty(), |d| d.child(format!(" · {gender}")))
                                     .when(is_local_person, |d| {
                                         d.child(

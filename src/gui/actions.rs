@@ -23,7 +23,11 @@ actions!(
         ListMoveDown,
         ListActivate,
         DismissNotice,
-        ToggleThemeMode
+        ToggleThemeMode,
+        TextCopy,
+        TextPaste,
+        TextCut,
+        TextSelectAll
     ]
 );
 
@@ -62,5 +66,13 @@ pub fn default_key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("escape", DismissNotice, Some("Workspace")),
         KeyBinding::new("cmd-shift-l", ToggleThemeMode, Some("Workspace")),
         KeyBinding::new("ctrl-shift-l", ToggleThemeMode, Some("Workspace")),
+        // Text input clipboard — scoped to TextInput context
+        KeyBinding::new("cmd-c", TextCopy, Some("TextInput")),
+        KeyBinding::new("ctrl-c", TextCopy, Some("TextInput")),
+        KeyBinding::new("cmd-v", TextPaste, Some("TextInput")),
+        KeyBinding::new("ctrl-v", TextPaste, Some("TextInput")),
+        KeyBinding::new("cmd-x", TextCut, Some("TextInput")),
+        KeyBinding::new("ctrl-x", TextCut, Some("TextInput")),
+        KeyBinding::new("cmd-a", TextSelectAll, Some("TextInput")),
     ]
 }

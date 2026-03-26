@@ -9,7 +9,8 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::db;
-use crate::sync::familysearch::{FamilySearchClient, MemoryData, NoteData, PersonData, SourceData};
+use crate::sync::familysearch::{MemoryData, NoteData, PersonData, SourceData};
+use crate::sync::provider::PersonDataProvider;
 use crate::sync::queue::SyncProgressEvent;
 
 #[derive(Debug, Clone)]
@@ -80,8 +81,7 @@ struct RelationIndex {
 #[allow(clippy::too_many_lines)]
 pub async fn run_tree_import_worker(
     db_path: PathBuf,
-    token: String,
-    api_base_url: String,
+    provider: std::sync::Arc<dyn PersonDataProvider>,
     assets_path: PathBuf,
     request: TreeImportRequest,
     progress_tx: mpsc::UnboundedSender<SyncProgressEvent>,
@@ -101,14 +101,8 @@ pub async fn run_tree_import_worker(
     let started_at = db::events::utc_now();
     let db_path_for_run = db_path.clone();
     let request_for_run = normalized_request.clone();
-    let api_base_url_for_run = api_base_url.clone();
     let run_id = tokio::task::spawn_blocking(move || -> Result<i64> {
-        insert_import_run(
-            &db_path_for_run,
-            &started_at,
-            &request_for_run,
-            &api_base_url_for_run,
-        )
+        insert_import_run(&db_path_for_run, &started_at, &request_for_run, "")
     })
     .await
     .context("join insert_import_run")??;
@@ -124,9 +118,8 @@ pub async fn run_tree_import_worker(
         ),
     );
 
-    let client = FamilySearchClient::new_with_base_url(token, api_base_url);
     let result = run_tree_import_inner(
-        &client,
+        provider.as_ref(),
         db_path.clone(),
         &assets_path,
         run_id,
@@ -205,7 +198,7 @@ pub async fn run_tree_import_worker(
 
 #[allow(clippy::too_many_lines)]
 async fn run_tree_import_inner(
-    client: &FamilySearchClient,
+    client: &dyn PersonDataProvider,
     db_path: PathBuf,
     assets_path: &Path,
     run_id: i64,
@@ -218,6 +211,70 @@ async fn run_tree_import_inner(
     let mut target_ids: Vec<String> = Vec::new();
     let mut target_set: HashSet<String> = HashSet::new();
     add_discovered_person(&mut target_ids, &mut target_set, root_id.clone());
+
+    // ── Step 0: Validate root person ────────────────────────────────────
+    send_line(
+        progress_tx,
+        format!("Validando persona raiz {} en FamilySearch...", root_id),
+    );
+
+    let root_person = client
+        .get_person(&root_id)
+        .await
+        .with_context(|| format!("No se pudo obtener la persona raiz {root_id} de FamilySearch"))?;
+
+    let actual_root_id = root_person
+        .raw
+        .get("id")
+        .and_then(Value::as_str)
+        .map(|s| s.trim().to_uppercase())
+        .unwrap_or_else(|| root_id.clone());
+
+    let root_name = root_person
+        .raw
+        .get("display")
+        .and_then(|d| d.get("name"))
+        .and_then(Value::as_str)
+        .unwrap_or("(sin nombre)")
+        .to_string();
+
+    let root_gender = root_person
+        .raw
+        .get("display")
+        .and_then(|d| d.get("gender"))
+        .and_then(Value::as_str)
+        .unwrap_or("?");
+
+    let root_lifespan = root_person
+        .raw
+        .get("display")
+        .and_then(|d| d.get("lifespan"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+
+    send_line(
+        progress_tx,
+        format!(
+            "Persona raiz confirmada: {} · {} · {} · {}",
+            actual_root_id, root_name, root_gender, root_lifespan
+        ),
+    );
+
+    if actual_root_id != root_id {
+        send_line(
+            progress_tx,
+            format!(
+                "⚠ ADVERTENCIA: ID solicitado={} difiere del ID real={}. FamilySearch pudo haber redireccionado (persona fusionada). Usando ID real.",
+                root_id, actual_root_id
+            ),
+        );
+        // Update the root_id to use the actual one
+        target_ids.clear();
+        target_set.clear();
+        add_discovered_person(&mut target_ids, &mut target_set, actual_root_id.clone());
+    }
+
+    let root_id = actual_root_id;
 
     let mut cancelled = false;
 
@@ -253,6 +310,19 @@ async fn run_tree_import_inner(
                     continue;
                 }
             };
+
+            send_line(
+                progress_tx,
+                format!(
+                    "  [{}/ancestros] {} → padre={}, madre={}, hijos={}, conyuges={}",
+                    depth + 1,
+                    person_id,
+                    relations.index.father.as_deref().unwrap_or("-"),
+                    relations.index.mother.as_deref().unwrap_or("-"),
+                    relations.index.children.len(),
+                    relations.index.spouses.len(),
+                ),
+            );
 
             for parent in [
                 relations.index.father.clone(),
@@ -304,6 +374,19 @@ async fn run_tree_import_inner(
                 }
             };
 
+            send_line(
+                progress_tx,
+                format!(
+                    "  [{}/descendientes] {} → padre={}, madre={}, hijos={}, conyuges={}",
+                    depth + 1,
+                    person_id,
+                    relations.index.father.as_deref().unwrap_or("-"),
+                    relations.index.mother.as_deref().unwrap_or("-"),
+                    relations.index.children.len(),
+                    relations.index.spouses.len(),
+                ),
+            );
+
             for child in relations.index.children.clone() {
                 if visited.insert(child.clone()) {
                     add_discovered_person(&mut target_ids, &mut target_set, child.clone());
@@ -345,6 +428,19 @@ async fn run_tree_import_inner(
                     continue;
                 }
             };
+
+            send_line(
+                progress_tx,
+                format!(
+                    "  [{}/laterales] {} → padre={}, madre={}, hijos={}, conyuges={}",
+                    depth + 1,
+                    person_id,
+                    relations.index.father.as_deref().unwrap_or("-"),
+                    relations.index.mother.as_deref().unwrap_or("-"),
+                    relations.index.children.len(),
+                    relations.index.spouses.len(),
+                ),
+            );
 
             for neighbor in relation_neighbors(&relations.index) {
                 if visited.insert(neighbor.clone()) {
@@ -487,9 +583,18 @@ async fn run_tree_import_inner(
                 summary.sources += counts.sources;
                 summary.memories += counts.memories;
                 summary.media += counts.media;
+                let imported_name = read_string(&person.raw, "/display/name")
+                    .unwrap_or_else(|| "(sin nombre)".to_string());
                 send_line(
                     progress_tx,
-                    format!("Persona {person_id} importada correctamente"),
+                    format!(
+                        "✓ {person_id} · {imported_name} importada (rels={}, notas={}, fuentes={}, recuerdos={}, media={})",
+                        counts.relationships,
+                        counts.notes,
+                        counts.sources,
+                        counts.memories,
+                        counts.media
+                    ),
                 );
                 send_progress(
                     progress_tx,
@@ -644,7 +749,7 @@ fn add_discovered_person(
 }
 
 async fn get_or_fetch_relations(
-    client: &FamilySearchClient,
+    client: &dyn PersonDataProvider,
     person_id: &str,
     cache: &mut HashMap<String, CachedRelations>,
 ) -> Result<CachedRelations> {
@@ -684,7 +789,8 @@ fn push_unique_relation(target: &mut Vec<String>, value: Option<String>) {
 
 fn parse_relation_index(payload: &Value, person_id: &str) -> RelationIndex {
     let mut index = RelationIndex::default();
-    let person_id = person_id.trim();
+    let person_id_upper = person_id.trim().to_uppercase();
+    let person_id = person_id_upper.as_str();
 
     if let Some(items) = payload
         .get("childAndParentsRelationships")
@@ -805,11 +911,13 @@ fn resource_id(item: &Value, key: &str) -> Option<String> {
         .and_then(Value::as_str)
         .map(str::trim)
         .filter(|value| !value.is_empty())
-        .map(ToString::to_string)
+        .map(|s| s.to_uppercase())
 }
 
 fn build_fs_rel_id_lookup(person_id: &str, payload: &Value) -> HashMap<(String, String), String> {
     let mut lookup = HashMap::new();
+    let person_id = person_id.trim().to_uppercase();
+    let person_id = person_id.as_str();
 
     if let Some(items) = payload
         .get("childAndParentsRelationships")
@@ -1774,7 +1882,7 @@ fn send_progress(
 /// - Portraits go to `assets_path/portraits/portrait_{person_id}.{ext}`
 /// - Memory images go to `assets_path/media/{safe_media_key}.{ext}`
 pub async fn download_pending_portraits(
-    client: &FamilySearchClient,
+    client: &dyn PersonDataProvider,
     db_path: &Path,
     assets_path: &Path,
     person_ids: &[String],

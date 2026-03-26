@@ -7,7 +7,8 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::db;
-use crate::sync::familysearch::{FamilySearchClient, MemoryData, NoteData, PersonData, SourceData};
+use crate::sync::familysearch::{MemoryData, NoteData, PersonData, SourceData};
+use crate::sync::provider::PersonDataProvider;
 
 #[derive(Debug, Clone)]
 struct SyncFetchBundle {
@@ -129,22 +130,22 @@ where
 }
 
 async fn fetch_sync_bundle(
-    client: &FamilySearchClient,
+    provider: &dyn PersonDataProvider,
     person_id: &str,
 ) -> Result<SyncFetchBundle> {
     // Person identity and relationships are required — fail hard if unavailable.
-    let person = client.get_person(person_id).await?;
-    let relationships_payload = client.get_person_relationships_payload(person_id).await?;
+    let person = provider.get_person(person_id).await?;
+    let relationships_payload = provider.get_person_relationships_payload(person_id).await?;
 
     // Notes, sources and memories are supplementary. Some API environments (e.g. beta) return
     // malformed or non-JSON responses for these endpoints. Treat failures as empty so the core
     // person data (name, relationships) is always persisted even when these calls fail.
-    let notes = client.get_person_notes(person_id).await.unwrap_or_default();
-    let sources = client
+    let notes = provider.get_person_notes(person_id).await.unwrap_or_default();
+    let sources = provider
         .get_person_sources(person_id)
         .await
         .unwrap_or_default();
-    let memories = client
+    let memories = provider
         .get_person_memories(person_id)
         .await
         .unwrap_or_default();
@@ -170,13 +171,11 @@ async fn fetch_sync_bundle(
 #[allow(clippy::too_many_lines)]
 pub async fn run_sync_worker(
     db_path: PathBuf,
-    token: String,
-    api_base_url: String,
+    provider: Arc<dyn PersonDataProvider>,
     assets_path: std::path::PathBuf,
     progress_tx: mpsc::UnboundedSender<SyncProgressEvent>,
     cancellation: CancellationToken,
 ) -> Result<u32> {
-    let client = FamilySearchClient::new_with_base_url(token, api_base_url);
     let db_path_for_download = db_path.clone();
     let repository: Arc<dyn SyncRepository> = Arc::new(SqliteSyncRepository::new(db_path));
     let started_at = db::events::utc_now();
@@ -252,7 +251,7 @@ pub async fn run_sync_worker(
             total: total_people,
             detail: format!("Descargando {person_id}..."),
         });
-        let fetch_result = fetch_sync_bundle(&client, &person_id).await;
+        let fetch_result = fetch_sync_bundle(provider.as_ref(), &person_id).await;
 
         match fetch_result {
             Ok(bundle) => {
@@ -341,7 +340,7 @@ pub async fn run_sync_worker(
     // Download portrait and memory images for all successfully synced persons
     if !synced_person_ids.is_empty() && !cancellation.is_cancelled() {
         crate::sync::tree_import::download_pending_portraits(
-            &client,
+            provider.as_ref(),
             &db_path_for_download,
             &assets_path,
             &synced_person_ids,
