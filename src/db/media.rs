@@ -25,16 +25,29 @@ pub struct MediaItemRow {
 }
 
 pub fn list_person_media(conn: &Connection, person_id: &str) -> Result<Vec<MediaItemRow>> {
+    // Use a window function to pick one row per unique remote_url (preferring
+    // downloaded items), then fall back to media_key uniqueness for items
+    // without a remote_url.  This eliminates DB-level duplicates that arise
+    // when the same asset is referenced from both a memory and a source.
     let mut stmt = conn
         .prepare(
             "
-            SELECT DISTINCT
-                   media_key, person_id, media_role, title, remote_url, local_path,
+            SELECT media_key, person_id, media_role, title, remote_url, local_path,
                    mime_type, bytes_size, status, memory_key, source_key, updated_at
-            FROM media_items
-            WHERE person_id = ?1
-              AND (media_role IS NULL OR media_role != 'portrait')
-              AND media_role != 'source_attachment'
+            FROM (
+                SELECT *,
+                       ROW_NUMBER() OVER (
+                           PARTITION BY COALESCE(NULLIF(TRIM(remote_url), ''), media_key)
+                           ORDER BY
+                               CASE WHEN local_path IS NOT NULL AND local_path != '' THEN 0 ELSE 1 END,
+                               updated_at DESC
+                       ) AS rn
+                FROM media_items
+                WHERE person_id = ?1
+                  AND (media_role IS NULL OR media_role != 'portrait')
+                  AND media_role != 'source_attachment'
+            )
+            WHERE rn = 1
             ORDER BY updated_at DESC
             ",
         )
