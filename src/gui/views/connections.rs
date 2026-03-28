@@ -158,7 +158,12 @@ impl GpuiRoot {
                 .flex()
                 .justify_between()
                 .items_center()
-                .child(div().text_xs().text_color(theme.tokens.colors.text.secondary).child("Origen"))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.tokens.colors.text.secondary)
+                        .child("Origen"),
+                )
                 .when(src_total_pages > 1, |d| {
                     d.child(
                         div()
@@ -183,11 +188,12 @@ impl GpuiRoot {
                                         cx.notify();
                                     })),
                             )
-                            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(format!(
-                                "{}/{}",
-                                src_page + 1,
-                                src_total_pages
-                            )))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child(format!("{}/{}", src_page + 1, src_total_pages)),
+                            )
                             .child(
                                 div()
                                     .id("src_next")
@@ -224,6 +230,7 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .overflow_scroll()
+            .scrollbar_width(gpui::px(12.0))
             .flex_grow();
         for (idx, person) in src_items.iter().enumerate() {
             let pid = person.person_id.clone();
@@ -239,10 +246,12 @@ impl GpuiRoot {
                 .cursor_pointer()
                 .text_xs()
                 .when(is_selected, |d| {
-                    d.bg(theme.tokens.colors.bg.selected).text_color(theme.tokens.colors.accent.default)
+                    d.bg(theme.tokens.colors.bg.selected)
+                        .text_color(theme.tokens.colors.accent.default)
                 })
                 .when(!is_selected, |d| {
-                    d.text_color(theme.tokens.colors.text.secondary).hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                    d.text_color(theme.tokens.colors.text.secondary)
+                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                 })
                 .child(name)
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -272,7 +281,12 @@ impl GpuiRoot {
                 .flex()
                 .justify_between()
                 .items_center()
-                .child(div().text_xs().text_color(theme.tokens.colors.text.secondary).child("Destino"))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.tokens.colors.text.secondary)
+                        .child("Destino"),
+                )
                 .when(tgt_total_pages > 1, |d| {
                     d.child(
                         div()
@@ -297,11 +311,12 @@ impl GpuiRoot {
                                         cx.notify();
                                     })),
                             )
-                            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(format!(
-                                "{}/{}",
-                                tgt_page + 1,
-                                tgt_total_pages
-                            )))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child(format!("{}/{}", tgt_page + 1, tgt_total_pages)),
+                            )
                             .child(
                                 div()
                                     .id("tgt_next")
@@ -338,6 +353,7 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .overflow_scroll()
+            .scrollbar_width(gpui::px(12.0))
             .flex_grow();
         for (idx, person) in tgt_items.iter().enumerate() {
             let pid = person.person_id.clone();
@@ -353,10 +369,12 @@ impl GpuiRoot {
                 .cursor_pointer()
                 .text_xs()
                 .when(is_selected, |d| {
-                    d.bg(theme.tokens.colors.bg.selected).text_color(theme.tokens.colors.accent.default)
+                    d.bg(theme.tokens.colors.bg.selected)
+                        .text_color(theme.tokens.colors.accent.default)
                 })
                 .when(!is_selected, |d| {
-                    d.text_color(theme.tokens.colors.text.secondary).hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                    d.text_color(theme.tokens.colors.text.secondary)
+                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                 })
                 .child(name)
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -388,7 +406,8 @@ impl GpuiRoot {
                     }))
             })
             .when(!can_search, |d| {
-                d.bg(theme.tokens.colors.border.default).text_color(theme.tokens.colors.text.disabled)
+                d.bg(theme.tokens.colors.border.default)
+                    .text_color(theme.tokens.colors.text.disabled)
             })
             .child(if loading {
                 "Buscando..."
@@ -418,7 +437,12 @@ impl GpuiRoot {
                     .flex_row()
                     .gap_2()
                     .items_start()
-                    .child(div().w(px(2.0)).h_full().bg(theme.tokens.colors.status.warning))
+                    .child(
+                        div()
+                            .w(px(2.0))
+                            .h_full()
+                            .bg(theme.tokens.colors.status.warning),
+                    )
                     .child(
                         div()
                             .py_2()
@@ -436,12 +460,12 @@ impl GpuiRoot {
                     .clone()
                     .unwrap_or_else(|| "Parentesco encontrado".to_string());
 
-                let mut result_col = div()
-                    .flex()
-                    .flex_row()
-                    .gap_2()
-                    .items_start()
-                    .child(div().w(px(2.0)).h_full().bg(theme.tokens.colors.status.success));
+                let mut result_col = div().flex().flex_row().gap_2().items_start().child(
+                    div()
+                        .w(px(2.0))
+                        .h_full()
+                        .bg(theme.tokens.colors.status.success),
+                );
 
                 let mut inner = div()
                     .py_2()
@@ -451,7 +475,12 @@ impl GpuiRoot {
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .child(div().text_sm().text_color(theme.tokens.colors.status.success).child(rel_label));
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(theme.tokens.colors.status.success)
+                            .child(rel_label),
+                    );
 
                 for (path_idx, path_result) in result.paths.iter().take(3).enumerate() {
                     let mut path_div = div()
@@ -474,11 +503,19 @@ impl GpuiRoot {
                             .clone()
                             .unwrap_or_else(|| step.person.person_id.clone());
                         if step_idx > 0 {
-                            path_div = path_div
-                                .child(div().text_xs().text_color(theme.tokens.colors.text.disabled).child("›"));
+                            path_div = path_div.child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.disabled)
+                                    .child("›"),
+                            );
                         }
-                        path_div = path_div
-                            .child(div().text_xs().text_color(theme.tokens.colors.text.primary).child(step_name));
+                        path_div = path_div.child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.primary)
+                                .child(step_name),
+                        );
                         if let Some(edge) = &step.edge_to_next {
                             path_div = path_div.child(
                                 div()
@@ -645,11 +682,12 @@ impl GpuiRoot {
                                         cx.notify();
                                     })),
                             )
-                            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(format!(
-                                "{}/{}",
-                                hub_page + 1,
-                                hub_total_pages
-                            )))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child(format!("{}/{}", hub_page + 1, hub_total_pages)),
+                            )
                             .child(
                                 div()
                                     .id("hub_next")
@@ -686,6 +724,7 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .overflow_scroll()
+            .scrollbar_width(gpui::px(12.0))
             .flex_grow();
         for (idx, person) in hub_items.iter().enumerate() {
             let pid = person.person_id.clone();
@@ -701,10 +740,12 @@ impl GpuiRoot {
                 .cursor_pointer()
                 .text_xs()
                 .when(is_selected, |d| {
-                    d.bg(theme.tokens.colors.bg.selected).text_color(theme.tokens.colors.accent.default)
+                    d.bg(theme.tokens.colors.bg.selected)
+                        .text_color(theme.tokens.colors.accent.default)
                 })
                 .when(!is_selected, |d| {
-                    d.text_color(theme.tokens.colors.text.secondary).hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                    d.text_color(theme.tokens.colors.text.secondary)
+                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                 })
                 .child(name)
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -765,11 +806,12 @@ impl GpuiRoot {
                                         cx.notify();
                                     })),
                             )
-                            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(format!(
-                                "{}/{}",
-                                add_page + 1,
-                                add_total_pages
-                            )))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child(format!("{}/{}", add_page + 1, add_total_pages)),
+                            )
                             .child(
                                 div()
                                     .id("add_next")
@@ -806,6 +848,7 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .overflow_scroll()
+            .scrollbar_width(gpui::px(12.0))
             .flex_grow();
         for (idx, person) in add_items.iter().enumerate() {
             let pid = person.person_id.clone();
@@ -826,10 +869,12 @@ impl GpuiRoot {
                 .justify_between()
                 .items_center()
                 .when(already_added, |d| {
-                    d.bg(theme.tokens.colors.status.success.opacity(0.1)).text_color(theme.tokens.colors.status.success)
+                    d.bg(theme.tokens.colors.status.success.opacity(0.1))
+                        .text_color(theme.tokens.colors.status.success)
                 })
                 .when(!already_added && !is_hub, |d| {
-                    d.text_color(theme.tokens.colors.text.secondary).hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                    d.text_color(theme.tokens.colors.text.secondary)
+                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                 })
                 .when(is_hub, |d| d.text_color(theme.tokens.colors.text.disabled))
                 .child(name)
@@ -909,6 +954,7 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .overflow_scroll()
+            .scrollbar_width(gpui::px(12.0))
             .flex_grow();
 
         if hub_people.is_empty() {
@@ -977,7 +1023,8 @@ impl GpuiRoot {
                     }))
             })
             .when(!can_search, |d| {
-                d.bg(theme.tokens.colors.border.default).text_color(theme.tokens.colors.text.disabled)
+                d.bg(theme.tokens.colors.border.default)
+                    .text_color(theme.tokens.colors.text.disabled)
             })
             .child(if hub_loading {
                 "Buscando..."
@@ -1027,7 +1074,10 @@ impl GpuiRoot {
                         .unwrap_or_else(|| "parentesco".to_string());
                     (theme.tokens.colors.status.success, rel)
                 } else {
-                    (theme.tokens.colors.status.warning, "sin parentesco".to_string())
+                    (
+                        theme.tokens.colors.status.warning,
+                        "sin parentesco".to_string(),
+                    )
                 };
 
                 let mut entry_div = div()
@@ -1051,7 +1101,12 @@ impl GpuiRoot {
                             .flex_row()
                             .gap_2()
                             .items_center()
-                            .child(div().text_xs().text_color(theme.tokens.colors.text.primary).child(tgt_name))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.primary)
+                                    .child(tgt_name),
+                            )
                             .child(
                                 div()
                                     .text_xs()
@@ -1072,11 +1127,19 @@ impl GpuiRoot {
                                 .clone()
                                 .unwrap_or_else(|| step.person.person_id.clone());
                             if step_idx > 0 {
-                                path_div = path_div
-                                    .child(div().text_xs().text_color(theme.tokens.colors.text.disabled).child("›"));
+                                path_div = path_div.child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.text.disabled)
+                                        .child("›"),
+                                );
                             }
-                            path_div = path_div
-                                .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(step_name));
+                            path_div = path_div.child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child(step_name),
+                            );
                             if let Some(edge) = &step.edge_to_next {
                                 path_div = path_div.child(
                                     div()
@@ -1116,6 +1179,7 @@ impl GpuiRoot {
                     .flex_col()
                     .flex_grow()
                     .overflow_scroll()
+                    .scrollbar_width(gpui::px(12.0))
                     .p_2()
                     .gap_2()
                     .child(

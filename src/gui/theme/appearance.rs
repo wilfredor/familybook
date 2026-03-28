@@ -16,12 +16,13 @@ impl AppTheme {
         }
     }
 
-    pub fn toggle_mode(&mut self) {
-        self.mode = match self.mode {
-            ThemeMode::Dark => ThemeMode::Light,
-            ThemeMode::Light => ThemeMode::Dark,
-        };
+    pub fn set_mode(&mut self, mode: ThemeMode) {
+        self.mode = mode;
         self.tokens = DesignTokens::new(self.mode);
+    }
+
+    pub fn toggle_mode(&mut self) {
+        self.set_mode(self.mode.next());
     }
 
     pub fn px_space(&self, value: f32) -> Pixels {

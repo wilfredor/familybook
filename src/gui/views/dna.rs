@@ -68,8 +68,18 @@ impl GpuiRoot {
                 .flex()
                 .items_center()
                 .gap_2()
-                .child(div().text_sm().text_color(theme.tokens.colors.text.muted).child("Persona:"))
-                .child(div().text_sm().text_color(theme.tokens.colors.text.primary).child(person_name))
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.tokens.colors.text.muted)
+                        .child("Persona:"),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.tokens.colors.text.primary)
+                        .child(person_name),
+                )
                 .child(
                     div()
                         .id("dna_change_person_btn")
@@ -140,7 +150,10 @@ impl GpuiRoot {
                             .text_xs()
                             .text_color(theme.tokens.colors.text.primary)
                             .cursor_pointer()
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover).text_color(theme.tokens.colors.accent.default))
+                            .hover(|h| {
+                                h.bg(theme.tokens.colors.bg.hover)
+                                    .text_color(theme.tokens.colors.accent.default)
+                            })
                             .child(cname)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.dna_person_picker_open = false;
@@ -165,7 +178,12 @@ impl GpuiRoot {
             .flex_row()
             .flex_wrap()
             .gap_1()
-            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Importar:"))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.tokens.colors.text.muted)
+                    .child("Importar:"),
+            )
             .child(
                 div()
                     .id("dna_import_segments_btn")
@@ -176,9 +194,12 @@ impl GpuiRoot {
                     .bg(theme.tokens.colors.bg.panel)
                     .text_xs()
                     .cursor_pointer()
-                    .when(!can_load || loading, |d| d.text_color(theme.tokens.colors.text.disabled))
+                    .when(!can_load || loading, |d| {
+                        d.text_color(theme.tokens.colors.text.disabled)
+                    })
                     .when(can_load && !loading, |d| {
-                        d.text_color(theme.tokens.colors.accent.default).hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                        d.text_color(theme.tokens.colors.accent.default)
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                     })
                     .child("Segmentos")
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -201,9 +222,12 @@ impl GpuiRoot {
                     .bg(theme.tokens.colors.bg.panel)
                     .text_xs()
                     .cursor_pointer()
-                    .when(!can_load || loading, |d| d.text_color(theme.tokens.colors.text.disabled))
+                    .when(!can_load || loading, |d| {
+                        d.text_color(theme.tokens.colors.text.disabled)
+                    })
                     .when(can_load && !loading, |d| {
-                        d.text_color(theme.tokens.colors.accent.default).hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                        d.text_color(theme.tokens.colors.accent.default)
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                     })
                     .child("SNPs raw")
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -226,9 +250,12 @@ impl GpuiRoot {
                     .bg(theme.tokens.colors.bg.panel)
                     .text_xs()
                     .cursor_pointer()
-                    .when(!can_load || loading, |d| d.text_color(theme.tokens.colors.text.disabled))
+                    .when(!can_load || loading, |d| {
+                        d.text_color(theme.tokens.colors.text.disabled)
+                    })
                     .when(can_load && !loading, |d| {
-                        d.text_color(theme.tokens.colors.accent.default).hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                        d.text_color(theme.tokens.colors.accent.default)
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                     })
                     .child("Etnicidad")
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -251,9 +278,12 @@ impl GpuiRoot {
                     .bg(theme.tokens.colors.bg.panel)
                     .text_xs()
                     .cursor_pointer()
-                    .when(!can_load || loading, |d| d.text_color(theme.tokens.colors.text.disabled))
+                    .when(!can_load || loading, |d| {
+                        d.text_color(theme.tokens.colors.text.disabled)
+                    })
                     .when(can_load && !loading, |d| {
-                        d.text_color(theme.tokens.colors.accent.default).hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                        d.text_color(theme.tokens.colors.accent.default)
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                     })
                     .child("Haplogrupos")
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -276,9 +306,12 @@ impl GpuiRoot {
                     .bg(theme.tokens.colors.bg.panel)
                     .text_xs()
                     .cursor_pointer()
-                    .when(!can_load || loading, |d| d.text_color(theme.tokens.colors.text.disabled))
+                    .when(!can_load || loading, |d| {
+                        d.text_color(theme.tokens.colors.text.disabled)
+                    })
                     .when(can_load && !loading, |d| {
-                        d.text_color(theme.tokens.colors.accent.default).hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                        d.text_color(theme.tokens.colors.accent.default)
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                     })
                     .child("Matches")
                     .on_click(cx.listener(|this, _, _, cx| {
@@ -341,7 +374,10 @@ impl GpuiRoot {
                     .py_1()
                     .text_xs()
                     .cursor_pointer()
-                    .when(is_active, |d| d.bg(theme.tokens.colors.accent.default).text_color(theme.tokens.colors.text.inverse))
+                    .when(is_active, |d| {
+                        d.bg(theme.tokens.colors.accent.default)
+                            .text_color(theme.tokens.colors.text.inverse)
+                    })
                     .when(!is_active, |d| {
                         d.bg(theme.tokens.colors.bg.panel)
                             .text_color(theme.tokens.colors.text.secondary)
@@ -385,6 +421,7 @@ impl GpuiRoot {
             .size_full()
             .id("dna_summary_scroll")
             .overflow_scroll()
+            .scrollbar_width(gpui::px(12.0))
             .p_3()
             .flex()
             .flex_col()
@@ -425,6 +462,7 @@ impl GpuiRoot {
             .size_full()
             .id("dna_eth_scroll")
             .overflow_scroll()
+            .scrollbar_width(gpui::px(12.0))
             .p_3()
             .flex()
             .flex_col()
@@ -464,7 +502,12 @@ impl GpuiRoot {
                             .text_color(theme.tokens.colors.text.secondary)
                             .child(item.region.clone()),
                     )
-                    .child(div().h(px(12.0)).w(px(bar_w)).bg(theme.tokens.colors.accent.default))
+                    .child(
+                        div()
+                            .h(px(12.0))
+                            .w(px(bar_w))
+                            .bg(theme.tokens.colors.accent.default),
+                    )
                     .child(
                         div()
                             .text_xs()
@@ -483,6 +526,7 @@ impl GpuiRoot {
             .size_full()
             .id("dna_matches_scroll")
             .overflow_scroll()
+            .scrollbar_width(gpui::px(12.0))
             .p_3()
             .flex()
             .flex_col()
@@ -601,6 +645,7 @@ impl GpuiRoot {
             .size_full()
             .id("painter_scroll")
             .overflow_scroll()
+            .scrollbar_width(gpui::px(12.0))
             .p_3()
             .flex()
             .flex_col()
@@ -707,6 +752,7 @@ impl GpuiRoot {
             .size_full()
             .id("dna_haplo_scroll")
             .overflow_scroll()
+            .scrollbar_width(gpui::px(12.0))
             .p_3()
             .flex()
             .flex_col()
@@ -746,7 +792,12 @@ impl GpuiRoot {
                             .text_color(theme.tokens.colors.text.secondary)
                             .child("Haplogrupo Y (línea paterna)"),
                     )
-                    .child(div().text_2xl().text_color(theme.tokens.colors.accent.default).child(y)),
+                    .child(
+                        div()
+                            .text_2xl()
+                            .text_color(theme.tokens.colors.accent.default)
+                            .child(y),
+                    ),
             )
             .child(
                 div()
@@ -763,7 +814,12 @@ impl GpuiRoot {
                             .text_color(theme.tokens.colors.text.secondary)
                             .child("Haplogrupo mt (línea materna)"),
                     )
-                    .child(div().text_2xl().text_color(theme.tokens.colors.status.error).child(mt)),
+                    .child(
+                        div()
+                            .text_2xl()
+                            .text_color(theme.tokens.colors.status.error)
+                            .child(mt),
+                    ),
             );
 
         if let Some(updated) = &haplo.updated_at {
@@ -784,6 +840,7 @@ impl GpuiRoot {
             .size_full()
             .id("dna_traits_scroll")
             .overflow_scroll()
+            .scrollbar_width(gpui::px(12.0))
             .p_3()
             .flex()
             .flex_col()
@@ -837,14 +894,24 @@ impl GpuiRoot {
                             .flex()
                             .flex_col()
                             .gap_0p5()
-                            .child(div().text_xs().text_color(theme.tokens.colors.text.primary).child(format!(
-                                "{} · {} ({})",
-                                item.trait_name, item.effect, item.rsid
-                            )))
-                            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(format!(
-                                "Genotipo {} · copias {}",
-                                item.genotype, item.copies
-                            ))),
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.primary)
+                                    .child(format!(
+                                        "{} · {} ({})",
+                                        item.trait_name, item.effect, item.rsid
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child(format!(
+                                        "Genotipo {} · copias {}",
+                                        item.genotype, item.copies
+                                    )),
+                            ),
                     );
                 }
             }
@@ -859,10 +926,15 @@ impl GpuiRoot {
                     .text_color(theme.tokens.colors.text.disabled)
                     .child(format!("Aviso salud: {}", traits.disclaimers.health)),
             )
-            .child(div().text_xs().text_color(theme.tokens.colors.text.disabled).child(format!(
-                "Aviso comportamiento: {}",
-                traits.disclaimers.behavior
-            )));
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.tokens.colors.text.disabled)
+                    .child(format!(
+                        "Aviso comportamiento: {}",
+                        traits.disclaimers.behavior
+                    )),
+            );
 
         col
     }

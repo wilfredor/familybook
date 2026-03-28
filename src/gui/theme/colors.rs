@@ -183,4 +183,58 @@ impl ColorTokens {
             },
         }
     }
+
+    pub fn win95() -> Self {
+        Self {
+            bg: BackgroundTokens {
+                app: c(0x008080),
+                surface: c(0xC0C0C0),
+                panel: c(0xC0C0C0),
+                panel_muted: c(0xD4D0C8),
+                elevated: c(0xE0E0E0),
+                overlay: c(0xD4D0C8).opacity(0.98),
+                selected: c(0x000080),
+                selected_inactive: c(0xA0A0A0),
+                hover: c(0xDCDCDC),
+                drag_target: c(0xA9A9A9),
+            },
+            border: BorderTokens {
+                default: c(0x808080),
+                muted: c(0xA0A0A0),
+                strong: c(0x404040),
+                focus: c(0x000080),
+                selected: c(0x000080),
+            },
+            text: TextTokens {
+                primary: c(0x000000),
+                secondary: c(0x101010),
+                muted: c(0x303030),
+                disabled: c(0x808080),
+                accent: c(0x000080),
+                inverse: c(0xFFFFFF),
+            },
+            accent: AccentTokens {
+                default: c(0x000080),
+                hover: c(0x0000A0),
+                active: c(0x000060),
+                subtle: c(0xC0C0C0),
+            },
+            status: StatusTokens {
+                success: c(0x008000),
+                warning: c(0x808000),
+                error: c(0x800000),
+                info: c(0x000080),
+            },
+            tech: TechnicalContentTokens {
+                code_bg: c(0xFFFFFF),
+                code_border: c(0x808080),
+                code_inline: c(0x000080),
+                list_row_hover: c(0xDCDCDC),
+                list_row_selected: c(0x000080),
+                pane_drop_target: c(0xA0A0A0),
+                scrollbar_thumb: c(0x808080),
+                scrollbar_thumb_hover: c(0x5A5A5A),
+            },
+        }
+    }
 }

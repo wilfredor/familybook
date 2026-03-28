@@ -3,7 +3,8 @@ use gpui::{Context, IntoElement, div, prelude::*};
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE, View};
 
 impl GpuiRoot {
-    pub(crate) fn render_dedupe(&self, cx: &mut Context<Self>) -> impl IntoElement {        let theme = &self.theme;
+    pub(crate) fn render_dedupe(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = &self.theme;
         let total = self.dedupe_candidates.len();
         let start = self.dedupe_page * ITEMS_PER_PAGE;
         let end = (start + ITEMS_PER_PAGE).min(total);
@@ -55,11 +56,12 @@ impl GpuiRoot {
                                         cx.notify();
                                     })),
                             )
-                            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(format!(
-                                "{}/{}",
-                                current_page + 1,
-                                total_pages
-                            )))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child(format!("{}/{}", current_page + 1, total_pages)),
+                            )
                             .child(
                                 div()
                                     .id("dupe_next")
@@ -106,6 +108,7 @@ impl GpuiRoot {
                 .flex_col()
                 .gap_1()
                 .overflow_scroll()
+                .scrollbar_width(gpui::px(12.0))
                 .flex_grow();
 
             for (idx, candidate) in self.dedupe_candidates[start..end].iter().enumerate() {
@@ -152,7 +155,9 @@ impl GpuiRoot {
                                                 .text_sm()
                                                 .text_color(theme.tokens.colors.accent.default)
                                                 .cursor_pointer()
-                                                .hover(|h| h.text_color(theme.tokens.colors.accent.hover))
+                                                .hover(|h| {
+                                                    h.text_color(theme.tokens.colors.accent.hover)
+                                                })
                                                 .child(left_name)
                                                 .on_click(cx.listener(move |this, _, _, cx| {
                                                     this.active_view = View::Explorer;
@@ -171,7 +176,12 @@ impl GpuiRoot {
                                             )
                                         }),
                                 )
-                                .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("\u{2194}"))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.text.muted)
+                                        .child("\u{2194}"),
+                                )
                                 .child(
                                     div()
                                         .flex()
@@ -183,7 +193,9 @@ impl GpuiRoot {
                                                 .text_sm()
                                                 .text_color(theme.tokens.colors.accent.default)
                                                 .cursor_pointer()
-                                                .hover(|h| h.text_color(theme.tokens.colors.accent.hover))
+                                                .hover(|h| {
+                                                    h.text_color(theme.tokens.colors.accent.hover)
+                                                })
                                                 .child(right_name)
                                                 .on_click(cx.listener(move |this, _, _, cx| {
                                                     this.active_view = View::Explorer;
@@ -212,7 +224,12 @@ impl GpuiRoot {
                                 ),
                         )
                         .when(!reasons.is_empty(), |d| {
-                            d.child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(reasons))
+                            d.child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child(reasons),
+                            )
                         })
                         .child(
                             div().flex().justify_end().mt_1().child(
@@ -225,17 +242,19 @@ impl GpuiRoot {
                                     .bg(theme.tokens.colors.bg.panel)
                                     .text_xs()
                                     .text_color(theme.tokens.colors.text.secondary)
-                                    .when(loading, |d| d.text_color(theme.tokens.colors.text.disabled))
+                                    .when(loading, |d| {
+                                        d.text_color(theme.tokens.colors.text.disabled)
+                                    })
                                     .when(!loading, |d| {
-                                        d.cursor_pointer().hover(|h| h.bg(theme.tokens.colors.bg.hover)).on_click(
-                                            cx.listener(move |this, _, _, cx| {
+                                        d.cursor_pointer()
+                                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                            .on_click(cx.listener(move |this, _, _, cx| {
                                                 this.ignore_dedupe_pair(
                                                     ignore_left_pid.clone(),
                                                     ignore_right_pid.clone(),
                                                     cx,
                                                 );
-                                            }),
-                                        )
+                                            }))
                                     })
                                     .child("Ignorar par"),
                             ),

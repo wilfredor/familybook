@@ -541,7 +541,7 @@ impl GpuiRoot {
             div()
                 .id("settings-scroll")
                 .flex_grow()
-                .overflow_scroll()
+                .overflow_scroll().scrollbar_width(gpui::px(12.0))
                 .flex()
                 .flex_col()
                 .px_3()
@@ -739,24 +739,114 @@ impl GpuiRoot {
                             )
                             .child(
                                 div()
-                                    .id("theme_toggle")
-                                    .px_3()
-                                    .py_1()
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .text_sm()
-                                    .text_color(theme.tokens.colors.text.primary)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .child(match self.theme.mode {
-                                        crate::gui::theme::ThemeMode::Dark => "Cambiar a Claro",
-                                        crate::gui::theme::ThemeMode::Light => "Cambiar a Oscuro",
-                                    })
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.theme.toggle_mode();
-                                        cx.notify();
-                                    })),
+                                    .w(px(220.0))
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    .child(
+                                        div()
+                                            .id("theme_combo_trigger")
+                                            .px_2()
+                                            .py_1()
+                                            .bg(theme.tokens.colors.bg.panel)
+                                            .border_1()
+                                            .border_color(theme.tokens.colors.border.default)
+                                            .text_sm()
+                                            .text_color(theme.tokens.colors.text.primary)
+                                            .cursor_pointer()
+                                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                            .flex()
+                                            .justify_between()
+                                            .items_center()
+                                            .child(self.theme.mode.label_es())
+                                            .child("v")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.theme_combo_open = !this.theme_combo_open;
+                                                cx.notify();
+                                            })),
+                                    )
+                                    .when(self.theme_combo_open, |d| {
+                                        d.child(
+                                            div()
+                                                .border_1()
+                                                .border_color(theme.tokens.colors.border.default)
+                                                .bg(theme.tokens.colors.bg.panel)
+                                                .flex()
+                                                .flex_col()
+                                                .child(
+                                                    div()
+                                                        .id("theme_option_dark")
+                                                        .px_2()
+                                                        .py_1()
+                                                        .text_sm()
+                                                        .cursor_pointer()
+                                                        .bg(if self.theme.mode == crate::gui::theme::ThemeMode::Dark {
+                                                            theme.tokens.colors.bg.selected_inactive
+                                                        } else {
+                                                            theme.tokens.colors.bg.panel
+                                                        })
+                                                        .text_color(if self.theme.mode == crate::gui::theme::ThemeMode::Dark {
+                                                            theme.tokens.colors.text.primary
+                                                        } else {
+                                                            theme.tokens.colors.text.secondary
+                                                        })
+                                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                                        .child("Oscuro")
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.set_theme_mode(crate::gui::theme::ThemeMode::Dark, cx);
+                                                            cx.notify();
+                                                        })),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .id("theme_option_light")
+                                                        .px_2()
+                                                        .py_1()
+                                                        .text_sm()
+                                                        .cursor_pointer()
+                                                        .bg(if self.theme.mode == crate::gui::theme::ThemeMode::Light {
+                                                            theme.tokens.colors.bg.selected_inactive
+                                                        } else {
+                                                            theme.tokens.colors.bg.panel
+                                                        })
+                                                        .text_color(if self.theme.mode == crate::gui::theme::ThemeMode::Light {
+                                                            theme.tokens.colors.text.primary
+                                                        } else {
+                                                            theme.tokens.colors.text.secondary
+                                                        })
+                                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                                        .child("Claro")
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.set_theme_mode(crate::gui::theme::ThemeMode::Light, cx);
+                                                            cx.notify();
+                                                        })),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .id("theme_option_win95")
+                                                        .px_2()
+                                                        .py_1()
+                                                        .text_sm()
+                                                        .cursor_pointer()
+                                                        .bg(if self.theme.mode == crate::gui::theme::ThemeMode::Win95 {
+                                                            theme.tokens.colors.bg.selected_inactive
+                                                        } else {
+                                                            theme.tokens.colors.bg.panel
+                                                        })
+                                                        .text_color(if self.theme.mode == crate::gui::theme::ThemeMode::Win95 {
+                                                            theme.tokens.colors.text.primary
+                                                        } else {
+                                                            theme.tokens.colors.text.secondary
+                                                        })
+                                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                                        .child("Windows 95")
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.set_theme_mode(crate::gui::theme::ThemeMode::Win95, cx);
+                                                            cx.notify();
+                                                        })),
+                                                ),
+                                        )
+                                    }),
                             ),
                     ),
             )

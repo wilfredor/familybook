@@ -13,6 +13,7 @@ impl GpuiRoot {
                 .id("book-preview")
                 .flex_grow()
                 .overflow_scroll()
+                .scrollbar_width(gpui::px(12.0))
                 .p_3()
                 .bg(theme.tokens.colors.bg.panel)
                 .border_1()

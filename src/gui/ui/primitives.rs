@@ -3,7 +3,7 @@ use gpui::{
 };
 
 use crate::gui::theme::{
-    AppTheme, apply_control_focus_ring, apply_panel_default, apply_panel_elevated,
+    AppTheme, ThemeMode, apply_control_focus_ring, apply_panel_default, apply_panel_elevated,
     apply_panel_muted, apply_text_muted,
 };
 
@@ -128,6 +128,10 @@ pub fn button(
         .cursor_pointer()
         .text_size(theme.text_sm())
         .font_weight(FontWeight::MEDIUM);
+
+    if theme.mode == ThemeMode::Win95 {
+        base = base.rounded(px(0.0));
+    }
 
     base = match variant {
         ButtonVariant::Primary => base
@@ -285,7 +289,7 @@ pub fn select_trigger(theme: &AppTheme, label: impl Into<SharedString>) -> Div {
                 .font_family(theme.tokens.typography.family.mono)
                 .text_size(theme.text_xs())
                 .text_color(theme.tokens.colors.text.muted)
-                .child("v"),
+                .child(if theme.mode == ThemeMode::Win95 { "▾" } else { "v" }),
         )
 }
 
@@ -604,6 +608,6 @@ pub fn scroll_container(theme: &AppTheme) -> Div {
     div()
         .flex()
         .flex_col()
-        .overflow_scroll()
+        .overflow_scroll().scrollbar_width(gpui::px(12.0))
         .bg(theme.tokens.colors.bg.surface)
 }

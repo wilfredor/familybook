@@ -6,6 +6,25 @@ use super::typography::TypographyTokens;
 pub enum ThemeMode {
     Dark,
     Light,
+    Win95,
+}
+
+impl ThemeMode {
+    pub fn next(self) -> Self {
+        match self {
+            ThemeMode::Dark => ThemeMode::Light,
+            ThemeMode::Light => ThemeMode::Win95,
+            ThemeMode::Win95 => ThemeMode::Dark,
+        }
+    }
+
+    pub fn label_es(self) -> &'static str {
+        match self {
+            ThemeMode::Dark => "Oscuro",
+            ThemeMode::Light => "Claro",
+            ThemeMode::Win95 => "Windows 95",
+        }
+    }
 }
 
 impl gpui::Global for ThemeMode {}
@@ -22,12 +41,23 @@ impl DesignTokens {
         let colors = match mode {
             ThemeMode::Dark => ColorTokens::dark(),
             ThemeMode::Light => ColorTokens::light(),
+            ThemeMode::Win95 => ColorTokens::win95(),
+        };
+
+        let typography = match mode {
+            ThemeMode::Win95 => TypographyTokens::windows95(),
+            ThemeMode::Dark | ThemeMode::Light => TypographyTokens::zed_like(),
+        };
+
+        let density = match mode {
+            ThemeMode::Win95 => DensityTokens::windows95(),
+            ThemeMode::Dark | ThemeMode::Light => DensityTokens::compact(),
         };
 
         Self {
             colors,
-            typography: TypographyTokens::zed_like(),
-            density: DensityTokens::compact(),
+            typography,
+            density,
         }
     }
 }

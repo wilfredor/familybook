@@ -57,4 +57,28 @@ impl TypographyTokens {
             },
         }
     }
+
+    pub fn windows95() -> Self {
+        Self {
+            family: FontFamilyTokens {
+                ui: "MS Sans Serif",
+                mono: "Courier New",
+            },
+            size: FontSizeTokens {
+                xs: 11.0,
+                sm: 12.0,
+                md: 12.0,
+                lg: 14.0,
+            },
+            weight: FontWeightTokens {
+                regular: 400.0,
+                medium: 400.0,
+                semibold: 700.0,
+            },
+            line_height: LineHeightTokens {
+                tight: 14.0,
+                normal: 16.0,
+            },
+        }
+    }
 }

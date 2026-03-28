@@ -262,7 +262,11 @@ impl GpuiRoot {
                     .h(px(16.0))
                     .rounded_full()
                     .cursor_pointer()
-                    .bg(if living { theme.tokens.colors.status.success } else { theme.tokens.colors.border.default })
+                    .bg(if living {
+                        theme.tokens.colors.status.success
+                    } else {
+                        theme.tokens.colors.border.default
+                    })
                     .flex()
                     .items_center()
                     .px(px(2.0))
@@ -283,11 +287,16 @@ impl GpuiRoot {
                         cx.notify();
                     })),
             )
-            .child(div().text_xs().text_color(theme.tokens.colors.text.primary).child(if living {
-                "Persona viva"
-            } else {
-                "Persona fallecida"
-            }));
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.tokens.colors.text.primary)
+                    .child(if living {
+                        "Persona viva"
+                    } else {
+                        "Persona fallecida"
+                    }),
+            );
 
         let basic_section = div()
             .w_full()
@@ -309,7 +318,12 @@ impl GpuiRoot {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Nombre(s)"))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .child("Nombre(s)"),
+                    )
                     .child(given_name_input),
             )
             .child(
@@ -492,8 +506,16 @@ impl GpuiRoot {
                     let row_id = format!("pf-dup-{idx}");
                     let btn_id = format!("pf-dup-btn-{idx}");
 
-                    let row_bg = if blocks { theme.tokens.colors.status.error.opacity(0.15) } else { theme.tokens.colors.status.warning.opacity(0.1) };
-                    let row_border = if blocks { theme.tokens.colors.status.error.opacity(0.4) } else { theme.tokens.colors.border.default };
+                    let row_bg = if blocks {
+                        theme.tokens.colors.status.error.opacity(0.15)
+                    } else {
+                        theme.tokens.colors.status.warning.opacity(0.1)
+                    };
+                    let row_border = if blocks {
+                        theme.tokens.colors.status.error.opacity(0.4)
+                    } else {
+                        theme.tokens.colors.border.default
+                    };
 
                     let mut row = div()
                         .id(gpui::SharedString::from(row_id))
@@ -709,7 +731,9 @@ impl GpuiRoot {
                                                 d.child(
                                                     div()
                                                         .text_xs()
-                                                        .text_color(theme.tokens.colors.accent.default)
+                                                        .text_color(
+                                                            theme.tokens.colors.accent.default,
+                                                        )
                                                         .child(format!("de {pname}")),
                                                 )
                                             }),
@@ -726,7 +750,9 @@ impl GpuiRoot {
                                             .text_xs()
                                             .cursor_pointer()
                                             .text_color(theme.tokens.colors.text.muted)
-                                            .hover(|h| h.text_color(theme.tokens.colors.status.error))
+                                            .hover(|h| {
+                                                h.text_color(theme.tokens.colors.status.error)
+                                            })
                                             .child("✕")
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.close_person_form(cx);
@@ -738,13 +764,20 @@ impl GpuiRoot {
                                 div()
                                     .id("pf-body")
                                     .overflow_scroll()
+                                    .scrollbar_width(gpui::px(12.0))
                                     .p_4()
                                     .flex()
                                     .flex_col()
                                     .gap_3()
                                     .max_h(px(500.0))
                                     .child(basic_section)
-                                    .child(div().h(px(1.0)).w_full().bg(theme.tokens.colors.border.default))
+                                    .child(
+                                        div().h(px(1.0)).w_full().bg(theme
+                                            .tokens
+                                            .colors
+                                            .border
+                                            .default),
+                                    )
                                     .child(birth_section)
                                     .child(death_section)
                                     .child(dup_section)

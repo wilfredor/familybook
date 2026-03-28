@@ -8,7 +8,8 @@ use crate::gui::GpuiRoot;
 use familybook::db;
 
 impl GpuiRoot {
-    pub(crate) fn render_data(&self, cx: &mut Context<Self>) -> impl IntoElement {        let theme = &self.theme;
+    pub(crate) fn render_data(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = &self.theme;
         div()
             .size_full()
             .flex()
@@ -27,7 +28,7 @@ impl GpuiRoot {
             div()
                 .id("data-scroll")
                 .flex_grow()
-                .overflow_scroll()
+                .overflow_scroll().scrollbar_width(gpui::px(12.0))
                 .flex()
                 .flex_col()
                 .px_3()
@@ -761,7 +762,9 @@ pub(crate) fn list_startup_backups(db_path: &Path) -> Result<Vec<AutoBackupEntry
             continue;
         }
 
-        let meta = entry.metadata().with_context(|| format!("meta {}", path.display()))?;
+        let meta = entry
+            .metadata()
+            .with_context(|| format!("meta {}", path.display()))?;
         let modified_epoch = meta
             .modified()
             .ok()

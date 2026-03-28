@@ -165,7 +165,7 @@ impl GpuiRoot {
             .flex_col()
             .bg(theme.tokens.colors.bg.app)
             .overflow_scroll()
-            .scrollbar_width(px(12.0))
+            .scrollbar_width(gpui::px(12.0))
             .p_3()
             .gap_2();
 
@@ -192,7 +192,8 @@ impl GpuiRoot {
                         .cursor_pointer()
                         .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                         .when(sync_loading, |d| {
-                            d.bg(theme.tokens.colors.border.default).text_color(theme.tokens.colors.text.disabled)
+                            d.bg(theme.tokens.colors.border.default)
+                                .text_color(theme.tokens.colors.text.disabled)
                         })
                         .child(if sync_loading {
                             "Recargando..."
@@ -290,7 +291,8 @@ impl GpuiRoot {
                                     .cursor_pointer()
                                     .hover(|h| h.bg(theme.tokens.colors.accent.hover))
                                     .when(!fs_connected || sync_running, |d| {
-                                        d.bg(theme.tokens.colors.bg.selected_inactive).text_color(theme.tokens.colors.border.default)
+                                        d.bg(theme.tokens.colors.bg.selected_inactive)
+                                            .text_color(theme.tokens.colors.border.default)
                                     })
                                     .child("\u{21BA} Iniciar sincronización")
                                     .on_click(cx.listener(|this, _, _, cx| {
@@ -434,7 +436,8 @@ impl GpuiRoot {
                             .cursor_pointer()
                             .hover(|h| h.bg(theme.tokens.colors.status.success.opacity(0.8)))
                             .when(!fs_connected || sync_running, |d| {
-                                d.bg(theme.tokens.colors.bg.selected_inactive).text_color(theme.tokens.colors.border.default)
+                                d.bg(theme.tokens.colors.bg.selected_inactive)
+                                    .text_color(theme.tokens.colors.border.default)
                             })
                             .child("\u{2193} Importar árbol desde raíz")
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -452,40 +455,42 @@ impl GpuiRoot {
             );
         } // end if fs_connected || sync_running
 
-        col = col.child(
-            div()
-                .p_2()
-                .bg(theme.tokens.colors.bg.panel)
-                .border_1()
-                .border_color(theme.tokens.colors.border.default)
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.tokens.colors.text.muted)
-                        .child(format!("Progreso: {progress_label} ({progress_percent}%)")),
-                )
-                .child(
-                    div().w(px(320.0)).h(px(8.0)).bg(theme.tokens.colors.text.inverse).child(
+        col =
+            col.child(
+                div()
+                    .p_2()
+                    .bg(theme.tokens.colors.bg.panel)
+                    .border_1()
+                    .border_color(theme.tokens.colors.border.default)
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
                         div()
-                            .h_full()
-                            .w(px(320.0 * progress_ratio))
-                            .bg(if sync_running {
-                                theme.tokens.colors.accent.default
-                            } else {
-                                theme.tokens.colors.text.muted
-                            }),
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .child(format!("Progreso: {progress_label} ({progress_percent}%)")),
+                    )
+                    .child(
+                        div()
+                            .w(px(320.0))
+                            .h(px(8.0))
+                            .bg(theme.tokens.colors.text.inverse)
+                            .child(div().h_full().w(px(320.0 * progress_ratio)).bg(
+                                if sync_running {
+                                    theme.tokens.colors.accent.default
+                                } else {
+                                    theme.tokens.colors.text.muted
+                                },
+                            )),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.secondary)
+                            .child(progress_detail),
                     ),
-                )
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.tokens.colors.text.secondary)
-                        .child(progress_detail),
-                ),
-        );
+            );
 
         let log_count = self.sync_log.len();
         let mut log_list = div()
@@ -493,7 +498,7 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .overflow_y_scroll()
-            .scrollbar_width(px(12.0))
+            .scrollbar_width(gpui::px(12.0))
             .min_h(px(120.0))
             .max_h(px(400.0))
             .bg(theme.tokens.colors.text.inverse)
@@ -595,7 +600,7 @@ impl GpuiRoot {
                 .flex_col()
                 .gap_1()
                 .overflow_scroll()
-                .scrollbar_width(px(12.0))
+                .scrollbar_width(gpui::px(12.0))
                 .max_h(px(280.0));
 
             for run in &runs {

@@ -3,7 +3,8 @@ use gpui::{Context, IntoElement, div, prelude::*, px};
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE};
 
 impl GpuiRoot {
-    pub(crate) fn render_historical(&self, cx: &mut Context<Self>) -> impl IntoElement {        let theme = &self.theme;
+    pub(crate) fn render_historical(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = &self.theme;
         let total = self.historical_events.len();
         let start = self.historical_page * ITEMS_PER_PAGE;
         let end = (start + ITEMS_PER_PAGE).min(total);
@@ -25,6 +26,7 @@ impl GpuiRoot {
             .flex_col()
             .bg(theme.tokens.colors.bg.app)
             .overflow_scroll()
+            .scrollbar_width(gpui::px(12.0))
             .p_3()
             .gap_2();
 
@@ -86,11 +88,12 @@ impl GpuiRoot {
                                         cx.notify();
                                     })),
                             )
-                            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(format!(
-                                "{}/{}",
-                                current_page + 1,
-                                total_pages
-                            )))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child(format!("{}/{}", current_page + 1, total_pages)),
+                            )
                             .child(
                                 div()
                                     .id("hist_next")
@@ -140,7 +143,12 @@ impl GpuiRoot {
                                 .flex_col()
                                 .gap_1()
                                 .w(px(88.0))
-                                .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Año desde"))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.text.muted)
+                                        .child("Año desde"),
+                                )
                                 .child(sync_year_from_input.clone()),
                         )
                         .child(
@@ -149,7 +157,12 @@ impl GpuiRoot {
                                 .flex_col()
                                 .gap_1()
                                 .w(px(88.0))
-                                .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Año hasta"))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.text.muted)
+                                        .child("Año hasta"),
+                                )
                                 .child(sync_year_to_input.clone()),
                         )
                         .child(
@@ -177,7 +190,8 @@ impl GpuiRoot {
                                 .cursor_pointer()
                                 .hover(|h| h.bg(theme.tokens.colors.accent.hover))
                                 .when(sync_loading, |d| {
-                                    d.bg(theme.tokens.colors.bg.selected_inactive).text_color(theme.tokens.colors.border.default)
+                                    d.bg(theme.tokens.colors.bg.selected_inactive)
+                                        .text_color(theme.tokens.colors.border.default)
                                 })
                                 .child(if sync_loading {
                                     "\u{21BA} Sincronizando..."
@@ -263,7 +277,12 @@ impl GpuiRoot {
                         .flex()
                         .flex_col()
                         .gap_1()
-                        .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Título *"))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.muted)
+                                .child("Título *"),
+                        )
                         .child(title_input.clone()),
                 )
                 // Start/End year row
@@ -291,7 +310,12 @@ impl GpuiRoot {
                                 .flex_col()
                                 .gap_1()
                                 .w(px(110.0))
-                                .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Año fin"))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.text.muted)
+                                        .child("Año fin"),
+                                )
                                 .child(end_year_input.clone()),
                         ),
                 )
@@ -301,7 +325,12 @@ impl GpuiRoot {
                         .flex()
                         .flex_col()
                         .gap_1()
-                        .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Alcance"))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.muted)
+                                .child("Alcance"),
+                        )
                         .child(
                             div()
                                 .flex()
@@ -316,7 +345,8 @@ impl GpuiRoot {
                                         .text_xs()
                                         .cursor_pointer()
                                         .when(scope_is_global, |d| {
-                                            d.bg(theme.tokens.colors.accent.default).text_color(theme.tokens.colors.text.inverse)
+                                            d.bg(theme.tokens.colors.accent.default)
+                                                .text_color(theme.tokens.colors.text.inverse)
                                         })
                                         .when(!scope_is_global, |d| {
                                             d.bg(theme.tokens.colors.bg.panel)
@@ -339,7 +369,8 @@ impl GpuiRoot {
                                         .text_xs()
                                         .cursor_pointer()
                                         .when(!scope_is_global, |d| {
-                                            d.bg(theme.tokens.colors.accent.default).text_color(theme.tokens.colors.text.inverse)
+                                            d.bg(theme.tokens.colors.accent.default)
+                                                .text_color(theme.tokens.colors.text.inverse)
                                         })
                                         .when(scope_is_global, |d| {
                                             d.bg(theme.tokens.colors.bg.panel)
@@ -462,6 +493,7 @@ impl GpuiRoot {
                 .flex_col()
                 .gap_1()
                 .overflow_scroll()
+                .scrollbar_width(gpui::px(12.0))
                 .flex_grow();
 
             for event in &self.historical_events[start..end] {
@@ -485,7 +517,12 @@ impl GpuiRoot {
                                 .flex()
                                 .gap_2()
                                 .items_center()
-                                .child(div().text_xs().text_color(theme.tokens.colors.accent.default).child(years))
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.accent.default)
+                                        .child(years),
+                                )
                                 .child(
                                     div()
                                         .text_sm()

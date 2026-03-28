@@ -447,7 +447,11 @@ pub(crate) fn node_fill(
     }
 }
 
-pub(crate) fn edge_color(role: EdgeRole, muted_color: gpui::Rgba, cyan_color: gpui::Rgba) -> gpui::Rgba {
+pub(crate) fn edge_color(
+    role: EdgeRole,
+    muted_color: gpui::Rgba,
+    cyan_color: gpui::Rgba,
+) -> gpui::Rgba {
     match role {
         EdgeRole::Parent => muted_color,
         EdgeRole::Spouse => rgb(0x61AFEF),
@@ -688,7 +692,10 @@ impl GpuiRoot {
                         }
                     }
                     if let Ok(path) = builder.build() {
-                        window.paint_path(path, edge_color(edge.role, edge_muted_color, edge_cyan_color));
+                        window.paint_path(
+                            path,
+                            edge_color(edge.role, edge_muted_color, edge_cyan_color),
+                        );
                     }
                 }
             },
@@ -884,9 +891,13 @@ impl GpuiRoot {
                                 .rounded(px(3.0))
                                 .text_xs()
                                 .cursor_pointer()
-                                .hover(|h| h.bg(theme.tokens.colors.bg.selected).text_color(theme.tokens.colors.text.primary));
+                                .hover(|h| {
+                                    h.bg(theme.tokens.colors.bg.selected)
+                                        .text_color(theme.tokens.colors.text.primary)
+                                });
                             let d = if is_menu_open {
-                                d.bg(theme.tokens.colors.bg.selected).text_color(theme.tokens.colors.text.primary)
+                                d.bg(theme.tokens.colors.bg.selected)
+                                    .text_color(theme.tokens.colors.text.primary)
                             } else {
                                 d.text_color(theme.tokens.colors.text.muted)
                             };
@@ -914,7 +925,10 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(theme.tokens.colors.status.warning)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover).text_color(theme.tokens.colors.status.warning))
+                                    .hover(|h| {
+                                        h.bg(theme.tokens.colors.bg.hover)
+                                            .text_color(theme.tokens.colors.status.warning)
+                                    })
                                     .child("↑")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -933,7 +947,10 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(theme.tokens.colors.status.success)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover).text_color(theme.tokens.colors.status.success))
+                                    .hover(|h| {
+                                        h.bg(theme.tokens.colors.bg.hover)
+                                            .text_color(theme.tokens.colors.status.success)
+                                    })
                                     .child("↓")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -953,10 +970,16 @@ impl GpuiRoot {
                             let d = if siblings_expanded {
                                 d.bg(theme.tokens.colors.bg.selected)
                                     .text_color(theme.tokens.colors.tech.code_inline)
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover).text_color(theme.tokens.colors.tech.code_inline))
+                                    .hover(|h| {
+                                        h.bg(theme.tokens.colors.bg.hover)
+                                            .text_color(theme.tokens.colors.tech.code_inline)
+                                    })
                             } else {
                                 d.text_color(theme.tokens.colors.tech.code_inline)
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.selected).text_color(theme.tokens.colors.tech.code_inline))
+                                    .hover(|h| {
+                                        h.bg(theme.tokens.colors.bg.selected)
+                                            .text_color(theme.tokens.colors.tech.code_inline)
+                                    })
                             };
                             row.child(d.child("↔").on_click(cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();
@@ -994,7 +1017,10 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(theme.tokens.colors.status.success)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover).text_color(theme.tokens.colors.status.success))
+                                    .hover(|h| {
+                                        h.bg(theme.tokens.colors.bg.hover)
+                                            .text_color(theme.tokens.colors.status.success)
+                                    })
                                     .child("↓ Agregar hijo")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -1015,7 +1041,10 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(theme.tokens.colors.status.success)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover).text_color(theme.tokens.colors.status.success))
+                                    .hover(|h| {
+                                        h.bg(theme.tokens.colors.bg.hover)
+                                            .text_color(theme.tokens.colors.status.success)
+                                    })
                                     .child("↓ Agregar hija")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -1036,7 +1065,10 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(theme.tokens.colors.text.muted)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.selected).text_color(theme.tokens.colors.text.primary))
+                                    .hover(|h| {
+                                        h.bg(theme.tokens.colors.bg.selected)
+                                            .text_color(theme.tokens.colors.text.primary)
+                                    })
                                     .child("↑ Agregar padre")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -1057,7 +1089,10 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(theme.tokens.colors.tech.code_inline)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.selected).text_color(theme.tokens.colors.text.primary))
+                                    .hover(|h| {
+                                        h.bg(theme.tokens.colors.bg.selected)
+                                            .text_color(theme.tokens.colors.text.primary)
+                                    })
                                     .child("↑ Agregar madre")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -1078,7 +1113,10 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(theme.tokens.colors.accent.default)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.selected).text_color(theme.tokens.colors.accent.hover))
+                                    .hover(|h| {
+                                        h.bg(theme.tokens.colors.bg.selected)
+                                            .text_color(theme.tokens.colors.accent.hover)
+                                    })
                                     .child("+ Agregar cónyuge")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
@@ -1205,8 +1243,12 @@ impl GpuiRoot {
                             .py_1()
                             .border_1()
                             .border_color(theme.tokens.colors.border.default)
-                            .when(self.hand_tool_enabled, |this| this.bg(theme.tokens.colors.bg.selected))
-                            .when(!self.hand_tool_enabled, |this| this.bg(theme.tokens.colors.bg.panel))
+                            .when(self.hand_tool_enabled, |this| {
+                                this.bg(theme.tokens.colors.bg.selected)
+                            })
+                            .when(!self.hand_tool_enabled, |this| {
+                                this.bg(theme.tokens.colors.bg.panel)
+                            })
                             .cursor_pointer()
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .text_xs()
@@ -1325,17 +1367,19 @@ impl GpuiRoot {
             .child(root_name)
             .child("Rueda: desplaza | Ctrl/⌘+rueda: zoom | Clic: nueva raiz")
             .when(self.tree_loading, |d| {
-                d.child(div().text_color(theme.tokens.colors.status.warning).child("Cargando arbol..."))
+                d.child(
+                    div()
+                        .text_color(theme.tokens.colors.status.warning)
+                        .child("Cargando arbol..."),
+                )
             })
             .child({
                 let depth = self.pedigree_depth;
-                let mut depth_row = div()
-                    .flex()
-                    .flex_row()
-                    .gap_1()
-                    .items_center()
-                    .mt_1()
-                    .child(div().text_color(theme.tokens.colors.text.muted).child("Gen:"));
+                let mut depth_row = div().flex().flex_row().gap_1().items_center().mt_1().child(
+                    div()
+                        .text_color(theme.tokens.colors.text.muted)
+                        .child("Gen:"),
+                );
                 for d in [3usize, 5, 7, 8] {
                     let is_sel = depth == d;
                     depth_row = depth_row.child(
@@ -1345,7 +1389,10 @@ impl GpuiRoot {
                             .border_1()
                             .border_color(theme.tokens.colors.border.default)
                             .cursor_pointer()
-                            .when(is_sel, |x| x.bg(theme.tokens.colors.accent.default).text_color(theme.tokens.colors.text.inverse))
+                            .when(is_sel, |x| {
+                                x.bg(theme.tokens.colors.accent.default)
+                                    .text_color(theme.tokens.colors.text.inverse)
+                            })
                             .when(!is_sel, |x| {
                                 x.bg(theme.tokens.colors.bg.panel)
                                     .text_color(theme.tokens.colors.text.secondary)
@@ -1367,7 +1414,11 @@ impl GpuiRoot {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(div().text_color(theme.tokens.colors.text.muted).child("Buscar raiz"))
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .child("Buscar raiz"),
+                    )
                     .child(tree_search_input.clone())
                     .child(
                         div()
@@ -1483,9 +1534,18 @@ impl GpuiRoot {
                 .flex()
                 .flex_col()
                 .gap_0p5()
-                .child(div().text_sm().text_color(theme.tokens.colors.text.primary).child(person_name))
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.tokens.colors.text.primary)
+                        .child(person_name),
+                )
                 .when(!lifespan.is_empty(), |d| {
-                    d.child(div().text_color(theme.tokens.colors.text.muted).child(lifespan))
+                    d.child(
+                        div()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .child(lifespan),
+                    )
                 })
                 .into_any_element()
         } else {

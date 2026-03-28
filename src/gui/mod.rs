@@ -968,6 +968,7 @@ pub(crate) struct GpuiRoot {
 
     // Theme (wired to Cmd+Shift+L / Ctrl+Shift+L toggle)
     pub(crate) theme: crate::gui::theme::AppTheme,
+    pub(crate) theme_combo_open: bool,
 }
 
 impl GpuiRoot {
@@ -1186,6 +1187,7 @@ impl GpuiRoot {
             siblings_cache: std::collections::HashMap::new(),
             last_auto_enriched_root: None,
             theme: crate::gui::theme::AppTheme::new(crate::gui::theme::ThemeMode::Dark),
+            theme_combo_open: false,
         };
 
         cx.set_global(crate::gui::theme::ThemeMode::Dark);
@@ -1494,6 +1496,17 @@ impl GpuiRoot {
 
     fn set_info(&mut self, message: impl Into<String>) {
         self.notice = Some(Notice::info(message));
+    }
+
+    fn set_theme_mode(&mut self, mode: crate::gui::theme::ThemeMode, cx: &mut Context<Self>) {
+        self.theme.set_mode(mode);
+        self.theme_combo_open = false;
+        cx.set_global(self.theme.mode);
+    }
+
+    fn cycle_theme_mode(&mut self, cx: &mut Context<Self>) {
+        let next = self.theme.mode.next();
+        self.set_theme_mode(next, cx);
     }
 
     fn half_w(&self) -> f32 {
@@ -4614,6 +4627,10 @@ impl GpuiRoot {
                 self.person_delete_confirm = None;
                 handled = true;
             }
+            if self.theme_combo_open {
+                self.theme_combo_open = false;
+                handled = true;
+            }
             if self.auto_backup_restore_confirm.is_some() {
                 self.auto_backup_restore_confirm = None;
                 handled = true;
@@ -4650,8 +4667,7 @@ impl GpuiRoot {
 
         match key.as_str() {
             "l" if mods.shift => {
-                self.theme.toggle_mode();
-                cx.set_global(self.theme.mode);
+                self.cycle_theme_mode(cx);
                 cx.notify();
                 cx.stop_propagation();
                 return;

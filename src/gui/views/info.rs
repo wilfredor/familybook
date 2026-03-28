@@ -36,7 +36,11 @@ impl GpuiRoot {
                                 .w(px(200.0))
                                 .child(table_label(table.as_str())),
                         )
-                        .child(div().text_color(theme.tokens.colors.text.primary).child(count.to_string())),
+                        .child(
+                            div()
+                                .text_color(theme.tokens.colors.text.primary)
+                                .child(count.to_string()),
+                        ),
                 );
             }
             count_col.into_any_element()
@@ -67,6 +71,7 @@ impl GpuiRoot {
                     .id("info-scroll")
                     .flex_grow()
                     .overflow_scroll()
+                    .scrollbar_width(gpui::px(12.0))
                     .flex()
                     .flex_col()
                     .px_3()
