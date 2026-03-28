@@ -89,7 +89,7 @@ pub(crate) const MIN_ZOOM: f32 = 0.35;
 pub(crate) const MAX_ZOOM: f32 = 2.8;
 pub(crate) const NAME_MAX_CHARS: usize = 36;
 pub(crate) const NAME_LINE_CHARS: usize = 18;
-pub(crate) const SIDEBAR_WIDTH: f32 = 48.0;
+pub(crate) const SIDEBAR_WIDTH: f32 = 0.0;
 pub(crate) const ZED_UI_FONT: &str = "SF Pro Text";
 pub(crate) const ZED_MONO_FONT: &str = "SF Mono";
 pub(crate) const FS_CONFIG_FILENAME: &str = "env.familysearch.beta";
@@ -634,29 +634,18 @@ impl View {
     }
 }
 
-#[derive(Debug, Clone, Copy)]
-pub(crate) enum SidebarItem {
-    Section(&'static str),
-    Nav(View),
-}
+const MENU_GROUP_ARBOL: [View; 3] = [View::Explorer, View::Tree, View::Connections];
+const MENU_GROUP_CONTEXTO: [View; 2] = [View::Historical, View::Dna];
+const MENU_GROUP_PUBLICAR: [View; 1] = [View::Book];
+const MENU_GROUP_HERRAMIENTAS: [View; 3] = [View::Sync, View::Data, View::Dedupe];
+const MENU_GROUP_SISTEMA: [View; 2] = [View::Info, View::Settings];
 
-pub(crate) const SIDEBAR_ITEMS: &[SidebarItem] = &[
-    SidebarItem::Section("ÁRBOL"),
-    SidebarItem::Nav(View::Explorer),
-    SidebarItem::Nav(View::Tree),
-    SidebarItem::Nav(View::Connections),
-    SidebarItem::Section("CONTEXTO"),
-    SidebarItem::Nav(View::Historical),
-    SidebarItem::Nav(View::Dna),
-    SidebarItem::Section("PUBLICAR"),
-    SidebarItem::Nav(View::Book),
-    SidebarItem::Section("HERRAMIENTAS"),
-    SidebarItem::Nav(View::Sync),
-    SidebarItem::Nav(View::Data),
-    SidebarItem::Nav(View::Dedupe),
-    SidebarItem::Section("SISTEMA"),
-    SidebarItem::Nav(View::Info),
-    SidebarItem::Nav(View::Settings),
+const MENU_BAR_GROUPS: &[(&str, &[View])] = &[
+    ("Arbol", &MENU_GROUP_ARBOL),
+    ("Contexto", &MENU_GROUP_CONTEXTO),
+    ("Publicar", &MENU_GROUP_PUBLICAR),
+    ("Herramientas", &MENU_GROUP_HERRAMIENTAS),
+    ("Sistema", &MENU_GROUP_SISTEMA),
 ];
 
 /// Views in keyboard-shortcut order (cmd+1 … cmd+9)
@@ -981,7 +970,7 @@ pub(crate) struct GpuiRoot {
     // Theme (wired to Cmd+Shift+L / Ctrl+Shift+L toggle)
     pub(crate) theme: crate::gui::theme::AppTheme,
     pub(crate) theme_combo_open: bool,
-    pub(crate) main_menu_open: bool,
+    pub(crate) menu_bar_open: Option<&'static str>,
 }
 
 impl GpuiRoot {
@@ -1208,7 +1197,7 @@ impl GpuiRoot {
             last_auto_enriched_root: None,
             theme: crate::gui::theme::AppTheme::new(crate::gui::theme::ThemeMode::Dark),
             theme_combo_open: false,
-            main_menu_open: false,
+            menu_bar_open: None,
         };
 
         cx.set_global(crate::gui::theme::ThemeMode::Dark);
@@ -4664,7 +4653,7 @@ impl GpuiRoot {
     }
 
     fn on_navigate_to(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
-        self.main_menu_open = false;
+        self.menu_bar_open = None;
         self.active_view = view;
         match view {
             View::Historical => self.load_historical_if_needed(cx),
@@ -4724,8 +4713,8 @@ impl GpuiRoot {
                 self.theme_combo_open = false;
                 handled = true;
             }
-            if self.main_menu_open {
-                self.main_menu_open = false;
+            if self.menu_bar_open.is_some() {
+                self.menu_bar_open = None;
                 handled = true;
             }
             if self.auto_backup_restore_confirm.is_some() {
@@ -4837,7 +4826,7 @@ impl Render for GpuiRoot {
             }
         };
         let top_chrome = self.render_top_chrome(cx).into_any_element();
-        let sidebar = self.render_sidebar(cx).into_any_element();
+        let menu_bar = self.render_menu_bar(cx).into_any_element();
 
         let has_modal = self.person_form.is_some();
         let sync_running = self.sync_running;
@@ -4852,7 +4841,6 @@ impl Render for GpuiRoot {
             .font_family(ZED_UI_FONT)
             .line_height(px(18.0))
             .text_color(t.tokens.colors.text.primary)
-            .child(sidebar)
             .child(
                 div().flex_grow().min_h(px(0.0)).p_2().child(
                     div()
@@ -4876,10 +4864,13 @@ impl Render for GpuiRoot {
             .on_key_down(cx.listener(Self::on_global_key_down))
             .child(
                 div()
-                    .h(px(34.0))
+                    .h(px(58.0))
                     .border_b_1()
                     .border_color(t.tokens.colors.border.default)
-                    .child(top_chrome),
+                    .flex()
+                    .flex_col()
+                    .child(div().h(px(34.0)).child(top_chrome))
+                    .child(menu_bar),
             );
 
         if sync_running {
@@ -5253,190 +5244,122 @@ impl GpuiRoot {
             )
     }
 
-    fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render_menu_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = &self.theme;
         let active = self.active_view;
-        let theme = &self.theme;
 
-        let icon_for = |view: View| -> &'static str {
-            match view {
-                View::Explorer => "P",
-                View::Tree => "A",
-                View::Connections => "C",
-                View::Dna => "D",
-                View::Historical => "E",
-                View::Dedupe => "X",
-                View::Sync => "S",
-                View::Data => "DB",
-                View::Book => "L",
-                View::Info => "I",
-                View::Settings => "*",
-            }
-        };
-
-        let mut rail = div()
-            .w(px(SIDEBAR_WIDTH))
-            .h_full()
-            .relative()
+        let mut row = div()
+            .id("main_menu_bar")
+            .h(px(24.0))
+            .px_2()
             .flex()
-            .flex_col()
             .items_center()
-            .bg(theme.tokens.colors.bg.app)
-            .border_r_1()
-            .border_color(theme.tokens.colors.border.default)
-            .pt_1()
-            .gap_1()
-            .child(
+            .gap_2()
+            .bg(t.tokens.colors.bg.panel_muted)
+            .border_t_1()
+            .border_color(t.tokens.colors.border.muted);
+
+        for (group, views) in MENU_BAR_GROUPS {
+            let is_open = self.menu_bar_open == Some(*group);
+            let mut menu = div().relative().child(
                 div()
-                    .id("main_menu_toggle")
-                    .w(px(34.0))
-                    .h(px(24.0))
-                    .rounded(px(4.0))
-                    .border_1()
-                    .border_color(if self.main_menu_open {
-                        theme.tokens.colors.border.selected
-                    } else {
-                        theme.tokens.colors.border.muted
-                    })
-                    .bg(if self.main_menu_open {
-                        theme.tokens.colors.bg.selected_inactive
-                    } else {
-                        theme.tokens.colors.bg.panel
-                    })
+                    .id(gpui::SharedString::from(format!("menu_group_{group}")))
+                    .h(px(18.0))
+                    .px_1p5()
                     .text_xs()
-                    .text_color(theme.tokens.colors.text.secondary)
+                    .text_color(if is_open {
+                        t.tokens.colors.text.primary
+                    } else {
+                        t.tokens.colors.text.secondary
+                    })
+                    .bg(if is_open {
+                        t.tokens.colors.bg.selected_inactive
+                    } else {
+                        t.tokens.colors.bg.panel_muted
+                    })
+                    .border_1()
+                    .border_color(if is_open {
+                        t.tokens.colors.border.selected
+                    } else {
+                        t.tokens.colors.border.muted.opacity(0.0)
+                    })
+                    .rounded(px(3.0))
                     .cursor_pointer()
-                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                    .hover(|h| h.bg(t.tokens.colors.bg.hover))
                     .flex()
                     .items_center()
-                    .justify_center()
-                    .child("≡")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.main_menu_open = !this.main_menu_open;
+                    .child(*group)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if this.menu_bar_open == Some(group) {
+                            this.menu_bar_open = None;
+                        } else {
+                            this.menu_bar_open = Some(group);
+                        }
                         cx.notify();
                     })),
             );
 
-        for view in NAV_VIEWS {
-            let is_active = view == active;
-            rail = rail.child(
-                div()
-                    .id(gpui::SharedString::from(format!(
-                        "rail_nav_{}",
-                        view.label()
-                    )))
-                    .w(px(34.0))
-                    .h(px(28.0))
-                    .rounded(px(4.0))
+            if is_open {
+                let mut panel = div()
+                    .id(gpui::SharedString::from(format!("menu_panel_{group}")))
+                    .absolute()
+                    .top(px(20.0))
+                    .left(px(0.0))
+                    .w(px(220.0))
+                    .max_h(px(420.0))
+                    .overflow_scroll()
+                    .scrollbar_width(gpui::px(8.0))
+                    .p_1()
+                    .bg(t.tokens.colors.bg.panel)
                     .border_1()
-                    .border_color(if is_active {
-                        theme.tokens.colors.border.selected
-                    } else {
-                        theme.tokens.colors.border.muted.opacity(0.0)
-                    })
-                    .bg(if is_active {
-                        theme.tokens.colors.bg.selected_inactive
-                    } else {
-                        theme.tokens.colors.bg.app
-                    })
-                    .text_xs()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(if is_active {
-                        theme.tokens.colors.text.primary
-                    } else {
-                        theme.tokens.colors.text.muted
-                    })
-                    .cursor_pointer()
-                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                    .border_color(t.tokens.colors.border.default)
+                    .shadow_lg()
                     .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(icon_for(view))
-                    .on_click(cx.listener(move |this, _, window, cx| {
-                        this.on_navigate_to(view, window, cx);
-                    })),
-            );
-        }
+                    .flex_col()
+                    .gap_0p5();
 
-        if self.main_menu_open {
-            let mut panel = div()
-                .id("main_menu_panel")
-                .absolute()
-                .left(px(SIDEBAR_WIDTH - 1.0))
-                .top(px(6.0))
-                .w(px(224.0))
-                .max_h(px(560.0))
-                .overflow_scroll()
-                .scrollbar_width(gpui::px(8.0))
-                .p_1()
-                .bg(theme.tokens.colors.bg.panel)
-                .border_1()
-                .border_color(theme.tokens.colors.border.default)
-                .shadow_lg()
-                .flex()
-                .flex_col()
-                .gap_0p5();
-
-            for item in SIDEBAR_ITEMS {
-                match item {
-                    SidebarItem::Section(title) => {
-                        panel = panel.child(
-                            div()
-                                .px_2()
-                                .pt_1()
-                                .pb_0p5()
-                                .text_xs()
-                                .font_weight(FontWeight::BOLD)
-                                .text_color(theme.tokens.colors.text.disabled)
-                                .child(*title),
-                        );
-                    }
-                    SidebarItem::Nav(v) => {
-                        let v = *v;
-                        let is_active = v == active;
-                        panel = panel.child(
-                            div()
-                                .id(gpui::SharedString::from(format!(
-                                    "main_menu_item_{}",
-                                    v.label()
-                                )))
-                                .h(px(26.0))
-                                .px_2()
-                                .rounded(px(4.0))
-                                .flex()
-                                .items_center()
-                                .justify_between()
-                                .cursor_pointer()
-                                .bg(if is_active {
-                                    theme.tokens.colors.bg.selected_inactive
-                                } else {
-                                    theme.tokens.colors.bg.panel
-                                })
-                                .text_color(if is_active {
-                                    theme.tokens.colors.text.primary
-                                } else {
-                                    theme.tokens.colors.text.secondary
-                                })
-                                .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                .child(v.label())
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .font_family(ZED_MONO_FONT)
-                                        .text_color(theme.tokens.colors.text.muted)
-                                        .child(icon_for(v)),
-                                )
-                                .on_click(cx.listener(move |this, _, window, cx| {
-                                    this.on_navigate_to(v, window, cx);
-                                })),
-                        );
-                    }
+                for view in *views {
+                    let view = *view;
+                    let is_active = view == active;
+                    panel = panel.child(
+                        div()
+                            .id(gpui::SharedString::from(format!(
+                                "menu_item_{}_{}",
+                                group,
+                                view.label()
+                            )))
+                            .h(px(24.0))
+                            .px_2()
+                            .rounded(px(3.0))
+                            .cursor_pointer()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .bg(if is_active {
+                                t.tokens.colors.bg.selected_inactive
+                            } else {
+                                t.tokens.colors.bg.panel
+                            })
+                            .text_color(if is_active {
+                                t.tokens.colors.text.primary
+                            } else {
+                                t.tokens.colors.text.secondary
+                            })
+                            .hover(|h| h.bg(t.tokens.colors.bg.hover))
+                            .child(view.label())
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.on_navigate_to(view, window, cx);
+                            })),
+                    );
                 }
+
+                menu = menu.child(panel);
             }
 
-            rail = rail.child(panel);
+            row = row.child(menu);
         }
 
-        rail
+        row
     }
 }
 /// Extrae el anio de un texto de fecha libre ("15 MAR 1935", "1935", etc.).
