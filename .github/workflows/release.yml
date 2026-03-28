@@ -3,6 +3,7 @@ name: Multi-platform Release Build
 on:
   push:
     branches: ["main"]
+    tags: ["v*"]
   workflow_dispatch:
 
 env:
@@ -220,7 +221,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  publish_release:
+  publish_snapshot:
     name: Publish snapshot release
     runs-on: ubuntu-latest
     needs: [build, installers]
@@ -250,4 +251,36 @@ jobs:
           name: "Snapshot build #${{ github.run_number }}"
           prerelease: true
           make_latest: false
+          files: dist/*
+
+  publish_stable:
+    name: Publish stable release
+    runs-on: ubuntu-latest
+    needs: [build, installers]
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
+    steps:
+      - name: Download built artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: familybook-*
+          merge-multiple: true
+
+      - name: Generate SHA256 checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          find . -maxdepth 1 -type f ! -name "SHA256SUMS.txt" -print0 \
+            | sort -z \
+            | xargs -0 sha256sum > SHA256SUMS.txt
+
+      - name: Create GitHub stable release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: "FamilyBook ${{ github.ref_name }}"
+          prerelease: false
+          make_latest: true
           files: dist/*
