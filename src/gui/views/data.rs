@@ -614,12 +614,94 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
     } else {
         for backup in backups.iter().take(12) {
             let path = backup.path.clone();
+            let waiting_confirm = root
+                .auto_backup_restore_confirm
+                .as_ref()
+                .map(|p| p == &path)
+                .unwrap_or(false);
             let meta = format!(
                 "{} · {} · {}",
                 backup.file_name,
                 format_bytes(backup.bytes),
                 format_backup_age(backup.modified_epoch)
             );
+
+            let action: gpui::AnyElement = if waiting_confirm {
+                let confirm_path = path.clone();
+                div()
+                    .flex()
+                    .gap_1()
+                    .child(
+                        div()
+                            .id(gpui::SharedString::from(format!(
+                                "restore_auto_confirm_{}",
+                                backup.file_name
+                            )))
+                            .px_2()
+                            .py_0p5()
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .bg(theme.tokens.colors.status.warning)
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.inverse)
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.status.warning.opacity(0.85)))
+                            .child("Confirmar")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                if let Err(err) = this.restore_auto_backup(confirm_path.clone()) {
+                                    this.set_error(format!("restaurar backup automático: {err:#}"));
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id(gpui::SharedString::from(format!(
+                                "restore_auto_cancel_{}",
+                                backup.file_name
+                            )))
+                            .px_2()
+                            .py_0p5()
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .bg(theme.tokens.colors.bg.panel_muted)
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.secondary)
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .child("Cancelar")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.auto_backup_restore_confirm = None;
+                                cx.notify();
+                            })),
+                    )
+                    .into_any_element()
+            } else {
+                let pick_path = path.clone();
+                div()
+                    .id(gpui::SharedString::from(format!(
+                        "restore_auto_{}",
+                        backup.file_name
+                    )))
+                    .px_2()
+                    .py_0p5()
+                    .border_1()
+                    .border_color(theme.tokens.colors.border.default)
+                    .bg(theme.tokens.colors.bg.panel_muted)
+                    .text_xs()
+                    .text_color(theme.tokens.colors.text.secondary)
+                    .cursor_pointer()
+                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                    .child("Restaurar")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.auto_backup_restore_confirm = Some(pick_path.clone());
+                        this.set_info(
+                            "Confirma la restauración del backup automático seleccionado.",
+                        );
+                        cx.notify();
+                    }))
+                    .into_any_element()
+            };
 
             panel = panel.child(
                 div()
@@ -633,26 +715,7 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
                             .text_color(theme.tokens.colors.text.muted)
                             .child(meta),
                     )
-                    .child(
-                        div()
-                            .id(gpui::SharedString::from(format!("restore_auto_{}", backup.file_name)))
-                            .px_2()
-                            .py_0p5()
-                            .border_1()
-                            .border_color(theme.tokens.colors.border.default)
-                            .bg(theme.tokens.colors.bg.panel_muted)
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.secondary)
-                            .cursor_pointer()
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                            .child("Restaurar")
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Err(err) = this.restore_auto_backup(path.clone()) {
-                                    this.set_error(format!("restaurar backup automático: {err:#}"));
-                                }
-                                cx.notify();
-                            })),
-                    ),
+                    .child(action),
             );
         }
     }

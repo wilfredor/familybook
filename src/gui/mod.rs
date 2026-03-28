@@ -890,6 +890,8 @@ pub(crate) struct GpuiRoot {
     pub(crate) person_delete_confirm: Option<String>,
     /// (person_id, relation_type, related_person_id) pendiente de confirmar eliminación de vínculo
     pub(crate) rel_delete_confirm: Option<(String, String, String)>,
+    /// backup automático pendiente de confirmación para restaurar
+    pub(crate) auto_backup_restore_confirm: Option<PathBuf>,
 
     // Vincular persona existente (autocomplete en Parentesco)
     pub(crate) rel_link_mode: Option<RelLinkMode>,
@@ -1121,6 +1123,7 @@ impl GpuiRoot {
             pf_death_place,
             person_delete_confirm: None,
             rel_delete_confirm: None,
+            auto_backup_restore_confirm: None,
             rel_link_mode: None,
             rel_link_input: cx.new(|cx| GpuiTextInput::new(cx, "Buscar por nombre...")),
             person_edit_validation: PersonEditValidation::default(),
@@ -1682,6 +1685,7 @@ impl GpuiRoot {
     }
 
     fn restore_auto_backup(&mut self, backup_path: PathBuf) -> Result<()> {
+        self.auto_backup_restore_confirm = None;
         restore_full_zip_archive(&backup_path, &self.db_path, &self.assets_path)?;
 
         self.family_tree = None;
@@ -4554,6 +4558,10 @@ impl GpuiRoot {
             }
             if self.person_delete_confirm.is_some() {
                 self.person_delete_confirm = None;
+                handled = true;
+            }
+            if self.auto_backup_restore_confirm.is_some() {
+                self.auto_backup_restore_confirm = None;
                 handled = true;
             }
             if self.person_edit_mode {
