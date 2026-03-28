@@ -1460,10 +1460,8 @@ impl GpuiRoot {
             let graph_box = div()
                 .mb_1()
                 .p_2()
-                .bg(theme.tokens.colors.bg.app)
-                .border_1()
-                .border_color(theme.tokens.colors.border.muted)
-                .rounded(px(6.0))
+                .bg(theme.tokens.colors.bg.panel_muted)
+                .rounded(px(4.0))
                 .flex()
                 .flex_col()
                 .items_center()
@@ -1521,18 +1519,8 @@ impl GpuiRoot {
                             .flex()
                             .gap_1()
                             .child(
-                                div()
+                                button(theme, "+ Vincular", ButtonVariant::Subtle, ControlSize::Xs, false)
                                     .id("link_parent_btn")
-                                    .px_2()
-                                    .py_0p5()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .rounded(px(4.0))
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.accent.default)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.selected))
-                                    .child("+ Vincular")
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.rel_link_mode = Some(crate::gui::RelLinkMode {
                                             current_pid: pid_link.clone(),
@@ -1545,18 +1533,8 @@ impl GpuiRoot {
                                     })),
                             )
                             .child(
-                                div()
+                                button(theme, "+ Padre", ButtonVariant::Primary, ControlSize::Xs, false)
                                     .id("add_father_btn")
-                                    .px_2()
-                                    .py_0p5()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .rounded(px(4.0))
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.status.success)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .child("+ Padre")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.open_person_form(
                                             FormContext::AsFatherOf(pid_add.clone()),
@@ -1565,18 +1543,8 @@ impl GpuiRoot {
                                     })),
                             )
                             .child(
-                                div()
+                                button(theme, "+ Madre", ButtonVariant::Primary, ControlSize::Xs, false)
                                     .id("add_mother_btn")
-                                    .px_2()
-                                    .py_0p5()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .rounded(px(4.0))
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.status.success)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .child("+ Madre")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.open_person_form(
                                             FormContext::AsMotherOf(pid_add2.clone()),
@@ -1592,10 +1560,8 @@ impl GpuiRoot {
                 let mut cand_col = div()
                     .mt_1()
                     .p_2()
-                    .bg(theme.tokens.colors.bg.selected)
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
-                    .rounded(px(4.0))
+                    .bg(theme.tokens.colors.bg.panel_muted)
+                    .rounded(px(3.0))
                     .flex()
                     .flex_col()
                     .gap_1()
@@ -1660,17 +1626,8 @@ impl GpuiRoot {
                                     }),
                             )
                             .child(
-                                div()
+                                button(theme, "Vincular", ButtonVariant::Secondary, ControlSize::Xs, false)
                                     .id(SharedString::from(cand_btn_id))
-                                    .px_2()
-                                    .py_0p5()
-                                    .bg(theme.tokens.colors.bg.selected)
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.accent.default)
-                                    .cursor_pointer()
-                                    .rounded(px(3.0))
-                                    .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                                    .child("Vincular")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.do_link_existing_person(cand_pid.clone(), cx);
                                     })),
@@ -1839,18 +1796,8 @@ impl GpuiRoot {
                             .flex()
                             .gap_1()
                             .child(
-                                div()
+                                button(theme, "+ Vincular", ButtonVariant::Subtle, ControlSize::Xs, false)
                                     .id("link_spouse_btn")
-                                    .px_2()
-                                    .py_0p5()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .rounded(px(4.0))
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.accent.default)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.selected))
-                                    .child("+ Vincular")
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.rel_link_mode = Some(crate::gui::RelLinkMode {
                                             current_pid: pid_link.clone(),
@@ -1863,18 +1810,8 @@ impl GpuiRoot {
                                     })),
                             )
                             .child(
-                                div()
+                                button(theme, "+ Nueva", ButtonVariant::Primary, ControlSize::Xs, false)
                                     .id("add_spouse_btn")
-                                    .px_2()
-                                    .py_0p5()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .rounded(px(4.0))
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.status.success)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .child("+ Nueva")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.open_person_form(
                                             FormContext::AsSpouseOf(pid_add.clone()),
@@ -1890,10 +1827,8 @@ impl GpuiRoot {
                 let mut cand_col = div()
                     .mt_1()
                     .p_2()
-                    .bg(theme.tokens.colors.bg.selected)
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
-                    .rounded(px(4.0))
+                    .bg(theme.tokens.colors.bg.panel_muted)
+                    .rounded(px(3.0))
                     .flex()
                     .flex_col()
                     .gap_1()
@@ -1958,17 +1893,8 @@ impl GpuiRoot {
                                     }),
                             )
                             .child(
-                                div()
+                                button(theme, "Vincular", ButtonVariant::Secondary, ControlSize::Xs, false)
                                     .id(SharedString::from(cand_btn_id))
-                                    .px_2()
-                                    .py_0p5()
-                                    .bg(theme.tokens.colors.bg.selected)
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.accent.default)
-                                    .cursor_pointer()
-                                    .rounded(px(3.0))
-                                    .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                                    .child("Vincular")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.do_link_existing_person(cand_pid.clone(), cx);
                                     })),
@@ -2138,18 +2064,8 @@ impl GpuiRoot {
                             .flex()
                             .gap_1()
                             .child(
-                                div()
+                                button(theme, "+ Vincular", ButtonVariant::Subtle, ControlSize::Xs, false)
                                     .id("link_child_btn")
-                                    .px_2()
-                                    .py_0p5()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .rounded(px(4.0))
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.accent.default)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.selected))
-                                    .child("+ Vincular")
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.rel_link_mode = Some(crate::gui::RelLinkMode {
                                             current_pid: pid_link.clone(),
@@ -2162,18 +2078,8 @@ impl GpuiRoot {
                                     })),
                             )
                             .child(
-                                div()
+                                button(theme, "+ Hijo", ButtonVariant::Primary, ControlSize::Xs, false)
                                     .id("add_son_btn")
-                                    .px_2()
-                                    .py_0p5()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .rounded(px(4.0))
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.status.success)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .child("+ Hijo")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.open_person_form(
                                             FormContext::AsSonOf(pid_add.clone()),
@@ -2182,18 +2088,8 @@ impl GpuiRoot {
                                     })),
                             )
                             .child(
-                                div()
+                                button(theme, "+ Hija", ButtonVariant::Primary, ControlSize::Xs, false)
                                     .id("add_daughter_btn")
-                                    .px_2()
-                                    .py_0p5()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .rounded(px(4.0))
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.status.success)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .child("+ Hija")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.open_person_form(
                                             FormContext::AsDaughterOf(pid_add2.clone()),
@@ -2209,10 +2105,8 @@ impl GpuiRoot {
                 let mut cand_col = div()
                     .mt_1()
                     .p_2()
-                    .bg(theme.tokens.colors.bg.selected)
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
-                    .rounded(px(4.0))
+                    .bg(theme.tokens.colors.bg.panel_muted)
+                    .rounded(px(3.0))
                     .flex()
                     .flex_col()
                     .gap_1()
@@ -2277,17 +2171,8 @@ impl GpuiRoot {
                                     }),
                             )
                             .child(
-                                div()
+                                button(theme, "Vincular", ButtonVariant::Secondary, ControlSize::Xs, false)
                                     .id(SharedString::from(cand_btn_id))
-                                    .px_2()
-                                    .py_0p5()
-                                    .bg(theme.tokens.colors.bg.selected)
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.accent.default)
-                                    .cursor_pointer()
-                                    .rounded(px(3.0))
-                                    .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                                    .child("Vincular")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.do_link_existing_person(cand_pid.clone(), cx);
                                     })),
