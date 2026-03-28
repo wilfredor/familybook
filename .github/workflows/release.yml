@@ -20,7 +20,7 @@ jobs:
             target: x86_64-unknown-linux-gnu
             binary_name: familybook
             artifact_name: familybook-linux-x86_64
-          - runner: macos-13
+          - runner: macos-14
             target: x86_64-apple-darwin
             binary_name: familybook
             artifact_name: familybook-macos-x86_64
@@ -54,12 +54,68 @@ jobs:
       - name: Build release
         run: cargo build --locked --release --target ${{ matrix.target }}
 
-      - name: Package artifact (Linux/macOS)
-        if: runner.os != 'Windows'
+      - name: Package artifact (Linux)
+        if: runner.os == 'Linux'
         run: |
           cp "target/${{ matrix.target }}/release/${{ matrix.binary_name }}" "${{ matrix.artifact_name }}"
           mkdir -p dist
           tar -czf "dist/${{ matrix.artifact_name }}.tar.gz" "${{ matrix.artifact_name }}"
+
+      - name: Package artifact (macOS .app with icon)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          APP_NAME="FamilyBook"
+          APP_BUNDLE="${APP_NAME}.app"
+          APP_DIR="dist/${APP_BUNDLE}"
+          BIN_PATH="target/${{ matrix.target }}/release/${{ matrix.binary_name }}"
+
+          mkdir -p dist/icon.iconset
+          cp assets/icon_16x16.png dist/icon.iconset/icon_16x16.png
+          cp assets/icon_16x16@2x.png dist/icon.iconset/icon_16x16@2x.png
+          cp assets/icon_32x32.png dist/icon.iconset/icon_32x32.png
+          cp assets/icon_32x32@2x.png dist/icon.iconset/icon_32x32@2x.png
+          cp assets/icon_128x128.png dist/icon.iconset/icon_128x128.png
+          cp assets/icon_128x128@2x.png dist/icon.iconset/icon_128x128@2x.png
+          cp assets/icon_256x256.png dist/icon.iconset/icon_256x256.png
+          cp assets/icon_256x256@2x.png dist/icon.iconset/icon_256x256@2x.png
+          cp assets/icon_512x512.png dist/icon.iconset/icon_512x512.png
+          cp assets/icon_512x512@2x.png dist/icon.iconset/icon_512x512@2x.png
+          iconutil -c icns dist/icon.iconset -o dist/FamilyBook.icns
+
+          mkdir -p "${APP_DIR}/Contents/MacOS"
+          mkdir -p "${APP_DIR}/Contents/Resources"
+          cp "${BIN_PATH}" "${APP_DIR}/Contents/MacOS/familybook"
+          chmod +x "${APP_DIR}/Contents/MacOS/familybook"
+          cp dist/FamilyBook.icns "${APP_DIR}/Contents/Resources/FamilyBook.icns"
+          cat > "${APP_DIR}/Contents/Info.plist" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+            <dict>
+              <key>CFBundleDisplayName</key>
+              <string>FamilyBook</string>
+              <key>CFBundleExecutable</key>
+              <string>familybook</string>
+              <key>CFBundleIdentifier</key>
+              <string>dev.familybook.app</string>
+              <key>CFBundleIconFile</key>
+              <string>FamilyBook.icns</string>
+              <key>CFBundleName</key>
+              <string>FamilyBook</string>
+              <key>CFBundlePackageType</key>
+              <string>APPL</string>
+              <key>CFBundleShortVersionString</key>
+              <string>${{ github.run_number }}</string>
+              <key>CFBundleVersion</key>
+              <string>${{ github.run_number }}</string>
+              <key>LSMinimumSystemVersion</key>
+              <string>13.0</string>
+            </dict>
+          </plist>
+          PLIST
+
+          tar -czf "dist/${{ matrix.artifact_name }}.tar.gz" -C dist "${APP_BUNDLE}"
 
       - name: Package artifact (Windows)
         if: runner.os == 'Windows'

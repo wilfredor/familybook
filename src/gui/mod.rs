@@ -36,12 +36,23 @@ struct FamilybookAssets {
 
 impl AssetSource for FamilybookAssets {
     fn load(&self, path: &str) -> anyhow::Result<Option<Cow<'static, [u8]>>> {
+        const APP_ICON_32: &[u8] = include_bytes!("../../assets/icon_32x32.png");
+        const APP_ICON_64: &[u8] = include_bytes!("../../assets/icon_32x32@2x.png");
+
         // Strip leading slash and optional "assets/" prefix so that
         // "/assets/portraits/foo.jpg" resolves to `base/portraits/foo.jpg`.
         let relative = path
             .trim_start_matches('/')
             .strip_prefix("assets/")
             .unwrap_or_else(|| path.trim_start_matches('/'));
+
+        // Built-in app brand icons, always available regardless of assets_path.
+        match relative {
+            "app/icon_32x32.png" => return Ok(Some(Cow::Borrowed(APP_ICON_32))),
+            "app/icon_32x32@2x.png" => return Ok(Some(Cow::Borrowed(APP_ICON_64))),
+            _ => {}
+        }
+
         let full = self.base.join(relative);
         match std::fs::read(&full) {
             Ok(data) => Ok(Some(Cow::Owned(data))),
@@ -405,7 +416,9 @@ impl Render for GpuiTextInput {
             .bg(colors.bg.panel_muted)
             .text_xs()
             .when(is_empty && !is_focused, |d| d.text_color(colors.text.muted))
-            .when(!is_empty || is_focused, |d| d.text_color(colors.text.primary))
+            .when(!is_empty || is_focused, |d| {
+                d.text_color(colors.text.primary)
+            })
             .when(is_focused, |d| {
                 d.border_color(colors.border.focus).bg(colors.bg.selected)
             })
@@ -3514,10 +3527,12 @@ impl GpuiRoot {
         let token = self.load_fs_token_for_worker()?;
         let api_base_url = self.load_fs_api_base_url_for_worker()?;
         let provider: std::sync::Arc<dyn familybook::sync::provider::PersonDataProvider> =
-            std::sync::Arc::new(familybook::sync::familysearch::FamilySearchClient::new_with_base_url(
-                token,
-                api_base_url,
-            ));
+            std::sync::Arc::new(
+                familybook::sync::familysearch::FamilySearchClient::new_with_base_url(
+                    token,
+                    api_base_url,
+                ),
+            );
 
         let request = if mode == FsWorkerMode::ImportTree {
             let fallback_root = self.root_person_id.trim().to_uppercase();
@@ -4801,6 +4816,7 @@ impl GpuiRoot {
                     .flex()
                     .items_center()
                     .gap_3()
+                    .child(gpui::img("/assets/app/icon_32x32.png").size(px(18.0)))
                     .child(
                         div()
                             .text_sm()
@@ -4886,9 +4902,7 @@ impl GpuiRoot {
                         .cursor_pointer()
                         .h(px(26.0))
                         .when(is_active, |d| d.bg(active_bg))
-                        .when(!is_active, |d| {
-                            d.bg(inactive_bg).hover(|h| h.bg(hover_bg))
-                        })
+                        .when(!is_active, |d| d.bg(inactive_bg).hover(|h| h.bg(hover_bg)))
                         .child(
                             div()
                                 .w(px(2.0))
@@ -4901,7 +4915,11 @@ impl GpuiRoot {
                                 .px_3()
                                 .flex_1()
                                 .text_sm()
-                                .text_color(if is_active { text_active } else { text_inactive })
+                                .text_color(if is_active {
+                                    text_active
+                                } else {
+                                    text_inactive
+                                })
                                 .child(v.label()),
                         )
                         .on_click(cx.listener(move |this, _, window, cx| {
