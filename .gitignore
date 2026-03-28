@@ -4,6 +4,18 @@
 # Local runtime artifacts
 /output/
 /.build-logs/
+/dist/
+/*.dmg
+/*.msi
+/*.deb
+/*.AppImage
+/FamilyBook.app/
+
+# Local signing/export material
+/.familybook-signing/
+/certs/
+*.p12
+*.pfx
 
 # Env/config (local secrets)
 .env
