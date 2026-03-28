@@ -1,6 +1,4 @@
-use gpui::{
-    AnyElement, Div, FontWeight, IntoElement, SharedString, Stateful, Styled, div, px,
-};
+use gpui::{AnyElement, Div, FontWeight, IntoElement, SharedString, Styled, div, prelude::*, px};
 
 use crate::gui::theme::{
     AppTheme, ThemeMode, apply_control_focus_ring, apply_panel_default, apply_panel_elevated,
@@ -105,7 +103,7 @@ pub fn toolbar(theme: &AppTheme) -> Div {
         .items_center()
         .gap_2()
         .px_2()
-        .bg(theme.tokens.colors.bg.panel_muted)
+        .bg(theme.tokens.colors.bg.panel)
         .border_b_1()
         .border_color(theme.tokens.colors.border.muted)
 }
@@ -135,36 +133,33 @@ pub fn button(
 
     base = match variant {
         ButtonVariant::Primary => base
-            .bg(theme.tokens.colors.accent.default)
-            .border_color(theme.tokens.colors.accent.active)
-            .text_color(theme.tokens.colors.text.inverse)
-            .hover(|this| this.bg(theme.tokens.colors.accent.hover))
-            .active(|this| this.bg(theme.tokens.colors.accent.active)),
+            .bg(theme.tokens.colors.bg.surface)
+            .border_color(theme.tokens.colors.border.muted.opacity(0.0))
+            .text_color(theme.tokens.colors.text.primary)
+            .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
         ButtonVariant::Secondary => base
-            .bg(theme.tokens.colors.bg.panel)
+            .bg(theme.tokens.colors.bg.surface)
             .border_color(theme.tokens.colors.border.default)
             .text_color(theme.tokens.colors.text.primary)
-            .hover(|this| this.bg(theme.tokens.colors.bg.hover))
-            .active(|this| this.bg(theme.tokens.colors.bg.selected_inactive)),
+            .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
         ButtonVariant::Subtle => base
-            .bg(theme.tokens.colors.bg.panel_muted)
-            .border_color(theme.tokens.colors.border.muted)
+            .bg(theme.tokens.colors.bg.surface.opacity(0.0))
+            .border_color(theme.tokens.colors.border.muted.opacity(0.0))
             .text_color(theme.tokens.colors.text.secondary)
-            .hover(|this| this.bg(theme.tokens.colors.bg.hover))
-            .active(|this| this.bg(theme.tokens.colors.bg.selected_inactive)),
+            .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
         ButtonVariant::Danger => base
             .bg(theme.tokens.colors.status.error.opacity(0.15))
             .border_color(theme.tokens.colors.status.error.opacity(0.6))
             .text_color(theme.tokens.colors.status.error)
-            .hover(|this| this.bg(theme.tokens.colors.status.error.opacity(0.24)))
-            .active(|this| this.bg(theme.tokens.colors.status.error.opacity(0.32))),
+            .hover(|this| this.bg(theme.tokens.colors.status.error.opacity(0.24))),
         ButtonVariant::Ghost => base
             .bg(theme.tokens.colors.bg.panel.opacity(0.0))
             .border_color(theme.tokens.colors.border.muted.opacity(0.0))
             .text_color(theme.tokens.colors.text.secondary)
-            .hover(|this| this.bg(theme.tokens.colors.bg.hover))
-            .active(|this| this.bg(theme.tokens.colors.bg.selected_inactive)),
+            .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
     };
+
+    base = base.focus(|this| apply_control_focus_ring(this, theme));
 
     if disabled {
         base = base.opacity(theme.tokens.density.opacity.disabled);
@@ -219,9 +214,8 @@ pub fn icon_button(
             .text_color(theme.tokens.colors.text.accent);
     }
 
-    base = base
-        .hover(|this| this.bg(theme.tokens.colors.bg.hover))
-        .active(|this| this.bg(theme.tokens.colors.bg.selected_inactive));
+    base = base.hover(|this| this.bg(theme.tokens.colors.bg.hover));
+    base = base.focus(|this| apply_control_focus_ring(this, theme));
 
     if disabled {
         base = base.opacity(theme.tokens.density.opacity.disabled);
@@ -251,7 +245,7 @@ pub fn text_input_frame(
     base = match variant {
         InputVariant::Default => base,
         InputVariant::Search => base
-            .bg(theme.tokens.colors.bg.panel)
+            .bg(theme.tokens.colors.bg.surface)
             .border_color(theme.tokens.colors.border.muted),
         InputVariant::Invalid => base
             .bg(theme.tokens.colors.status.error.opacity(0.06))
@@ -289,7 +283,11 @@ pub fn select_trigger(theme: &AppTheme, label: impl Into<SharedString>) -> Div {
                 .font_family(theme.tokens.typography.family.mono)
                 .text_size(theme.text_xs())
                 .text_color(theme.tokens.colors.text.muted)
-                .child(if theme.mode == ThemeMode::Win95 { "▾" } else { "v" }),
+                .child(if theme.mode == ThemeMode::Win95 {
+                    "▾"
+                } else {
+                    "v"
+                }),
         )
 }
 
@@ -315,7 +313,6 @@ pub fn menu_item(theme: &AppTheme, label: impl Into<SharedString>) -> Div {
             this.bg(theme.tokens.colors.bg.hover)
                 .text_color(theme.tokens.colors.text.primary)
         })
-        .active(|this| this.bg(theme.tokens.colors.bg.selected_inactive))
         .child(label.into())
 }
 
@@ -468,7 +465,7 @@ pub fn tab(theme: &AppTheme, label: impl Into<SharedString>, active: bool) -> Di
             .hover(|this| this.bg(theme.tokens.colors.bg.hover));
     }
 
-    base
+    base.focus(|this| apply_control_focus_ring(this, theme))
 }
 
 pub fn tab_bar(theme: &AppTheme) -> Div {
@@ -503,8 +500,7 @@ pub fn list_row(theme: &AppTheme, selected: bool, selected_inactive: bool, disab
         .hover(|this| {
             this.bg(theme.tokens.colors.tech.list_row_hover)
                 .text_color(theme.tokens.colors.text.primary)
-        })
-        .active(|this| this.bg(theme.tokens.colors.bg.selected_inactive));
+        });
 
     if selected {
         base = base
@@ -608,6 +604,6 @@ pub fn scroll_container(theme: &AppTheme) -> Div {
     div()
         .flex()
         .flex_col()
-        .overflow_scroll().scrollbar_width(gpui::px(12.0))
+        .overflow_hidden()
         .bg(theme.tokens.colors.bg.surface)
 }

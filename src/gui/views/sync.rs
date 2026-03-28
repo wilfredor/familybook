@@ -1,5 +1,6 @@
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
+use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{FsWorkerMode, GpuiRoot};
 
 pub(crate) fn parse_generation_input(raw: &str, fallback: u32) -> u32 {
@@ -74,65 +75,53 @@ impl GpuiRoot {
             "Inactivo".to_string()
         };
         let auth_action: gpui::AnyElement = if fs_connected {
-            div()
-                .id("sync_fs_disconnect_btn")
-                .px_3()
-                .py_1()
-                .border_1()
-                .border_color(theme.tokens.colors.status.error)
-                .bg(theme.tokens.colors.status.error.opacity(0.2))
-                .text_color(theme.tokens.colors.status.error)
-                .text_sm()
-                .cursor_pointer()
-                .hover(|h| h.bg(theme.tokens.colors.status.error.opacity(0.3)))
-                .child("Desconectar")
-                .on_click(cx.listener(|this, _, _, cx| {
-                    if this.fs_auth_in_progress {
-                        return;
-                    }
-                    if let Err(err) = this.disconnect_familysearch(cx) {
-                        this.set_error(format!("desconectar familysearch: {err:#}"));
-                    }
-                    cx.notify();
-                }))
-                .into_any_element()
+            button(
+                theme,
+                "Desconectar",
+                ButtonVariant::Danger,
+                ControlSize::Sm,
+                fs_auth_in_progress,
+            )
+            .id("sync_fs_disconnect_btn")
+            .on_click(cx.listener(|this, _, _, cx| {
+                if this.fs_auth_in_progress {
+                    return;
+                }
+                if let Err(err) = this.disconnect_familysearch(cx) {
+                    this.set_error(format!("desconectar familysearch: {err:#}"));
+                }
+                cx.notify();
+            }))
+            .into_any_element()
         } else {
-            div()
-                .id("sync_fs_connect_btn")
-                .px_3()
-                .py_1()
-                .border_1()
-                .border_color(theme.tokens.colors.border.default)
-                .bg(theme.tokens.colors.bg.panel)
-                .text_color(theme.tokens.colors.text.primary)
-                .text_sm()
-                .cursor_pointer()
-                .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                .when(
-                    fs_auth_in_progress || fs_auth_pending || sync_running,
-                    |d| d.text_color(theme.tokens.colors.text.disabled),
-                )
-                .child(if fs_auth_in_progress {
+            button(
+                theme,
+                if fs_auth_in_progress {
                     "Conectando..."
                 } else if fs_auth_pending {
                     "Completa el callback en Ajustes"
                 } else {
                     "Conectar con FamilySearch"
-                })
-                .on_click(cx.listener(|this, _, _, cx| {
-                    if this.fs_auth_in_progress
-                        || this.fs_pending_auth.is_some()
-                        || this.sync_running
-                        || this.fs_connected
-                    {
-                        return;
-                    }
-                    if let Err(err) = this.start_fs_auth(cx) {
-                        this.set_error(format!("iniciar oauth familysearch: {err:#}"));
-                    }
-                    cx.notify();
-                }))
-                .into_any_element()
+                },
+                ButtonVariant::Secondary,
+                ControlSize::Sm,
+                fs_auth_in_progress || fs_auth_pending || sync_running,
+            )
+            .id("sync_fs_connect_btn")
+            .on_click(cx.listener(|this, _, _, cx| {
+                if this.fs_auth_in_progress
+                    || this.fs_pending_auth.is_some()
+                    || this.sync_running
+                    || this.fs_connected
+                {
+                    return;
+                }
+                if let Err(err) = this.start_fs_auth(cx) {
+                    this.set_error(format!("iniciar oauth familysearch: {err:#}"));
+                }
+                cx.notify();
+            }))
+            .into_any_element()
         };
         let sync_input_root = self.sync_input_root.clone();
         let sync_input_ancestors = self.sync_input_ancestors.clone();
@@ -181,34 +170,27 @@ impl GpuiRoot {
                         .child("Sincronizacion"),
                 )
                 .child(
-                    div()
-                        .id("sync_reload")
-                        .px_3()
-                        .py_1()
-                        .border_1()
-                        .border_color(theme.tokens.colors.border.default)
-                        .bg(theme.tokens.colors.bg.panel)
-                        .text_sm()
-                        .cursor_pointer()
-                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                        .when(sync_loading, |d| {
-                            d.bg(theme.tokens.colors.border.default)
-                                .text_color(theme.tokens.colors.text.disabled)
-                        })
-                        .child(if sync_loading {
+                    button(
+                        theme,
+                        if sync_loading {
                             "Recargando..."
                         } else {
                             "Recargar"
-                        })
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if this.sync_loading {
-                                return;
-                            }
-                            this.sync_loaded = false;
-                            this.sync_runs = Vec::new();
-                            this.sync_queue_count = 0;
-                            this.load_sync_if_needed(cx);
-                        })),
+                        },
+                        ButtonVariant::Secondary,
+                        ControlSize::Sm,
+                        sync_loading,
+                    )
+                    .id("sync_reload")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if this.sync_loading {
+                            return;
+                        }
+                        this.sync_loaded = false;
+                        this.sync_runs = Vec::new();
+                        this.sync_queue_count = 0;
+                        this.load_sync_if_needed(cx);
+                    })),
                 ),
         );
 
@@ -281,21 +263,16 @@ impl GpuiRoot {
                             .flex()
                             .gap_2()
                             .child(
-                                div()
-                                    .id("sync_start_incremental_btn")
-                                    .px_3()
-                                    .py_1()
-                                    .bg(theme.tokens.colors.accent.default)
-                                    .text_color(theme.tokens.colors.text.inverse)
-                                    .text_sm()
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                                    .when(!fs_connected || sync_running, |d| {
-                                        d.bg(theme.tokens.colors.bg.selected_inactive)
-                                            .text_color(theme.tokens.colors.border.default)
-                                    })
-                                    .child("\u{21BA} Iniciar sincronización")
-                                    .on_click(cx.listener(|this, _, _, cx| {
+                                button(
+                                    theme,
+                                    "↺ Iniciar sincronización",
+                                    ButtonVariant::Primary,
+                                    ControlSize::Sm,
+                                    !fs_connected || sync_running,
+                                )
+                                .id("sync_start_incremental_btn")
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
                                         if !this.fs_connected || this.sync_running {
                                             return;
                                         }
@@ -307,27 +284,20 @@ impl GpuiRoot {
                                             ));
                                         }
                                         cx.notify();
-                                    })),
+                                    },
+                                )),
                             )
                             .child(
-                                div()
-                                    .id("sync_start_stub_btn")
-                                    .px_3()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.status.warning)
-                                    .bg(theme.tokens.colors.status.warning.opacity(0.1))
-                                    .text_color(theme.tokens.colors.status.warning)
-                                    .text_sm()
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .when(!fs_connected || sync_running || stub_count <= 0, |d| {
-                                        d.border_color(theme.tokens.colors.border.default)
-                                            .bg(theme.tokens.colors.bg.app)
-                                            .text_color(theme.tokens.colors.text.disabled)
-                                    })
-                                    .child("Sincronizar perfiles faltantes")
-                                    .on_click(cx.listener(|this, _, _, cx| {
+                                button(
+                                    theme,
+                                    "Sincronizar perfiles faltantes",
+                                    ButtonVariant::Subtle,
+                                    ControlSize::Sm,
+                                    !fs_connected || sync_running || stub_count <= 0,
+                                )
+                                .id("sync_start_stub_btn")
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
                                         if !this.fs_connected
                                             || this.sync_running
                                             || this.sync_stub_count <= 0
@@ -342,33 +312,27 @@ impl GpuiRoot {
                                             ));
                                         }
                                         cx.notify();
-                                    })),
+                                    },
+                                )),
                             )
                             .child(
-                                div()
-                                    .id("sync_stop_btn")
-                                    .px_3()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.status.error)
-                                    .bg(theme.tokens.colors.status.error.opacity(0.2))
-                                    .text_color(theme.tokens.colors.status.error)
-                                    .text_sm()
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.status.error.opacity(0.3)))
-                                    .when(!sync_running, |d| {
-                                        d.border_color(theme.tokens.colors.border.default)
-                                            .bg(theme.tokens.colors.bg.app)
-                                            .text_color(theme.tokens.colors.text.disabled)
-                                    })
-                                    .child("Detener proceso")
-                                    .on_click(cx.listener(|this, _, _, cx| {
+                                button(
+                                    theme,
+                                    "Detener proceso",
+                                    ButtonVariant::Danger,
+                                    ControlSize::Sm,
+                                    !sync_running,
+                                )
+                                .id("sync_stop_btn")
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
                                         if !this.sync_running {
                                             return;
                                         }
                                         this.request_stop_sync_worker();
                                         cx.notify();
-                                    })),
+                                    },
+                                )),
                             ),
                     )
                     .child(
@@ -426,31 +390,23 @@ impl GpuiRoot {
                             ),
                     )
                     .child(
-                        div()
-                            .id("sync_start_import_btn")
-                            .px_3()
-                            .py_1()
-                            .bg(theme.tokens.colors.status.success)
-                            .text_color(theme.tokens.colors.text.inverse)
-                            .text_sm()
-                            .cursor_pointer()
-                            .hover(|h| h.bg(theme.tokens.colors.status.success.opacity(0.8)))
-                            .when(!fs_connected || sync_running, |d| {
-                                d.bg(theme.tokens.colors.bg.selected_inactive)
-                                    .text_color(theme.tokens.colors.border.default)
-                            })
-                            .child("\u{2193} Importar árbol desde raíz")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if !this.fs_connected || this.sync_running {
-                                    return;
-                                }
-                                if let Err(err) =
-                                    this.start_sync_worker(FsWorkerMode::ImportTree, cx)
-                                {
-                                    this.set_error(format!("iniciar importacion: {err:#}"));
-                                }
-                                cx.notify();
-                            })),
+                        button(
+                            theme,
+                            "↓ Importar árbol desde raíz",
+                            ButtonVariant::Primary,
+                            ControlSize::Sm,
+                            !fs_connected || sync_running,
+                        )
+                        .id("sync_start_import_btn")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if !this.fs_connected || this.sync_running {
+                                return;
+                            }
+                            if let Err(err) = this.start_sync_worker(FsWorkerMode::ImportTree, cx) {
+                                this.set_error(format!("iniciar importacion: {err:#}"));
+                            }
+                            cx.notify();
+                        })),
                     ),
             );
         } // end if fs_connected || sync_running
@@ -494,33 +450,49 @@ impl GpuiRoot {
 
         let log_count = self.sync_log.len();
         let page_rows: usize = 14;
+        const LOG_VIEWPORT_HEIGHT: f32 = 400.0;
+        const LOG_SCROLL_COL_WIDTH: f32 = 6.0;
+        const LOG_SCROLL_TRACK_HEIGHT: f32 = LOG_VIEWPORT_HEIGHT;
+
         let entries: Vec<&crate::gui::SyncLogEntry> =
             self.sync_log.iter().rev().take(500).collect();
         let max_offset = entries.len().saturating_sub(page_rows);
+        if max_offset == 0 {
+            self.sync_log_thumb_dragging = false;
+            self.sync_log_offset = 0;
+        }
         let log_offset = self.sync_log_offset.min(max_offset);
         let thumb_ratio = if entries.is_empty() {
             1.0
         } else {
             (page_rows as f32 / entries.len() as f32).clamp(0.18, 1.0)
         };
-        let thumb_height = 400.0 * thumb_ratio;
-        let thumb_travel = (400.0 - thumb_height).max(0.0);
+        let thumb_height =
+            (LOG_SCROLL_TRACK_HEIGHT * thumb_ratio).clamp(25.0, LOG_SCROLL_TRACK_HEIGHT);
+        let thumb_travel = (LOG_SCROLL_TRACK_HEIGHT - thumb_height).max(0.0);
         let thumb_top = if max_offset > 0 {
             thumb_travel * (log_offset as f32 / max_offset as f32)
         } else {
             0.0
         };
+        let scroll_alpha = if self.sync_log_thumb_dragging {
+            1.0
+        } else {
+            self.sync_log_scroll_alpha
+        }
+        .clamp(0.0, 1.0);
 
         let mut log_list = div()
             .id("sync_log_list")
             .flex()
             .flex_col()
             .min_h(px(120.0))
-            .h(px(400.0))
+            .h(px(LOG_VIEWPORT_HEIGHT))
             .bg(theme.tokens.colors.text.inverse)
             .border_1()
             .border_color(theme.tokens.colors.border.default)
             .p_1()
+            .overflow_hidden()
             .w_full();
 
         if entries.is_empty() {
@@ -572,71 +544,130 @@ impl GpuiRoot {
             .child(log_list.flex_grow())
             .child(
                 div()
-                    .w(px(16.0))
-                    .h(px(400.0))
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(
-                        div()
-                            .id("sync_log_scroll_up")
-                            .h(px(18.0))
-                            .border_1()
-                            .border_color(theme.tokens.colors.border.default)
-                            .bg(theme.tokens.colors.bg.panel_muted)
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.secondary)
-                            .cursor_pointer()
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child("▲")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.sync_log_offset = this.sync_log_offset.saturating_sub(1);
+                    .id("sync_log_scroll")
+                    .w(px(LOG_SCROLL_COL_WIDTH))
+                    .h(px(LOG_VIEWPORT_HEIGHT))
+                    .on_mouse_move(cx.listener(
+                        move |this, ev: &gpui::MouseMoveEvent, window, cx| {
+                            this.reveal_sync_log_scrollbar(cx);
+                            if !this.sync_log_thumb_dragging
+                                || ev.pressed_button != Some(gpui::MouseButton::Left)
+                                || max_offset == 0
+                                || thumb_travel <= f32::EPSILON
+                            {
+                                return;
+                            }
+
+                            let bounds = this.sync_log_track_handle.bounds();
+                            if bounds.size.height <= px(0.0) {
+                                return;
+                            }
+
+                            let local_y = f32::from(ev.position.y - bounds.origin.y)
+                                .clamp(0.0, LOG_SCROLL_TRACK_HEIGHT);
+                            let target_top = (local_y - this.sync_log_thumb_drag_grab_y)
+                                .clamp(0.0, thumb_travel);
+                            let next = ((target_top / thumb_travel) * max_offset as f32)
+                                .round()
+                                .clamp(0.0, max_offset as f32)
+                                as usize;
+
+                            if next != this.sync_log_offset {
+                                this.sync_log_offset = next;
                                 cx.notify();
-                            })),
+                            }
+                            window.prevent_default();
+                        },
+                    ))
+                    .on_mouse_up(
+                        gpui::MouseButton::Left,
+                        cx.listener(|this, _, _, cx| {
+                            if this.sync_log_thumb_dragging {
+                                this.sync_log_thumb_dragging = false;
+                                cx.notify();
+                            }
+                        }),
                     )
                     .child(
                         div()
-                            .flex_grow()
-                            .border_1()
-                            .border_color(theme.tokens.colors.border.default)
-                            .bg(theme.tokens.colors.bg.panel_muted)
+                            .id("sync_log_scroll_track")
+                            .track_scroll(&self.sync_log_track_handle)
+                            .h(px(LOG_SCROLL_TRACK_HEIGHT))
+                            .w(px(LOG_SCROLL_COL_WIDTH))
+                            .bg(theme
+                                .tokens
+                                .colors
+                                .bg
+                                .panel_muted
+                                .opacity((0.08 + 0.22 * scroll_alpha).clamp(0.0, 1.0)))
+                            .cursor_pointer()
+                            .on_mouse_down(
+                                gpui::MouseButton::Left,
+                                cx.listener(move |this, ev: &gpui::MouseDownEvent, window, cx| {
+                                    this.reveal_sync_log_scrollbar(cx);
+                                    if max_offset == 0 {
+                                        return;
+                                    }
+
+                                    let bounds = this.sync_log_track_handle.bounds();
+                                    if bounds.size.height <= px(0.0) {
+                                        return;
+                                    }
+
+                                    let local_y = f32::from(ev.position.y - bounds.origin.y)
+                                        .clamp(0.0, LOG_SCROLL_TRACK_HEIGHT);
+                                    let current_offset = this.sync_log_offset.min(max_offset);
+                                    let current_top = if max_offset > 0 {
+                                        thumb_travel * (current_offset as f32 / max_offset as f32)
+                                    } else {
+                                        0.0
+                                    };
+                                    let current_bottom = current_top + thumb_height;
+
+                                    if local_y >= current_top && local_y <= current_bottom {
+                                        this.sync_log_thumb_dragging = true;
+                                        this.sync_log_thumb_drag_grab_y =
+                                            (local_y - current_top).clamp(0.0, thumb_height);
+                                        window.prevent_default();
+                                        cx.notify();
+                                        return;
+                                    }
+
+                                    // Zed-like track click: center thumb around click position.
+                                    let target_top =
+                                        (local_y - thumb_height / 2.0).clamp(0.0, thumb_travel);
+                                    let next = if thumb_travel > f32::EPSILON {
+                                        ((target_top / thumb_travel) * max_offset as f32)
+                                            .round()
+                                            .clamp(0.0, max_offset as f32)
+                                            as usize
+                                    } else {
+                                        0
+                                    };
+
+                                    this.sync_log_thumb_dragging = false;
+                                    if next != this.sync_log_offset {
+                                        this.sync_log_offset = next;
+                                        cx.notify();
+                                    }
+                                }),
+                            )
                             .child(
                                 div()
+                                    .id("sync_log_scroll_thumb")
                                     .mt(px(thumb_top))
-                                    .w_full()
-                                    .h(px(thumb_height.max(22.0)))
-                                    .bg(theme.tokens.colors.tech.scrollbar_thumb)
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.strong),
+                                    .w(px(LOG_SCROLL_COL_WIDTH))
+                                    .h(px(thumb_height))
+                                    .bg(theme
+                                        .tokens
+                                        .colors
+                                        .tech
+                                        .scrollbar_thumb
+                                        .opacity(scroll_alpha))
+                                    .rounded_sm(),
                             ),
-                    )
-                    .child(
-                        div()
-                            .id("sync_log_scroll_down")
-                            .h(px(18.0))
-                            .border_1()
-                            .border_color(theme.tokens.colors.border.default)
-                            .bg(theme.tokens.colors.bg.panel_muted)
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.secondary)
-                            .cursor_pointer()
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .child("▼")
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                let cap = this.sync_log.len().min(500).saturating_sub(page_rows);
-                                this.sync_log_offset =
-                                    this.sync_log_offset.saturating_add(1).min(cap);
-                                cx.notify();
-                            })),
                     ),
             );
-
         col = col.child(
             div()
                 .p_2()
@@ -646,6 +677,47 @@ impl GpuiRoot {
                 .flex()
                 .flex_col()
                 .gap_2()
+                .on_mouse_move(
+                    cx.listener(move |this, ev: &gpui::MouseMoveEvent, window, cx| {
+                        this.reveal_sync_log_scrollbar(cx);
+                        if !this.sync_log_thumb_dragging
+                            || ev.pressed_button != Some(gpui::MouseButton::Left)
+                            || max_offset == 0
+                            || thumb_travel <= f32::EPSILON
+                        {
+                            return;
+                        }
+
+                        let bounds = this.sync_log_track_handle.bounds();
+                        if bounds.size.height <= px(0.0) {
+                            return;
+                        }
+
+                        let local_y = f32::from(ev.position.y - bounds.origin.y)
+                            .clamp(0.0, LOG_SCROLL_TRACK_HEIGHT);
+                        let target_top =
+                            (local_y - this.sync_log_thumb_drag_grab_y).clamp(0.0, thumb_travel);
+                        let next = ((target_top / thumb_travel) * max_offset as f32)
+                            .round()
+                            .clamp(0.0, max_offset as f32)
+                            as usize;
+
+                        if next != this.sync_log_offset {
+                            this.sync_log_offset = next;
+                            cx.notify();
+                        }
+                        window.prevent_default();
+                    }),
+                )
+                .on_mouse_up(
+                    gpui::MouseButton::Left,
+                    cx.listener(|this, _, _, cx| {
+                        if this.sync_log_thumb_dragging {
+                            this.sync_log_thumb_dragging = false;
+                            cx.notify();
+                        }
+                    }),
+                )
                 .child(
                     div()
                         .flex()
@@ -666,7 +738,6 @@ impl GpuiRoot {
                 )
                 .child(log_scroll_shell),
         );
-
         if sync_loading {
             col = col.child(
                 div()

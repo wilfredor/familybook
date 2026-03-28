@@ -67,6 +67,7 @@ impl AssetSource for FamilybookAssets {
 }
 use tokio_util::sync::CancellationToken;
 
+pub(crate) mod ui;
 pub(crate) mod views;
 
 use views::data::{
@@ -400,27 +401,31 @@ impl Render for GpuiTextInput {
 
         let focus_handle = self.focus_handle.clone();
         let entity = cx.entity();
-        let colors = cx.read_global::<crate::gui::theme::ThemeMode, _>(|mode, _| {
-            crate::gui::theme::tokens::DesignTokens::new(*mode).colors
+        let tokens = cx.read_global::<crate::gui::theme::ThemeMode, _>(|mode, _| {
+            crate::gui::theme::tokens::DesignTokens::new(*mode)
         });
+        let colors = &tokens.colors;
 
         div()
             .key_context("TextInput")
             .track_focus(&focus_handle)
             .cursor(CursorStyle::IBeam)
             .w_full()
+            .h(px(24.0))
             .px_2()
-            .py_1()
+            .rounded(px(3.0))
+            .font_family(tokens.typography.family.ui)
+            .text_sm()
+            .line_height(px(tokens.typography.line_height.tight))
             .border_1()
             .border_color(colors.border.default)
-            .bg(colors.bg.panel_muted)
-            .text_xs()
+            .bg(colors.bg.surface)
             .when(is_empty && !is_focused, |d| d.text_color(colors.text.muted))
             .when(!is_empty || is_focused, |d| {
                 d.text_color(colors.text.primary)
             })
             .when(is_focused, |d| {
-                d.border_color(colors.border.focus).bg(colors.bg.selected)
+                d.border_color(colors.border.focus).bg(colors.bg.surface)
             })
             .child(display_text)
             .on_mouse_down(
@@ -789,6 +794,7 @@ pub(crate) struct GpuiRoot {
     pub(crate) pan_animating: bool,
 
     pub(crate) scroll_handle: ScrollHandle,
+    pub(crate) sync_log_track_handle: ScrollHandle,
     pub(crate) notice: Option<Notice>,
 
     pub(crate) active_view: View,
@@ -883,6 +889,11 @@ pub(crate) struct GpuiRoot {
     pub(crate) sync_log: Vec<SyncLogEntry>,
     pub(crate) sync_log_next_id: u64,
     pub(crate) sync_log_offset: usize,
+    pub(crate) sync_log_thumb_dragging: bool,
+    pub(crate) sync_log_thumb_drag_grab_y: f32,
+    pub(crate) sync_log_scroll_alpha: f32,
+    pub(crate) sync_log_scroll_visible_until: Option<std::time::Instant>,
+    pub(crate) sync_log_scroll_fader_running: bool,
     pub(crate) sync_progress_rx: Option<StdReceiver<SyncProgressEvent>>,
     pub(crate) sync_cancel_token: Option<CancellationToken>,
     pub(crate) sync_poller_running: bool,
@@ -1050,6 +1061,7 @@ impl GpuiRoot {
             pan_target_y: 0.0,
             pan_animating: false,
             scroll_handle: ScrollHandle::new(),
+            sync_log_track_handle: ScrollHandle::new(),
             notice: startup_error.map(Notice::error),
             active_view: View::Explorer,
             people_lookup_loading: false,
@@ -1132,6 +1144,11 @@ impl GpuiRoot {
             sync_log: Vec::new(),
             sync_log_next_id: 1,
             sync_log_offset: 0,
+            sync_log_thumb_dragging: false,
+            sync_log_thumb_drag_grab_y: 0.0,
+            sync_log_scroll_alpha: 0.0,
+            sync_log_scroll_visible_until: None,
+            sync_log_scroll_fader_running: false,
             sync_progress_rx: None,
             sync_cancel_token: None,
             sync_poller_running: false,
@@ -3534,6 +3551,71 @@ impl GpuiRoot {
         }
     }
 
+    pub(crate) fn reveal_sync_log_scrollbar(&mut self, cx: &mut Context<Self>) {
+        self.sync_log_scroll_visible_until =
+            Some(std::time::Instant::now() + Duration::from_secs(1));
+        if self.sync_log_scroll_alpha < 1.0 {
+            self.sync_log_scroll_alpha = 1.0;
+            cx.notify();
+        }
+
+        if self.sync_log_scroll_fader_running {
+            return;
+        }
+        self.sync_log_scroll_fader_running = true;
+
+        cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+            let mut cx = cx.clone();
+            async move {
+                loop {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(40))
+                        .await;
+
+                    let keep_running = this
+                        .update(&mut cx, |this, cx| {
+                            let now = std::time::Instant::now();
+                            let Some(visible_until) = this.sync_log_scroll_visible_until else {
+                                this.sync_log_scroll_alpha = 0.0;
+                                this.sync_log_scroll_fader_running = false;
+                                cx.notify();
+                                return false;
+                            };
+
+                            if now <= visible_until {
+                                if this.sync_log_scroll_alpha < 1.0 {
+                                    this.sync_log_scroll_alpha = 1.0;
+                                    cx.notify();
+                                }
+                                return true;
+                            }
+
+                            let elapsed = (now - visible_until).as_secs_f32();
+                            let next_alpha = (1.0 - (elapsed / 0.4)).clamp(0.0, 1.0);
+                            if (next_alpha - this.sync_log_scroll_alpha).abs() > 0.01 {
+                                this.sync_log_scroll_alpha = next_alpha;
+                                cx.notify();
+                            }
+
+                            if next_alpha <= 0.0 {
+                                this.sync_log_scroll_alpha = 0.0;
+                                this.sync_log_scroll_visible_until = None;
+                                this.sync_log_scroll_fader_running = false;
+                                return false;
+                            }
+                            true
+                        })
+                        .unwrap_or(false);
+
+                    if !keep_running {
+                        break;
+                    }
+                }
+            }
+        })
+        .detach();
+    }
+
     fn push_sync_log(&mut self, summary: impl Into<String>) {
         let id = self.sync_log_next_id;
         self.sync_log_next_id = self.sync_log_next_id.saturating_add(1);
@@ -4934,8 +5016,8 @@ impl GpuiRoot {
                     .border_1()
                     .border_color(rgb(0xFCA5A5))
                     .bg(rgb(0x2C1E22))
-                    .text_color(rgb(0xF28B98))
                     .text_xs()
+                    .text_color(rgb(0xF28B98))
                     .cursor_pointer()
                     .hover(|h| h.bg(rgb(0x4A252E)))
                     .child("■ Detener")
@@ -5025,7 +5107,7 @@ impl GpuiRoot {
                             .pt_2()
                             .pb_1()
                             .text_color(theme.tokens.colors.text.muted)
-                            .child(div().text_xs().font_weight(FontWeight::BOLD).child(*title)),
+                            .child(div().font_weight(FontWeight::BOLD).child(*title)),
                     );
                 }
                 SidebarItem::Nav(v) => {

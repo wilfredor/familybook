@@ -70,8 +70,8 @@ impl DensityTokens {
         Self {
             radius: RadiusTokens {
                 xs: 2.0,
-                sm: 4.0,
-                md: 6.0,
+                sm: 2.0,
+                md: 3.0,
             },
             space: SpaceTokens {
                 s0: 0.0,

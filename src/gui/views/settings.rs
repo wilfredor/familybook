@@ -2,8 +2,9 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context as AnyhowContext, Result};
-use gpui::{Context, IntoElement, div, prelude::*, px, rgb};
+use gpui::{Context, IntoElement, div, prelude::*, px};
 
+use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{
     FS_CONFIG_FILENAME, FS_CONFIG_LEGACY_FILENAME, FS_DEFAULT_REDIRECT_URI, GpuiRoot,
 };
@@ -939,163 +940,128 @@ impl GpuiRoot {
                             .flex()
                             .gap_2()
                             .child(
-                                div()
-                                    .id("fs_reload_config_btn")
-                                    .px_3()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .text_sm()
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .child("Recargar")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.fs_config_loaded = false;
-                                        this.load_fs_settings_if_needed(cx);
-                                    })),
+                                button(
+                                    theme,
+                                    "Recargar",
+                                    ButtonVariant::Secondary,
+                                    ControlSize::Sm,
+                                    false,
+                                )
+                                .id("fs_reload_config_btn")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.fs_config_loaded = false;
+                                    this.load_fs_settings_if_needed(cx);
+                                })),
                             )
                             .child(
-                                div()
-                                    .id("fs_save_config_btn")
-                                    .px_3()
-                                    .py_1()
-                                    .bg(theme.tokens.colors.accent.default)
-                                    .text_color(theme.tokens.colors.text.inverse)
-                                    .text_sm()
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                                    .child("Guardar configuracion")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        if let Err(err) = this.save_fs_settings(cx) {
-                                            this.set_error(format!(
-                                                "guardar config familysearch: {err:#}"
-                                            ));
-                                        }
-                                        cx.notify();
-                                    })),
+                                button(
+                                    theme,
+                                    "Guardar configuracion",
+                                    ButtonVariant::Primary,
+                                    ControlSize::Sm,
+                                    false,
+                                )
+                                .id("fs_save_config_btn")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if let Err(err) = this.save_fs_settings(cx) {
+                                        this.set_error(format!(
+                                            "guardar config familysearch: {err:#}"
+                                        ));
+                                    }
+                                    cx.notify();
+                                })),
                             )
                             .child(
-                                div()
-                                    .id("fs_connect_btn")
-                                    .px_3()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .text_color(theme.tokens.colors.text.primary)
-                                    .text_sm()
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .when(fs_connected || fs_auth_in_progress || fs_auth_pending, |d| {
-                                        d.text_color(theme.tokens.colors.text.disabled)
-                                    })
-                                    .child(if fs_auth_in_progress {
+                                button(
+                                    theme,
+                                    if fs_auth_in_progress {
                                         "Conectando..."
                                     } else if fs_auth_pending {
                                         "Esperando callback..."
                                     } else {
                                         "Conectar con FamilySearch"
-                                    })
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        if this.fs_connected || this.fs_auth_in_progress || this.fs_pending_auth.is_some() {
-                                            return;
-                                        }
-                                        if let Err(err) = this.start_fs_auth(cx) {
-                                            this.set_error(format!(
-                                                "iniciar oauth familysearch: {err:#}"
-                                            ));
-                                        }
-                                        cx.notify();
-                                    })),
+                                    },
+                                    ButtonVariant::Secondary,
+                                    ControlSize::Sm,
+                                    fs_connected || fs_auth_in_progress || fs_auth_pending,
+                                )
+                                .id("fs_connect_btn")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if this.fs_connected || this.fs_auth_in_progress || this.fs_pending_auth.is_some() {
+                                        return;
+                                    }
+                                    if let Err(err) = this.start_fs_auth(cx) {
+                                        this.set_error(format!(
+                                            "iniciar oauth familysearch: {err:#}"
+                                        ));
+                                    }
+                                    cx.notify();
+                                })),
                             )
                             .when(fs_auth_pending, |row| {
                                 row.child(
-                                    div()
-                                        .id("fs_complete_auth_btn")
-                                        .px_3()
-                                        .py_1()
-                                        .bg(rgb(0x56B6C2))
-                                        .text_color(theme.tokens.colors.text.inverse)
-                                        .text_sm()
-                                        .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x46A6B2)))
-                                        .when(fs_auth_in_progress, |d| {
-                                            d.bg(theme.tokens.colors.bg.selected_inactive).text_color(theme.tokens.colors.border.default)
-                                        })
-                                        .child(if fs_auth_in_progress {
+                                    button(
+                                        theme,
+                                        if fs_auth_in_progress {
                                             "Procesando callback..."
                                         } else {
                                             "Completar autenticacion"
-                                        })
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            if this.fs_auth_in_progress || this.fs_pending_auth.is_none() {
-                                                return;
-                                            }
-                                            if let Err(err) = this.complete_fs_auth_from_callback(cx) {
-                                                this.set_error(format!(
-                                                    "completar oauth familysearch: {err:#}"
-                                                ));
-                                            }
-                                            cx.notify();
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .id("fs_cancel_auth_btn")
-                                        .px_3()
-                                        .py_1()
-                                        .border_1()
-                                        .border_color(rgb(0xD19A66))
-                                        .bg(rgb(0x2F2418))
-                                        .text_color(rgb(0xD19A66))
-                                        .text_sm()
-                                        .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x44311E)))
-                                        .when(fs_auth_in_progress, |d| {
-                                            d.border_color(theme.tokens.colors.border.default)
-                                                .bg(theme.tokens.colors.bg.app)
-                                                .text_color(theme.tokens.colors.text.disabled)
-                                        })
-                                        .child("Cancelar auth")
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            if this.fs_auth_in_progress || this.fs_pending_auth.is_none() {
-                                                return;
-                                            }
-                                            this.cancel_fs_auth(cx);
-                                            cx.notify();
-                                        })),
-                                )
-                            })
-                            .child(
-                                div()
-                                    .id("fs_disconnect_btn")
-                                    .px_3()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(rgb(0xFCA5A5))
-                                    .bg(rgb(0x2C1E22))
-                                    .text_color(rgb(0xF28B98))
-                                    .text_sm()
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x4A252E)))
-                                    .when(!fs_connected || fs_auth_in_progress || fs_auth_pending, |d| {
-                                        d.border_color(theme.tokens.colors.border.default)
-                                            .bg(theme.tokens.colors.bg.app)
-                                            .text_color(theme.tokens.colors.text.disabled)
-                                    })
-                                    .child("Desconectar")
+                                        },
+                                        ButtonVariant::Primary,
+                                        ControlSize::Sm,
+                                        fs_auth_in_progress,
+                                    )
+                                    .id("fs_complete_auth_btn")
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        if !this.fs_connected || this.fs_auth_in_progress || this.fs_pending_auth.is_some() {
+                                        if this.fs_auth_in_progress || this.fs_pending_auth.is_none() {
                                             return;
                                         }
-                                        if let Err(err) = this.disconnect_familysearch(cx) {
+                                        if let Err(err) = this.complete_fs_auth_from_callback(cx) {
                                             this.set_error(format!(
-                                                "desconectar familysearch: {err:#}"
+                                                "completar oauth familysearch: {err:#}"
                                             ));
                                         }
                                         cx.notify();
                                     })),
+                                )
+                                .child(
+                                    button(
+                                        theme,
+                                        "Cancelar auth",
+                                        ButtonVariant::Subtle,
+                                        ControlSize::Sm,
+                                        fs_auth_in_progress,
+                                    )
+                                    .id("fs_cancel_auth_btn")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if this.fs_auth_in_progress || this.fs_pending_auth.is_none() {
+                                            return;
+                                        }
+                                        this.cancel_fs_auth(cx);
+                                        cx.notify();
+                                    })),
+                                )
+                            })
+                            .child(
+                                button(
+                                    theme,
+                                    "Desconectar",
+                                    ButtonVariant::Danger,
+                                    ControlSize::Sm,
+                                    !fs_connected || fs_auth_in_progress || fs_auth_pending,
+                                )
+                                .id("fs_disconnect_btn")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if !this.fs_connected || this.fs_auth_in_progress || this.fs_pending_auth.is_some() {
+                                        return;
+                                    }
+                                    if let Err(err) = this.disconnect_familysearch(cx) {
+                                        this.set_error(format!(
+                                            "desconectar familysearch: {err:#}"
+                                        ));
+                                    }
+                                    cx.notify();
+                                })),
                             ),
                     ),
             )
@@ -1110,64 +1076,56 @@ impl GpuiRoot {
                     .gap_2()
                     .child(div().text_sm().text_color(theme.tokens.colors.text.secondary).child("Acciones"))
                     .child(
-                        div()
-                            .id("reload_people_btn")
-                            .px_3()
-                            .py_1()
-                            .border_1()
-                            .border_color(theme.tokens.colors.border.default)
-                            .bg(theme.tokens.colors.bg.panel)
-                            .text_sm()
-                            .cursor_pointer()
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                            .child(if people_lookup_loading {
+                        button(
+                            theme,
+                            if people_lookup_loading {
                                 "Recargando personas..."
                             } else {
                                 "Recargar lista de personas"
-                            })
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if this.people_lookup_loading {
-                                    return;
-                                }
-                                this.load_people_lookup_async(false, cx);
-                                this.set_info("Recargando lista de personas...");
-                                cx.notify();
-                            })),
+                            },
+                            ButtonVariant::Secondary,
+                            ControlSize::Sm,
+                            people_lookup_loading,
+                        )
+                        .id("reload_people_btn")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if this.people_lookup_loading {
+                                return;
+                            }
+                            this.load_people_lookup_async(false, cx);
+                            this.set_info("Recargando lista de personas...");
+                            cx.notify();
+                        })),
                     )
                     .child(
-                        div()
-                            .id("open_db_finder_btn")
-                            .px_3()
-                            .py_1()
-                            .border_1()
-                            .border_color(theme.tokens.colors.border.default)
-                            .bg(theme.tokens.colors.bg.panel)
-                            .text_sm()
-                            .cursor_pointer()
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                            .child("Mostrar base de datos en Finder")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if let Some(parent) = this.db_path.parent() {
-                                    let _ = open::that_detached(parent);
-                                }
-                                cx.notify();
-                            })),
+                        button(
+                            theme,
+                            "Mostrar base de datos en Finder",
+                            ButtonVariant::Secondary,
+                            ControlSize::Sm,
+                            false,
+                        )
+                        .id("open_db_finder_btn")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if let Some(parent) = this.db_path.parent() {
+                                let _ = open::that_detached(parent);
+                            }
+                            cx.notify();
+                        })),
                     )
                     .child(
-                        div()
-                            .id("go_tree_btn")
-                            .px_3()
-                            .py_1()
-                            .bg(theme.tokens.colors.accent.default)
-                            .text_color(theme.tokens.colors.text.inverse)
-                            .text_sm()
-                            .cursor_pointer()
-                            .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                            .child("Ir a Árbol")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.active_view = crate::gui::View::Tree;
-                                cx.notify();
-                            })),
+                        button(
+                            theme,
+                            "Ir a Árbol",
+                            ButtonVariant::Primary,
+                            ControlSize::Sm,
+                            false,
+                        )
+                        .id("go_tree_btn")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.active_view = crate::gui::View::Tree;
+                            cx.notify();
+                        })),
                     ),
             )
             ) // close scrollable div

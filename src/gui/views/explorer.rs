@@ -4,6 +4,7 @@ use gpui::{
 };
 
 use crate::gui::views::person_form::FormContext;
+use crate::gui::ui::primitives::{button, ButtonVariant, ControlSize};
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE};
 
 impl GpuiRoot {
@@ -83,16 +84,8 @@ impl GpuiRoot {
                                 }),
                         )
                         .child(
-                            div()
+                            button(theme, "+ Nueva", ButtonVariant::Primary, ControlSize::Xs, false)
                                 .id("new_person_btn")
-                                .px_2()
-                                .py_0p5()
-                                .bg(theme.tokens.colors.status.success)
-                                .text_color(theme.tokens.colors.text.inverse)
-                                .text_xs()
-                                .cursor_pointer()
-                                .hover(|h| h.bg(theme.tokens.colors.status.success.opacity(0.8)))
-                                .child("+ Nueva")
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.open_person_form(FormContext::Standalone, cx);
                                 })),
@@ -106,18 +99,8 @@ impl GpuiRoot {
                             .gap_1()
                             .items_center()
                             .child(
-                                div()
+                                button(theme, "<", ButtonVariant::Subtle, ControlSize::Xs, false)
                                     .id("people_prev")
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.text.secondary)
-                                    .child("<")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if this.people_page > 0 {
                                             this.people_page -= 1;
@@ -132,18 +115,8 @@ impl GpuiRoot {
                                     .child(format!("{}/{}", current_page + 1, total_pages)),
                             )
                             .child(
-                                div()
+                                button(theme, ">", ButtonVariant::Subtle, ControlSize::Xs, false)
                                     .id("people_next")
-                                    .px_2()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.text.secondary)
-                                    .child(">")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if this.people_page + 1 < total_pages {
                                             this.people_page += 1;

@@ -1,4 +1,4 @@
-use gpui::{AnyElement, IntoElement, div, px};
+use gpui::{AnyElement, IntoElement, div, prelude::*, px};
 
 use crate::gui::theme::AppTheme;
 use crate::gui::ui::primitives::{PanelVariant, app_panel, divider};
