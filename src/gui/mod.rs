@@ -4878,6 +4878,7 @@ impl Render for GpuiRoot {
         }
 
         root = root.child(content_row);
+        root = root.child(self.render_bottom_status_bar());
 
         if has_modal {
             let modal = self.render_person_form_modal(cx);
@@ -4930,6 +4931,138 @@ impl Render for GpuiRoot {
 }
 
 impl GpuiRoot {
+    fn active_view_label_es(view: View) -> &'static str {
+        match view {
+            View::Tree => "Arbol",
+            View::Explorer => "Explorador",
+            View::Connections => "Conexiones",
+            View::Dna => "DNA",
+            View::Historical => "Historico",
+            View::Dedupe => "Duplicados",
+            View::Sync => "Sync",
+            View::Data => "Datos",
+            View::Book => "Libro",
+            View::Info => "Info",
+            View::Settings => "Ajustes",
+        }
+    }
+
+    fn status_segment(&self, text: impl Into<SharedString>, accent: bool) -> gpui::Div {
+        let t = &self.theme;
+        div()
+            .h(px(18.0))
+            .px_1p5()
+            .rounded(px(3.0))
+            .flex()
+            .items_center()
+            .bg(if accent {
+                t.tokens.colors.bg.selected
+            } else {
+                t.tokens.colors.bg.panel
+            })
+            .text_xs()
+            .text_color(if accent {
+                t.tokens.colors.text.accent
+            } else {
+                t.tokens.colors.text.muted
+            })
+            .child(text.into())
+    }
+
+    fn render_bottom_status_bar(&self) -> impl IntoElement {
+        let t = &self.theme;
+        let root_label: SharedString = if self.root_person_id.trim().is_empty() {
+            "Raiz: sin definir".into()
+        } else {
+            format!("Raiz: {}", self.root_person_id).into()
+        };
+
+        let selected_label: SharedString = self
+            .selected_person_id
+            .as_ref()
+            .map(|id| format!("Seleccion: {id}"))
+            .or_else(|| {
+                self.person_detail
+                    .as_ref()
+                    .map(|d| format!("Seleccion: {}", d.person.person_id))
+            })
+            .unwrap_or_else(|| "Seleccion: ninguna".to_string())
+            .into();
+
+        let nodes = self.layout.as_ref().map(|l| l.nodes.len()).unwrap_or(0);
+        let edges = self.layout.as_ref().map(|l| l.edges.len()).unwrap_or(0);
+        let generations = self
+            .pedigree
+            .as_ref()
+            .map(|p| p.generations as usize)
+            .unwrap_or(0);
+
+        let mut left = div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(self.status_segment(root_label, !self.root_person_id.trim().is_empty()))
+            .child(self.status_segment(format!("Personas: {}", self.person_lookup.len()), false));
+
+        if nodes > 0 {
+            left = left.child(self.status_segment(format!("Nodos: {nodes}"), true));
+        }
+        if edges > 0 {
+            left = left.child(self.status_segment(format!("Aristas: {edges}"), false));
+        }
+        if generations > 0 {
+            left = left.child(self.status_segment(format!("Generaciones: {generations}"), false));
+        }
+        left = left.child(self.status_segment(selected_label, false));
+
+        let load_text = if self.tree_loading || self.people_lookup_loading {
+            "Cargando"
+        } else {
+            "Listo"
+        };
+
+        let sync_text = if self.sync_running {
+            format!("Sync: activo (cola {})", self.sync_queue_count)
+        } else if self.sync_queue_count > 0 {
+            format!("Sync: en cola {}", self.sync_queue_count)
+        } else {
+            "Sync: inactivo".to_string()
+        };
+
+        let mut right = div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(self.status_segment(
+                format!("Vista: {}", Self::active_view_label_es(self.active_view)),
+                false,
+            ))
+            .child(self.status_segment(
+                format!("Estado: {load_text}"),
+                self.tree_loading || self.people_lookup_loading,
+            ))
+            .child(self.status_segment(sync_text, self.sync_running));
+
+        if self.active_view == View::Tree {
+            let zoom_pct = (self.zoom * 100.0).round() as i32;
+            right = right.child(self.status_segment(format!("Zoom: {zoom_pct}%"), false));
+        }
+
+        div()
+            .id("global_status_bar")
+            .w_full()
+            .h(px(26.0))
+            .px_2()
+            .border_t_1()
+            .border_color(t.tokens.colors.border.muted)
+            .bg(t.tokens.colors.bg.panel_muted)
+            .flex()
+            .items_center()
+            .justify_between()
+            .child(left)
+            .child(right)
+    }
+
     fn render_sync_status_strip(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let completed = self.sync_progress_completed;
         let total = self.sync_progress_total;
