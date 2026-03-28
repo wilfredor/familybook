@@ -882,6 +882,7 @@ pub(crate) struct GpuiRoot {
     pub(crate) sync_progress_detail: String,
     pub(crate) sync_log: Vec<SyncLogEntry>,
     pub(crate) sync_log_next_id: u64,
+    pub(crate) sync_log_offset: usize,
     pub(crate) sync_progress_rx: Option<StdReceiver<SyncProgressEvent>>,
     pub(crate) sync_cancel_token: Option<CancellationToken>,
     pub(crate) sync_poller_running: bool,
@@ -1130,6 +1131,7 @@ impl GpuiRoot {
             sync_progress_detail: String::new(),
             sync_log: Vec::new(),
             sync_log_next_id: 1,
+            sync_log_offset: 0,
             sync_progress_rx: None,
             sync_cancel_token: None,
             sync_poller_running: false,
@@ -3539,6 +3541,12 @@ impl GpuiRoot {
             id,
             summary: summary.into(),
         });
+
+        // If user is browsing older entries, keep visual anchor stable as new rows arrive.
+        if self.sync_log_offset > 0 {
+            let max_offset = self.sync_log.len().min(500).saturating_sub(14);
+            self.sync_log_offset = self.sync_log_offset.saturating_add(1).min(max_offset);
+        }
     }
 
     fn reset_sync_runtime_state(&mut self) {

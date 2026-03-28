@@ -493,20 +493,37 @@ impl GpuiRoot {
             );
 
         let log_count = self.sync_log.len();
+        let page_rows: usize = 14;
+        let entries: Vec<&crate::gui::SyncLogEntry> =
+            self.sync_log.iter().rev().take(500).collect();
+        let max_offset = entries.len().saturating_sub(page_rows);
+        let log_offset = self.sync_log_offset.min(max_offset);
+        let thumb_ratio = if entries.is_empty() {
+            1.0
+        } else {
+            (page_rows as f32 / entries.len() as f32).clamp(0.18, 1.0)
+        };
+        let thumb_height = 400.0 * thumb_ratio;
+        let thumb_travel = (400.0 - thumb_height).max(0.0);
+        let thumb_top = if max_offset > 0 {
+            thumb_travel * (log_offset as f32 / max_offset as f32)
+        } else {
+            0.0
+        };
+
         let mut log_list = div()
             .id("sync_log_list")
             .flex()
             .flex_col()
-            .overflow_y_scroll()
-            .scrollbar_width(gpui::px(12.0))
             .min_h(px(120.0))
-            .max_h(px(400.0))
+            .h(px(400.0))
             .bg(theme.tokens.colors.text.inverse)
             .border_1()
             .border_color(theme.tokens.colors.border.default)
             .p_1()
             .w_full();
-        if self.sync_log.is_empty() {
+
+        if entries.is_empty() {
             log_list = log_list.child(
                 div()
                     .text_xs()
@@ -515,7 +532,7 @@ impl GpuiRoot {
                     .child("No hay eventos aun."),
             );
         } else {
-            for entry in self.sync_log.iter().rev().take(500) {
+            for entry in entries.iter().skip(log_offset).take(page_rows) {
                 let text_color = if entry.summary.contains("Error")
                     || entry.summary.contains("error")
                     || entry.summary.contains("⚠")
@@ -547,10 +564,6 @@ impl GpuiRoot {
                 );
             }
         }
-        let visible_rows_estimate = 14.0f32;
-        let total_rows = log_count.max(1) as f32;
-        let thumb_ratio = (visible_rows_estimate / total_rows).clamp(0.18, 1.0);
-        let thumb_height = 400.0 * thumb_ratio;
 
         let log_scroll_shell = div()
             .flex()
@@ -559,18 +572,68 @@ impl GpuiRoot {
             .child(log_list.flex_grow())
             .child(
                 div()
-                    .w(px(10.0))
+                    .w(px(16.0))
                     .h(px(400.0))
-                    .bg(theme.tokens.colors.bg.panel_muted)
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
+                    .flex()
+                    .flex_col()
+                    .gap_1()
                     .child(
                         div()
-                            .w_full()
-                            .h(px(thumb_height))
-                            .bg(theme.tokens.colors.tech.scrollbar_thumb)
+                            .id("sync_log_scroll_up")
+                            .h(px(18.0))
                             .border_1()
-                            .border_color(theme.tokens.colors.border.strong),
+                            .border_color(theme.tokens.colors.border.default)
+                            .bg(theme.tokens.colors.bg.panel_muted)
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.secondary)
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child("▲")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.sync_log_offset = this.sync_log_offset.saturating_sub(1);
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .flex_grow()
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .bg(theme.tokens.colors.bg.panel_muted)
+                            .child(
+                                div()
+                                    .mt(px(thumb_top))
+                                    .w_full()
+                                    .h(px(thumb_height.max(22.0)))
+                                    .bg(theme.tokens.colors.tech.scrollbar_thumb)
+                                    .border_1()
+                                    .border_color(theme.tokens.colors.border.strong),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .id("sync_log_scroll_down")
+                            .h(px(18.0))
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .bg(theme.tokens.colors.bg.panel_muted)
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.secondary)
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child("▼")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                let cap = this.sync_log.len().min(500).saturating_sub(page_rows);
+                                this.sync_log_offset =
+                                    this.sync_log_offset.saturating_add(1).min(cap);
+                                cx.notify();
+                            })),
                     ),
             );
 
