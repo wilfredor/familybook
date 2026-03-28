@@ -4881,7 +4881,7 @@ impl GpuiRoot {
                     .flex()
                     .items_center()
                     .gap_3()
-                    .child(gpui::img("/assets/app/icon_32x32.png").size(px(18.0)))
+                    .child(gpui::img("app/icon_32x32.png").size(px(18.0)))
                     .child(
                         div()
                             .text_sm()
