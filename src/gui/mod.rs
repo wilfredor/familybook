@@ -4837,8 +4837,9 @@ impl Render for GpuiRoot {
 
         let t = &self.theme;
         let content_row = div()
+            .id("workspace-body")
             .flex_grow()
-            .h_full()
+            .min_h(px(0.0))
             .flex()
             .flex_row()
             .font_family(ZED_UI_FONT)
@@ -4846,7 +4847,7 @@ impl Render for GpuiRoot {
             .text_color(t.tokens.colors.text.primary)
             .child(sidebar)
             .child(
-                div().flex_grow().h_full().p_2().child(
+                div().flex_grow().min_h(px(0.0)).p_2().child(
                     div()
                         .size_full()
                         .border_1()
@@ -4862,6 +4863,7 @@ impl Render for GpuiRoot {
             .flex()
             .flex_col()
             .size_full()
+            .min_h(px(0.0))
             .relative()
             .bg(t.tokens.colors.bg.app)
             .on_key_down(cx.listener(Self::on_global_key_down))
@@ -4980,6 +4982,9 @@ impl GpuiRoot {
         let mut left = div()
             .flex()
             .items_center()
+            .flex_grow()
+            .min_h(px(0.0))
+            .overflow_hidden()
             .gap_1()
             .child(self.status_segment(
                 format!("Vista: {}", Self::active_view_label_es(self.active_view)),
@@ -5012,6 +5017,7 @@ impl GpuiRoot {
         let mut right = div()
             .flex()
             .items_center()
+            .overflow_hidden()
             .gap_1()
             .child(self.status_segment(
                 format!("Estado: {load_text}"),
@@ -5067,8 +5073,8 @@ impl GpuiRoot {
         div()
             .id("global_status_bar")
             .w_full()
-            .h(px(26.0))
-            .px_2()
+            .h(px(24.0))
+            .px_1p5()
             .border_t_1()
             .border_color(t.tokens.colors.border.muted)
             .bg(t.tokens.colors.bg.panel_muted)
