@@ -547,6 +547,33 @@ impl GpuiRoot {
                 );
             }
         }
+        let visible_rows_estimate = 14.0f32;
+        let total_rows = log_count.max(1) as f32;
+        let thumb_ratio = (visible_rows_estimate / total_rows).clamp(0.18, 1.0);
+        let thumb_height = 400.0 * thumb_ratio;
+
+        let log_scroll_shell = div()
+            .flex()
+            .w_full()
+            .gap_1()
+            .child(log_list.flex_grow())
+            .child(
+                div()
+                    .w(px(10.0))
+                    .h(px(400.0))
+                    .bg(theme.tokens.colors.bg.panel_muted)
+                    .border_1()
+                    .border_color(theme.tokens.colors.border.default)
+                    .child(
+                        div()
+                            .w_full()
+                            .h(px(thumb_height))
+                            .bg(theme.tokens.colors.tech.scrollbar_thumb)
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.strong),
+                    ),
+            );
+
         col = col.child(
             div()
                 .p_2()
@@ -574,7 +601,7 @@ impl GpuiRoot {
                                 .child(format!("{} entradas", log_count)),
                         ),
                 )
-                .child(log_list),
+                .child(log_scroll_shell),
         );
 
         if sync_loading {
