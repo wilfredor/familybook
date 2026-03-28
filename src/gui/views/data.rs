@@ -603,6 +603,20 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
                 .child("Restaura un backup automático reciente (DB + assets)."),
         );
 
+    if root.auto_backup_restore_confirm.is_some() {
+        panel = panel.child(
+            div()
+                .px_2()
+                .py_1()
+                .bg(theme.tokens.colors.status.warning.opacity(0.14))
+                .border_1()
+                .border_color(theme.tokens.colors.status.warning.opacity(0.5))
+                .text_xs()
+                .text_color(theme.tokens.colors.text.secondary)
+                .child("Advertencia: al confirmar se reemplazará la base de datos y los assets actuales."),
+        );
+    }
+
     let backups = list_startup_backups(&root.db_path).unwrap_or_default();
     if backups.is_empty() {
         panel = panel.child(
