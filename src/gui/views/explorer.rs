@@ -3,8 +3,8 @@ use gpui::{
     prelude::*, px, rgb,
 };
 
+use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::views::person_form::FormContext;
-use crate::gui::ui::primitives::{button, ButtonVariant, ControlSize};
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE};
 
 impl GpuiRoot {
@@ -84,11 +84,17 @@ impl GpuiRoot {
                                 }),
                         )
                         .child(
-                            button(theme, "+ Nueva", ButtonVariant::Primary, ControlSize::Xs, false)
-                                .id("new_person_btn")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.open_person_form(FormContext::Standalone, cx);
-                                })),
+                            button(
+                                theme,
+                                "+ Nueva",
+                                ButtonVariant::Primary,
+                                ControlSize::Xs,
+                                false,
+                            )
+                            .id("new_person_btn")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.open_person_form(FormContext::Standalone, cx);
+                            })),
                         ),
                 )
                 .child(search_entity.clone())
@@ -1519,9 +1525,16 @@ impl GpuiRoot {
                             .flex()
                             .gap_1()
                             .child(
-                                button(theme, "+ Vincular", ButtonVariant::Subtle, ControlSize::Xs, false)
-                                    .id("link_parent_btn")
-                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                button(
+                                    theme,
+                                    "+ Vincular",
+                                    ButtonVariant::Subtle,
+                                    ControlSize::Xs,
+                                    false,
+                                )
+                                .id("link_parent_btn")
+                                .on_click(cx.listener(
+                                    move |this, _, window, cx| {
                                         this.rel_link_mode = Some(crate::gui::RelLinkMode {
                                             current_pid: pid_link.clone(),
                                             link_type: "parent".to_string(),
@@ -1530,27 +1543,44 @@ impl GpuiRoot {
                                         let fh = this.rel_link_input.read(cx).focus_handle.clone();
                                         window.focus(&fh);
                                         cx.notify();
-                                    })),
+                                    },
+                                )),
                             )
                             .child(
-                                button(theme, "+ Padre", ButtonVariant::Primary, ControlSize::Xs, false)
-                                    .id("add_father_btn")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                button(
+                                    theme,
+                                    "+ Padre",
+                                    ButtonVariant::Primary,
+                                    ControlSize::Xs,
+                                    false,
+                                )
+                                .id("add_father_btn")
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
                                         this.open_person_form(
                                             FormContext::AsFatherOf(pid_add.clone()),
                                             cx,
                                         );
-                                    })),
+                                    },
+                                )),
                             )
                             .child(
-                                button(theme, "+ Madre", ButtonVariant::Primary, ControlSize::Xs, false)
-                                    .id("add_mother_btn")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                button(
+                                    theme,
+                                    "+ Madre",
+                                    ButtonVariant::Primary,
+                                    ControlSize::Xs,
+                                    false,
+                                )
+                                .id("add_mother_btn")
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
                                         this.open_person_form(
                                             FormContext::AsMotherOf(pid_add2.clone()),
                                             cx,
                                         );
-                                    })),
+                                    },
+                                )),
                             ),
                     ),
             );
@@ -1626,11 +1656,19 @@ impl GpuiRoot {
                                     }),
                             )
                             .child(
-                                button(theme, "Vincular", ButtonVariant::Secondary, ControlSize::Xs, false)
-                                    .id(SharedString::from(cand_btn_id))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                button(
+                                    theme,
+                                    "Vincular",
+                                    ButtonVariant::Secondary,
+                                    ControlSize::Xs,
+                                    false,
+                                )
+                                .id(SharedString::from(cand_btn_id))
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
                                         this.do_link_existing_person(cand_pid.clone(), cx);
-                                    })),
+                                    },
+                                )),
                             ),
                     );
                 }
@@ -1796,9 +1834,16 @@ impl GpuiRoot {
                             .flex()
                             .gap_1()
                             .child(
-                                button(theme, "+ Vincular", ButtonVariant::Subtle, ControlSize::Xs, false)
-                                    .id("link_spouse_btn")
-                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                button(
+                                    theme,
+                                    "+ Vincular",
+                                    ButtonVariant::Subtle,
+                                    ControlSize::Xs,
+                                    false,
+                                )
+                                .id("link_spouse_btn")
+                                .on_click(cx.listener(
+                                    move |this, _, window, cx| {
                                         this.rel_link_mode = Some(crate::gui::RelLinkMode {
                                             current_pid: pid_link.clone(),
                                             link_type: "spouse".to_string(),
@@ -1807,17 +1852,26 @@ impl GpuiRoot {
                                         let fh = this.rel_link_input.read(cx).focus_handle.clone();
                                         window.focus(&fh);
                                         cx.notify();
-                                    })),
+                                    },
+                                )),
                             )
                             .child(
-                                button(theme, "+ Nueva", ButtonVariant::Primary, ControlSize::Xs, false)
-                                    .id("add_spouse_btn")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                button(
+                                    theme,
+                                    "+ Nueva",
+                                    ButtonVariant::Primary,
+                                    ControlSize::Xs,
+                                    false,
+                                )
+                                .id("add_spouse_btn")
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
                                         this.open_person_form(
                                             FormContext::AsSpouseOf(pid_add.clone()),
                                             cx,
                                         );
-                                    })),
+                                    },
+                                )),
                             ),
                     ),
             );
@@ -1893,11 +1947,19 @@ impl GpuiRoot {
                                     }),
                             )
                             .child(
-                                button(theme, "Vincular", ButtonVariant::Secondary, ControlSize::Xs, false)
-                                    .id(SharedString::from(cand_btn_id))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                button(
+                                    theme,
+                                    "Vincular",
+                                    ButtonVariant::Secondary,
+                                    ControlSize::Xs,
+                                    false,
+                                )
+                                .id(SharedString::from(cand_btn_id))
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
                                         this.do_link_existing_person(cand_pid.clone(), cx);
-                                    })),
+                                    },
+                                )),
                             ),
                     );
                 }
@@ -2064,9 +2126,16 @@ impl GpuiRoot {
                             .flex()
                             .gap_1()
                             .child(
-                                button(theme, "+ Vincular", ButtonVariant::Subtle, ControlSize::Xs, false)
-                                    .id("link_child_btn")
-                                    .on_click(cx.listener(move |this, _, window, cx| {
+                                button(
+                                    theme,
+                                    "+ Vincular",
+                                    ButtonVariant::Subtle,
+                                    ControlSize::Xs,
+                                    false,
+                                )
+                                .id("link_child_btn")
+                                .on_click(cx.listener(
+                                    move |this, _, window, cx| {
                                         this.rel_link_mode = Some(crate::gui::RelLinkMode {
                                             current_pid: pid_link.clone(),
                                             link_type: "child".to_string(),
@@ -2075,27 +2144,44 @@ impl GpuiRoot {
                                         let fh = this.rel_link_input.read(cx).focus_handle.clone();
                                         window.focus(&fh);
                                         cx.notify();
-                                    })),
+                                    },
+                                )),
                             )
                             .child(
-                                button(theme, "+ Hijo", ButtonVariant::Primary, ControlSize::Xs, false)
-                                    .id("add_son_btn")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                button(
+                                    theme,
+                                    "+ Hijo",
+                                    ButtonVariant::Primary,
+                                    ControlSize::Xs,
+                                    false,
+                                )
+                                .id("add_son_btn")
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
                                         this.open_person_form(
                                             FormContext::AsSonOf(pid_add.clone()),
                                             cx,
                                         );
-                                    })),
+                                    },
+                                )),
                             )
                             .child(
-                                button(theme, "+ Hija", ButtonVariant::Primary, ControlSize::Xs, false)
-                                    .id("add_daughter_btn")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                button(
+                                    theme,
+                                    "+ Hija",
+                                    ButtonVariant::Primary,
+                                    ControlSize::Xs,
+                                    false,
+                                )
+                                .id("add_daughter_btn")
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
                                         this.open_person_form(
                                             FormContext::AsDaughterOf(pid_add2.clone()),
                                             cx,
                                         );
-                                    })),
+                                    },
+                                )),
                             ),
                     ),
             );
@@ -2171,11 +2257,19 @@ impl GpuiRoot {
                                     }),
                             )
                             .child(
-                                button(theme, "Vincular", ButtonVariant::Secondary, ControlSize::Xs, false)
-                                    .id(SharedString::from(cand_btn_id))
-                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                button(
+                                    theme,
+                                    "Vincular",
+                                    ButtonVariant::Secondary,
+                                    ControlSize::Xs,
+                                    false,
+                                )
+                                .id(SharedString::from(cand_btn_id))
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
                                         this.do_link_existing_person(cand_pid.clone(), cx);
-                                    })),
+                                    },
+                                )),
                             ),
                     );
                 }

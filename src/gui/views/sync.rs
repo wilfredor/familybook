@@ -413,8 +413,8 @@ impl GpuiRoot {
             col.child(
                 div()
                     .p_2()
-                .bg(theme.tokens.colors.bg.panel_muted)
-                .rounded(px(3.0))
+                    .bg(theme.tokens.colors.bg.panel_muted)
+                    .rounded(px(3.0))
                     .flex()
                     .flex_col()
                     .gap_1()
@@ -771,8 +771,8 @@ impl GpuiRoot {
                 run_list = run_list.child(
                     div()
                         .p_2()
-                .bg(theme.tokens.colors.bg.panel_muted)
-                .rounded(px(3.0))
+                        .bg(theme.tokens.colors.bg.panel_muted)
+                        .rounded(px(3.0))
                         .flex()
                         .flex_col()
                         .gap_1()
