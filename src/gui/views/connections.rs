@@ -1,6 +1,6 @@
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
-use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
+use crate::gui::ui::primitives::{button, list_row, tab, tab_bar, ButtonVariant, ControlSize};
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE};
 
 impl GpuiRoot {
@@ -17,56 +17,20 @@ impl GpuiRoot {
     // -----------------------------------------------------------------------
 
     fn render_conn_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = &self.theme;
         let hub_mode = self.conn_hub_mode;
-        div()
-            .flex()
-            .flex_row()
-            .gap_px()
-            .bg(theme.tokens.colors.bg.panel_muted)
+
+        tab_bar(&self.theme)
             .child(
-                div()
+                tab(&self.theme, "Parentesco", !hub_mode)
                     .id("tab_pair")
-                    .px_3()
-                    .py_1()
-                    .cursor_pointer()
-                    .text_xs()
-                    .when(!hub_mode, |d| {
-                        d.bg(theme.tokens.colors.bg.app)
-                            .text_color(theme.tokens.colors.text.primary)
-                            .border_b_2()
-                            .border_color(theme.tokens.colors.accent.default)
-                    })
-                    .when(hub_mode, |d| {
-                        d.bg(theme.tokens.colors.bg.panel)
-                            .text_color(theme.tokens.colors.text.disabled)
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    })
-                    .child("Parentesco")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.conn_hub_mode = false;
                         cx.notify();
                     })),
             )
             .child(
-                div()
+                tab(&self.theme, "Hub multipersona", hub_mode)
                     .id("tab_hub")
-                    .px_3()
-                    .py_1()
-                    .cursor_pointer()
-                    .text_xs()
-                    .when(hub_mode, |d| {
-                        d.bg(theme.tokens.colors.bg.app)
-                            .text_color(theme.tokens.colors.text.primary)
-                            .border_b_2()
-                            .border_color(theme.tokens.colors.accent.default)
-                    })
-                    .when(!hub_mode, |d| {
-                        d.bg(theme.tokens.colors.bg.panel)
-                            .text_color(theme.tokens.colors.text.disabled)
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    })
-                    .child("Hub multipersona")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.conn_hub_mode = true;
                         cx.notify();
@@ -220,20 +184,9 @@ impl GpuiRoot {
                 .clone()
                 .unwrap_or_else(|| person.person_id.clone());
             let is_selected = src_id.as_deref() == Some(pid.as_str());
-            let row = div()
+            let row = list_row(theme, is_selected, false, false)
                 .id(("src_row", src_start + idx))
-                .px_2()
-                .py_1()
-                .cursor_pointer()
                 .text_xs()
-                .when(is_selected, |d| {
-                    d.bg(theme.tokens.colors.bg.selected)
-                        .text_color(theme.tokens.colors.accent.default)
-                })
-                .when(!is_selected, |d| {
-                    d.text_color(theme.tokens.colors.text.secondary)
-                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                })
                 .child(name)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.conn_source_id = Some(pid.clone());
@@ -325,20 +278,9 @@ impl GpuiRoot {
                 .clone()
                 .unwrap_or_else(|| person.person_id.clone());
             let is_selected = tgt_id.as_deref() == Some(pid.as_str());
-            let row = div()
+            let row = list_row(theme, is_selected, false, false)
                 .id(("tgt_row", tgt_start + idx))
-                .px_2()
-                .py_1()
-                .cursor_pointer()
                 .text_xs()
-                .when(is_selected, |d| {
-                    d.bg(theme.tokens.colors.bg.selected)
-                        .text_color(theme.tokens.colors.accent.default)
-                })
-                .when(!is_selected, |d| {
-                    d.text_color(theme.tokens.colors.text.secondary)
-                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                })
                 .child(name)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.conn_target_id = Some(pid.clone());
@@ -677,20 +619,9 @@ impl GpuiRoot {
                 .clone()
                 .unwrap_or_else(|| person.person_id.clone());
             let is_selected = hub_id.as_deref() == Some(pid.as_str());
-            let row = div()
+            let row = list_row(theme, is_selected, false, false)
                 .id(("hub_person_row", hub_start + idx))
-                .px_2()
-                .py_1()
-                .cursor_pointer()
                 .text_xs()
-                .when(is_selected, |d| {
-                    d.bg(theme.tokens.colors.bg.selected)
-                        .text_color(theme.tokens.colors.accent.default)
-                })
-                .when(!is_selected, |d| {
-                    d.text_color(theme.tokens.colors.text.secondary)
-                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                })
                 .child(name)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.conn_hub_id = Some(pid.clone());
