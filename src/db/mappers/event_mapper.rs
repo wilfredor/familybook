@@ -1,5 +1,4 @@
 /// Mappers for Event entity.
-
 use crate::db::events::HistoricalEvent;
 
 /// Mapper for Event-related types.
@@ -83,10 +82,16 @@ mod tests {
     #[test]
     fn overlaps_range_with_both_filters() {
         assert!(EventMapper::overlaps_range(
-            1900, 1950, Some(1920), Some(1930)
+            1900,
+            1950,
+            Some(1920),
+            Some(1930)
         ));
         assert!(!EventMapper::overlaps_range(
-            1900, 1950, Some(1960), Some(1970)
+            1900,
+            1950,
+            Some(1960),
+            Some(1970)
         ));
     }
 

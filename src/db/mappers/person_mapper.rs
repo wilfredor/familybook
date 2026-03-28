@@ -2,10 +2,9 @@
 ///
 /// Converts between database rows and domain models,
 /// handling null values, transformations, and validations.
-
-use crate::db::people::{PersonRow, PersonLookupRow};
+use crate::db::people::{PersonLookupRow, PersonRow};
 use crate::db::person_detail::PersonDetail;
-use crate::domain::person::{PersonDraft, Gender};
+use crate::domain::person::{Gender, PersonDraft};
 
 /// Mapper for Person-related types.
 pub struct PersonMapper;
@@ -41,7 +40,11 @@ impl PersonMapper {
         PersonDetailDisplay {
             person_id: detail.person.person_id.clone(),
             name: detail.person.name.clone(),
-            gender: detail.person.gender.as_ref().map(|g| Gender::from_db_str(g)),
+            gender: detail
+                .person
+                .gender
+                .as_ref()
+                .map(|g| Gender::from_db_str(g)),
             birth_date: detail.person.birth_date.clone(),
             birth_place: detail.person.birth_place.clone(),
             death_date: detail.person.death_date.clone(),

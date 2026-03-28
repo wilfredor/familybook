@@ -1,5 +1,4 @@
 /// Mappers for Relationship entity.
-
 use crate::db::relationships::RelationshipRow;
 
 /// Mapper for Relationship-related types.
@@ -66,14 +65,8 @@ mod tests {
 
     #[test]
     fn inverse_relation_type_parent_child() {
-        assert_eq!(
-            RelationshipMapper::inverse_relation_type("parent"),
-            "child"
-        );
-        assert_eq!(
-            RelationshipMapper::inverse_relation_type("child"),
-            "parent"
-        );
+        assert_eq!(RelationshipMapper::inverse_relation_type("parent"), "child");
+        assert_eq!(RelationshipMapper::inverse_relation_type("child"), "parent");
     }
 
     #[test]

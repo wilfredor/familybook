@@ -187,12 +187,9 @@ pub fn get_person(conn: &Connection, person_id: &str) -> Result<Option<PersonRow
     );
     let mut stmt = conn.prepare(&sql).context("prepare get_person")?;
 
-    stmt.query_row(
-        rusqlite::params![person_id],
-        |row| map_row(row),
-    )
-    .optional()
-    .context("query get_person")
+    stmt.query_row(rusqlite::params![person_id], |row| map_row(row))
+        .optional()
+        .context("query get_person")
 }
 
 /// Create a new person locally with an auto-generated GED-XXXXXXX ID.
@@ -250,9 +247,16 @@ pub fn upsert_person_row(
             updated_at = excluded.updated_at
         ",
         params![
-            person_id, name, gender, lifespan,
-            birth_date, birth_place, death_date, death_place,
-            raw_json, now,
+            person_id,
+            name,
+            gender,
+            lifespan,
+            birth_date,
+            birth_place,
+            death_date,
+            death_place,
+            raw_json,
+            now,
         ],
     )
     .with_context(|| format!("upsert person {person_id}"))?;
@@ -597,7 +601,10 @@ pub fn delete_person_cascade(conn: &Connection, person_id: &str) -> Result<usize
 
 /// Insert a person from a draft. Wrapper for use by PersonRepository trait.
 /// Delegates to `create_person_full` which handles names and facts.
-pub fn insert_person(conn: &Connection, draft: &crate::domain::person::PersonDraft) -> Result<String> {
+pub fn insert_person(
+    conn: &Connection,
+    draft: &crate::domain::person::PersonDraft,
+) -> Result<String> {
     create_person_full(conn, draft)
 }
 

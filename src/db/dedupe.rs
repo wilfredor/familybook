@@ -5,7 +5,9 @@ use rusqlite::{Connection, params};
 use serde::Serialize;
 
 // Re-export canonical implementations from the shared text module.
-pub use crate::domain::text::{extract_year, normalize_for_identity as normalize_text_for_identity};
+pub use crate::domain::text::{
+    extract_year, normalize_for_identity as normalize_text_for_identity,
+};
 
 /// Convenience alias: extract year as i32 from text.
 pub fn extract_year_from_text(value: &str) -> Option<i32> {
@@ -192,9 +194,7 @@ fn score_all_groups(
         }
         for i in 0..group.len() {
             for j in i + 1..group.len() {
-                if let Some(candidate) =
-                    score_pair(group[i], group[j], ignored, min_score)
-                {
+                if let Some(candidate) = score_pair(group[i], group[j], ignored, min_score) {
                     candidates.push(candidate);
                 }
             }

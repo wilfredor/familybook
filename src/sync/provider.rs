@@ -3,7 +3,6 @@
 /// Desacopla los workers de sync/import de FamilySearch concretamente,
 /// permitiendo inyectar mocks en tests o fuentes alternativas (GEDCOM, etc.).
 /// Principio DIP: los workers dependen de esta abstracción, no de la implementación.
-
 use anyhow::Result;
 use async_trait::async_trait;
 use serde_json::Value;

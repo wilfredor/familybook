@@ -211,7 +211,9 @@ fn validate_backup_archive(backup_path: &Path, db_path: &Path) -> Result<()> {
 
 fn prune_old_backups(backup_dir: &Path, keep: usize) -> Result<()> {
     let mut backups = Vec::new();
-    for entry in fs::read_dir(backup_dir).with_context(|| format!("read {}", backup_dir.display()))? {
+    for entry in
+        fs::read_dir(backup_dir).with_context(|| format!("read {}", backup_dir.display()))?
+    {
         let entry = entry.with_context(|| format!("entry in {}", backup_dir.display()))?;
         let path = entry.path();
         if path.extension().and_then(|e| e.to_str()) == Some("zip") && path.is_file() {
@@ -238,7 +240,9 @@ fn restore_latest_backup(db_path: &Path, assets_path: &Path) -> Result<Option<Pa
     }
 
     let mut backups = Vec::new();
-    for entry in fs::read_dir(&backup_dir).with_context(|| format!("read {}", backup_dir.display()))? {
+    for entry in
+        fs::read_dir(&backup_dir).with_context(|| format!("read {}", backup_dir.display()))?
+    {
         let entry = entry.with_context(|| format!("entry in {}", backup_dir.display()))?;
         let path = entry.path();
         if path.extension().and_then(|e| e.to_str()) == Some("zip") && path.is_file() {
@@ -263,7 +267,11 @@ fn restore_latest_backup(db_path: &Path, assets_path: &Path) -> Result<Option<Pa
     Ok(None)
 }
 
-fn restore_from_backup_archive(backup_path: &Path, db_path: &Path, assets_path: &Path) -> Result<()> {
+fn restore_from_backup_archive(
+    backup_path: &Path,
+    db_path: &Path,
+    assets_path: &Path,
+) -> Result<()> {
     let db_name = db_path
         .file_name()
         .and_then(|s| s.to_str())

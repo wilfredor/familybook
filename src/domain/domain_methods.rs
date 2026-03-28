@@ -2,8 +2,7 @@
 ///
 /// Encapsulan lógica de negocio que no depende de persistencia.
 /// Estos métodos implementan reglas de dominio (invariantes).
-
-use super::person::{PersonDraft, Gender};
+use super::person::{Gender, PersonDraft};
 use super::relationship::{RelationshipDraft, RelationshipType};
 
 /// Extensión de métodos para PersonDraft.
@@ -16,7 +15,10 @@ impl PersonDraft {
 
         for (i, name) in self.names.iter().enumerate() {
             if name.full_text.trim().is_empty() {
-                return Err(format!("Nombre {}: el texto completo no puede estar vacío", i + 1));
+                return Err(format!(
+                    "Nombre {}: el texto completo no puede estar vacío",
+                    i + 1
+                ));
             }
         }
 
@@ -84,7 +86,10 @@ impl RelationshipDraft {
 
     /// ¿Es una relación parent-child?
     pub fn is_parent_child(&self) -> bool {
-        matches!(self.relationship_type, RelationshipType::ParentChild | RelationshipType::ChildAndParents { .. })
+        matches!(
+            self.relationship_type,
+            RelationshipType::ParentChild | RelationshipType::ChildAndParents { .. }
+        )
     }
 
     /// ¿Es una relación de pareja?
@@ -99,16 +104,16 @@ impl RelationshipDraft {
 
     /// ¿Tiene matrimonio registrado?
     pub fn has_marriage(&self) -> bool {
-        self.facts.iter().any(|f| {
-            f.fact_type == super::relationship::RelationshipFactType::Marriage
-        })
+        self.facts
+            .iter()
+            .any(|f| f.fact_type == super::relationship::RelationshipFactType::Marriage)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::domain::person::{PersonName, NameType};
+    use crate::domain::person::{NameType, PersonName};
 
     #[test]
     fn person_draft_validate_requires_names() {

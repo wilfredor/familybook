@@ -140,7 +140,10 @@ async fn fetch_sync_bundle(
     // Notes, sources and memories are supplementary. Some API environments (e.g. beta) return
     // malformed or non-JSON responses for these endpoints. Treat failures as empty so the core
     // person data (name, relationships) is always persisted even when these calls fail.
-    let notes = provider.get_person_notes(person_id).await.unwrap_or_default();
+    let notes = provider
+        .get_person_notes(person_id)
+        .await
+        .unwrap_or_default();
     let sources = provider
         .get_person_sources(person_id)
         .await

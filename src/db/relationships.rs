@@ -59,7 +59,12 @@ pub fn create_relationship_typed(conn: &Connection, draft: &RelationshipDraft) -
                 (person_id, relation_type, related_person_id, value_json, updated_at)
             VALUES (?1, ?2, ?3, '{}', ?4)
             ",
-            params![draft.person2_id, draft.db_relation_type(), draft.person1_id, now,],
+            params![
+                draft.person2_id,
+                draft.db_relation_type(),
+                draft.person1_id,
+                now,
+            ],
         )
         .context("insert relationship (inverse spouse)")?;
     }
@@ -341,26 +346,20 @@ pub fn get_relationship(
         )
         .context("prepare get_relationship")?;
 
-    stmt.query_row(
-        params![person1_id, relation_type, person2_id],
-        |row| {
-            Ok(RelationshipSummary {
-                person_id: row.get(0)?,
-                relation_type: row.get(1)?,
-                related_person_id: row.get(2)?,
-                updated_at: row.get(3)?,
-            })
-        },
-    )
+    stmt.query_row(params![person1_id, relation_type, person2_id], |row| {
+        Ok(RelationshipSummary {
+            person_id: row.get(0)?,
+            relation_type: row.get(1)?,
+            related_person_id: row.get(2)?,
+            updated_at: row.get(3)?,
+        })
+    })
     .optional()
     .context("query get_relationship")
 }
 
 /// List relationships for a person. Wrapper for repository trait.
-pub fn list_relationships(
-    conn: &Connection,
-    person_id: &str,
-) -> Result<Vec<RelationshipRow>> {
+pub fn list_relationships(conn: &Connection, person_id: &str) -> Result<Vec<RelationshipRow>> {
     list_relationships_for(conn, person_id)
 }
 

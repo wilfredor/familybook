@@ -304,12 +304,8 @@ fn date_key(draft: &PersonDraft, fact_type: &FactType) -> Option<i64> {
 ///
 /// To extend validation, implement `ValidationRule` on a new struct and add
 /// it to the `DEFAULT_RULES` slice -- no existing code needs to change.
-const DEFAULT_RULES: &[&dyn ValidationRule] = &[
-    &NameRule,
-    &LivingVsFactsRule,
-    &ChronologyRule,
-    &QualityRule,
-];
+const DEFAULT_RULES: &[&dyn ValidationRule] =
+    &[&NameRule, &LivingVsFactsRule, &ChronologyRule, &QualityRule];
 
 pub struct PersonValidator;
 

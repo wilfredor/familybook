@@ -3,7 +3,6 @@
 /// Value objects encapsulan reglas de validación y transformación
 /// que deben mantenerse invariantes. A diferencia de entities,
 /// los value objects se identifican por sus valores, no por ID.
-
 use std::fmt;
 
 /// PersonId: Identificador único de una persona.
@@ -30,7 +29,9 @@ impl PersonId {
         }
         // IDs locales: GED-XXXXXXX
         // IDs externos: FS-... (FamilySearch)
-        id.starts_with("GED-") || id.starts_with("FS-") || id.chars().all(|c| c.is_alphanumeric() || c == '-')
+        id.starts_with("GED-")
+            || id.starts_with("FS-")
+            || id.chars().all(|c| c.is_alphanumeric() || c == '-')
     }
 
     /// Obtener el ID como string.
@@ -82,8 +83,12 @@ impl FullName {
         }
 
         Ok(FullName {
-            given: given.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
-            surname: surname.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()),
+            given: given
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
+            surname: surname
+                .map(|s| s.trim().to_string())
+                .filter(|s| !s.is_empty()),
             prefix: None,
             suffix: None,
         })
@@ -159,19 +164,13 @@ mod tests {
 
     #[test]
     fn full_name_display_format() {
-        let name = FullName::new(
-            Some("John".to_string()),
-            Some("Doe".to_string()),
-        ).unwrap();
+        let name = FullName::new(Some("John".to_string()), Some("Doe".to_string())).unwrap();
         assert_eq!(name.display(), "Doe, John");
     }
 
     #[test]
     fn full_name_as_full_text() {
-        let name = FullName::new(
-            Some("John".to_string()),
-            Some("Doe".to_string()),
-        ).unwrap();
+        let name = FullName::new(Some("John".to_string()), Some("Doe".to_string())).unwrap();
         assert_eq!(name.as_full_text(), "John Doe");
     }
 }

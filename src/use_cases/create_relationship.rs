@@ -14,7 +14,10 @@ use crate::domain::repository::RelationshipRepository;
 /// # Dependency Inversion
 ///
 /// Accepts any `RelationshipRepository` instead of a concrete connection.
-pub fn create_relationship(repo: &impl RelationshipRepository, draft: &RelationshipDraft) -> Result<()> {
+pub fn create_relationship(
+    repo: &impl RelationshipRepository,
+    draft: &RelationshipDraft,
+) -> Result<()> {
     repo.create_relationship(draft)
         .context("crear relacion tipada")
 }

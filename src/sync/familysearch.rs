@@ -315,7 +315,10 @@ impl crate::sync::provider::PersonDataProvider for FamilySearchClient {
         self.get_person(id).await
     }
 
-    async fn get_person_relationships_payload(&self, id: &str) -> anyhow::Result<serde_json::Value> {
+    async fn get_person_relationships_payload(
+        &self,
+        id: &str,
+    ) -> anyhow::Result<serde_json::Value> {
         self.get_person_relationships_payload(id).await
     }
 
