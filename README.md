@@ -12,12 +12,14 @@ FamilyBook es una aplicación de escritorio para la gestión de genealogía y á
 
 ## Descargas
 
-Último release publicado (estable):
+Las builds se publican como **snapshot releases** en GitHub.
 
-- **Windows (x86_64):** [familybook-windows-x86_64.zip](https://github.com/wilfredor/familybook-rust/releases/latest/download/familybook-windows-x86_64.zip)
-- **macOS Intel (x86_64):** [familybook-macos-x86_64.tar.gz](https://github.com/wilfredor/familybook-rust/releases/latest/download/familybook-macos-x86_64.tar.gz)
-- **macOS Apple Silicon (arm64):** [familybook-macos-arm64.tar.gz](https://github.com/wilfredor/familybook-rust/releases/latest/download/familybook-macos-arm64.tar.gz)
-- **Linux (x86_64):** [familybook-linux-x86_64.tar.gz](https://github.com/wilfredor/familybook-rust/releases/latest/download/familybook-linux-x86_64.tar.gz)
+Descarga desde:
+[https://github.com/wilfredor/familybook/releases](https://github.com/wilfredor/familybook/releases)
 
-Si el enlace `latest` no está disponible, usa la página de releases y descarga los artefactos del build más reciente:
-[https://github.com/wilfredor/familybook-rust/releases](https://github.com/wilfredor/familybook-rust/releases)
+En cada release encontrarás estos artefactos por plataforma:
+
+- `familybook-windows-x86_64.zip` (Windows x86_64)
+- `familybook-macos-x86_64.tar.gz` (macOS Intel)
+- `familybook-macos-arm64.tar.gz` (macOS Apple Silicon)
+- `familybook-linux-x86_64.tar.gz` (Linux x86_64)
