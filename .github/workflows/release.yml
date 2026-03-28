@@ -213,6 +213,58 @@ jobs:
           }
           Copy-Item $artifact.FullName "dist\${{ matrix.artifact_name }}.${{ matrix.extension }}"
 
+      - name: Sign Windows installer (optional)
+        if: runner.os == 'Windows' && secrets.WINDOWS_SIGN_PFX_BASE64 != '' && secrets.WINDOWS_SIGN_PASSWORD != ''
+        shell: pwsh
+        run: |
+          $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
+          [IO.File]::WriteAllBytes($pfxPath, [Convert]::FromBase64String("${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}"))
+          $msi = Get-ChildItem dist -Filter "*.msi" | Select-Object -First 1
+          if (-not $msi) {
+            throw "No .msi found in dist for signing"
+          }
+          signtool sign /f $pfxPath /p "${{ secrets.WINDOWS_SIGN_PASSWORD }}" /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $msi.FullName
+
+      - name: Setup macOS signing keychain (optional)
+        if: runner.os == 'macOS' && secrets.MACOS_CERTIFICATE_P12_BASE64 != '' && secrets.MACOS_CERTIFICATE_PASSWORD != ''
+        run: |
+          set -euo pipefail
+          CERT_PATH="$RUNNER_TEMP/macos-signing.p12"
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          echo "${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}" | base64 --decode > "$CERT_PATH"
+          security create-keychain -p "" "$KEYCHAIN_PATH"
+          security set-keychain-settings "$KEYCHAIN_PATH"
+          security unlock-keychain -p "" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -k "$KEYCHAIN_PATH" -P "${{ secrets.MACOS_CERTIFICATE_PASSWORD }}" -T /usr/bin/codesign
+          security list-keychains -d user -s "$KEYCHAIN_PATH"
+
+      - name: Sign macOS installer (optional)
+        if: runner.os == 'macOS' && secrets.MACOS_SIGNING_IDENTITY != ''
+        run: |
+          set -euo pipefail
+          dmg="$(find dist -type f -name '*.dmg' | head -n 1 || true)"
+          if [ -z "$dmg" ]; then
+            echo "No .dmg found in dist for signing"
+            exit 1
+          fi
+          codesign --force --sign "${{ secrets.MACOS_SIGNING_IDENTITY }}" --timestamp "$dmg"
+
+      - name: Notarize macOS installer (optional)
+        if: runner.os == 'macOS' && secrets.APPLE_ID != '' && secrets.APPLE_APP_SPECIFIC_PASSWORD != '' && secrets.APPLE_TEAM_ID != ''
+        run: |
+          set -euo pipefail
+          dmg="$(find dist -type f -name '*.dmg' | head -n 1 || true)"
+          if [ -z "$dmg" ]; then
+            echo "No .dmg found in dist for notarization"
+            exit 1
+          fi
+          xcrun notarytool submit "$dmg" \
+            --apple-id "${{ secrets.APPLE_ID }}" \
+            --password "${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}" \
+            --team-id "${{ secrets.APPLE_TEAM_ID }}" \
+            --wait
+          xcrun stapler staple "$dmg"
+
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:

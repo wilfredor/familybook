@@ -46,3 +46,26 @@ Get-FileHash .\familybook-installer-windows-x86_64.msi -Algorithm SHA256
 ```
 
 Compara el hash mostrado con el valor correspondiente en `SHA256SUMS.txt`.
+
+## Firma y Notarización (CI)
+
+El workflow firma instaladores de forma **opcional** cuando detecta secrets configurados.
+
+Windows (`.msi`):
+
+- `WINDOWS_SIGN_PFX_BASE64` (certificado `.pfx` en base64)
+- `WINDOWS_SIGN_PASSWORD` (password del `.pfx`)
+
+macOS (`.dmg`):
+
+- `MACOS_CERTIFICATE_P12_BASE64` (certificado `.p12` en base64)
+- `MACOS_CERTIFICATE_PASSWORD` (password del `.p12`)
+- `MACOS_SIGNING_IDENTITY` (ej: `Developer ID Application: ...`)
+
+Notarización Apple (opcional, recomendado para release estable):
+
+- `APPLE_ID`
+- `APPLE_APP_SPECIFIC_PASSWORD`
+- `APPLE_TEAM_ID`
+
+Si esos secrets no existen, el pipeline sigue construyendo instaladores sin firmar.
