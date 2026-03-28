@@ -551,9 +551,8 @@ impl GpuiRoot {
             .child(
                 div()
                     .p_3()
-                    .bg(theme.tokens.colors.bg.panel)
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
+                    .bg(theme.tokens.colors.bg.panel_muted)
+                    .rounded(px(3.0))
                     .flex()
                     .flex_col()
                     .gap_2()
@@ -593,9 +592,8 @@ impl GpuiRoot {
             .child(
                 div()
                     .p_3()
-                    .bg(theme.tokens.colors.bg.panel)
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
+                    .bg(theme.tokens.colors.bg.panel_muted)
+                    .rounded(px(3.0))
                     .flex()
                     .flex_col()
                     .gap_2()
@@ -618,17 +616,8 @@ impl GpuiRoot {
                                     .child("Profundidad pedigree"),
                             )
                             .child(
-                                div()
+                                button(theme, "−", ButtonVariant::Subtle, ControlSize::Xs, false)
                                     .id("depth_minus")
-                                    .px_2()
-                                    .py_0p5()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .text_sm()
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .child("−")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if this.pedigree_depth > 3 {
                                             this.pedigree_depth -= 1;
@@ -649,17 +638,8 @@ impl GpuiRoot {
                                     .child(format!("{}", self.pedigree_depth)),
                             )
                             .child(
-                                div()
+                                button(theme, "+", ButtonVariant::Subtle, ControlSize::Xs, false)
                                     .id("depth_plus")
-                                    .px_2()
-                                    .py_0p5()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .text_sm()
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .child("+")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if this.pedigree_depth < 10 {
                                             this.pedigree_depth += 1;
@@ -685,24 +665,19 @@ impl GpuiRoot {
                             )
                             .child(settings_root_input.clone())
                             .child(
-                                div()
-                                    .id("apply_root_btn")
-                                    .px_3()
-                                    .py_1()
-                                    .bg(theme.tokens.colors.accent.default)
-                                    .text_color(theme.tokens.colors.text.inverse)
-                                    .text_sm()
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                                    .when(tree_loading || people_lookup_loading, |d| {
-                                        d.bg(theme.tokens.colors.bg.selected_inactive).text_color(theme.tokens.colors.border.default)
-                                    })
-                                    .child(if tree_loading {
+                                button(
+                                    theme,
+                                    if tree_loading {
                                         "Aplicando raíz..."
                                     } else {
                                         "Aplicar raíz"
-                                    })
-                                    .on_click(cx.listener(|this, _, _, cx| {
+                                    },
+                                    ButtonVariant::Primary,
+                                    ControlSize::Sm,
+                                    tree_loading || people_lookup_loading,
+                                )
+                                .id("apply_root_btn")
+                                .on_click(cx.listener(|this, _, _, cx| {
                                         if this.tree_loading || this.people_lookup_loading {
                                             return;
                                         }
@@ -714,9 +689,8 @@ impl GpuiRoot {
             .child(
                 div()
                     .p_3()
-                    .bg(theme.tokens.colors.bg.panel)
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
+                    .bg(theme.tokens.colors.bg.panel_muted)
+                    .rounded(px(3.0))
                     .flex()
                     .flex_col()
                     .gap_2()
@@ -749,9 +723,9 @@ impl GpuiRoot {
                                             .id("theme_combo_trigger")
                                             .px_2()
                                             .py_1()
-                                            .bg(theme.tokens.colors.bg.panel)
+                                            .bg(theme.tokens.colors.bg.surface)
                                             .border_1()
-                                            .border_color(theme.tokens.colors.border.default)
+                                            .border_color(theme.tokens.colors.border.muted)
                                             .text_sm()
                                             .text_color(theme.tokens.colors.text.primary)
                                             .cursor_pointer()
@@ -769,9 +743,8 @@ impl GpuiRoot {
                                     .when(self.theme_combo_open, |d| {
                                         d.child(
                                             div()
-                                                .border_1()
-                                                .border_color(theme.tokens.colors.border.default)
-                                                .bg(theme.tokens.colors.bg.panel)
+                                                .bg(theme.tokens.colors.bg.panel_muted)
+                                                .rounded(px(3.0))
                                                 .flex()
                                                 .flex_col()
                                                 .child(
@@ -854,9 +827,8 @@ impl GpuiRoot {
             .child(
                 div()
                     .p_3()
-                    .bg(theme.tokens.colors.bg.panel)
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
+                    .bg(theme.tokens.colors.bg.panel_muted)
+                    .rounded(px(3.0))
                     .flex()
                     .flex_col()
                     .gap_2()
@@ -1068,9 +1040,8 @@ impl GpuiRoot {
             .child(
                 div()
                     .p_3()
-                    .bg(theme.tokens.colors.bg.panel)
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
+                    .bg(theme.tokens.colors.bg.panel_muted)
+                    .rounded(px(3.0))
                     .flex()
                     .flex_col()
                     .gap_2()
