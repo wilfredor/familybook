@@ -22,10 +22,10 @@ use familybook::sync::queue::SyncProgressEvent;
 use familybook::sync::tree_import::TreeImportRequest;
 use gpui::{
     App, Application, AssetSource, Bounds, ClipboardItem, Context, CursorStyle,
-    ElementInputHandler, Entity, EntityInputHandler, FocusHandle, Focusable, FontWeight,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render, ScrollDelta,
-    ScrollHandle, ScrollWheelEvent, SharedString, UTF16Selection, Window, WindowBounds,
-    WindowOptions, div, prelude::*, px, rgb, size,
+    ElementInputHandler, Entity, EntityInputHandler, FocusHandle, Focusable, FontWeight, Menu,
+    MenuItem, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render,
+    ScrollDelta, ScrollHandle, ScrollWheelEvent, SharedString, SystemMenuType, UTF16Selection,
+    Window, WindowBounds, WindowOptions, actions, div, prelude::*, px, rgb, size,
 };
 
 /// Asset source that maps `/assets/<rel>` virtual paths to real files under `assets_path`.
@@ -95,6 +95,105 @@ pub(crate) const ZED_MONO_FONT: &str = "SF Mono";
 pub(crate) const FS_CONFIG_FILENAME: &str = "env.familysearch.beta";
 pub(crate) const FS_CONFIG_LEGACY_FILENAME: &str = ".env.familysearch.beta";
 pub(crate) const FS_DEFAULT_REDIRECT_URI: &str = "http://127.0.0.1:53682/callback";
+actions!(
+    familybook_app_menu,
+    [
+        MenuQuit,
+        MenuGoExplorer,
+        MenuGoTree,
+        MenuGoConnections,
+        MenuGoHistorical,
+        MenuGoDna,
+        MenuGoBook,
+        MenuGoSync,
+        MenuGoData,
+        MenuGoDedupe,
+        MenuGoInfo,
+        MenuGoSettings
+    ]
+);
+
+fn navigate_active_window_to(view: View, cx: &mut App) {
+    let target = cx
+        .active_window()
+        .or_else(|| cx.window_stack().and_then(|stack| stack.into_iter().next()))
+        .or_else(|| cx.windows().into_iter().next());
+
+    let Some(window_handle) = target else {
+        return;
+    };
+
+    let _ = cx.update_window(window_handle, |root_view, window, cx| {
+        if let Ok(root) = root_view.downcast::<GpuiRoot>() {
+            root.update(cx, |root, cx| {
+                root.on_navigate_to(view, window, cx);
+            });
+        }
+    });
+}
+
+fn setup_native_app_menu(cx: &mut App) {
+    cx.on_action(|_: &MenuQuit, cx| cx.quit());
+    cx.on_action(|_: &MenuGoExplorer, cx| navigate_active_window_to(View::Explorer, cx));
+    cx.on_action(|_: &MenuGoTree, cx| navigate_active_window_to(View::Tree, cx));
+    cx.on_action(|_: &MenuGoConnections, cx| navigate_active_window_to(View::Connections, cx));
+    cx.on_action(|_: &MenuGoHistorical, cx| navigate_active_window_to(View::Historical, cx));
+    cx.on_action(|_: &MenuGoDna, cx| navigate_active_window_to(View::Dna, cx));
+    cx.on_action(|_: &MenuGoBook, cx| navigate_active_window_to(View::Book, cx));
+    cx.on_action(|_: &MenuGoSync, cx| navigate_active_window_to(View::Sync, cx));
+    cx.on_action(|_: &MenuGoData, cx| navigate_active_window_to(View::Data, cx));
+    cx.on_action(|_: &MenuGoDedupe, cx| navigate_active_window_to(View::Dedupe, cx));
+    cx.on_action(|_: &MenuGoInfo, cx| navigate_active_window_to(View::Info, cx));
+    cx.on_action(|_: &MenuGoSettings, cx| navigate_active_window_to(View::Settings, cx));
+
+    cx.set_menus(vec![
+        Menu {
+            name: "FamilyBook".into(),
+            items: vec![
+                MenuItem::action("Informacion", MenuGoInfo),
+                MenuItem::action("Ajustes", MenuGoSettings),
+                MenuItem::separator(),
+                MenuItem::os_submenu("Services", SystemMenuType::Services),
+                MenuItem::separator(),
+                MenuItem::action("Salir de FamilyBook", MenuQuit),
+            ],
+        },
+        Menu {
+            name: "Arbol".into(),
+            items: vec![
+                MenuItem::action("Personas", MenuGoExplorer),
+                MenuItem::action("Arbol", MenuGoTree),
+                MenuItem::action("Parentesco", MenuGoConnections),
+            ],
+        },
+        Menu {
+            name: "Contexto".into(),
+            items: vec![
+                MenuItem::action("Eventos", MenuGoHistorical),
+                MenuItem::action("ADN", MenuGoDna),
+            ],
+        },
+        Menu {
+            name: "Publicar".into(),
+            items: vec![MenuItem::action("Libro", MenuGoBook)],
+        },
+        Menu {
+            name: "Herramientas".into(),
+            items: vec![
+                MenuItem::action("Sincronizacion", MenuGoSync),
+                MenuItem::action("Datos", MenuGoData),
+                MenuItem::action("Duplicados", MenuGoDedupe),
+            ],
+        },
+        Menu {
+            name: "Sistema".into(),
+            items: vec![
+                MenuItem::action("Informacion", MenuGoInfo),
+                MenuItem::action("Ajustes", MenuGoSettings),
+            ],
+        },
+    ]);
+}
 
 fn shared_worker_runtime() -> Result<&'static tokio::runtime::Runtime> {
     static WORKER_RUNTIME: OnceLock<tokio::runtime::Runtime> = OnceLock::new();
@@ -129,6 +228,7 @@ fn run_inner(db_path: PathBuf, assets_path: PathBuf, startup_error: Option<Strin
             base: assets_path.clone(),
         })
         .run(move |cx: &mut App| {
+            setup_native_app_menu(cx);
             let bounds = Bounds::centered(None, size(px(1360.0), px(860.0)), cx);
             let db_for_window = db_path.clone();
             let assets_for_window = assets_path.clone();
@@ -634,20 +734,6 @@ impl View {
     }
 }
 
-const MENU_GROUP_ARBOL: [View; 3] = [View::Explorer, View::Tree, View::Connections];
-const MENU_GROUP_CONTEXTO: [View; 2] = [View::Historical, View::Dna];
-const MENU_GROUP_PUBLICAR: [View; 1] = [View::Book];
-const MENU_GROUP_HERRAMIENTAS: [View; 3] = [View::Sync, View::Data, View::Dedupe];
-const MENU_GROUP_SISTEMA: [View; 2] = [View::Info, View::Settings];
-
-const MENU_BAR_GROUPS: &[(&str, &[View])] = &[
-    ("Arbol", &MENU_GROUP_ARBOL),
-    ("Contexto", &MENU_GROUP_CONTEXTO),
-    ("Publicar", &MENU_GROUP_PUBLICAR),
-    ("Herramientas", &MENU_GROUP_HERRAMIENTAS),
-    ("Sistema", &MENU_GROUP_SISTEMA),
-];
-
 /// Views in keyboard-shortcut order (cmd+1 … cmd+9)
 pub(crate) const NAV_VIEWS: [View; 11] = [
     View::Explorer,    // cmd+1
@@ -970,7 +1056,6 @@ pub(crate) struct GpuiRoot {
     // Theme (wired to Cmd+Shift+L / Ctrl+Shift+L toggle)
     pub(crate) theme: crate::gui::theme::AppTheme,
     pub(crate) theme_combo_open: bool,
-    pub(crate) menu_bar_open: Option<&'static str>,
 }
 
 impl GpuiRoot {
@@ -1197,7 +1282,6 @@ impl GpuiRoot {
             last_auto_enriched_root: None,
             theme: crate::gui::theme::AppTheme::new(crate::gui::theme::ThemeMode::Dark),
             theme_combo_open: false,
-            menu_bar_open: None,
         };
 
         cx.set_global(crate::gui::theme::ThemeMode::Dark);
@@ -4653,7 +4737,6 @@ impl GpuiRoot {
     }
 
     fn on_navigate_to(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
-        self.menu_bar_open = None;
         self.active_view = view;
         match view {
             View::Historical => self.load_historical_if_needed(cx),
@@ -4711,10 +4794,6 @@ impl GpuiRoot {
             }
             if self.theme_combo_open {
                 self.theme_combo_open = false;
-                handled = true;
-            }
-            if self.menu_bar_open.is_some() {
-                self.menu_bar_open = None;
                 handled = true;
             }
             if self.auto_backup_restore_confirm.is_some() {
@@ -4826,7 +4905,6 @@ impl Render for GpuiRoot {
             }
         };
         let top_chrome = self.render_top_chrome(cx).into_any_element();
-        let menu_bar = self.render_menu_bar(cx).into_any_element();
 
         let has_modal = self.person_form.is_some();
         let sync_running = self.sync_running;
@@ -4864,13 +4942,10 @@ impl Render for GpuiRoot {
             .on_key_down(cx.listener(Self::on_global_key_down))
             .child(
                 div()
-                    .h(px(58.0))
+                    .h(px(34.0))
                     .border_b_1()
                     .border_color(t.tokens.colors.border.default)
-                    .flex()
-                    .flex_col()
-                    .child(div().h(px(34.0)).child(top_chrome))
-                    .child(menu_bar),
+                    .child(top_chrome),
             );
 
         if sync_running {
@@ -5242,124 +5317,6 @@ impl GpuiRoot {
                         "FamilySearch desconectado"
                     }),
             )
-    }
-
-    fn render_menu_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let t = &self.theme;
-        let active = self.active_view;
-
-        let mut row = div()
-            .id("main_menu_bar")
-            .h(px(24.0))
-            .px_2()
-            .flex()
-            .items_center()
-            .gap_2()
-            .bg(t.tokens.colors.bg.panel_muted)
-            .border_t_1()
-            .border_color(t.tokens.colors.border.muted);
-
-        for (group, views) in MENU_BAR_GROUPS {
-            let is_open = self.menu_bar_open == Some(*group);
-            let mut menu = div().relative().child(
-                div()
-                    .id(gpui::SharedString::from(format!("menu_group_{group}")))
-                    .h(px(18.0))
-                    .px_1p5()
-                    .text_xs()
-                    .text_color(if is_open {
-                        t.tokens.colors.text.primary
-                    } else {
-                        t.tokens.colors.text.secondary
-                    })
-                    .bg(if is_open {
-                        t.tokens.colors.bg.selected_inactive
-                    } else {
-                        t.tokens.colors.bg.panel_muted
-                    })
-                    .border_1()
-                    .border_color(if is_open {
-                        t.tokens.colors.border.selected
-                    } else {
-                        t.tokens.colors.border.muted.opacity(0.0)
-                    })
-                    .rounded(px(3.0))
-                    .cursor_pointer()
-                    .hover(|h| h.bg(t.tokens.colors.bg.hover))
-                    .flex()
-                    .items_center()
-                    .child(*group)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if this.menu_bar_open == Some(group) {
-                            this.menu_bar_open = None;
-                        } else {
-                            this.menu_bar_open = Some(group);
-                        }
-                        cx.notify();
-                    })),
-            );
-
-            if is_open {
-                let mut panel = div()
-                    .id(gpui::SharedString::from(format!("menu_panel_{group}")))
-                    .absolute()
-                    .top(px(20.0))
-                    .left(px(0.0))
-                    .w(px(220.0))
-                    .max_h(px(420.0))
-                    .overflow_scroll()
-                    .scrollbar_width(gpui::px(8.0))
-                    .p_1()
-                    .bg(t.tokens.colors.bg.panel)
-                    .border_1()
-                    .border_color(t.tokens.colors.border.default)
-                    .shadow_lg()
-                    .flex()
-                    .flex_col()
-                    .gap_0p5();
-
-                for view in *views {
-                    let view = *view;
-                    let is_active = view == active;
-                    panel = panel.child(
-                        div()
-                            .id(gpui::SharedString::from(format!(
-                                "menu_item_{}_{}",
-                                group,
-                                view.label()
-                            )))
-                            .h(px(24.0))
-                            .px_2()
-                            .rounded(px(3.0))
-                            .cursor_pointer()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .bg(if is_active {
-                                t.tokens.colors.bg.selected_inactive
-                            } else {
-                                t.tokens.colors.bg.panel
-                            })
-                            .text_color(if is_active {
-                                t.tokens.colors.text.primary
-                            } else {
-                                t.tokens.colors.text.secondary
-                            })
-                            .hover(|h| h.bg(t.tokens.colors.bg.hover))
-                            .child(view.label())
-                            .on_click(cx.listener(move |this, _, window, cx| {
-                                this.on_navigate_to(view, window, cx);
-                            })),
-                    );
-                }
-
-                menu = menu.child(panel);
-            }
-
-            row = row.child(menu);
-        }
-
-        row
     }
 }
 /// Extrae el anio de un texto de fecha libre ("15 MAR 1935", "1935", etc.).
