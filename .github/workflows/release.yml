@@ -133,10 +133,97 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  installers:
+    name: Installer ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows-x86_64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            format: msi
+            extension: msi
+            artifact_name: familybook-installer-windows-x86_64
+          - name: macos-x86_64
+            runner: macos-14
+            target: x86_64-apple-darwin
+            format: dmg
+            extension: dmg
+            artifact_name: familybook-installer-macos-x86_64
+          - name: macos-arm64
+            runner: macos-14
+            target: aarch64-apple-darwin
+            format: dmg
+            extension: dmg
+            artifact_name: familybook-installer-macos-arm64
+          - name: linux-x86_64
+            runner: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            format: deb
+            extension: deb
+            artifact_name: familybook-installer-linux-x86_64
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache dependencies
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libxcb-xfixes0-dev libxcb-shape0-dev libxcb-xkb-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libssl-dev cmake
+
+      - name: Install cargo-bundle
+        run: cargo install cargo-bundle --locked
+
+      - name: Build installer bundle
+        run: cargo bundle --locked --release --target ${{ matrix.target }} --format ${{ matrix.format }}
+
+      - name: Collect installer artifacts (Linux/macOS)
+        if: runner.os != 'Windows'
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          found="$(find target -type f -name "*.${{ matrix.extension }}" | head -n 1 || true)"
+          if [ -z "$found" ]; then
+            echo "No installer artifact .${{ matrix.extension }} found"
+            exit 1
+          fi
+          cp "$found" "dist/${{ matrix.artifact_name }}.${{ matrix.extension }}"
+
+      - name: Collect installer artifacts (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist -Force | Out-Null
+          $artifact = Get-ChildItem -Path target -Recurse -Filter "*.${{ matrix.extension }}" | Select-Object -First 1
+          if (-not $artifact) {
+            throw "No installer artifact .${{ matrix.extension }} found"
+          }
+          Copy-Item $artifact.FullName "dist\${{ matrix.artifact_name }}.${{ matrix.extension }}"
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact_name }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 14
+
   publish_release:
     name: Publish snapshot release
     runs-on: ubuntu-latest
-    needs: build
+    needs: [build, installers]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write

@@ -39,3 +39,16 @@ tempfile = "3.10"
 ico = "0.4"
 image = { version = "0.25", default-features = false, features = ["png"] }
 winres = "0.1"
+
+[package.metadata.bundle]
+name = "FamilyBook"
+identifier = "dev.familybook.app"
+short_description = "FamilyBook genealogy desktop app"
+long_description = "Aplicacion de escritorio multiplataforma para gestionar arboles genealogicos y sincronizar con FamilySearch."
+category = "Productivity"
+icon = [
+  "assets/icon_32x32.png",
+  "assets/icon_128x128.png",
+  "assets/icon_256x256.png",
+  "assets/icon_512x512.png"
+]
