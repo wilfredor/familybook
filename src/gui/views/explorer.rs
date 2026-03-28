@@ -1775,14 +1775,9 @@ impl GpuiRoot {
                         );
                     } else if fs_connected {
                         row = row.child(
-                            div()
+                            button(theme, "⬇", ButtonVariant::Subtle, ControlSize::Xs, false)
                                 .id(SharedString::from(sync_btn_id))
-                                .px_1()
-                                .text_xs()
                                 .text_color(theme.tokens.colors.status.warning)
-                                .cursor_pointer()
-                                .hover(|h| h.text_color(theme.tokens.colors.status.warning))
-                                .child("⬇")
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.sync_single_person(sync_pid.clone(), cx);
                                 })),
@@ -1799,14 +1794,8 @@ impl GpuiRoot {
                     }
                 }
                 row = row.child(
-                    div()
+                    button(theme, "✕", ButtonVariant::Danger, ControlSize::Xs, false)
                         .id(SharedString::from(btn_id))
-                        .px_1()
-                        .text_xs()
-                        .text_color(theme.tokens.colors.text.disabled)
-                        .cursor_pointer()
-                        .hover(|h| h.text_color(theme.tokens.colors.status.error))
-                        .child("✕")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.rel_delete_confirm =
                                 Some((unlink_pid.clone(), unlink_rt.clone(), unlink_rid.clone()));
@@ -2084,14 +2073,9 @@ impl GpuiRoot {
                         );
                     } else if fs_connected {
                         row = row.child(
-                            div()
+                            button(theme, "⬇", ButtonVariant::Subtle, ControlSize::Xs, false)
                                 .id(SharedString::from(sync_btn_id))
-                                .px_1()
-                                .text_xs()
                                 .text_color(theme.tokens.colors.status.warning)
-                                .cursor_pointer()
-                                .hover(|h| h.text_color(theme.tokens.colors.status.warning))
-                                .child("⬇")
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.sync_single_person(sync_pid.clone(), cx);
                                 })),
@@ -2108,14 +2092,8 @@ impl GpuiRoot {
                     }
                 }
                 row = row.child(
-                    div()
+                    button(theme, "✕", ButtonVariant::Danger, ControlSize::Xs, false)
                         .id(SharedString::from(btn_id))
-                        .px_1()
-                        .text_xs()
-                        .text_color(theme.tokens.colors.text.disabled)
-                        .cursor_pointer()
-                        .hover(|h| h.text_color(theme.tokens.colors.status.error))
-                        .child("✕")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.rel_delete_confirm =
                                 Some((unlink_pid.clone(), unlink_rt.clone(), unlink_rid.clone()));
@@ -2414,14 +2392,9 @@ impl GpuiRoot {
                         );
                     } else if fs_connected {
                         row = row.child(
-                            div()
+                            button(theme, "⬇", ButtonVariant::Subtle, ControlSize::Xs, false)
                                 .id(SharedString::from(sync_btn_id))
-                                .px_1()
-                                .text_xs()
                                 .text_color(theme.tokens.colors.status.warning)
-                                .cursor_pointer()
-                                .hover(|h| h.text_color(theme.tokens.colors.status.warning))
-                                .child("⬇")
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.sync_single_person(sync_pid.clone(), cx);
                                 })),
@@ -2438,14 +2411,8 @@ impl GpuiRoot {
                     }
                 }
                 row = row.child(
-                    div()
+                    button(theme, "✕", ButtonVariant::Danger, ControlSize::Xs, false)
                         .id(SharedString::from(btn_id))
-                        .px_1()
-                        .text_xs()
-                        .text_color(theme.tokens.colors.text.disabled)
-                        .cursor_pointer()
-                        .hover(|h| h.text_color(theme.tokens.colors.status.error))
-                        .child("✕")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.rel_delete_confirm =
                                 Some((unlink_pid.clone(), unlink_rt.clone(), unlink_rid.clone()));
