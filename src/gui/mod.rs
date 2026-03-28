@@ -4971,49 +4971,23 @@ impl GpuiRoot {
 
     fn render_bottom_status_bar(&self) -> impl IntoElement {
         let t = &self.theme;
-        let root_label: SharedString = if self.root_person_id.trim().is_empty() {
-            "Raiz: sin definir".into()
-        } else {
-            format!("Raiz: {}", self.root_person_id).into()
-        };
-
-        let selected_label: SharedString = self
-            .selected_person_id
-            .as_ref()
-            .map(|id| format!("Seleccion: {id}"))
-            .or_else(|| {
-                self.person_detail
-                    .as_ref()
-                    .map(|d| format!("Seleccion: {}", d.person.person_id))
-            })
-            .unwrap_or_else(|| "Seleccion: ninguna".to_string())
-            .into();
-
-        let nodes = self.layout.as_ref().map(|l| l.nodes.len()).unwrap_or(0);
-        let edges = self.layout.as_ref().map(|l| l.edges.len()).unwrap_or(0);
-        let generations = self
-            .pedigree
-            .as_ref()
-            .map(|p| p.generations as usize)
-            .unwrap_or(0);
+        let db_name = self
+            .db_path
+            .file_name()
+            .and_then(|v| v.to_str())
+            .unwrap_or("db");
 
         let mut left = div()
             .flex()
             .items_center()
             .gap_1()
-            .child(self.status_segment(root_label, !self.root_person_id.trim().is_empty()))
+            .child(self.status_segment(
+                format!("Vista: {}", Self::active_view_label_es(self.active_view)),
+                false,
+            ))
+            .child(self.status_segment(format!("Tema: {}", self.theme.mode.label_es()), false))
+            .child(self.status_segment(format!("DB: {db_name}"), false))
             .child(self.status_segment(format!("Personas: {}", self.person_lookup.len()), false));
-
-        if nodes > 0 {
-            left = left.child(self.status_segment(format!("Nodos: {nodes}"), true));
-        }
-        if edges > 0 {
-            left = left.child(self.status_segment(format!("Aristas: {edges}"), false));
-        }
-        if generations > 0 {
-            left = left.child(self.status_segment(format!("Generaciones: {generations}"), false));
-        }
-        left = left.child(self.status_segment(selected_label, false));
 
         let load_text = if self.tree_loading || self.people_lookup_loading {
             "Cargando"
@@ -5029,23 +5003,65 @@ impl GpuiRoot {
             "Sync: inactivo".to_string()
         };
 
+        let fs_text = if self.fs_connected {
+            "FamilySearch: conectado".to_string()
+        } else {
+            "FamilySearch: desconectado".to_string()
+        };
+
         let mut right = div()
             .flex()
             .items_center()
             .gap_1()
             .child(self.status_segment(
-                format!("Vista: {}", Self::active_view_label_es(self.active_view)),
-                false,
-            ))
-            .child(self.status_segment(
                 format!("Estado: {load_text}"),
                 self.tree_loading || self.people_lookup_loading,
             ))
-            .child(self.status_segment(sync_text, self.sync_running));
+            .child(self.status_segment(sync_text, self.sync_running))
+            .child(self.status_segment(fs_text, self.fs_connected));
 
         if self.active_view == View::Tree {
+            let root_label: SharedString = if self.root_person_id.trim().is_empty() {
+                "Raiz: sin definir".into()
+            } else {
+                format!("Raiz: {}", self.root_person_id).into()
+            };
+            let nodes = self.layout.as_ref().map(|l| l.nodes.len()).unwrap_or(0);
+            let edges = self.layout.as_ref().map(|l| l.edges.len()).unwrap_or(0);
+            let generations = self
+                .pedigree
+                .as_ref()
+                .map(|p| p.generations as usize)
+                .unwrap_or(0);
             let zoom_pct = (self.zoom * 100.0).round() as i32;
+
+            left =
+                left.child(self.status_segment(root_label, !self.root_person_id.trim().is_empty()));
+            if nodes > 0 {
+                left = left.child(self.status_segment(format!("Nodos: {nodes}"), true));
+            }
+            if edges > 0 {
+                left = left.child(self.status_segment(format!("Aristas: {edges}"), false));
+            }
+            if generations > 0 {
+                left =
+                    left.child(self.status_segment(format!("Generaciones: {generations}"), false));
+            }
+
             right = right.child(self.status_segment(format!("Zoom: {zoom_pct}%"), false));
+        } else {
+            let selected_label: SharedString = self
+                .selected_person_id
+                .as_ref()
+                .map(|id| format!("Seleccion: {id}"))
+                .or_else(|| {
+                    self.person_detail
+                        .as_ref()
+                        .map(|d| format!("Seleccion: {}", d.person.person_id))
+                })
+                .unwrap_or_else(|| "Seleccion: ninguna".to_string())
+                .into();
+            left = left.child(self.status_segment(selected_label, false));
         }
 
         div()
