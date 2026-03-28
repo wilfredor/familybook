@@ -139,7 +139,7 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .overflow_scroll()
-            .scrollbar_width(gpui::px(12.0))
+            .scrollbar_width(gpui::px(8.0))
             .h_full();
 
         for (idx, person) in page_items.iter().enumerate() {
@@ -303,7 +303,7 @@ impl GpuiRoot {
                     .flex_grow()
                     .h_full()
                     .overflow_scroll()
-                    .scrollbar_width(gpui::px(12.0))
+                    .scrollbar_width(gpui::px(8.0))
                     .child(detail_panel),
             )
     }

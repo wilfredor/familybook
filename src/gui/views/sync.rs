@@ -154,7 +154,7 @@ impl GpuiRoot {
             .flex_col()
             .bg(theme.tokens.colors.bg.app)
             .overflow_scroll()
-            .scrollbar_width(gpui::px(12.0))
+            .scrollbar_width(gpui::px(8.0))
             .p_3()
             .gap_2();
 
@@ -756,7 +756,7 @@ impl GpuiRoot {
                 .flex_col()
                 .gap_1()
                 .overflow_scroll()
-                .scrollbar_width(gpui::px(12.0))
+                .scrollbar_width(gpui::px(8.0))
                 .max_h(px(280.0));
 
             for run in &runs {

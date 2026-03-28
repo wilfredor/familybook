@@ -29,7 +29,7 @@ impl GpuiRoot {
             div()
                 .id("data-scroll")
                 .flex_grow()
-                .overflow_scroll().scrollbar_width(gpui::px(12.0))
+                .overflow_scroll().scrollbar_width(gpui::px(8.0))
                 .flex()
                 .flex_col()
                 .px_3()

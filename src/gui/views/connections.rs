@@ -175,7 +175,7 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .overflow_scroll()
-            .scrollbar_width(gpui::px(12.0))
+            .scrollbar_width(gpui::px(8.0))
             .flex_grow();
         for (idx, person) in src_items.iter().enumerate() {
             let pid = person.person_id.clone();
@@ -269,7 +269,7 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .overflow_scroll()
-            .scrollbar_width(gpui::px(12.0))
+            .scrollbar_width(gpui::px(8.0))
             .flex_grow();
         for (idx, person) in tgt_items.iter().enumerate() {
             let pid = person.person_id.clone();
@@ -610,7 +610,7 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .overflow_scroll()
-            .scrollbar_width(gpui::px(12.0))
+            .scrollbar_width(gpui::px(8.0))
             .flex_grow();
         for (idx, person) in hub_items.iter().enumerate() {
             let pid = person.person_id.clone();
@@ -705,7 +705,7 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .overflow_scroll()
-            .scrollbar_width(gpui::px(12.0))
+            .scrollbar_width(gpui::px(8.0))
             .flex_grow();
         for (idx, person) in add_items.iter().enumerate() {
             let pid = person.person_id.clone();
@@ -810,7 +810,7 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .overflow_scroll()
-            .scrollbar_width(gpui::px(12.0))
+            .scrollbar_width(gpui::px(8.0))
             .flex_grow();
 
         if hub_people.is_empty() {
@@ -1034,7 +1034,7 @@ impl GpuiRoot {
                     .flex_col()
                     .flex_grow()
                     .overflow_scroll()
-                    .scrollbar_width(gpui::px(12.0))
+                    .scrollbar_width(gpui::px(8.0))
                     .p_2()
                     .gap_2()
                     .child(

@@ -764,7 +764,7 @@ impl GpuiRoot {
                                 div()
                                     .id("pf-body")
                                     .overflow_scroll()
-                                    .scrollbar_width(gpui::px(12.0))
+                                    .scrollbar_width(gpui::px(8.0))
                                     .p_4()
                                     .flex()
                                     .flex_col()

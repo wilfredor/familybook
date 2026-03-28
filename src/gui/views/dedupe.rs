@@ -108,7 +108,7 @@ impl GpuiRoot {
                 .flex_col()
                 .gap_1()
                 .overflow_scroll()
-                .scrollbar_width(gpui::px(12.0))
+                .scrollbar_width(gpui::px(8.0))
                 .flex_grow();
 
             for (idx, candidate) in self.dedupe_candidates[start..end].iter().enumerate() {
