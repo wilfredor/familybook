@@ -1,5 +1,6 @@
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
+use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE};
 
 impl GpuiRoot {
@@ -22,7 +23,6 @@ impl GpuiRoot {
             .flex()
             .flex_row()
             .gap_px()
-            .bg(theme.tokens.colors.bg.panel)
             .bg(theme.tokens.colors.bg.panel_muted)
             .child(
                 div()
@@ -169,16 +169,8 @@ impl GpuiRoot {
                             .gap_1()
                             .items_center()
                             .child(
-                                div()
+                                button(theme, "<", ButtonVariant::Subtle, ControlSize::Xs, false)
                                     .id("src_prev")
-                                    .px_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .text_xs()
-                                    .child("<")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if this.conn_source_page > 0 {
                                             this.conn_source_page -= 1;
@@ -193,16 +185,8 @@ impl GpuiRoot {
                                     .child(format!("{}/{}", src_page + 1, src_total_pages)),
                             )
                             .child(
-                                div()
+                                button(theme, ">", ButtonVariant::Subtle, ControlSize::Xs, false)
                                     .id("src_next")
-                                    .px_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .text_xs()
-                                    .child(">")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if this.conn_source_page + 1 < src_total_pages {
                                             this.conn_source_page += 1;
@@ -290,16 +274,8 @@ impl GpuiRoot {
                             .gap_1()
                             .items_center()
                             .child(
-                                div()
+                                button(theme, "<", ButtonVariant::Subtle, ControlSize::Xs, false)
                                     .id("tgt_prev")
-                                    .px_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .text_xs()
-                                    .child("<")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if this.conn_target_page > 0 {
                                             this.conn_target_page -= 1;
@@ -314,16 +290,8 @@ impl GpuiRoot {
                                     .child(format!("{}/{}", tgt_page + 1, tgt_total_pages)),
                             )
                             .child(
-                                div()
+                                button(theme, ">", ButtonVariant::Subtle, ControlSize::Xs, false)
                                     .id("tgt_next")
-                                    .px_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .text_xs()
-                                    .child(">")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if this.conn_target_page + 1 < tgt_total_pages {
                                             this.conn_target_page += 1;
@@ -386,31 +354,30 @@ impl GpuiRoot {
             && self.conn_target_id.is_some()
             && !loading
             && !people_loading;
-        let find_btn = div()
-            .id("find_conn_btn")
-            .px_3()
-            .py_1()
-            .cursor_pointer()
-            .text_sm()
-            .when(can_search, |d| {
-                d.bg(theme.tokens.colors.accent.default)
-                    .text_color(theme.tokens.colors.text.inverse)
-                    .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.find_connection(cx);
-                    }))
-            })
-            .when(!can_search, |d| {
-                d.bg(theme.tokens.colors.border.default)
-                    .text_color(theme.tokens.colors.text.disabled)
-            })
-            .child(if loading {
+        let find_btn = button(
+            theme,
+            if loading {
                 "Buscando..."
             } else if people_loading {
                 "Cargando personas..."
             } else {
                 "Buscar parentesco"
-            });
+            },
+            ButtonVariant::Primary,
+            ControlSize::Sm,
+            !can_search,
+        )
+        .id("find_conn_btn")
+        .on_click(cx.listener(|this, _, _, cx| {
+            if this.conn_source_id.is_none()
+                || this.conn_target_id.is_none()
+                || this.conn_loading
+                || this.people_lookup_loading
+            {
+                return;
+            }
+            this.find_connection(cx);
+        }));
 
         // Result panel
         let result_panel: gpui::AnyElement = if loading {
@@ -659,16 +626,8 @@ impl GpuiRoot {
                             .gap_1()
                             .items_center()
                             .child(
-                                div()
+                                button(theme, "<", ButtonVariant::Subtle, ControlSize::Xs, false)
                                     .id("hub_prev")
-                                    .px_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .text_xs()
-                                    .child("<")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if this.conn_hub_person_page > 0 {
                                             this.conn_hub_person_page -= 1;
@@ -683,16 +642,8 @@ impl GpuiRoot {
                                     .child(format!("{}/{}", hub_page + 1, hub_total_pages)),
                             )
                             .child(
-                                div()
+                                button(theme, ">", ButtonVariant::Subtle, ControlSize::Xs, false)
                                     .id("hub_next")
-                                    .px_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .text_xs()
-                                    .child(">")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if this.conn_hub_person_page + 1 < hub_total_pages {
                                             this.conn_hub_person_page += 1;
@@ -781,16 +732,8 @@ impl GpuiRoot {
                             .gap_1()
                             .items_center()
                             .child(
-                                div()
+                                button(theme, "<", ButtonVariant::Subtle, ControlSize::Xs, false)
                                     .id("add_prev")
-                                    .px_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .text_xs()
-                                    .child("<")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if this.conn_hub_add_page > 0 {
                                             this.conn_hub_add_page -= 1;
@@ -805,16 +748,8 @@ impl GpuiRoot {
                                     .child(format!("{}/{}", add_page + 1, add_total_pages)),
                             )
                             .child(
-                                div()
+                                button(theme, ">", ButtonVariant::Subtle, ControlSize::Xs, false)
                                     .id("add_next")
-                                    .px_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .text_xs()
-                                    .child(">")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if this.conn_hub_add_page + 1 < add_total_pages {
                                             this.conn_hub_add_page += 1;
@@ -998,31 +933,30 @@ impl GpuiRoot {
         // --- Find button ---
         let can_search =
             hub_id.is_some() && !hub_people.is_empty() && !hub_loading && !people_loading;
-        let find_btn = div()
-            .id("find_hub_btn")
-            .px_3()
-            .py_1()
-            .cursor_pointer()
-            .text_sm()
-            .when(can_search, |d| {
-                d.bg(theme.tokens.colors.accent.default)
-                    .text_color(theme.tokens.colors.text.inverse)
-                    .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.find_hub_connections(cx);
-                    }))
-            })
-            .when(!can_search, |d| {
-                d.bg(theme.tokens.colors.border.default)
-                    .text_color(theme.tokens.colors.text.disabled)
-            })
-            .child(if hub_loading {
+        let find_btn = button(
+            theme,
+            if hub_loading {
                 "Buscando..."
             } else if people_loading {
                 "Cargando personas..."
             } else {
                 "Buscar parentescos hub"
-            });
+            },
+            ButtonVariant::Primary,
+            ControlSize::Sm,
+            !can_search,
+        )
+        .id("find_hub_btn")
+        .on_click(cx.listener(|this, _, _, cx| {
+            if this.conn_hub_id.is_none()
+                || this.conn_hub_people.is_empty()
+                || this.conn_hub_loading
+                || this.people_lookup_loading
+            {
+                return;
+            }
+            this.find_hub_connections(cx);
+        }));
 
         // --- Results ---
         let hub_result = self.conn_hub_result.clone();

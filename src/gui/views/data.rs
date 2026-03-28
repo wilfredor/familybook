@@ -5,6 +5,7 @@ use anyhow::{Context as AnyhowContext, Result, anyhow};
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
 use crate::gui::GpuiRoot;
+use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use familybook::db;
 
 impl GpuiRoot {
@@ -78,18 +79,8 @@ impl GpuiRoot {
                             .flex()
                             .gap_2()
                             .child(
-                                div()
+                                button(theme, "Exportar GEDCOM", ButtonVariant::Secondary, ControlSize::Sm, false)
                                     .id("export_gedcom_data")
-                                    .px_3()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .text_sm()
-                                    .text_color(theme.tokens.colors.text.secondary)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .child("Exportar GEDCOM")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Err(err) = this.export_gedcom() {
                                             this.set_error(format!("exportar gedcom: {err:#}"));
@@ -98,18 +89,8 @@ impl GpuiRoot {
                                     })),
                             )
                             .child(
-                                div()
+                                button(theme, "Backup DB (.sqlite)", ButtonVariant::Secondary, ControlSize::Sm, false)
                                     .id("backup_sqlite_data")
-                                    .px_3()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .text_sm()
-                                    .text_color(theme.tokens.colors.text.secondary)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .child("Backup DB (.sqlite)")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Err(err) = this.backup_db_sqlite() {
                                             this.set_error(format!("backup sqlite: {err:#}"));
@@ -123,18 +104,8 @@ impl GpuiRoot {
                             .flex()
                             .gap_2()
                             .child(
-                                div()
+                                button(theme, "Backup completo (.zip)", ButtonVariant::Secondary, ControlSize::Sm, false)
                                     .id("backup_zip_data")
-                                    .px_3()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .text_sm()
-                                    .text_color(theme.tokens.colors.text.secondary)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .child("Backup completo (.zip)")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Err(err) = this.backup_full_zip() {
                                             this.set_error(format!("backup zip: {err:#}"));
@@ -143,18 +114,8 @@ impl GpuiRoot {
                                     })),
                             )
                             .child(
-                                div()
+                                button(theme, "Backup completo (.7z)", ButtonVariant::Secondary, ControlSize::Sm, false)
                                     .id("backup_7z_data")
-                                    .px_3()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(theme.tokens.colors.border.default)
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .text_sm()
-                                    .text_color(theme.tokens.colors.text.secondary)
-                                    .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .child("Backup completo (.7z)")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Err(err) = this.backup_full_7z() {
                                             this.set_error(format!("backup 7z: {err:#}"));
@@ -189,16 +150,8 @@ impl GpuiRoot {
                             ),
                     )
                     .child(
-                        div()
+                        button(theme, "↓ Seleccionar backup...", ButtonVariant::Primary, ControlSize::Sm, false)
                             .id("import_backup_btn")
-                            .px_3()
-                            .py_1()
-                            .bg(theme.tokens.colors.accent.default)
-                            .text_color(theme.tokens.colors.text.inverse)
-                            .text_sm()
-                            .cursor_pointer()
-                            .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                            .child("\u{2193} Seleccionar backup...")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Err(err) = this.import_backup() {
                                     this.set_error(format!("importar backup: {err:#}"));
@@ -229,16 +182,8 @@ impl GpuiRoot {
                             .child("Importa un archivo .ged de GEDCOM 5.5.1. Anade personas y familias sin sobrescribir datos existentes."),
                     )
                     .child(
-                        div()
+                        button(theme, "↓ Seleccionar archivo .ged...", ButtonVariant::Primary, ControlSize::Sm, false)
                             .id("import_gedcom_btn")
-                            .px_3()
-                            .py_1()
-                            .bg(theme.tokens.colors.status.success)
-                            .text_color(theme.tokens.colors.text.inverse)
-                            .text_sm()
-                            .cursor_pointer()
-                            .hover(|h| h.bg(theme.tokens.colors.status.success.opacity(0.8)))
-                            .child("\u{2193} Seleccionar archivo .ged...")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 let Some(path) = rfd::FileDialog::new()
                                     .add_filter("GEDCOM", &["ged", "gedcom"])
@@ -583,7 +528,7 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
     let mut panel = div()
         .p_3()
         .bg(theme.tokens.colors.bg.panel_muted)
-                    .rounded(px(3.0))
+        .rounded(px(3.0))
         .flex()
         .flex_col()
         .gap_2()
@@ -643,75 +588,61 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
                     .flex()
                     .gap_1()
                     .child(
-                        div()
-                            .id(gpui::SharedString::from(format!(
-                                "restore_auto_confirm_{}",
-                                backup.file_name
-                            )))
-                            .px_2()
-                            .py_0p5()
-                            .border_1()
-                            .border_color(theme.tokens.colors.border.default)
-                            .bg(theme.tokens.colors.status.warning)
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.inverse)
-                            .cursor_pointer()
-                            .hover(|h| h.bg(theme.tokens.colors.status.warning.opacity(0.85)))
-                            .child("Confirmar")
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Err(err) = this.restore_auto_backup(confirm_path.clone()) {
-                                    this.set_error(format!("restaurar backup automático: {err:#}"));
-                                }
-                                cx.notify();
-                            })),
+                        button(
+                            theme,
+                            "Confirmar",
+                            ButtonVariant::Danger,
+                            ControlSize::Xs,
+                            false,
+                        )
+                        .id(gpui::SharedString::from(format!(
+                            "restore_auto_confirm_{}",
+                            backup.file_name
+                        )))
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if let Err(err) = this.restore_auto_backup(confirm_path.clone()) {
+                                this.set_error(format!("restaurar backup automático: {err:#}"));
+                            }
+                            cx.notify();
+                        })),
                     )
                     .child(
-                        div()
-                            .id(gpui::SharedString::from(format!(
-                                "restore_auto_cancel_{}",
-                                backup.file_name
-                            )))
-                            .px_2()
-                            .py_0p5()
-                            .border_1()
-                            .border_color(theme.tokens.colors.border.default)
-                            .bg(theme.tokens.colors.bg.panel_muted)
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.secondary)
-                            .cursor_pointer()
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                            .child("Cancelar")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.auto_backup_restore_confirm = None;
-                                cx.notify();
-                            })),
+                        button(
+                            theme,
+                            "Cancelar",
+                            ButtonVariant::Subtle,
+                            ControlSize::Xs,
+                            false,
+                        )
+                        .id(gpui::SharedString::from(format!(
+                            "restore_auto_cancel_{}",
+                            backup.file_name
+                        )))
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.auto_backup_restore_confirm = None;
+                            cx.notify();
+                        })),
                     )
                     .into_any_element()
             } else {
                 let pick_path = path.clone();
-                div()
-                    .id(gpui::SharedString::from(format!(
-                        "restore_auto_{}",
-                        backup.file_name
-                    )))
-                    .px_2()
-                    .py_0p5()
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
-                    .bg(theme.tokens.colors.bg.panel_muted)
-                    .text_xs()
-                    .text_color(theme.tokens.colors.text.secondary)
-                    .cursor_pointer()
-                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    .child("Restaurar")
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.auto_backup_restore_confirm = Some(pick_path.clone());
-                        this.set_info(
-                            "Confirma la restauración del backup automático seleccionado.",
-                        );
-                        cx.notify();
-                    }))
-                    .into_any_element()
+                button(
+                    theme,
+                    "Restaurar",
+                    ButtonVariant::Secondary,
+                    ControlSize::Xs,
+                    false,
+                )
+                .id(gpui::SharedString::from(format!(
+                    "restore_auto_{}",
+                    backup.file_name
+                )))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.auto_backup_restore_confirm = Some(pick_path.clone());
+                    this.set_info("Confirma la restauración del backup automático seleccionado.");
+                    cx.notify();
+                }))
+                .into_any_element()
             };
 
             panel = panel.child(
