@@ -2,7 +2,7 @@ use std::path::{Component, Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use anyhow::{Context as AnyhowContext, Result, anyhow};
-use gpui::{Context, IntoElement, div, prelude::*};
+use gpui::{Context, IntoElement, div, prelude::*, px};
 
 use crate::gui::GpuiRoot;
 use familybook::db;
@@ -44,9 +44,8 @@ impl GpuiRoot {
                 div()
                     .p_3()
 
-                    .bg(theme.tokens.colors.bg.panel)
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
+                    .bg(theme.tokens.colors.bg.panel_muted)
+                    .rounded(px(3.0))
                     .flex()
                     .flex_col()
                     .gap_2()
@@ -170,9 +169,8 @@ impl GpuiRoot {
                 div()
                     .p_3()
 
-                    .bg(theme.tokens.colors.bg.panel)
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
+                    .bg(theme.tokens.colors.bg.panel_muted)
+                    .rounded(px(3.0))
                     .flex()
                     .flex_col()
                     .gap_2()
@@ -213,9 +211,8 @@ impl GpuiRoot {
                 div()
                     .p_3()
 
-                    .bg(theme.tokens.colors.bg.panel)
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
+                    .bg(theme.tokens.colors.bg.panel_muted)
+                    .rounded(px(3.0))
                     .flex()
                     .flex_col()
                     .gap_2()
@@ -585,9 +582,8 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
     let theme = &root.theme;
     let mut panel = div()
         .p_3()
-        .bg(theme.tokens.colors.bg.panel)
-        .border_1()
-        .border_color(theme.tokens.colors.border.default)
+        .bg(theme.tokens.colors.bg.panel_muted)
+                    .rounded(px(3.0))
         .flex()
         .flex_col()
         .gap_2()

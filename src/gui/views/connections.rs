@@ -23,8 +23,7 @@ impl GpuiRoot {
             .flex_row()
             .gap_px()
             .bg(theme.tokens.colors.bg.panel)
-            .border_b_1()
-            .border_color(theme.tokens.colors.border.default)
+            .bg(theme.tokens.colors.bg.panel_muted)
             .child(
                 div()
                     .id("tab_pair")
@@ -145,9 +144,8 @@ impl GpuiRoot {
             .h_full()
             .flex()
             .flex_col()
-            .bg(theme.tokens.colors.bg.panel)
-            .border_1()
-            .border_color(theme.tokens.colors.border.default)
+            .bg(theme.tokens.colors.bg.panel_muted)
+            .rounded(px(3.0))
             .overflow_hidden();
 
         src_col = src_col.child(
@@ -220,8 +218,7 @@ impl GpuiRoot {
             div()
                 .px_2()
                 .py_1()
-                .border_b_1()
-                .border_color(theme.tokens.colors.border.default)
+                .bg(theme.tokens.colors.bg.panel_muted)
                 .child(self.conn_source_input.clone()),
         );
 
@@ -268,9 +265,8 @@ impl GpuiRoot {
             .h_full()
             .flex()
             .flex_col()
-            .bg(theme.tokens.colors.bg.panel)
-            .border_1()
-            .border_color(theme.tokens.colors.border.default)
+            .bg(theme.tokens.colors.bg.panel_muted)
+            .rounded(px(3.0))
             .overflow_hidden();
 
         tgt_col = tgt_col.child(
@@ -343,8 +339,7 @@ impl GpuiRoot {
             div()
                 .px_2()
                 .py_1()
-                .border_b_1()
-                .border_color(theme.tokens.colors.border.default)
+                .bg(theme.tokens.colors.bg.panel_muted)
                 .child(self.conn_target_input.clone()),
         );
 
@@ -639,9 +634,8 @@ impl GpuiRoot {
             .h_full()
             .flex()
             .flex_col()
-            .bg(theme.tokens.colors.bg.panel)
-            .border_1()
-            .border_color(theme.tokens.colors.border.default)
+            .bg(theme.tokens.colors.bg.panel_muted)
+            .rounded(px(3.0))
             .overflow_hidden();
 
         hub_col = hub_col.child(
@@ -714,8 +708,7 @@ impl GpuiRoot {
             div()
                 .px_2()
                 .py_1()
-                .border_b_1()
-                .border_color(theme.tokens.colors.border.default)
+                .bg(theme.tokens.colors.bg.panel_muted)
                 .child(self.conn_hub_person_input.clone()),
         );
 
@@ -763,9 +756,8 @@ impl GpuiRoot {
             .h_full()
             .flex()
             .flex_col()
-            .bg(theme.tokens.colors.bg.panel)
-            .border_1()
-            .border_color(theme.tokens.colors.border.default)
+            .bg(theme.tokens.colors.bg.panel_muted)
+            .rounded(px(3.0))
             .overflow_hidden();
 
         add_col = add_col.child(
@@ -838,8 +830,7 @@ impl GpuiRoot {
             div()
                 .px_2()
                 .py_1()
-                .border_b_1()
-                .border_color(theme.tokens.colors.border.default)
+                .bg(theme.tokens.colors.bg.panel_muted)
                 .child(self.conn_hub_add_input.clone()),
         );
 
@@ -911,9 +902,8 @@ impl GpuiRoot {
             .h_full()
             .flex()
             .flex_col()
-            .bg(theme.tokens.colors.bg.panel)
-            .border_1()
-            .border_color(theme.tokens.colors.border.default)
+            .bg(theme.tokens.colors.bg.panel_muted)
+            .rounded(px(3.0))
             .overflow_hidden();
 
         selected_col = selected_col.child(
