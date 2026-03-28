@@ -71,7 +71,7 @@ pub(crate) mod views;
 
 use views::data::{
     backup_full_7z_archive, backup_full_zip_archive, ensure_assets_path, import_sqlite_from_7z,
-    import_sqlite_from_zip,
+    import_sqlite_from_zip, restore_full_zip_archive,
 };
 use views::person_form::PersonFormState;
 use views::settings::{
@@ -1677,6 +1677,63 @@ impl GpuiRoot {
         self.set_info(format!(
             "Backup importado: {}. Datos recargados.",
             src_path.display()
+        ));
+        Ok(())
+    }
+
+    fn restore_auto_backup(&mut self, backup_path: PathBuf) -> Result<()> {
+        restore_full_zip_archive(&backup_path, &self.db_path, &self.assets_path)?;
+
+        self.family_tree = None;
+        self.pedigree = None;
+        self.layout = None;
+        self.person_detail = None;
+        self.person_media.clear();
+        self.person_media_filter = 0;
+        self.person_media_selected_key = None;
+        self.person_notes.clear();
+        self.person_sources.clear();
+        self.person_memories.clear();
+        self.person_timeline.clear();
+        self.conn_result = None;
+        self.historical_loaded = false;
+        self.historical_events.clear();
+        self.dedupe_loaded = false;
+        self.dedupe_candidates.clear();
+        self.sync_loaded = false;
+        self.sync_runs.clear();
+        self.sync_queue_count = 0;
+        self.book_loaded = false;
+        self.book_markdown = None;
+        self.db_status = None;
+        self.dna_loaded = false;
+        self.dna_person_id = None;
+        self.dna_summary = None;
+        self.dna_ethnicity = None;
+        self.dna_matches = None;
+        self.dna_painter = None;
+        self.dna_haplogroups = None;
+        self.dna_traits = None;
+
+        self.load_people_lookup()
+            .context("reload people after auto backup restore")?;
+
+        if !self.root_person_id.trim().is_empty() {
+            let requested_root = self.root_person_id.clone();
+            if self.load_tree_for_root(requested_root).is_err()
+                && let Some(first) = self.person_lookup.first()
+            {
+                let _ = self.load_tree_for_root(first.person_id.clone());
+            }
+        }
+
+        if let Some(selected) = self.selected_person_id.clone() {
+            let _ = self.do_load_person_detail(&selected);
+        }
+
+        self.set_info(format!(
+            "Backup automático restaurado: {}. Datos recargados.",
+            backup_path.display()
         ));
         Ok(())
     }
