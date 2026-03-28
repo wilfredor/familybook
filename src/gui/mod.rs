@@ -21,11 +21,11 @@ use familybook::sync::oauth::{OAuthCallback, PkceChallenge, parse_oauth_callback
 use familybook::sync::queue::SyncProgressEvent;
 use familybook::sync::tree_import::TreeImportRequest;
 use gpui::{
-    App, Application, AssetSource, Bounds, Context, CursorStyle, ElementInputHandler, Entity,
-    EntityInputHandler, FocusHandle, Focusable, FontWeight, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, Pixels, Render, ScrollDelta, ScrollHandle, ScrollWheelEvent,
-    SharedString, UTF16Selection, Window, WindowBounds, WindowOptions, div, prelude::*, px, rgb,
-    size,
+    App, Application, AssetSource, Bounds, ClipboardItem, Context, CursorStyle,
+    ElementInputHandler, Entity, EntityInputHandler, FocusHandle, Focusable, FontWeight,
+    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render, ScrollDelta,
+    ScrollHandle, ScrollWheelEvent, SharedString, UTF16Selection, Window, WindowBounds,
+    WindowOptions, div, prelude::*, px, rgb, size,
 };
 
 /// Asset source that maps `/assets/<rel>` virtual paths to real files under `assets_path`.
@@ -433,6 +433,60 @@ impl Render for GpuiTextInput {
             // Handle editing keys (backspace, delete, arrows) via key events
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 let key = event.keystroke.key.to_ascii_lowercase();
+
+                if event.keystroke.modifiers.secondary() {
+                    match key.as_str() {
+                        "a" => {
+                            let len = this.content.len();
+                            this.selected_range = 0..len;
+                            this.selection_reversed = false;
+                            cx.notify();
+                            return;
+                        }
+                        "c" => {
+                            if !this.selected_range.is_empty() {
+                                cx.write_to_clipboard(ClipboardItem::new_string(
+                                    this.content[this.selected_range.clone()].to_string(),
+                                ));
+                            }
+                            return;
+                        }
+                        "x" => {
+                            if !this.selected_range.is_empty() {
+                                let s = this.selected_range.start;
+                                let e = this.selected_range.end;
+                                cx.write_to_clipboard(ClipboardItem::new_string(
+                                    this.content[s..e].to_string(),
+                                ));
+                                this.content =
+                                    (this.content[..s].to_owned() + &this.content[e..]).into();
+                                this.selected_range = s..s;
+                                this.marked_range = None;
+                                cx.notify();
+                            }
+                            return;
+                        }
+                        "v" => {
+                            if let Some(text) =
+                                cx.read_from_clipboard().and_then(|item| item.text())
+                            {
+                                let inserted = text.replace("\n", " ");
+                                let s = this.selected_range.start;
+                                let e = this.selected_range.end;
+                                this.content =
+                                    (this.content[..s].to_owned() + &inserted + &this.content[e..])
+                                        .into();
+                                let new_pos = s + inserted.len();
+                                this.selected_range = new_pos..new_pos;
+                                this.marked_range = None;
+                                cx.notify();
+                            }
+                            return;
+                        }
+                        _ => {}
+                    }
+                }
+
                 match key.as_str() {
                     "backspace" => {
                         if this.selected_range.start < this.selected_range.end {
@@ -509,11 +563,11 @@ impl Render for GpuiTextInput {
                         }
                         cx.notify();
                     }
-                    "home" | "a" if event.keystroke.modifiers.control => {
+                    "home" => {
                         this.selected_range = 0..0;
                         cx.notify();
                     }
-                    "end" | "e" if event.keystroke.modifiers.control => {
+                    "end" => {
                         let len = this.content.len();
                         this.selected_range = len..len;
                         cx.notify();
