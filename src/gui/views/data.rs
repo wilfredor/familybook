@@ -1,25 +1,25 @@
 use std::path::Path;
 
 use anyhow::{Context as AnyhowContext, Result, anyhow};
-use gpui::{Context, IntoElement, div, prelude::*, rgb};
+use gpui::{Context, IntoElement, div, prelude::*};
 
 use crate::gui::GpuiRoot;
 use familybook::db;
 
 impl GpuiRoot {
-    pub(crate) fn render_data(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn render_data(&self, cx: &mut Context<Self>) -> impl IntoElement {        let theme = &self.theme;
         div()
             .size_full()
             .flex()
             .flex_col()
-            .bg(rgb(0x282C34))
+            .bg(theme.tokens.colors.bg.app)
             .child(
                 div()
                     .px_3()
                     .pt_3()
                     .pb_1()
                     .text_sm()
-                    .text_color(rgb(0xABB2BF))
+                    .text_color(theme.tokens.colors.text.primary)
                     .child("Datos, importacion y backups"),
             )
             .child(
@@ -35,41 +35,41 @@ impl GpuiRoot {
             .child(
                 div()
                     .text_xs()
-                    .text_color(rgb(0x828997))
+                    .text_color(theme.tokens.colors.text.muted)
                     .child("Importa o exporta datos de FamilyBook."),
             )
             .child(
                 div()
                     .p_3()
 
-                    .bg(rgb(0x21252B))
+                    .bg(theme.tokens.colors.bg.panel)
                     .border_1()
-                    .border_color(rgb(0x3E4451))
+                    .border_color(theme.tokens.colors.border.default)
                     .flex()
                     .flex_col()
                     .gap_2()
                     .child(
                         div()
                             .text_sm()
-                            .text_color(rgb(0x9DA5B4))
+                            .text_color(theme.tokens.colors.text.secondary)
                             .child("Exportar datos"),
                     )
                     .child(
                         div()
                             .text_xs()
-                            .text_color(rgb(0x5C6370))
+                            .text_color(theme.tokens.colors.text.disabled)
                             .child("Genera archivos de intercambio y respaldo para guardar o mover la informacion."),
                     )
                     .child(
                         div()
                             .text_xs()
-                            .text_color(rgb(0x828997))
+                            .text_color(theme.tokens.colors.text.muted)
                             .child(format!("DB: {}", self.db_path.display())),
                     )
                     .child(
                         div()
                             .text_xs()
-                            .text_color(rgb(0x828997))
+                            .text_color(theme.tokens.colors.text.muted)
                             .child(format!("Assets: {}", self.assets_path.display())),
                     )
                     .child(
@@ -82,12 +82,12 @@ impl GpuiRoot {
                                     .px_3()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x3E4451))
-                                    .bg(rgb(0x21252B))
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .bg(theme.tokens.colors.bg.panel)
                                     .text_sm()
-                                    .text_color(rgb(0x9DA5B4))
+                                    .text_color(theme.tokens.colors.text.secondary)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .child("Exportar GEDCOM")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Err(err) = this.export_gedcom() {
@@ -102,12 +102,12 @@ impl GpuiRoot {
                                     .px_3()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x3E4451))
-                                    .bg(rgb(0x21252B))
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .bg(theme.tokens.colors.bg.panel)
                                     .text_sm()
-                                    .text_color(rgb(0x9DA5B4))
+                                    .text_color(theme.tokens.colors.text.secondary)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .child("Backup DB (.sqlite)")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Err(err) = this.backup_db_sqlite() {
@@ -127,12 +127,12 @@ impl GpuiRoot {
                                     .px_3()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x3E4451))
-                                    .bg(rgb(0x21252B))
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .bg(theme.tokens.colors.bg.panel)
                                     .text_sm()
-                                    .text_color(rgb(0x9DA5B4))
+                                    .text_color(theme.tokens.colors.text.secondary)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .child("Backup completo (.zip)")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Err(err) = this.backup_full_zip() {
@@ -147,12 +147,12 @@ impl GpuiRoot {
                                     .px_3()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x3E4451))
-                                    .bg(rgb(0x21252B))
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .bg(theme.tokens.colors.bg.panel)
                                     .text_sm()
-                                    .text_color(rgb(0x9DA5B4))
+                                    .text_color(theme.tokens.colors.text.secondary)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .child("Backup completo (.7z)")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Err(err) = this.backup_full_7z() {
@@ -167,22 +167,22 @@ impl GpuiRoot {
                 div()
                     .p_3()
 
-                    .bg(rgb(0x21252B))
+                    .bg(theme.tokens.colors.bg.panel)
                     .border_1()
-                    .border_color(rgb(0x3E4451))
+                    .border_color(theme.tokens.colors.border.default)
                     .flex()
                     .flex_col()
                     .gap_2()
                     .child(
                         div()
                             .text_sm()
-                            .text_color(rgb(0x9DA5B4))
+                            .text_color(theme.tokens.colors.text.secondary)
                             .child("Importar backup (.sqlite/.zip/.7z)"),
                     )
                     .child(
                         div()
                             .text_xs()
-                            .text_color(rgb(0x5C6370))
+                            .text_color(theme.tokens.colors.text.disabled)
                             .child(
                                 "Selecciona un backup para reemplazar la base de datos actual y recargar la app.",
                             ),
@@ -192,11 +192,11 @@ impl GpuiRoot {
                             .id("import_backup_btn")
                             .px_3()
                             .py_1()
-                            .bg(rgb(0x61AFEF))
-                            .text_color(rgb(0x1D2126))
+                            .bg(theme.tokens.colors.accent.default)
+                            .text_color(theme.tokens.colors.text.inverse)
                             .text_sm()
                             .cursor_pointer()
-                            .hover(|h| h.bg(rgb(0x529AD7)))
+                            .hover(|h| h.bg(theme.tokens.colors.accent.hover))
                             .child("\u{2193} Seleccionar backup...")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Err(err) = this.import_backup() {
@@ -210,22 +210,22 @@ impl GpuiRoot {
                 div()
                     .p_3()
 
-                    .bg(rgb(0x21252B))
+                    .bg(theme.tokens.colors.bg.panel)
                     .border_1()
-                    .border_color(rgb(0x3E4451))
+                    .border_color(theme.tokens.colors.border.default)
                     .flex()
                     .flex_col()
                     .gap_2()
                     .child(
                         div()
                             .text_sm()
-                            .text_color(rgb(0x9DA5B4))
+                            .text_color(theme.tokens.colors.text.secondary)
                             .child("Importar GEDCOM"),
                     )
                     .child(
                         div()
                             .text_xs()
-                            .text_color(rgb(0x5C6370))
+                            .text_color(theme.tokens.colors.text.disabled)
                             .child("Importa un archivo .ged de GEDCOM 5.5.1. Anade personas y familias sin sobrescribir datos existentes."),
                     )
                     .child(
@@ -233,11 +233,11 @@ impl GpuiRoot {
                             .id("import_gedcom_btn")
                             .px_3()
                             .py_1()
-                            .bg(rgb(0x98C379))
-                            .text_color(rgb(0x1D2126))
+                            .bg(theme.tokens.colors.status.success)
+                            .text_color(theme.tokens.colors.text.inverse)
                             .text_sm()
                             .cursor_pointer()
-                            .hover(|h| h.bg(rgb(0x7EB866)))
+                            .hover(|h| h.bg(theme.tokens.colors.status.success.opacity(0.8)))
                             .child("\u{2193} Seleccionar archivo .ged...")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 let Some(path) = rfd::FileDialog::new()

@@ -389,6 +389,9 @@ impl Render for GpuiTextInput {
 
         let focus_handle = self.focus_handle.clone();
         let entity = cx.entity();
+        let colors = cx.read_global::<crate::gui::theme::ThemeMode, _>(|mode, _| {
+            crate::gui::theme::tokens::DesignTokens::new(*mode).colors
+        });
 
         div()
             .key_context("TextInput")
@@ -398,13 +401,13 @@ impl Render for GpuiTextInput {
             .px_2()
             .py_1()
             .border_1()
-            .border_color(rgb(0x3E4451))
-            .bg(rgb(0x21252B))
+            .border_color(colors.border.default)
+            .bg(colors.bg.panel_muted)
             .text_xs()
-            .when(is_empty && !is_focused, |d| d.text_color(rgb(0x9CA3AF)))
-            .when(!is_empty || is_focused, |d| d.text_color(rgb(0xABB2BF)))
+            .when(is_empty && !is_focused, |d| d.text_color(colors.text.muted))
+            .when(!is_empty || is_focused, |d| d.text_color(colors.text.primary))
             .when(is_focused, |d| {
-                d.border_color(rgb(0x61AFEF)).bg(rgb(0x1F3A5E))
+                d.border_color(colors.border.focus).bg(colors.bg.selected)
             })
             .child(display_text)
             .on_mouse_down(
@@ -1114,6 +1117,8 @@ impl GpuiRoot {
             last_auto_enriched_root: None,
             theme: crate::gui::theme::AppTheme::new(crate::gui::theme::ThemeMode::Dark),
         };
+
+        cx.set_global(crate::gui::theme::ThemeMode::Dark);
 
         if let Err(err) = ensure_assets_path(&this.assets_path) {
             this.notice = Some(Notice::error(format!("preparar assets: {err:#}")));
@@ -3508,6 +3513,12 @@ impl GpuiRoot {
 
         let token = self.load_fs_token_for_worker()?;
         let api_base_url = self.load_fs_api_base_url_for_worker()?;
+        let provider: std::sync::Arc<dyn familybook::sync::provider::PersonDataProvider> =
+            std::sync::Arc::new(familybook::sync::familysearch::FamilySearchClient::new_with_base_url(
+                token,
+                api_base_url,
+            ));
+
         let request = if mode == FsWorkerMode::ImportTree {
             let fallback_root = self.root_person_id.trim().to_uppercase();
             let root = self
@@ -3580,8 +3591,7 @@ impl GpuiRoot {
             let result = match request {
                 Some(request) => familybook::sync::tree_import::run_tree_import_worker(
                     db_path,
-                    token,
-                    api_base_url,
+                    provider.clone(),
                     assets_path_for_sync,
                     request,
                     worker_tx.clone(),
@@ -3591,8 +3601,7 @@ impl GpuiRoot {
                 .map(|_| ()),
                 None => familybook::sync::queue::run_sync_worker(
                     db_path,
-                    token,
-                    api_base_url,
+                    provider.clone(),
                     assets_path_for_sync,
                     worker_tx.clone(),
                     cancel_for_worker,
@@ -4508,6 +4517,7 @@ impl GpuiRoot {
         match key.as_str() {
             "l" if mods.shift => {
                 self.theme.toggle_mode();
+                cx.set_global(self.theme.mode);
                 cx.notify();
                 cx.stop_propagation();
                 return;
@@ -4835,15 +4845,16 @@ impl GpuiRoot {
 
     fn render_sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let active = self.active_view;
+        let theme = &self.theme;
 
         let mut col = div()
             .w(px(SIDEBAR_WIDTH))
             .h_full()
             .flex()
             .flex_col()
-            .bg(rgb(0x1D2126))
+            .bg(theme.tokens.colors.bg.app)
             .border_r_1()
-            .border_color(rgb(0x3E4451))
+            .border_color(theme.tokens.colors.border.default)
             .pt_1();
 
         for item in SIDEBAR_ITEMS {
@@ -4854,13 +4865,19 @@ impl GpuiRoot {
                             .px_3()
                             .pt_2()
                             .pb_1()
-                            .text_color(rgb(0x5C6370))
+                            .text_color(theme.tokens.colors.text.muted)
                             .child(div().text_xs().font_weight(FontWeight::BOLD).child(*title)),
                     );
                 }
                 SidebarItem::Nav(v) => {
                     let v = *v;
                     let is_active = v == active;
+                    let active_bg = theme.tokens.colors.bg.selected_inactive;
+                    let inactive_bg = theme.tokens.colors.bg.app;
+                    let hover_bg = theme.tokens.colors.bg.hover;
+                    let accent_color = theme.tokens.colors.accent.default;
+                    let text_active = theme.tokens.colors.text.primary;
+                    let text_inactive = theme.tokens.colors.text.muted;
                     let btn = div()
                         .id(v.label())
                         .flex()
@@ -4868,27 +4885,23 @@ impl GpuiRoot {
                         .items_center()
                         .cursor_pointer()
                         .h(px(26.0))
-                        .when(is_active, |d| d.bg(rgb(0x2C313C)))
+                        .when(is_active, |d| d.bg(active_bg))
                         .when(!is_active, |d| {
-                            d.bg(rgb(0x1D2126)).hover(|h| h.bg(rgb(0x252B35)))
+                            d.bg(inactive_bg).hover(|h| h.bg(hover_bg))
                         })
                         .child(
                             div()
                                 .w(px(2.0))
                                 .h_full()
-                                .when(is_active, |d| d.bg(rgb(0x61AFEF)))
-                                .when(!is_active, |d| d.bg(rgb(0x1D2126))),
+                                .when(is_active, |d| d.bg(accent_color))
+                                .when(!is_active, |d| d.bg(inactive_bg)),
                         )
                         .child(
                             div()
                                 .px_3()
                                 .flex_1()
                                 .text_sm()
-                                .text_color(if is_active {
-                                    rgb(0xABB2BF)
-                                } else {
-                                    rgb(0x828997)
-                                })
+                                .text_color(if is_active { text_active } else { text_inactive })
                                 .child(v.label()),
                         )
                         .on_click(cx.listener(move |this, _, window, cx| {

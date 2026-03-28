@@ -474,6 +474,7 @@ mod tests {
 
 impl GpuiRoot {
     pub(crate) fn render_settings(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = &self.theme;
         let root_id = self.root_person_id.clone();
         let db_path = self.db_path.display().to_string();
         let fs_config_path = self.fs_config_path.display().to_string();
@@ -496,22 +497,22 @@ impl GpuiRoot {
             "Inactivo".to_string()
         };
         let fs_status_bg = if fs_auth_in_progress {
-            rgb(0x2C2B20)
+            theme.tokens.colors.status.warning.opacity(0.2)
         } else if fs_auth_pending {
-            rgb(0x233041)
+            theme.tokens.colors.status.info.opacity(0.2)
         } else if fs_connected {
-            rgb(0x1F3A2B)
+            theme.tokens.colors.status.success.opacity(0.2)
         } else {
-            rgb(0x3E4451)
+            theme.tokens.colors.bg.selected_inactive
         };
         let fs_status_fg = if fs_auth_in_progress {
-            rgb(0xE5C07B)
+            theme.tokens.colors.status.warning
         } else if fs_auth_pending {
-            rgb(0x7CC6FF)
+            theme.tokens.colors.status.info
         } else if fs_connected {
-            rgb(0x98C379)
+            theme.tokens.colors.status.success
         } else {
-            rgb(0xA9B6CC)
+            theme.tokens.colors.text.disabled
         };
         let fs_client_input = self.fs_input_client_id.clone();
         let fs_authorization_input = self.fs_input_authorization_url.clone();
@@ -526,14 +527,14 @@ impl GpuiRoot {
             .size_full()
             .flex()
             .flex_col()
-            .bg(rgb(0x282C34))
+            .bg(theme.tokens.colors.bg.app)
             .child(
                 div()
                     .px_3()
                     .pt_3()
                     .pb_1()
                     .text_sm()
-                    .text_color(rgb(0xABB2BF))
+                    .text_color(theme.tokens.colors.text.primary)
                     .child("Ajustes"),
             )
             .child(
@@ -549,16 +550,16 @@ impl GpuiRoot {
             .child(
                 div()
                     .p_3()
-                    .bg(rgb(0x21252B))
+                    .bg(theme.tokens.colors.bg.panel)
                     .border_1()
-                    .border_color(rgb(0x3E4451))
+                    .border_color(theme.tokens.colors.border.default)
                     .flex()
                     .flex_col()
                     .gap_2()
                     .child(
                         div()
                             .text_sm()
-                            .text_color(rgb(0x9DA5B4))
+                            .text_color(theme.tokens.colors.text.secondary)
                             .child("Configuracion de base de datos"),
                     )
                     .child(
@@ -568,11 +569,11 @@ impl GpuiRoot {
                             .text_xs()
                             .child(
                                 div()
-                                    .text_color(rgb(0x828997))
+                                    .text_color(theme.tokens.colors.text.muted)
                                     .w(px(120.0))
                                     .child("Ruta SQLite"),
                             )
-                            .child(div().text_color(rgb(0xABB2BF)).child(db_path)),
+                            .child(div().text_color(theme.tokens.colors.text.primary).child(db_path)),
                     )
                     .child(
                         div()
@@ -581,26 +582,26 @@ impl GpuiRoot {
                             .text_xs()
                             .child(
                                 div()
-                                    .text_color(rgb(0x828997))
+                                    .text_color(theme.tokens.colors.text.muted)
                                     .w(px(120.0))
                                     .child("Raiz del arbol"),
                             )
-                            .child(div().text_color(rgb(0xABB2BF)).child(root_id)),
+                            .child(div().text_color(theme.tokens.colors.text.primary).child(root_id)),
                     ),
             )
             .child(
                 div()
                     .p_3()
-                    .bg(rgb(0x21252B))
+                    .bg(theme.tokens.colors.bg.panel)
                     .border_1()
-                    .border_color(rgb(0x3E4451))
+                    .border_color(theme.tokens.colors.border.default)
                     .flex()
                     .flex_col()
                     .gap_2()
                     .child(
                         div()
                             .text_sm()
-                            .text_color(rgb(0x9DA5B4))
+                            .text_color(theme.tokens.colors.text.secondary)
                             .child("Árbol genealógico"),
                     )
                     .child(
@@ -611,7 +612,7 @@ impl GpuiRoot {
                             .child(
                                 div()
                                     .text_xs()
-                                    .text_color(rgb(0x828997))
+                                    .text_color(theme.tokens.colors.text.muted)
                                     .w(px(150.0))
                                     .child("Profundidad pedigree"),
                             )
@@ -621,11 +622,11 @@ impl GpuiRoot {
                                     .px_2()
                                     .py_0p5()
                                     .border_1()
-                                    .border_color(rgb(0x3E4451))
-                                    .bg(rgb(0x21252B))
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .bg(theme.tokens.colors.bg.panel)
                                     .text_sm()
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .child("−")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if this.pedigree_depth > 3 {
@@ -641,7 +642,7 @@ impl GpuiRoot {
                             .child(
                                 div()
                                     .text_sm()
-                                    .text_color(rgb(0xABB2BF))
+                                    .text_color(theme.tokens.colors.text.primary)
                                     .w(px(20.0))
                                     .text_center()
                                     .child(format!("{}", self.pedigree_depth)),
@@ -652,11 +653,11 @@ impl GpuiRoot {
                                     .px_2()
                                     .py_0p5()
                                     .border_1()
-                                    .border_color(rgb(0x3E4451))
-                                    .bg(rgb(0x21252B))
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .bg(theme.tokens.colors.bg.panel)
                                     .text_sm()
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .child("+")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if this.pedigree_depth < 10 {
@@ -678,7 +679,7 @@ impl GpuiRoot {
                             .child(
                                 div()
                                     .text_xs()
-                                    .text_color(rgb(0x828997))
+                                    .text_color(theme.tokens.colors.text.muted)
                                     .child("Person ID raíz (persistente)"),
                             )
                             .child(settings_root_input.clone())
@@ -687,13 +688,13 @@ impl GpuiRoot {
                                     .id("apply_root_btn")
                                     .px_3()
                                     .py_1()
-                                    .bg(rgb(0x61AFEF))
-                                    .text_color(rgb(0x1D2126))
+                                    .bg(theme.tokens.colors.accent.default)
+                                    .text_color(theme.tokens.colors.text.inverse)
                                     .text_sm()
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x529AD7)))
+                                    .hover(|h| h.bg(theme.tokens.colors.accent.hover))
                                     .when(tree_loading || people_lookup_loading, |d| {
-                                        d.bg(rgb(0x5C6370)).text_color(rgb(0x3E4451))
+                                        d.bg(theme.tokens.colors.bg.selected_inactive).text_color(theme.tokens.colors.border.default)
                                     })
                                     .child(if tree_loading {
                                         "Aplicando raíz..."
@@ -712,9 +713,59 @@ impl GpuiRoot {
             .child(
                 div()
                     .p_3()
-                    .bg(rgb(0x21252B))
+                    .bg(theme.tokens.colors.bg.panel)
                     .border_1()
-                    .border_color(rgb(0x3E4451))
+                    .border_color(theme.tokens.colors.border.default)
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_sm()
+                            .text_color(theme.tokens.colors.text.secondary)
+                            .child("Apariencia"),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .items_center()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .w(px(150.0))
+                                    .child("Tema de la aplicación"),
+                            )
+                            .child(
+                                div()
+                                    .id("theme_toggle")
+                                    .px_3()
+                                    .py_1()
+                                    .bg(theme.tokens.colors.bg.panel)
+                                    .border_1()
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .text_sm()
+                                    .text_color(theme.tokens.colors.text.primary)
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                    .child(match self.theme.mode {
+                                        crate::gui::theme::ThemeMode::Dark => "Cambiar a Claro",
+                                        crate::gui::theme::ThemeMode::Light => "Cambiar a Oscuro",
+                                    })
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.theme.toggle_mode();
+                                        cx.notify();
+                                    })),
+                            ),
+                    ),
+            )
+            .child(
+                div()
+                    .p_3()
+                    .bg(theme.tokens.colors.bg.panel)
+                    .border_1()
+                    .border_color(theme.tokens.colors.border.default)
                     .flex()
                     .flex_col()
                     .gap_2()
@@ -726,13 +777,13 @@ impl GpuiRoot {
                             .child(
                                 div()
                                     .text_sm()
-                                    .text_color(rgb(0x9DA5B4))
+                                    .text_color(theme.tokens.colors.text.secondary)
                                     .child("Integración con FamilySearch"),
                             )
                             .child(
                                 div()
                                     .text_xs()
-                                    .text_color(rgb(0x5C6370))
+                                    .text_color(theme.tokens.colors.text.disabled)
                                     .child("Opcional. También puedes importar desde GEDCOM o desde un backup en la sección Datos."),
                             ),
                     )
@@ -753,25 +804,25 @@ impl GpuiRoot {
                             .child(
                                 div()
                                     .text_xs()
-                                    .text_color(rgb(0x828997))
+                                    .text_color(theme.tokens.colors.text.muted)
                                     .child(format!("Config: {fs_config_path}")),
                             ),
                     )
-                    .child(div().text_xs().text_color(rgb(0x828997)).child("Client ID"))
+                    .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Client ID"))
                     .child(fs_client_input.clone())
                     .child(
                         div()
                             .text_xs()
-                            .text_color(rgb(0x828997))
+                            .text_color(theme.tokens.colors.text.muted)
                             .child("Authorization URL"),
                     )
                     .child(fs_authorization_input.clone())
-                    .child(div().text_xs().text_color(rgb(0x828997)).child("Token URL"))
+                    .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Token URL"))
                     .child(fs_token_input.clone())
                     .child(
                         div()
                             .text_xs()
-                            .text_color(rgb(0x828997))
+                            .text_color(theme.tokens.colors.text.muted)
                             .child("Redirect URI"),
                     )
                     .child(fs_redirect_input.clone())
@@ -780,14 +831,14 @@ impl GpuiRoot {
                             .child(
                                 div()
                                     .text_xs()
-                                    .text_color(rgb(0x828997))
+                                    .text_color(theme.tokens.colors.text.muted)
                                     .child("Callback manual"),
                             )
                             .child(fs_callback_input.clone())
                             .child(
                                 div()
                                     .text_xs()
-                                    .text_color(rgb(0x5C6370))
+                                    .text_color(theme.tokens.colors.text.disabled)
                                     .child(
                                         "Pega la URL final del navegador o solo la query con code y state; si el navegador muestra error tras redirigir, copia igual la URL de la barra de direcciones.",
                                     ),
@@ -803,11 +854,11 @@ impl GpuiRoot {
                                     .px_3()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x3E4451))
-                                    .bg(rgb(0x21252B))
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .bg(theme.tokens.colors.bg.panel)
                                     .text_sm()
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .child("Recargar")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.fs_config_loaded = false;
@@ -819,11 +870,11 @@ impl GpuiRoot {
                                     .id("fs_save_config_btn")
                                     .px_3()
                                     .py_1()
-                                    .bg(rgb(0x61AFEF))
-                                    .text_color(rgb(0x1D2126))
+                                    .bg(theme.tokens.colors.accent.default)
+                                    .text_color(theme.tokens.colors.text.inverse)
                                     .text_sm()
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x529AD7)))
+                                    .hover(|h| h.bg(theme.tokens.colors.accent.hover))
                                     .child("Guardar configuracion")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Err(err) = this.save_fs_settings(cx) {
@@ -840,14 +891,14 @@ impl GpuiRoot {
                                     .px_3()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x3E4451))
-                                    .bg(rgb(0x21252B))
-                                    .text_color(rgb(0xABB2BF))
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .bg(theme.tokens.colors.bg.panel)
+                                    .text_color(theme.tokens.colors.text.primary)
                                     .text_sm()
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .when(fs_connected || fs_auth_in_progress || fs_auth_pending, |d| {
-                                        d.text_color(rgb(0x5C6370))
+                                        d.text_color(theme.tokens.colors.text.disabled)
                                     })
                                     .child(if fs_auth_in_progress {
                                         "Conectando..."
@@ -875,12 +926,12 @@ impl GpuiRoot {
                                         .px_3()
                                         .py_1()
                                         .bg(rgb(0x56B6C2))
-                                        .text_color(rgb(0x1D2126))
+                                        .text_color(theme.tokens.colors.text.inverse)
                                         .text_sm()
                                         .cursor_pointer()
                                         .hover(|h| h.bg(rgb(0x46A6B2)))
                                         .when(fs_auth_in_progress, |d| {
-                                            d.bg(rgb(0x5C6370)).text_color(rgb(0x3E4451))
+                                            d.bg(theme.tokens.colors.bg.selected_inactive).text_color(theme.tokens.colors.border.default)
                                         })
                                         .child(if fs_auth_in_progress {
                                             "Procesando callback..."
@@ -912,9 +963,9 @@ impl GpuiRoot {
                                         .cursor_pointer()
                                         .hover(|h| h.bg(rgb(0x44311E)))
                                         .when(fs_auth_in_progress, |d| {
-                                            d.border_color(rgb(0x3E4451))
-                                                .bg(rgb(0x282C34))
-                                                .text_color(rgb(0x5C6370))
+                                            d.border_color(theme.tokens.colors.border.default)
+                                                .bg(theme.tokens.colors.bg.app)
+                                                .text_color(theme.tokens.colors.text.disabled)
                                         })
                                         .child("Cancelar auth")
                                         .on_click(cx.listener(|this, _, _, cx| {
@@ -939,9 +990,9 @@ impl GpuiRoot {
                                     .cursor_pointer()
                                     .hover(|h| h.bg(rgb(0x4A252E)))
                                     .when(!fs_connected || fs_auth_in_progress || fs_auth_pending, |d| {
-                                        d.border_color(rgb(0x3E4451))
-                                            .bg(rgb(0x282C34))
-                                            .text_color(rgb(0x5C6370))
+                                        d.border_color(theme.tokens.colors.border.default)
+                                            .bg(theme.tokens.colors.bg.app)
+                                            .text_color(theme.tokens.colors.text.disabled)
                                     })
                                     .child("Desconectar")
                                     .on_click(cx.listener(|this, _, _, cx| {
@@ -961,24 +1012,24 @@ impl GpuiRoot {
             .child(
                 div()
                     .p_3()
-                    .bg(rgb(0x21252B))
+                    .bg(theme.tokens.colors.bg.panel)
                     .border_1()
-                    .border_color(rgb(0x3E4451))
+                    .border_color(theme.tokens.colors.border.default)
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .child(div().text_sm().text_color(rgb(0x9DA5B4)).child("Acciones"))
+                    .child(div().text_sm().text_color(theme.tokens.colors.text.secondary).child("Acciones"))
                     .child(
                         div()
                             .id("reload_people_btn")
                             .px_3()
                             .py_1()
                             .border_1()
-                            .border_color(rgb(0x3E4451))
-                            .bg(rgb(0x21252B))
+                            .border_color(theme.tokens.colors.border.default)
+                            .bg(theme.tokens.colors.bg.panel)
                             .text_sm()
                             .cursor_pointer()
-                            .hover(|h| h.bg(rgb(0x2C313C)))
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child(if people_lookup_loading {
                                 "Recargando personas..."
                             } else {
@@ -999,11 +1050,11 @@ impl GpuiRoot {
                             .px_3()
                             .py_1()
                             .border_1()
-                            .border_color(rgb(0x3E4451))
-                            .bg(rgb(0x21252B))
+                            .border_color(theme.tokens.colors.border.default)
+                            .bg(theme.tokens.colors.bg.panel)
                             .text_sm()
                             .cursor_pointer()
-                            .hover(|h| h.bg(rgb(0x2C313C)))
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child("Mostrar base de datos en Finder")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Some(parent) = this.db_path.parent() {
@@ -1017,11 +1068,11 @@ impl GpuiRoot {
                             .id("go_tree_btn")
                             .px_3()
                             .py_1()
-                            .bg(rgb(0x61AFEF))
-                            .text_color(rgb(0x1D2126))
+                            .bg(theme.tokens.colors.accent.default)
+                            .text_color(theme.tokens.colors.text.inverse)
                             .text_sm()
                             .cursor_pointer()
-                            .hover(|h| h.bg(rgb(0x529AD7)))
+                            .hover(|h| h.bg(theme.tokens.colors.accent.hover))
                             .child("Ir a Árbol")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.active_view = crate::gui::View::Tree;

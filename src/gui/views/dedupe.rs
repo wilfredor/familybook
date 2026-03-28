@@ -1,9 +1,9 @@
-use gpui::{Context, IntoElement, div, prelude::*, rgb};
+use gpui::{Context, IntoElement, div, prelude::*};
 
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE, View};
 
 impl GpuiRoot {
-    pub(crate) fn render_dedupe(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn render_dedupe(&self, cx: &mut Context<Self>) -> impl IntoElement {        let theme = &self.theme;
         let total = self.dedupe_candidates.len();
         let start = self.dedupe_page * ITEMS_PER_PAGE;
         let end = (start + ITEMS_PER_PAGE).min(total);
@@ -15,7 +15,7 @@ impl GpuiRoot {
             .size_full()
             .flex()
             .flex_col()
-            .bg(rgb(0x282C34))
+            .bg(theme.tokens.colors.bg.app)
             .p_3()
             .gap_2();
 
@@ -27,7 +27,7 @@ impl GpuiRoot {
                 .child(
                     div()
                         .text_sm()
-                        .text_color(rgb(0xABB2BF))
+                        .text_color(theme.tokens.colors.text.primary)
                         .child(format!("Candidatos a duplicado ({total})")),
                 )
                 .when(total_pages > 1, |d| {
@@ -42,10 +42,10 @@ impl GpuiRoot {
                                     .px_2()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x3E4451))
-                                    .bg(rgb(0x21252B))
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .bg(theme.tokens.colors.bg.panel)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .text_xs()
                                     .child("\u{2190}")
                                     .on_click(cx.listener(|this, _, _, cx| {
@@ -55,7 +55,7 @@ impl GpuiRoot {
                                         cx.notify();
                                     })),
                             )
-                            .child(div().text_xs().text_color(rgb(0x828997)).child(format!(
+                            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(format!(
                                 "{}/{}",
                                 current_page + 1,
                                 total_pages
@@ -66,10 +66,10 @@ impl GpuiRoot {
                                     .px_2()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x3E4451))
-                                    .bg(rgb(0x21252B))
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .bg(theme.tokens.colors.bg.panel)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .text_xs()
                                     .child("\u{2192}")
                                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -87,7 +87,7 @@ impl GpuiRoot {
             col = col.child(
                 div()
                     .text_sm()
-                    .text_color(rgb(0x5C6370))
+                    .text_color(theme.tokens.colors.text.disabled)
                     .child("Cargando candidatos a duplicado..."),
             );
         }
@@ -96,7 +96,7 @@ impl GpuiRoot {
             col = col.child(
                 div()
                     .text_sm()
-                    .text_color(rgb(0x5C6370))
+                    .text_color(theme.tokens.colors.text.disabled)
                     .child("No se encontraron candidatos a duplicado."),
             );
         } else if total > 0 {
@@ -130,9 +130,9 @@ impl GpuiRoot {
                     div()
                         .id(("dupe", start + idx))
                         .p_2()
-                        .bg(rgb(0x21252B))
+                        .bg(theme.tokens.colors.bg.panel)
                         .border_1()
-                        .border_color(rgb(0xFECACA))
+                        .border_color(theme.tokens.colors.status.error.opacity(0.3))
                         .flex()
                         .flex_col()
                         .gap_1()
@@ -150,9 +150,9 @@ impl GpuiRoot {
                                             div()
                                                 .id(("dupe_left", start + idx))
                                                 .text_sm()
-                                                .text_color(rgb(0x61AFEF))
+                                                .text_color(theme.tokens.colors.accent.default)
                                                 .cursor_pointer()
-                                                .hover(|h| h.text_color(rgb(0x84C2F5)))
+                                                .hover(|h| h.text_color(theme.tokens.colors.accent.hover))
                                                 .child(left_name)
                                                 .on_click(cx.listener(move |this, _, _, cx| {
                                                     this.active_view = View::Explorer;
@@ -166,12 +166,12 @@ impl GpuiRoot {
                                             d.child(
                                                 div()
                                                     .text_xs()
-                                                    .text_color(rgb(0x5C6370))
+                                                    .text_color(theme.tokens.colors.text.disabled)
                                                     .child(left_lifespan.clone()),
                                             )
                                         }),
                                 )
-                                .child(div().text_xs().text_color(rgb(0x828997)).child("\u{2194}"))
+                                .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("\u{2194}"))
                                 .child(
                                     div()
                                         .flex()
@@ -181,9 +181,9 @@ impl GpuiRoot {
                                             div()
                                                 .id(("dupe_right", start + idx))
                                                 .text_sm()
-                                                .text_color(rgb(0x61AFEF))
+                                                .text_color(theme.tokens.colors.accent.default)
                                                 .cursor_pointer()
-                                                .hover(|h| h.text_color(rgb(0x84C2F5)))
+                                                .hover(|h| h.text_color(theme.tokens.colors.accent.hover))
                                                 .child(right_name)
                                                 .on_click(cx.listener(move |this, _, _, cx| {
                                                     this.active_view = View::Explorer;
@@ -197,7 +197,7 @@ impl GpuiRoot {
                                             d.child(
                                                 div()
                                                     .text_xs()
-                                                    .text_color(rgb(0x5C6370))
+                                                    .text_color(theme.tokens.colors.text.disabled)
                                                     .child(right_lifespan.clone()),
                                             )
                                         }),
@@ -205,14 +205,14 @@ impl GpuiRoot {
                                 .child(
                                     div()
                                         .px_1()
-                                        .bg(rgb(0x2C2B20))
+                                        .bg(theme.tokens.colors.status.warning.opacity(0.1))
                                         .text_xs()
-                                        .text_color(rgb(0xE5C07B))
+                                        .text_color(theme.tokens.colors.status.warning)
                                         .child(format!("score {}", candidate.score)),
                                 ),
                         )
                         .when(!reasons.is_empty(), |d| {
-                            d.child(div().text_xs().text_color(rgb(0x828997)).child(reasons))
+                            d.child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(reasons))
                         })
                         .child(
                             div().flex().justify_end().mt_1().child(
@@ -221,13 +221,13 @@ impl GpuiRoot {
                                     .px_2()
                                     .py_0p5()
                                     .border_1()
-                                    .border_color(rgb(0x3E4451))
-                                    .bg(rgb(0x21252B))
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .bg(theme.tokens.colors.bg.panel)
                                     .text_xs()
-                                    .text_color(rgb(0x9DA5B4))
-                                    .when(loading, |d| d.text_color(rgb(0x5C6370)))
+                                    .text_color(theme.tokens.colors.text.secondary)
+                                    .when(loading, |d| d.text_color(theme.tokens.colors.text.disabled))
                                     .when(!loading, |d| {
-                                        d.cursor_pointer().hover(|h| h.bg(rgb(0x2C313C))).on_click(
+                                        d.cursor_pointer().hover(|h| h.bg(theme.tokens.colors.bg.hover)).on_click(
                                             cx.listener(move |this, _, _, cx| {
                                                 this.ignore_dedupe_pair(
                                                     ignore_left_pid.clone(),

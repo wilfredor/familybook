@@ -1,4 +1,4 @@
-use gpui::{Context, IntoElement, div, prelude::*, px, rgb};
+use gpui::{Context, IntoElement, div, prelude::*, px};
 
 use crate::gui::{GpuiRoot, View};
 use familybook::db;
@@ -6,13 +6,14 @@ use familybook::db;
 impl GpuiRoot {
     /// Shown when the tree is empty and fully loaded (no persons in DB).
     pub(crate) fn render_empty_wizard(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = &self.theme;
         div()
             .size_full()
             .flex()
             .flex_col()
             .items_center()
             .justify_center()
-            .bg(rgb(0x282C34))
+            .bg(theme.tokens.colors.bg.app)
             .gap_4()
             .child(
                 div()
@@ -23,13 +24,13 @@ impl GpuiRoot {
                     .child(
                         div()
                             .text_sm()
-                            .text_color(rgb(0xABB2BF))
+                            .text_color(theme.tokens.colors.text.primary)
                             .child("FamilyBook"),
                     )
                     .child(
                         div()
                             .text_xs()
-                            .text_color(rgb(0x5C6370))
+                            .text_color(theme.tokens.colors.text.disabled)
                             .child("El árbol genealógico está vacío. ¿Cómo deseas comenzar?"),
                     ),
             )
@@ -45,25 +46,26 @@ impl GpuiRoot {
     }
 
     fn wizard_card_gedcom(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = &self.theme;
         div()
             .w(px(210.0))
             .p_4()
-            .bg(rgb(0x21252B))
+            .bg(theme.tokens.colors.bg.panel)
             .border_1()
-            .border_color(rgb(0x3E4451))
+            .border_color(theme.tokens.colors.border.default)
             .flex()
             .flex_col()
             .gap_3()
             .child(
                 div()
                     .text_sm()
-                    .text_color(rgb(0xABB2BF))
+                    .text_color(theme.tokens.colors.text.primary)
                     .child("Importar GEDCOM"),
             )
             .child(
                 div()
                     .text_xs()
-                    .text_color(rgb(0x5C6370))
+                    .text_color(theme.tokens.colors.text.disabled)
                     .child("Carga un archivo .ged exportado desde otro programa de genealogía."),
             )
             .child(
@@ -71,11 +73,11 @@ impl GpuiRoot {
                     .id("wizard_gedcom_btn")
                     .px_3()
                     .py_1()
-                    .bg(rgb(0x98C379))
-                    .text_color(rgb(0x1D2126))
+                    .bg(theme.tokens.colors.status.success)
+                    .text_color(theme.tokens.colors.text.inverse)
                     .text_xs()
                     .cursor_pointer()
-                    .hover(|h| h.bg(rgb(0x7EB866)))
+                    .hover(|h| h.bg(theme.tokens.colors.status.success.opacity(0.8)))
                     .child("\u{2193} Seleccionar archivo .ged...")
                     .on_click(cx.listener(|this, _, _, cx| {
                         let Some(path) = rfd::FileDialog::new()
@@ -126,22 +128,23 @@ impl GpuiRoot {
     }
 
     fn wizard_card_familysearch(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = &self.theme;
         div()
             .w(px(210.0))
             .p_4()
-            .bg(rgb(0x21252B))
+            .bg(theme.tokens.colors.bg.panel)
             .border_1()
-            .border_color(rgb(0x3E4451))
+            .border_color(theme.tokens.colors.border.default)
             .flex()
             .flex_col()
             .gap_3()
             .child(
                 div()
                     .text_sm()
-                    .text_color(rgb(0xABB2BF))
+                    .text_color(theme.tokens.colors.text.primary)
                     .child("Importar de FamilySearch"),
             )
-            .child(div().text_xs().text_color(rgb(0x5C6370)).child(
+            .child(div().text_xs().text_color(theme.tokens.colors.text.disabled).child(
                 "Conecta con FamilySearch e importa el árbol a partir de una persona central.",
             ))
             .child(
@@ -150,12 +153,12 @@ impl GpuiRoot {
                     .px_3()
                     .py_1()
                     .border_1()
-                    .border_color(rgb(0x3E4451))
-                    .bg(rgb(0x282C34))
-                    .text_color(rgb(0xABB2BF))
+                    .border_color(theme.tokens.colors.border.default)
+                    .bg(theme.tokens.colors.bg.app)
+                    .text_color(theme.tokens.colors.text.primary)
                     .text_xs()
                     .cursor_pointer()
-                    .hover(|h| h.bg(rgb(0x2C313C)))
+                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                     .child("Ir a Sincronización →")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.active_view = View::Sync;
@@ -165,25 +168,26 @@ impl GpuiRoot {
     }
 
     fn wizard_card_scratch(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = &self.theme;
         div()
             .w(px(210.0))
             .p_4()
-            .bg(rgb(0x21252B))
+            .bg(theme.tokens.colors.bg.panel)
             .border_1()
-            .border_color(rgb(0x3E4451))
+            .border_color(theme.tokens.colors.border.default)
             .flex()
             .flex_col()
             .gap_3()
             .child(
                 div()
                     .text_sm()
-                    .text_color(rgb(0xABB2BF))
+                    .text_color(theme.tokens.colors.text.primary)
                     .child("Crear árbol desde cero"),
             )
             .child(
                 div()
                     .text_xs()
-                    .text_color(rgb(0x5C6370))
+                    .text_color(theme.tokens.colors.text.disabled)
                     .child("Empieza con una persona vacía y construye el árbol manualmente desde la sección Personas."),
             )
             .child(
@@ -192,12 +196,12 @@ impl GpuiRoot {
                     .px_3()
                     .py_1()
                     .border_1()
-                    .border_color(rgb(0x3E4451))
-                    .bg(rgb(0x282C34))
-                    .text_color(rgb(0xABB2BF))
+                    .border_color(theme.tokens.colors.border.default)
+                    .bg(theme.tokens.colors.bg.app)
+                    .text_color(theme.tokens.colors.text.primary)
                     .text_xs()
                     .cursor_pointer()
-                    .hover(|h| h.bg(rgb(0x2C313C)))
+                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                     .child("Ir a Personas →")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.active_view = View::Explorer;

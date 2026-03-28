@@ -5,6 +5,7 @@ use crate::gui::{GpuiRoot, ITEMS_PER_PAGE};
 
 impl GpuiRoot {
     pub(crate) fn render_explorer(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = &self.theme;
         let filter = self.search_input.read(cx).content().to_lowercase();
         // Reset page to 0 whenever the search filter changes
         if filter != self.people_last_filter {
@@ -49,8 +50,8 @@ impl GpuiRoot {
             .h_full()
             .flex()
             .flex_col()
-            .bg(rgb(0x21252B))
-            .border_color(rgb(0x3E4451))
+            .bg(theme.tokens.colors.bg.panel)
+            .border_color(theme.tokens.colors.border.default)
             .overflow_hidden();
 
         list_col =
@@ -58,8 +59,8 @@ impl GpuiRoot {
                 div()
                     .px_3()
                     .py_2()
-                    .bg(rgb(0x282C34))
-                    .border_color(rgb(0x3E4451))
+                    .bg(theme.tokens.colors.bg.app)
+                    .border_color(theme.tokens.colors.border.default)
                     .flex()
                     .flex_col()
                     .gap_1()
@@ -69,7 +70,7 @@ impl GpuiRoot {
                             .flex_row()
                             .items_center()
                             .justify_between()
-                            .child(div().text_sm().text_color(rgb(0xABB2BF)).child(
+                            .child(div().text_sm().text_color(theme.tokens.colors.text.primary).child(
                                 if people_loading {
                                     "Personas (cargando...)".to_string()
                                 } else {
@@ -81,11 +82,11 @@ impl GpuiRoot {
                                     .id("new_person_btn")
                                     .px_2()
                                     .py_0p5()
-                                    .bg(rgb(0x98C379))
-                                    .text_color(rgb(0x1D2126))
+                                    .bg(theme.tokens.colors.status.success)
+                                    .text_color(theme.tokens.colors.text.inverse)
                                     .text_xs()
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x7EB866)))
+                                    .hover(|h| h.bg(theme.tokens.colors.status.success.opacity(0.8)))
                                     .child("+ Nueva")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.open_person_form(FormContext::Standalone, cx);
@@ -105,12 +106,12 @@ impl GpuiRoot {
                                         .px_2()
                                         .py_1()
                                         .border_1()
-                                        .border_color(rgb(0x3E4451))
-                                        .bg(rgb(0x21252B))
+                                        .border_color(theme.tokens.colors.border.default)
+                                        .bg(theme.tokens.colors.bg.panel)
                                         .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x2C313C)))
+                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                         .text_xs()
-                                        .text_color(rgb(0x9DA5B4))
+                                        .text_color(theme.tokens.colors.text.secondary)
                                         .child("<")
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             if this.people_page > 0 {
@@ -119,7 +120,7 @@ impl GpuiRoot {
                                             cx.notify();
                                         })),
                                 )
-                                .child(div().text_xs().text_color(rgb(0x828997)).child(format!(
+                                .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(format!(
                                     "{}/{}",
                                     current_page + 1,
                                     total_pages
@@ -130,12 +131,12 @@ impl GpuiRoot {
                                         .px_2()
                                         .py_1()
                                         .border_1()
-                                        .border_color(rgb(0x3E4451))
-                                        .bg(rgb(0x21252B))
+                                        .border_color(theme.tokens.colors.border.default)
+                                        .bg(theme.tokens.colors.bg.panel)
                                         .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x2C313C)))
+                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                         .text_xs()
-                                        .text_color(rgb(0x9DA5B4))
+                                        .text_color(theme.tokens.colors.text.secondary)
                                         .child(">")
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             if this.people_page + 1 < total_pages {
@@ -185,12 +186,12 @@ impl GpuiRoot {
                 .px_3()
                 .py_1()
                 .cursor_pointer()
-                .border_color(rgb(0x3E4451))
+                .border_color(theme.tokens.colors.border.default)
                 .when(is_selected, |d| {
-                    d.bg(rgb(0x1F3A5E)).text_color(rgb(0x61AFEF))
+                    d.bg(theme.tokens.colors.bg.selected).text_color(theme.tokens.colors.accent.default)
                 })
                 .when(!is_selected, |d| {
-                    d.text_color(rgb(0x9DA5B4)).hover(|h| h.bg(rgb(0x2C313C)))
+                    d.text_color(theme.tokens.colors.text.secondary).hover(|h| h.bg(theme.tokens.colors.bg.hover))
                 })
                 .child(
                     div()
@@ -199,10 +200,10 @@ impl GpuiRoot {
                         .gap_1()
                         .child(div().text_sm().child(name))
                         .when_some(birth_year, |d, yr| {
-                            d.child(div().text_xs().text_color(rgb(0x4B5263)).child(yr))
+                            d.child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(yr))
                         }),
                 )
-                .child(div().text_xs().text_color(rgb(0x3E4451)).child(pid.clone()))
+                .child(div().text_xs().text_color(theme.tokens.colors.border.default).child(pid.clone()))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.select_person_from_list(pid.clone(), cx);
                 }));
@@ -214,7 +215,7 @@ impl GpuiRoot {
                     .px_3()
                     .py_2()
                     .text_xs()
-                    .text_color(rgb(0x5C6370))
+                    .text_color(theme.tokens.colors.text.disabled)
                     .child("Cargando personas..."),
             );
         }
@@ -228,11 +229,11 @@ impl GpuiRoot {
                 .flex_col()
                 .items_center()
                 .justify_center()
-                .bg(rgb(0x282C34))
+                .bg(theme.tokens.colors.bg.app)
                 .child(
                     div()
                         .text_sm()
-                        .text_color(rgb(0x5C6370))
+                        .text_color(theme.tokens.colors.text.disabled)
                         .child("Cargando..."),
                 )
                 .into_any_element()
@@ -246,11 +247,11 @@ impl GpuiRoot {
                 .items_center()
                 .justify_center()
                 .gap_2()
-                .bg(rgb(0x282C34))
+                .bg(theme.tokens.colors.bg.app)
                 .child(
                     div()
                         .text_sm()
-                        .text_color(rgb(0x5C6370))
+                        .text_color(theme.tokens.colors.text.disabled)
                         .child(if is_empty_list {
                             "El árbol está vacío"
                         } else {
@@ -261,7 +262,7 @@ impl GpuiRoot {
                     d.child(
                         div()
                             .text_xs()
-                            .text_color(rgb(0x828997))
+                            .text_color(theme.tokens.colors.text.muted)
                             .child("Haz clic en \"+ Nueva\" para agregar la primera persona"),
                     )
                     .child(
@@ -270,11 +271,11 @@ impl GpuiRoot {
                             .mt_2()
                             .px_4()
                             .py_2()
-                            .bg(rgb(0x98C379))
-                            .text_color(rgb(0x1D2126))
+                            .bg(theme.tokens.colors.status.success)
+                            .text_color(theme.tokens.colors.text.inverse)
                             .text_sm()
                             .cursor_pointer()
-                            .hover(|h| h.bg(rgb(0x7EB866)))
+                            .hover(|h| h.bg(theme.tokens.colors.status.success.opacity(0.8)))
                             .child("+ Agregar primera persona")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.open_person_form(FormContext::Standalone, cx);
@@ -290,9 +291,9 @@ impl GpuiRoot {
             .size_full()
             .flex()
             .flex_row()
-            .bg(rgb(0x282C34))
+            .bg(theme.tokens.colors.bg.app)
             .child(list_col)
-            .child(div().w(px(1.0)).h_full().bg(rgb(0x3E4451)))
+            .child(div().w(px(1.0)).h_full().bg(theme.tokens.colors.border.default))
             .child(
                 div()
                     .id("explorer-detail-scroll")
@@ -304,6 +305,7 @@ impl GpuiRoot {
     }
 
     pub(crate) fn render_person_detail(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let theme = &self.theme;
         let Some(detail) = self.person_detail.as_ref() else {
             return div().child("Sin datos").into_any_element();
         };
@@ -377,20 +379,20 @@ impl GpuiRoot {
                 div()
                     .w(px(80.0))
                     .h(px(80.0))
-                    .bg(rgb(0x3E4451))
+                    .bg(theme.tokens.colors.border.default)
                     .flex()
                     .items_center()
                     .justify_center()
                     .text_xs()
-                    .text_color(rgb(0x5C6370))
+                    .text_color(theme.tokens.colors.text.disabled)
                     .child("Sin foto")
                     .into_any_element()
             });
 
         let header = div()
             .p_3()
-            .bg(rgb(0x21252B))
-            .border_color(rgb(0x3E4451))
+            .bg(theme.tokens.colors.bg.panel)
+            .border_color(theme.tokens.colors.border.default)
             .mb_2()
             .flex()
             .flex_col()
@@ -405,8 +407,8 @@ impl GpuiRoot {
                         .gap_1()
                         .cursor_pointer()
                         .text_xs()
-                        .text_color(rgb(0x5C6370))
-                        .hover(|h| h.text_color(rgb(0x61AFEF)))
+                        .text_color(theme.tokens.colors.text.disabled)
+                        .hover(|h| h.text_color(theme.tokens.colors.accent.default))
                         .child("← Atrás")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.navigate_back(cx);
@@ -430,21 +432,21 @@ impl GpuiRoot {
                                 let name_copy = name.clone();
                                 div()
                                     .text_lg()
-                                    .text_color(rgb(0xABB2BF))
+                                    .text_color(theme.tokens.colors.text.primary)
                                     .cursor(CursorStyle::PointingHand)
                                     .on_mouse_down(MouseButton::Left, cx.listener(move |_, _, _, cx| {
                                         cx.write_to_clipboard(ClipboardItem::new_string(name_copy.clone()));
                                     }))
                                     .child(name)
                             })
-                            .child(div().text_sm().text_color(rgb(0x828997)).child(lifespan))
+                            .child(div().text_sm().text_color(theme.tokens.colors.text.muted).child(lifespan))
                             .child(
                                 div()
                                     .flex()
                                     .gap_2()
                                     .mt_1()
                                     .text_xs()
-                                    .text_color(rgb(0x5C6370))
+                                    .text_color(theme.tokens.colors.text.disabled)
                                     .child({
                                         let pid = detail.person.person_id.clone();
                                         div()
@@ -460,8 +462,8 @@ impl GpuiRoot {
                                             div()
                                                 .px_1()
                                                 .rounded(px(3.0))
-                                                .bg(rgb(0x1E3A2B))
-                                                .text_color(rgb(0x98C379))
+                                                .bg(theme.tokens.colors.status.success.opacity(0.1))
+                                                .text_color(theme.tokens.colors.status.success)
                                                 .child("Local"),
                                         )
                                     })
@@ -470,8 +472,8 @@ impl GpuiRoot {
                                             div()
                                                 .px_1()
                                                 .rounded(px(3.0))
-                                                .bg(rgb(0x1A2A3A))
-                                                .text_color(rgb(0x61AFEF))
+                                                .bg(theme.tokens.colors.bg.selected)
+                                                .text_color(theme.tokens.colors.accent.default)
                                                 .child("FamilySearch"),
                                         )
                                     })
@@ -480,8 +482,8 @@ impl GpuiRoot {
                                             div()
                                                 .px_1()
                                                 .rounded(px(3.0))
-                                                .bg(rgb(0x2C2B20))
-                                                .text_color(rgb(0xE5C07B))
+                                                .bg(theme.tokens.colors.status.warning.opacity(0.1))
+                                                .text_color(theme.tokens.colors.status.warning)
                                                 .child("Sin sincronizar"),
                                         )
                                     }),
@@ -494,12 +496,12 @@ impl GpuiRoot {
                                         .px_2()
                                         .py_0p5()
                                         .border_1()
-                                        .border_color(rgb(0x3E4451))
-                                        .bg(rgb(0x282C34))
+                                        .border_color(theme.tokens.colors.border.default)
+                                        .bg(theme.tokens.colors.bg.app)
                                         .text_xs()
-                                        .text_color(rgb(0x61AFEF))
+                                        .text_color(theme.tokens.colors.accent.default)
                                         .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x2C313C)))
+                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                         .child("Abrir en FamilySearch")
                                         .on_click(cx.listener(move |_, _, _, _| {
                                             let _ = open::that_detached(&fs_url);
@@ -517,12 +519,12 @@ impl GpuiRoot {
                                             .px_2()
                                             .py_0p5()
                                             .border_1()
-                                            .border_color(rgb(0x3E4451))
-                                            .bg(rgb(0x21252B))
+                                            .border_color(theme.tokens.colors.border.default)
+                                            .bg(theme.tokens.colors.bg.panel)
                                             .text_xs()
-                                            .text_color(rgb(0x9DA5B4))
+                                            .text_color(theme.tokens.colors.text.secondary)
                                             .cursor_pointer()
-                                            .hover(|h| h.bg(rgb(0x2C313C)))
+                                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                             .child("Editar")
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.begin_person_edit(cx);
@@ -534,11 +536,11 @@ impl GpuiRoot {
                                                 .id("person_edit_save_btn")
                                                 .px_2()
                                                 .py_0p5()
-                                                .bg(rgb(0x61AFEF))
+                                                .bg(theme.tokens.colors.accent.default)
                                                 .text_xs()
-                                                .text_color(rgb(0x1D2126))
+                                                .text_color(theme.tokens.colors.text.inverse)
                                                 .cursor_pointer()
-                                                .hover(|h| h.bg(rgb(0x529AD7)))
+                                                .hover(|h| h.bg(theme.tokens.colors.accent.hover))
                                                 .child("Guardar")
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.save_person_edits(cx);
@@ -550,12 +552,12 @@ impl GpuiRoot {
                                                 .px_2()
                                                 .py_0p5()
                                                 .border_1()
-                                                .border_color(rgb(0x3E4451))
-                                                .bg(rgb(0x21252B))
+                                                .border_color(theme.tokens.colors.border.default)
+                                                .bg(theme.tokens.colors.bg.panel)
                                                 .text_xs()
-                                                .text_color(rgb(0x9DA5B4))
+                                                .text_color(theme.tokens.colors.text.secondary)
                                                 .cursor_pointer()
-                                                .hover(|h| h.bg(rgb(0x2C313C)))
+                                                .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                                 .child("Cancelar")
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.cancel_person_edit(cx);
@@ -571,12 +573,12 @@ impl GpuiRoot {
                                                 .px_2()
                                                 .py_0p5()
                                                 .border_1()
-                                                .border_color(rgb(0x5E2020))
-                                                .bg(rgb(0x21252B))
+                                                .border_color(theme.tokens.colors.status.error.opacity(0.4))
+                                                .bg(theme.tokens.colors.bg.panel)
                                                 .text_xs()
-                                                .text_color(rgb(0xE06C75))
+                                                .text_color(theme.tokens.colors.status.error)
                                                 .cursor_pointer()
-                                                .hover(|h| h.bg(rgb(0x3D2020)))
+                                                .hover(|h| h.bg(theme.tokens.colors.status.error.opacity(0.15)))
                                                 .child("Eliminar")
                                                 .on_click(cx.listener(move |this, _, _, cx| {
                                                     this.person_delete_confirm =
@@ -595,13 +597,13 @@ impl GpuiRoot {
                                         .px_2()
                                         .py_0p5()
                                         .border_1()
-                                        .border_color(rgb(0x4A3B1A))
-                                        .bg(rgb(0x2C2B20))
+                                        .border_color(theme.tokens.colors.border.default)
+                                        .bg(theme.tokens.colors.status.warning.opacity(0.1))
                                         .rounded(px(4.0))
                                         .text_xs()
-                                        .text_color(rgb(0xE5C07B))
+                                        .text_color(theme.tokens.colors.status.warning)
                                         .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x3A3520)))
+                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                         .child("⬇ Descargar de FamilySearch")
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.sync_single_person(pid_for_sync.clone(), cx);
@@ -613,7 +615,7 @@ impl GpuiRoot {
                                     div()
                                         .mt_1()
                                         .text_xs()
-                                        .text_color(rgb(0x5C6370))
+                                        .text_color(theme.tokens.colors.text.disabled)
                                         .child("Conecta a FamilySearch para descargar este perfil"),
                                 )
                             }),
@@ -623,9 +625,9 @@ impl GpuiRoot {
         let edit_section: gpui::AnyElement = if edit_mode {
             div()
                 .p_3()
-                .bg(rgb(0x21252B))
+                .bg(theme.tokens.colors.bg.panel)
                 .border_1()
-                .border_color(rgb(0x3E4451))
+                .border_color(theme.tokens.colors.border.default)
                 .mb_2()
                 .flex()
                 .flex_col()
@@ -633,7 +635,7 @@ impl GpuiRoot {
                 .child(
                     div()
                         .text_sm()
-                        .text_color(rgb(0x9DA5B4))
+                        .text_color(theme.tokens.colors.text.secondary)
                         .child("Editar persona"),
                 )
                 .child(
@@ -641,7 +643,7 @@ impl GpuiRoot {
                         .flex()
                         .flex_col()
                         .gap_1()
-                        .child(div().text_xs().text_color(rgb(0x828997)).child("Nombre"))
+                        .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Nombre"))
                         .child(edit_name_input),
                 )
                 .child(
@@ -649,7 +651,7 @@ impl GpuiRoot {
                         .flex()
                         .flex_col()
                         .gap_1()
-                        .child(div().text_xs().text_color(rgb(0x828997)).child("Género"))
+                        .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Género"))
                         .child(
                             div()
                                 .flex()
@@ -664,19 +666,19 @@ impl GpuiRoot {
                                         .text_xs()
                                         .cursor_pointer()
                                         .border_color(if edit_gender == "M" {
-                                            rgb(0x61AFEF)
+                                            theme.tokens.colors.accent.default
                                         } else {
-                                            rgb(0x3E4451)
+                                            theme.tokens.colors.border.default
                                         })
                                         .bg(if edit_gender == "M" {
-                                            rgb(0x1F3A5E)
+                                            theme.tokens.colors.bg.selected
                                         } else {
-                                            rgb(0x21252B)
+                                            theme.tokens.colors.bg.panel
                                         })
                                         .text_color(if edit_gender == "M" {
-                                            rgb(0x61AFEF)
+                                            theme.tokens.colors.accent.default
                                         } else {
-                                            rgb(0x828997)
+                                            theme.tokens.colors.text.muted
                                         })
                                         .child("♂ Hombre")
                                         .on_click(cx.listener(|this, _, _, cx| {
@@ -694,19 +696,19 @@ impl GpuiRoot {
                                         .text_xs()
                                         .cursor_pointer()
                                         .border_color(if edit_gender == "F" {
-                                            rgb(0xC678DD)
+                                            theme.tokens.colors.tech.code_inline
                                         } else {
-                                            rgb(0x3E4451)
+                                            theme.tokens.colors.border.default
                                         })
                                         .bg(if edit_gender == "F" {
-                                            rgb(0x3A1F50)
+                                            theme.tokens.colors.bg.selected
                                         } else {
-                                            rgb(0x21252B)
+                                            theme.tokens.colors.bg.panel
                                         })
                                         .text_color(if edit_gender == "F" {
-                                            rgb(0xC678DD)
+                                            theme.tokens.colors.tech.code_inline
                                         } else {
-                                            rgb(0x828997)
+                                            theme.tokens.colors.text.muted
                                         })
                                         .child("♀ Mujer")
                                         .on_click(cx.listener(|this, _, _, cx| {
@@ -725,21 +727,21 @@ impl GpuiRoot {
                                         .cursor_pointer()
                                         .border_color(
                                             if edit_gender == "U" || edit_gender.is_empty() {
-                                                rgb(0x98C379)
+                                                theme.tokens.colors.status.success
                                             } else {
-                                                rgb(0x3E4451)
+                                                theme.tokens.colors.border.default
                                             },
                                         )
                                         .bg(if edit_gender == "U" || edit_gender.is_empty() {
-                                            rgb(0x1A3A22)
+                                            theme.tokens.colors.status.success.opacity(0.1)
                                         } else {
-                                            rgb(0x21252B)
+                                            theme.tokens.colors.bg.panel
                                         })
                                         .text_color(
                                             if edit_gender == "U" || edit_gender.is_empty() {
-                                                rgb(0x98C379)
+                                                theme.tokens.colors.status.success
                                             } else {
-                                                rgb(0x828997)
+                                                theme.tokens.colors.text.muted
                                             },
                                         )
                                         .child("Desc.")
@@ -763,7 +765,7 @@ impl GpuiRoot {
                                 .child(
                                     div()
                                         .text_xs()
-                                        .text_color(rgb(0x828997))
+                                        .text_color(theme.tokens.colors.text.muted)
                                         .child("Fecha nacimiento"),
                                 )
                                 .child(edit_birth_date_input)
@@ -778,7 +780,7 @@ impl GpuiRoot {
                                 .child(
                                     div()
                                         .text_xs()
-                                        .text_color(rgb(0x828997))
+                                        .text_color(theme.tokens.colors.text.muted)
                                         .child("Lugar nacimiento"),
                                 )
                                 .child(edit_birth_place_input),
@@ -797,7 +799,7 @@ impl GpuiRoot {
                                 .child(
                                     div()
                                         .text_xs()
-                                        .text_color(rgb(0x828997))
+                                        .text_color(theme.tokens.colors.text.muted)
                                         .child("Fecha defunción"),
                                 )
                                 .child(edit_death_date_input)
@@ -812,7 +814,7 @@ impl GpuiRoot {
                                 .child(
                                     div()
                                         .text_xs()
-                                        .text_color(rgb(0x828997))
+                                        .text_color(theme.tokens.colors.text.muted)
                                         .child("Lugar defunción"),
                                 )
                                 .child(edit_death_place_input),
@@ -825,12 +827,12 @@ impl GpuiRoot {
                             div()
                                 .px_2()
                                 .py_1()
-                                .bg(rgb(0x3D2020))
+                                .bg(theme.tokens.colors.status.error.opacity(0.15))
                                 .border_1()
-                                .border_color(rgb(0x7A3030))
+                                .border_color(theme.tokens.colors.status.error.opacity(0.4))
                                 .rounded(px(4.0))
                                 .text_xs()
-                                .text_color(rgb(0xE06C75))
+                                .text_color(theme.tokens.colors.status.error)
                                 .child(format!("✗ {msg}")),
                         )
                     })
@@ -841,12 +843,12 @@ impl GpuiRoot {
                             div()
                                 .px_2()
                                 .py_1()
-                                .bg(rgb(0x2A2820))
+                                .bg(theme.tokens.colors.status.warning.opacity(0.1))
                                 .border_1()
-                                .border_color(rgb(0x5E4A15))
+                                .border_color(theme.tokens.colors.border.default)
                                 .rounded(px(4.0))
                                 .text_xs()
-                                .text_color(rgb(0xE5C07B))
+                                .text_color(theme.tokens.colors.status.warning)
                                 .child(format!("⚠ {msg}")),
                         )
                     })
@@ -858,14 +860,14 @@ impl GpuiRoot {
 
         let mut facts_col = div()
             .p_3()
-            .bg(rgb(0x21252B))
-            .border_color(rgb(0x3E4451))
+            .bg(theme.tokens.colors.bg.panel)
+            .border_color(theme.tokens.colors.border.default)
             .mb_2()
             .flex()
             .flex_col()
             .gap_1();
 
-        facts_col = facts_col.child(div().text_sm().text_color(rgb(0x828997)).child("Hechos"));
+        facts_col = facts_col.child(div().text_sm().text_color(theme.tokens.colors.text.muted).child("Hechos"));
 
         let has_birth_or_death = !birth.is_empty() || !death.is_empty();
         if !birth.is_empty() {
@@ -881,11 +883,11 @@ impl GpuiRoot {
                     .text_xs()
                     .child(
                         div()
-                            .text_color(rgb(0x828997))
+                            .text_color(theme.tokens.colors.text.muted)
                             .w(px(80.0))
                             .child("Nacimiento"),
                     )
-                    .child(div().text_color(rgb(0xABB2BF)).child(birth_val)),
+                    .child(div().text_color(theme.tokens.colors.text.primary).child(birth_val)),
             );
         }
         if !death.is_empty() {
@@ -901,11 +903,11 @@ impl GpuiRoot {
                     .text_xs()
                     .child(
                         div()
-                            .text_color(rgb(0x828997))
+                            .text_color(theme.tokens.colors.text.muted)
                             .w(px(80.0))
                             .child("Defunción"),
                     )
-                    .child(div().text_color(rgb(0xABB2BF)).child(death_val)),
+                    .child(div().text_color(theme.tokens.colors.text.primary).child(death_val)),
             );
         }
 
@@ -931,15 +933,15 @@ impl GpuiRoot {
                     .flex()
                     .gap_2()
                     .text_xs()
-                    .child(div().text_color(rgb(0x828997)).w(px(80.0)).child(label))
-                    .child(div().text_color(rgb(0xABB2BF)).child(val)),
+                    .child(div().text_color(theme.tokens.colors.text.muted).w(px(80.0)).child(label))
+                    .child(div().text_color(theme.tokens.colors.text.primary).child(val)),
             );
         }
         if !has_birth_or_death && detail.facts.iter().all(|f| !f.has_visible_value) {
             facts_col = facts_col.child(
                 div()
                     .text_xs()
-                    .text_color(rgb(0x3E4451))
+                    .text_color(theme.tokens.colors.border.default)
                     .child("Sin hechos registrados"),
             );
         }
@@ -987,14 +989,14 @@ impl GpuiRoot {
             div()
                 .mb_2()
                 .p_3()
-                .bg(rgb(0x3D2020))
+                .bg(theme.tokens.colors.status.error.opacity(0.15))
                 .border_1()
-                .border_color(rgb(0x7A3030))
+                .border_color(theme.tokens.colors.status.error.opacity(0.4))
                 .rounded(px(6.0))
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(div().text_xs().text_color(rgb(0xE06C75)).child(
+                .child(div().text_xs().text_color(theme.tokens.colors.status.error).child(
                     "¿Eliminar esta persona permanentemente? Esta acción no se puede deshacer.",
                 ))
                 .child(
@@ -1006,12 +1008,12 @@ impl GpuiRoot {
                                 .id("confirm_delete_yes")
                                 .px_3()
                                 .py_1()
-                                .bg(rgb(0xE06C75))
+                                .bg(theme.tokens.colors.status.error)
                                 .text_xs()
-                                .text_color(rgb(0x1D2126))
+                                .text_color(theme.tokens.colors.text.inverse)
                                 .cursor_pointer()
                                 .rounded(px(4.0))
-                                .hover(|h| h.bg(rgb(0xC05060)))
+                                .hover(|h| h.bg(theme.tokens.colors.status.error.opacity(0.8)))
                                 .child("Sí, eliminar")
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.do_delete_person(cx);
@@ -1023,13 +1025,13 @@ impl GpuiRoot {
                                 .px_3()
                                 .py_1()
                                 .border_1()
-                                .border_color(rgb(0x3E4451))
-                                .bg(rgb(0x21252B))
+                                .border_color(theme.tokens.colors.border.default)
+                                .bg(theme.tokens.colors.bg.panel)
                                 .text_xs()
-                                .text_color(rgb(0x9DA5B4))
+                                .text_color(theme.tokens.colors.text.secondary)
                                 .cursor_pointer()
                                 .rounded(px(4.0))
-                                .hover(|h| h.bg(rgb(0x2C313C)))
+                                .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                 .child("Cancelar")
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.person_delete_confirm = None;
@@ -1061,14 +1063,14 @@ impl GpuiRoot {
                 div()
                     .mb_2()
                     .p_3()
-                    .bg(rgb(0x2A2820))
+                    .bg(theme.tokens.colors.status.warning.opacity(0.1))
                     .border_1()
-                    .border_color(rgb(0x5E4A15))
+                    .border_color(theme.tokens.colors.border.default)
                     .rounded(px(6.0))
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .child(div().text_xs().text_color(rgb(0xE5C07B)).child(format!(
+                    .child(div().text_xs().text_color(theme.tokens.colors.status.warning).child(format!(
                         "¿Eliminar vínculo de {rtype_label} con {rel_name}?"
                     )))
                     .child(
@@ -1080,12 +1082,12 @@ impl GpuiRoot {
                                     .id("confirm_unlink_yes")
                                     .px_3()
                                     .py_1()
-                                    .bg(rgb(0xE5C07B))
+                                    .bg(theme.tokens.colors.status.warning)
                                     .text_xs()
-                                    .text_color(rgb(0x1D2126))
+                                    .text_color(theme.tokens.colors.text.inverse)
                                     .cursor_pointer()
                                     .rounded(px(4.0))
-                                    .hover(|h| h.bg(rgb(0xC8A660)))
+                                    .hover(|h| h.bg(theme.tokens.colors.status.warning.opacity(0.8)))
                                     .child("Sí, desvincular")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.do_delete_relationship(cx);
@@ -1097,13 +1099,13 @@ impl GpuiRoot {
                                     .px_3()
                                     .py_1()
                                     .border_1()
-                                    .border_color(rgb(0x3E4451))
-                                    .bg(rgb(0x21252B))
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .bg(theme.tokens.colors.bg.panel)
                                     .text_xs()
-                                    .text_color(rgb(0x9DA5B4))
+                                    .text_color(theme.tokens.colors.text.secondary)
                                     .cursor_pointer()
                                     .rounded(px(4.0))
-                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .child("Cancelar")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.rel_delete_confirm = None;
@@ -1118,8 +1120,8 @@ impl GpuiRoot {
 
         let mut rels_col = div()
             .p_3()
-            .bg(rgb(0x21252B))
-            .border_color(rgb(0x3E4451))
+            .bg(theme.tokens.colors.bg.panel)
+            .border_color(theme.tokens.colors.border.default)
             .mb_2()
             .flex()
             .flex_col()
@@ -1131,7 +1133,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .font_weight(gpui::FontWeight::SEMIBOLD)
-                    .text_color(rgb(0x9DA5B4))
+                    .text_color(theme.tokens.colors.text.secondary)
                     .child("Parentesco"),
             ),
         );
@@ -1181,7 +1183,7 @@ impl GpuiRoot {
                 div()
                     .flex()
                     .justify_center()
-                    .child(div().w(px(1.0)).h(px(10.0)).bg(rgb(0x3E4451)))
+                    .child(div().w(px(1.0)).h(px(10.0)).bg(theme.tokens.colors.border.default))
             };
 
             // ── Parents row ──
@@ -1205,14 +1207,14 @@ impl GpuiRoot {
                                 .id(SharedString::from(chip_id))
                                 .px_2()
                                 .py_1()
-                                .bg(rgb(0x282C34))
+                                .bg(theme.tokens.colors.bg.app)
                                 .border_1()
-                                .border_color(rgb(0x3E4451))
+                                .border_color(theme.tokens.colors.border.default)
                                 .rounded(px(4.0))
                                 .text_xs()
-                                .text_color(rgb(0x61AFEF))
+                                .text_color(theme.tokens.colors.accent.default)
                                 .cursor_pointer()
-                                .hover(|h| h.bg(rgb(0x1D2432)))
+                                .hover(|h| h.bg(theme.tokens.colors.bg.selected))
                                 .child(pname)
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.load_person_detail_for_id(pid_nav.clone(), cx);
@@ -1224,12 +1226,12 @@ impl GpuiRoot {
                                 .id(SharedString::from(chip_id))
                                 .px_2()
                                 .py_1()
-                                .bg(rgb(0x282C34))
+                                .bg(theme.tokens.colors.bg.app)
                                 .border_1()
-                                .border_color(rgb(0x3E4451))
+                                .border_color(theme.tokens.colors.border.default)
                                 .rounded(px(4.0))
                                 .text_xs()
-                                .text_color(rgb(0x5C6370))
+                                .text_color(theme.tokens.colors.text.disabled)
                                 .child(r.related_person_id.clone()),
                         );
                     }
@@ -1247,13 +1249,13 @@ impl GpuiRoot {
             let person_chip = div()
                 .px_3()
                 .py_1()
-                .bg(rgb(0x2C313C))
+                .bg(theme.tokens.colors.bg.hover)
                 .border_1()
-                .border_color(rgb(0x4B7EB3))
+                .border_color(theme.tokens.colors.border.default)
                 .rounded(px(6.0))
                 .text_xs()
                 .font_weight(gpui::FontWeight::SEMIBOLD)
-                .text_color(rgb(0xABB2BF))
+                .text_color(theme.tokens.colors.text.primary)
                 .child(current_name.chars().take(22).collect::<String>());
 
             let center_row: gpui::AnyElement = if g_spouses.is_empty() {
@@ -1268,7 +1270,7 @@ impl GpuiRoot {
                     .items_center()
                     .justify_center()
                     .child(person_chip)
-                    .child(div().w(px(10.0)).h(px(1.0)).bg(rgb(0x3E4451)));
+                    .child(div().w(px(10.0)).h(px(1.0)).bg(theme.tokens.colors.border.default));
                 for (i, r) in g_spouses.iter().take(2).enumerate() {
                     let pid_nav = r.related_person_id.clone();
                     let maybe_name = detail
@@ -1285,14 +1287,14 @@ impl GpuiRoot {
                                 .id(SharedString::from(chip_id))
                                 .px_2()
                                 .py_1()
-                                .bg(rgb(0x282C34))
+                                .bg(theme.tokens.colors.bg.app)
                                 .border_1()
-                                .border_color(rgb(0x3E4451))
+                                .border_color(theme.tokens.colors.border.default)
                                 .rounded(px(4.0))
                                 .text_xs()
-                                .text_color(rgb(0x61AFEF))
+                                .text_color(theme.tokens.colors.accent.default)
                                 .cursor_pointer()
-                                .hover(|h| h.bg(rgb(0x1D2432)))
+                                .hover(|h| h.bg(theme.tokens.colors.bg.selected))
                                 .child(pname)
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.load_person_detail_for_id(pid_nav.clone(), cx);
@@ -1304,12 +1306,12 @@ impl GpuiRoot {
                                 .id(SharedString::from(chip_id))
                                 .px_2()
                                 .py_1()
-                                .bg(rgb(0x282C34))
+                                .bg(theme.tokens.colors.bg.app)
                                 .border_1()
-                                .border_color(rgb(0x3E4451))
+                                .border_color(theme.tokens.colors.border.default)
                                 .rounded(px(4.0))
                                 .text_xs()
-                                .text_color(rgb(0x5C6370))
+                                .text_color(theme.tokens.colors.text.disabled)
                                 .child(r.related_person_id.clone()),
                         );
                     }
@@ -1338,14 +1340,14 @@ impl GpuiRoot {
                                 .id(SharedString::from(chip_id))
                                 .px_2()
                                 .py_1()
-                                .bg(rgb(0x282C34))
+                                .bg(theme.tokens.colors.bg.app)
                                 .border_1()
-                                .border_color(rgb(0x3E4451))
+                                .border_color(theme.tokens.colors.border.default)
                                 .rounded(px(4.0))
                                 .text_xs()
-                                .text_color(rgb(0x61AFEF))
+                                .text_color(theme.tokens.colors.accent.default)
                                 .cursor_pointer()
-                                .hover(|h| h.bg(rgb(0x1D2432)))
+                                .hover(|h| h.bg(theme.tokens.colors.bg.selected))
                                 .child(pname)
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.load_person_detail_for_id(pid_nav.clone(), cx);
@@ -1357,12 +1359,12 @@ impl GpuiRoot {
                                 .id(SharedString::from(chip_id))
                                 .px_2()
                                 .py_1()
-                                .bg(rgb(0x282C34))
+                                .bg(theme.tokens.colors.bg.app)
                                 .border_1()
-                                .border_color(rgb(0x3E4451))
+                                .border_color(theme.tokens.colors.border.default)
                                 .rounded(px(4.0))
                                 .text_xs()
-                                .text_color(rgb(0x5C6370))
+                                .text_color(theme.tokens.colors.text.disabled)
                                 .child(r.related_person_id.clone()),
                         );
                     }
@@ -1375,7 +1377,7 @@ impl GpuiRoot {
                             .py_1()
                             .rounded(px(4.0))
                             .text_xs()
-                            .text_color(rgb(0x5C6370))
+                            .text_color(theme.tokens.colors.text.disabled)
                             .child(format!("+{extra} más")),
                     );
                 }
@@ -1391,9 +1393,9 @@ impl GpuiRoot {
             let graph_box = div()
                 .mb_1()
                 .p_2()
-                .bg(rgb(0x1A1D23))
+                .bg(theme.tokens.colors.bg.app)
                 .border_1()
-                .border_color(rgb(0x2A2D35))
+                .border_color(theme.tokens.colors.border.muted)
                 .rounded(px(6.0))
                 .flex()
                 .flex_col()
@@ -1444,7 +1446,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .text_color(rgb(0x5C6370))
+                            .text_color(theme.tokens.colors.text.disabled)
                             .child("PADRES"),
                     )
                     .child(
@@ -1457,12 +1459,12 @@ impl GpuiRoot {
                                     .px_2()
                                     .py_0p5()
                                     .border_1()
-                                    .border_color(rgb(0x2D4A6E))
+                                    .border_color(theme.tokens.colors.border.default)
                                     .rounded(px(4.0))
                                     .text_xs()
-                                    .text_color(rgb(0x61AFEF))
+                                    .text_color(theme.tokens.colors.accent.default)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x1A2D44)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.selected))
                                     .child("+ Vincular")
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.rel_link_mode = Some(crate::gui::RelLinkMode {
@@ -1481,12 +1483,12 @@ impl GpuiRoot {
                                     .px_2()
                                     .py_0p5()
                                     .border_1()
-                                    .border_color(rgb(0x3A5E34))
+                                    .border_color(theme.tokens.colors.border.default)
                                     .rounded(px(4.0))
                                     .text_xs()
-                                    .text_color(rgb(0x98C379))
+                                    .text_color(theme.tokens.colors.status.success)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x1A3A22)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .child("+ Padre")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.open_person_form(
@@ -1501,12 +1503,12 @@ impl GpuiRoot {
                                     .px_2()
                                     .py_0p5()
                                     .border_1()
-                                    .border_color(rgb(0x3A5E34))
+                                    .border_color(theme.tokens.colors.border.default)
                                     .rounded(px(4.0))
                                     .text_xs()
-                                    .text_color(rgb(0x98C379))
+                                    .text_color(theme.tokens.colors.status.success)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x1A3A22)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .child("+ Madre")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.open_person_form(
@@ -1523,9 +1525,9 @@ impl GpuiRoot {
                 let mut cand_col = div()
                     .mt_1()
                     .p_2()
-                    .bg(rgb(0x1C2333))
+                    .bg(theme.tokens.colors.bg.selected)
                     .border_1()
-                    .border_color(rgb(0x2D4A6E))
+                    .border_color(theme.tokens.colors.border.default)
                     .rounded(px(4.0))
                     .flex()
                     .flex_col()
@@ -1536,7 +1538,7 @@ impl GpuiRoot {
                     cand_col = cand_col.child(
                         div()
                             .text_xs()
-                            .text_color(rgb(0x5C6370))
+                            .text_color(theme.tokens.colors.text.disabled)
                             .child("Sin resultados"),
                     );
                 }
@@ -1568,7 +1570,7 @@ impl GpuiRoot {
                             .px_2()
                             .py_0p5()
                             .rounded(px(3.0))
-                            .hover(|h| h.bg(rgb(0x2A3A50)))
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child(
                                 div()
                                     .flex_1()
@@ -1576,10 +1578,10 @@ impl GpuiRoot {
                                     .items_center()
                                     .gap_2()
                                     .child(
-                                        div().text_xs().text_color(rgb(0xABB2BF)).child(cand_name),
+                                        div().text_xs().text_color(theme.tokens.colors.text.primary).child(cand_name),
                                     )
                                     .when_some(cand_year, |d, yr| {
-                                        d.child(div().text_xs().text_color(rgb(0x5C6370)).child(yr))
+                                        d.child(div().text_xs().text_color(theme.tokens.colors.text.disabled).child(yr))
                                     }),
                             )
                             .child(
@@ -1587,12 +1589,12 @@ impl GpuiRoot {
                                     .id(SharedString::from(cand_btn_id))
                                     .px_2()
                                     .py_0p5()
-                                    .bg(rgb(0x2D4A6E))
+                                    .bg(theme.tokens.colors.bg.selected)
                                     .text_xs()
-                                    .text_color(rgb(0x61AFEF))
+                                    .text_color(theme.tokens.colors.accent.default)
                                     .cursor_pointer()
                                     .rounded(px(3.0))
-                                    .hover(|h| h.bg(rgb(0x3A5E8A)))
+                                    .hover(|h| h.bg(theme.tokens.colors.accent.hover))
                                     .child("Vincular")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.do_link_existing_person(cand_pid.clone(), cx);
@@ -1605,9 +1607,9 @@ impl GpuiRoot {
                         .id("cancel_parent_link")
                         .mt_1()
                         .text_xs()
-                        .text_color(rgb(0x5C6370))
+                        .text_color(theme.tokens.colors.text.disabled)
                         .cursor_pointer()
-                        .hover(|h| h.text_color(rgb(0xE06C75)))
+                        .hover(|h| h.text_color(theme.tokens.colors.status.error))
                         .child("Cancelar")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.rel_link_mode = None;
@@ -1622,7 +1624,7 @@ impl GpuiRoot {
                 group_col = group_col.child(
                     div()
                         .text_xs()
-                        .text_color(rgb(0x3E4451))
+                        .text_color(theme.tokens.colors.border.default)
                         .child("Sin padres registrados"),
                 );
             }
@@ -1651,9 +1653,9 @@ impl GpuiRoot {
                         .id(SharedString::from(name_id))
                         .flex_1()
                         .text_xs()
-                        .text_color(rgb(0x61AFEF))
+                        .text_color(theme.tokens.colors.accent.default)
                         .cursor_pointer()
-                        .hover(|h| h.text_color(rgb(0x84C2F5)))
+                        .hover(|h| h.text_color(theme.tokens.colors.accent.hover))
                         .child(pname)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.load_person_detail_for_id(nav_pid.clone(), cx);
@@ -1665,9 +1667,9 @@ impl GpuiRoot {
                         .flex_1()
                         .text_xs()
                         .text_color(if is_syncing {
-                            rgb(0xE5C07B)
+                            theme.tokens.colors.status.warning
                         } else {
-                            rgb(0x5C6370)
+                            theme.tokens.colors.text.muted
                         })
                         .child(if is_syncing {
                             "Sincronizando...".to_string()
@@ -1683,7 +1685,7 @@ impl GpuiRoot {
                     .gap_2()
                     .px_2()
                     .py_0p5()
-                    .bg(rgb(0x282C34))
+                    .bg(theme.tokens.colors.bg.app)
                     .rounded(px(4.0))
                     .child(name_el);
                 if is_fs_stub {
@@ -1693,7 +1695,7 @@ impl GpuiRoot {
                                 .id(SharedString::from(sync_btn_id))
                                 .px_1()
                                 .text_xs()
-                                .text_color(rgb(0xE5C07B))
+                                .text_color(theme.tokens.colors.status.warning)
                                 .child(spinner_frame),
                         );
                     } else if fs_connected {
@@ -1702,9 +1704,9 @@ impl GpuiRoot {
                                 .id(SharedString::from(sync_btn_id))
                                 .px_1()
                                 .text_xs()
-                                .text_color(rgb(0xE5C07B))
+                                .text_color(theme.tokens.colors.status.warning)
                                 .cursor_pointer()
-                                .hover(|h| h.text_color(rgb(0xF0D080)))
+                                .hover(|h| h.text_color(theme.tokens.colors.status.warning))
                                 .child("⬇")
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.sync_single_person(sync_pid.clone(), cx);
@@ -1716,7 +1718,7 @@ impl GpuiRoot {
                                 .id(SharedString::from(sync_btn_id))
                                 .px_1()
                                 .text_xs()
-                                .text_color(rgb(0x4A4F5A))
+                                .text_color(theme.tokens.colors.text.muted)
                                 .child("·"),
                         );
                     }
@@ -1726,9 +1728,9 @@ impl GpuiRoot {
                         .id(SharedString::from(btn_id))
                         .px_1()
                         .text_xs()
-                        .text_color(rgb(0x5C6370))
+                        .text_color(theme.tokens.colors.text.disabled)
                         .cursor_pointer()
-                        .hover(|h| h.text_color(rgb(0xE06C75)))
+                        .hover(|h| h.text_color(theme.tokens.colors.status.error))
                         .child("✕")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.rel_delete_confirm =
@@ -1765,7 +1767,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .text_color(rgb(0x5C6370))
+                            .text_color(theme.tokens.colors.text.disabled)
                             .child("CÓNYUGE"),
                     )
                     .child(
@@ -1778,12 +1780,12 @@ impl GpuiRoot {
                                     .px_2()
                                     .py_0p5()
                                     .border_1()
-                                    .border_color(rgb(0x2D4A6E))
+                                    .border_color(theme.tokens.colors.border.default)
                                     .rounded(px(4.0))
                                     .text_xs()
-                                    .text_color(rgb(0x61AFEF))
+                                    .text_color(theme.tokens.colors.accent.default)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x1A2D44)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.selected))
                                     .child("+ Vincular")
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.rel_link_mode = Some(crate::gui::RelLinkMode {
@@ -1802,12 +1804,12 @@ impl GpuiRoot {
                                     .px_2()
                                     .py_0p5()
                                     .border_1()
-                                    .border_color(rgb(0x3A5E34))
+                                    .border_color(theme.tokens.colors.border.default)
                                     .rounded(px(4.0))
                                     .text_xs()
-                                    .text_color(rgb(0x98C379))
+                                    .text_color(theme.tokens.colors.status.success)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x1A3A22)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .child("+ Nueva")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.open_person_form(
@@ -1824,9 +1826,9 @@ impl GpuiRoot {
                 let mut cand_col = div()
                     .mt_1()
                     .p_2()
-                    .bg(rgb(0x1C2333))
+                    .bg(theme.tokens.colors.bg.selected)
                     .border_1()
-                    .border_color(rgb(0x2D4A6E))
+                    .border_color(theme.tokens.colors.border.default)
                     .rounded(px(4.0))
                     .flex()
                     .flex_col()
@@ -1837,7 +1839,7 @@ impl GpuiRoot {
                     cand_col = cand_col.child(
                         div()
                             .text_xs()
-                            .text_color(rgb(0x5C6370))
+                            .text_color(theme.tokens.colors.text.disabled)
                             .child("Sin resultados"),
                     );
                 }
@@ -1869,7 +1871,7 @@ impl GpuiRoot {
                             .px_2()
                             .py_0p5()
                             .rounded(px(3.0))
-                            .hover(|h| h.bg(rgb(0x2A3A50)))
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child(
                                 div()
                                     .flex_1()
@@ -1877,10 +1879,10 @@ impl GpuiRoot {
                                     .items_center()
                                     .gap_2()
                                     .child(
-                                        div().text_xs().text_color(rgb(0xABB2BF)).child(cand_name),
+                                        div().text_xs().text_color(theme.tokens.colors.text.primary).child(cand_name),
                                     )
                                     .when_some(cand_year, |d, yr| {
-                                        d.child(div().text_xs().text_color(rgb(0x5C6370)).child(yr))
+                                        d.child(div().text_xs().text_color(theme.tokens.colors.text.disabled).child(yr))
                                     }),
                             )
                             .child(
@@ -1888,12 +1890,12 @@ impl GpuiRoot {
                                     .id(SharedString::from(cand_btn_id))
                                     .px_2()
                                     .py_0p5()
-                                    .bg(rgb(0x2D4A6E))
+                                    .bg(theme.tokens.colors.bg.selected)
                                     .text_xs()
-                                    .text_color(rgb(0x61AFEF))
+                                    .text_color(theme.tokens.colors.accent.default)
                                     .cursor_pointer()
                                     .rounded(px(3.0))
-                                    .hover(|h| h.bg(rgb(0x3A5E8A)))
+                                    .hover(|h| h.bg(theme.tokens.colors.accent.hover))
                                     .child("Vincular")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.do_link_existing_person(cand_pid.clone(), cx);
@@ -1906,9 +1908,9 @@ impl GpuiRoot {
                         .id("cancel_spouse_link")
                         .mt_1()
                         .text_xs()
-                        .text_color(rgb(0x5C6370))
+                        .text_color(theme.tokens.colors.text.disabled)
                         .cursor_pointer()
-                        .hover(|h| h.text_color(rgb(0xE06C75)))
+                        .hover(|h| h.text_color(theme.tokens.colors.status.error))
                         .child("Cancelar")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.rel_link_mode = None;
@@ -1923,7 +1925,7 @@ impl GpuiRoot {
                 group_col = group_col.child(
                     div()
                         .text_xs()
-                        .text_color(rgb(0x3E4451))
+                        .text_color(theme.tokens.colors.border.default)
                         .child("Sin cónyuge registrado"),
                 );
             }
@@ -1952,9 +1954,9 @@ impl GpuiRoot {
                         .id(SharedString::from(name_id))
                         .flex_1()
                         .text_xs()
-                        .text_color(rgb(0x61AFEF))
+                        .text_color(theme.tokens.colors.accent.default)
                         .cursor_pointer()
-                        .hover(|h| h.text_color(rgb(0x84C2F5)))
+                        .hover(|h| h.text_color(theme.tokens.colors.accent.hover))
                         .child(pname)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.load_person_detail_for_id(nav_pid.clone(), cx);
@@ -1966,9 +1968,9 @@ impl GpuiRoot {
                         .flex_1()
                         .text_xs()
                         .text_color(if is_syncing {
-                            rgb(0xE5C07B)
+                            theme.tokens.colors.status.warning
                         } else {
-                            rgb(0x5C6370)
+                            theme.tokens.colors.text.muted
                         })
                         .child(if is_syncing {
                             "Sincronizando...".to_string()
@@ -1984,7 +1986,7 @@ impl GpuiRoot {
                     .gap_2()
                     .px_2()
                     .py_0p5()
-                    .bg(rgb(0x282C34))
+                    .bg(theme.tokens.colors.bg.app)
                     .rounded(px(4.0))
                     .child(name_el);
                 if is_fs_stub {
@@ -1994,7 +1996,7 @@ impl GpuiRoot {
                                 .id(SharedString::from(sync_btn_id))
                                 .px_1()
                                 .text_xs()
-                                .text_color(rgb(0xE5C07B))
+                                .text_color(theme.tokens.colors.status.warning)
                                 .child(spinner_frame),
                         );
                     } else if fs_connected {
@@ -2003,9 +2005,9 @@ impl GpuiRoot {
                                 .id(SharedString::from(sync_btn_id))
                                 .px_1()
                                 .text_xs()
-                                .text_color(rgb(0xE5C07B))
+                                .text_color(theme.tokens.colors.status.warning)
                                 .cursor_pointer()
-                                .hover(|h| h.text_color(rgb(0xF0D080)))
+                                .hover(|h| h.text_color(theme.tokens.colors.status.warning))
                                 .child("⬇")
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.sync_single_person(sync_pid.clone(), cx);
@@ -2017,7 +2019,7 @@ impl GpuiRoot {
                                 .id(SharedString::from(sync_btn_id))
                                 .px_1()
                                 .text_xs()
-                                .text_color(rgb(0x4A4F5A))
+                                .text_color(theme.tokens.colors.text.muted)
                                 .child("·"),
                         );
                     }
@@ -2027,9 +2029,9 @@ impl GpuiRoot {
                         .id(SharedString::from(btn_id))
                         .px_1()
                         .text_xs()
-                        .text_color(rgb(0x5C6370))
+                        .text_color(theme.tokens.colors.text.disabled)
                         .cursor_pointer()
-                        .hover(|h| h.text_color(rgb(0xE06C75)))
+                        .hover(|h| h.text_color(theme.tokens.colors.status.error))
                         .child("✕")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.rel_delete_confirm =
@@ -2067,7 +2069,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .text_color(rgb(0x5C6370))
+                            .text_color(theme.tokens.colors.text.disabled)
                             .child("HIJOS"),
                     )
                     .child(
@@ -2080,12 +2082,12 @@ impl GpuiRoot {
                                     .px_2()
                                     .py_0p5()
                                     .border_1()
-                                    .border_color(rgb(0x2D4A6E))
+                                    .border_color(theme.tokens.colors.border.default)
                                     .rounded(px(4.0))
                                     .text_xs()
-                                    .text_color(rgb(0x61AFEF))
+                                    .text_color(theme.tokens.colors.accent.default)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x1A2D44)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.selected))
                                     .child("+ Vincular")
                                     .on_click(cx.listener(move |this, _, window, cx| {
                                         this.rel_link_mode = Some(crate::gui::RelLinkMode {
@@ -2104,12 +2106,12 @@ impl GpuiRoot {
                                     .px_2()
                                     .py_0p5()
                                     .border_1()
-                                    .border_color(rgb(0x3A5E34))
+                                    .border_color(theme.tokens.colors.border.default)
                                     .rounded(px(4.0))
                                     .text_xs()
-                                    .text_color(rgb(0x98C379))
+                                    .text_color(theme.tokens.colors.status.success)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x1A3A22)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .child("+ Hijo")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.open_person_form(
@@ -2124,12 +2126,12 @@ impl GpuiRoot {
                                     .px_2()
                                     .py_0p5()
                                     .border_1()
-                                    .border_color(rgb(0x3A5E34))
+                                    .border_color(theme.tokens.colors.border.default)
                                     .rounded(px(4.0))
                                     .text_xs()
-                                    .text_color(rgb(0x98C379))
+                                    .text_color(theme.tokens.colors.status.success)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x1A3A22)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .child("+ Hija")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.open_person_form(
@@ -2146,9 +2148,9 @@ impl GpuiRoot {
                 let mut cand_col = div()
                     .mt_1()
                     .p_2()
-                    .bg(rgb(0x1C2333))
+                    .bg(theme.tokens.colors.bg.selected)
                     .border_1()
-                    .border_color(rgb(0x2D4A6E))
+                    .border_color(theme.tokens.colors.border.default)
                     .rounded(px(4.0))
                     .flex()
                     .flex_col()
@@ -2159,7 +2161,7 @@ impl GpuiRoot {
                     cand_col = cand_col.child(
                         div()
                             .text_xs()
-                            .text_color(rgb(0x5C6370))
+                            .text_color(theme.tokens.colors.text.disabled)
                             .child("Sin resultados"),
                     );
                 }
@@ -2191,7 +2193,7 @@ impl GpuiRoot {
                             .px_2()
                             .py_0p5()
                             .rounded(px(3.0))
-                            .hover(|h| h.bg(rgb(0x2A3A50)))
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child(
                                 div()
                                     .flex_1()
@@ -2199,10 +2201,10 @@ impl GpuiRoot {
                                     .items_center()
                                     .gap_2()
                                     .child(
-                                        div().text_xs().text_color(rgb(0xABB2BF)).child(cand_name),
+                                        div().text_xs().text_color(theme.tokens.colors.text.primary).child(cand_name),
                                     )
                                     .when_some(cand_year, |d, yr| {
-                                        d.child(div().text_xs().text_color(rgb(0x5C6370)).child(yr))
+                                        d.child(div().text_xs().text_color(theme.tokens.colors.text.disabled).child(yr))
                                     }),
                             )
                             .child(
@@ -2210,12 +2212,12 @@ impl GpuiRoot {
                                     .id(SharedString::from(cand_btn_id))
                                     .px_2()
                                     .py_0p5()
-                                    .bg(rgb(0x2D4A6E))
+                                    .bg(theme.tokens.colors.bg.selected)
                                     .text_xs()
-                                    .text_color(rgb(0x61AFEF))
+                                    .text_color(theme.tokens.colors.accent.default)
                                     .cursor_pointer()
                                     .rounded(px(3.0))
-                                    .hover(|h| h.bg(rgb(0x3A5E8A)))
+                                    .hover(|h| h.bg(theme.tokens.colors.accent.hover))
                                     .child("Vincular")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.do_link_existing_person(cand_pid.clone(), cx);
@@ -2228,9 +2230,9 @@ impl GpuiRoot {
                         .id("cancel_child_link")
                         .mt_1()
                         .text_xs()
-                        .text_color(rgb(0x5C6370))
+                        .text_color(theme.tokens.colors.text.disabled)
                         .cursor_pointer()
-                        .hover(|h| h.text_color(rgb(0xE06C75)))
+                        .hover(|h| h.text_color(theme.tokens.colors.status.error))
                         .child("Cancelar")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.rel_link_mode = None;
@@ -2245,7 +2247,7 @@ impl GpuiRoot {
                 group_col = group_col.child(
                     div()
                         .text_xs()
-                        .text_color(rgb(0x3E4451))
+                        .text_color(theme.tokens.colors.border.default)
                         .child("Sin hijos registrados"),
                 );
             }
@@ -2274,9 +2276,9 @@ impl GpuiRoot {
                         .id(SharedString::from(name_id))
                         .flex_1()
                         .text_xs()
-                        .text_color(rgb(0x61AFEF))
+                        .text_color(theme.tokens.colors.accent.default)
                         .cursor_pointer()
-                        .hover(|h| h.text_color(rgb(0x84C2F5)))
+                        .hover(|h| h.text_color(theme.tokens.colors.accent.hover))
                         .child(pname)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.load_person_detail_for_id(nav_pid.clone(), cx);
@@ -2288,9 +2290,9 @@ impl GpuiRoot {
                         .flex_1()
                         .text_xs()
                         .text_color(if is_syncing {
-                            rgb(0xE5C07B)
+                            theme.tokens.colors.status.warning
                         } else {
-                            rgb(0x5C6370)
+                            theme.tokens.colors.text.muted
                         })
                         .child(if is_syncing {
                             "Sincronizando...".to_string()
@@ -2306,7 +2308,7 @@ impl GpuiRoot {
                     .gap_2()
                     .px_2()
                     .py_0p5()
-                    .bg(rgb(0x282C34))
+                    .bg(theme.tokens.colors.bg.app)
                     .rounded(px(4.0))
                     .child(name_el);
                 if is_fs_stub {
@@ -2316,7 +2318,7 @@ impl GpuiRoot {
                                 .id(SharedString::from(sync_btn_id))
                                 .px_1()
                                 .text_xs()
-                                .text_color(rgb(0xE5C07B))
+                                .text_color(theme.tokens.colors.status.warning)
                                 .child(spinner_frame),
                         );
                     } else if fs_connected {
@@ -2325,9 +2327,9 @@ impl GpuiRoot {
                                 .id(SharedString::from(sync_btn_id))
                                 .px_1()
                                 .text_xs()
-                                .text_color(rgb(0xE5C07B))
+                                .text_color(theme.tokens.colors.status.warning)
                                 .cursor_pointer()
-                                .hover(|h| h.text_color(rgb(0xF0D080)))
+                                .hover(|h| h.text_color(theme.tokens.colors.status.warning))
                                 .child("⬇")
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.sync_single_person(sync_pid.clone(), cx);
@@ -2339,7 +2341,7 @@ impl GpuiRoot {
                                 .id(SharedString::from(sync_btn_id))
                                 .px_1()
                                 .text_xs()
-                                .text_color(rgb(0x4A4F5A))
+                                .text_color(theme.tokens.colors.text.muted)
                                 .child("·"),
                         );
                     }
@@ -2349,9 +2351,9 @@ impl GpuiRoot {
                         .id(SharedString::from(btn_id))
                         .px_1()
                         .text_xs()
-                        .text_color(rgb(0x5C6370))
+                        .text_color(theme.tokens.colors.text.disabled)
                         .cursor_pointer()
-                        .hover(|h| h.text_color(rgb(0xE06C75)))
+                        .hover(|h| h.text_color(theme.tokens.colors.status.error))
                         .child("✕")
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.rel_delete_confirm =
@@ -2368,17 +2370,17 @@ impl GpuiRoot {
         let bio_section: gpui::AnyElement = if let Some(bio) = &detail.biography {
             div()
                 .p_3()
-                .bg(rgb(0x21252B))
-                .border_color(rgb(0x3E4451))
+                .bg(theme.tokens.colors.bg.panel)
+                .border_color(theme.tokens.colors.border.default)
                 .mb_2()
                 .flex()
                 .flex_col()
                 .gap_1()
-                .child(div().text_sm().text_color(rgb(0x828997)).child("Biografia"))
+                .child(div().text_sm().text_color(theme.tokens.colors.text.muted).child("Biografia"))
                 .child(
                     div()
                         .text_xs()
-                        .text_color(rgb(0x9DA5B4))
+                        .text_color(theme.tokens.colors.text.secondary)
                         .child(bio.text.chars().take(800).collect::<String>()),
                 )
                 .into_any_element()
@@ -2390,8 +2392,8 @@ impl GpuiRoot {
         let timeline_section: gpui::AnyElement = if !self.person_timeline.is_empty() {
             let mut tcol = div()
                 .p_3()
-                .bg(rgb(0x21252B))
-                .border_color(rgb(0x3E4451))
+                .bg(theme.tokens.colors.bg.panel)
+                .border_color(theme.tokens.colors.border.default)
                 .mb_2()
                 .flex()
                 .flex_col()
@@ -2399,14 +2401,14 @@ impl GpuiRoot {
             tcol = tcol.child(
                 div()
                     .text_sm()
-                    .text_color(rgb(0x828997))
+                    .text_color(theme.tokens.colors.text.muted)
                     .child("Cronología"),
             );
             for entry in self.person_timeline.iter().take(20) {
                 let badge_color = if entry.entry_type == "historical_event" {
-                    rgb(0x61AFEF)
+                    theme.tokens.colors.accent.default
                 } else {
-                    rgb(0x98C379)
+                    theme.tokens.colors.status.success
                 };
                 tcol = tcol.child(
                     div()
@@ -2417,7 +2419,7 @@ impl GpuiRoot {
                         .py_0p5()
                         .child(
                             div()
-                                .text_color(rgb(0x5C6370))
+                                .text_color(theme.tokens.colors.text.disabled)
                                 .w(px(40.0))
                                 .child(entry.year_label.clone()),
                         )
@@ -2430,7 +2432,7 @@ impl GpuiRoot {
                         ))
                         .child(
                             div()
-                                .text_color(rgb(0xABB2BF))
+                                .text_color(theme.tokens.colors.text.primary)
                                 .flex_1()
                                 .child(entry.title.clone()),
                         ),
@@ -2445,13 +2447,13 @@ impl GpuiRoot {
         let notes_section: gpui::AnyElement = if !self.person_notes.is_empty() {
             let mut ncol = div()
                 .p_3()
-                .bg(rgb(0x21252B))
-                .border_color(rgb(0x3E4451))
+                .bg(theme.tokens.colors.bg.panel)
+                .border_color(theme.tokens.colors.border.default)
                 .mb_2()
                 .flex()
                 .flex_col()
                 .gap_1();
-            ncol = ncol.child(div().text_sm().text_color(rgb(0x828997)).child("Notas"));
+            ncol = ncol.child(div().text_sm().text_color(theme.tokens.colors.text.muted).child("Notas"));
             for note in self.person_notes.iter().take(10) {
                 let title = note
                     .subject
@@ -2466,9 +2468,9 @@ impl GpuiRoot {
                         .flex()
                         .flex_col()
                         .gap_0p5()
-                        .child(div().text_xs().text_color(rgb(0x9DA5B4)).child(title))
+                        .child(div().text_xs().text_color(theme.tokens.colors.text.secondary).child(title))
                         .when(!preview.is_empty(), |d| {
-                            d.child(div().text_xs().text_color(rgb(0x828997)).child(preview))
+                            d.child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(preview))
                         }),
                 );
             }
@@ -2481,13 +2483,13 @@ impl GpuiRoot {
         let sources_section: gpui::AnyElement = if !self.person_sources.is_empty() {
             let mut scol = div()
                 .p_3()
-                .bg(rgb(0x21252B))
-                .border_color(rgb(0x3E4451))
+                .bg(theme.tokens.colors.bg.panel)
+                .border_color(theme.tokens.colors.border.default)
                 .mb_2()
                 .flex()
                 .flex_col()
                 .gap_1();
-            scol = scol.child(div().text_sm().text_color(rgb(0x828997)).child("Fuentes"));
+            scol = scol.child(div().text_sm().text_color(theme.tokens.colors.text.muted).child("Fuentes"));
             for source in self.person_sources.iter().take(10) {
                 let title = source
                     .title
@@ -2497,7 +2499,7 @@ impl GpuiRoot {
                 scol = scol.child(
                     div()
                         .text_xs()
-                        .text_color(rgb(0x9DA5B4))
+                        .text_color(theme.tokens.colors.text.secondary)
                         .py_0p5()
                         .child(title),
                 );
@@ -2511,13 +2513,13 @@ impl GpuiRoot {
         let memories_section: gpui::AnyElement = if !self.person_memories.is_empty() {
             let mut mcol = div()
                 .p_3()
-                .bg(rgb(0x21252B))
-                .border_color(rgb(0x3E4451))
+                .bg(theme.tokens.colors.bg.panel)
+                .border_color(theme.tokens.colors.border.default)
                 .mb_2()
                 .flex()
                 .flex_col()
                 .gap_1();
-            mcol = mcol.child(div().text_sm().text_color(rgb(0x828997)).child("Memorias"));
+            mcol = mcol.child(div().text_sm().text_color(theme.tokens.colors.text.muted).child("Memorias"));
             for memory in self.person_memories.iter().take(10) {
                 // Build a meaningful title: prefer explicit title, then description,
                 // then text_value. Never fall back to the raw numeric memory_key.
@@ -2572,9 +2574,9 @@ impl GpuiRoot {
                         .flex()
                         .flex_col()
                         .gap_0p5()
-                        .child(div().text_xs().text_color(rgb(0x9DA5B4)).child(title))
+                        .child(div().text_xs().text_color(theme.tokens.colors.text.secondary).child(title))
                         .when_some(desc, |d, desc| {
-                            d.child(div().text_xs().text_color(rgb(0x828997)).child(desc))
+                            d.child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(desc))
                         }),
                 );
             }
@@ -2735,7 +2737,7 @@ impl GpuiRoot {
 
             let mut gallery = div()
                 .p_3()
-                .bg(rgb(0x21252B))
+                .bg(theme.tokens.colors.bg.panel)
                 .mb_2()
                 .flex()
                 .flex_col()
@@ -2748,16 +2750,16 @@ impl GpuiRoot {
                         .child(
                             div()
                                 .text_sm()
-                                .text_color(rgb(0x828997))
+                                .text_color(theme.tokens.colors.text.muted)
                                 .child("Galería de media"),
                         )
                         .child(
                             div()
                                 .px_1()
                                 .rounded(px(3.0))
-                                .bg(rgb(0x2C313Cu32))
+                                .bg(theme.tokens.colors.bg.panel)
                                 .text_xs()
-                                .text_color(rgb(0x5C6370))
+                                .text_color(theme.tokens.colors.text.disabled)
                                 .child(format!("{}/{}", filtered_items.len(), total_media)),
                         ),
                 );
@@ -2778,16 +2780,16 @@ impl GpuiRoot {
                                     .py_0p5()
                                     .rounded(px(4.0))
                                     .border_1()
-                                    .border_color(rgb(0x4A3B1A))
-                                    .bg(rgb(0x2C2B20))
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .bg(theme.tokens.colors.status.warning.opacity(0.1))
                                     .text_xs()
-                                    .text_color(rgb(0xE5C07B))
+                                    .text_color(theme.tokens.colors.status.warning)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x3A3520)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .when(self.sync_running || is_syncing_this_person, |d| {
-                                        d.bg(rgb(0x282C34))
-                                            .border_color(rgb(0x3E4451))
-                                            .text_color(rgb(0x5C6370))
+                                        d.bg(theme.tokens.colors.bg.app)
+                                            .border_color(theme.tokens.colors.border.default)
+                                            .text_color(theme.tokens.colors.text.disabled)
                                     })
                                     .child(if is_syncing_this_person {
                                         "Revisando FamilySearch..."
@@ -2805,7 +2807,7 @@ impl GpuiRoot {
                             .child(
                                 div()
                                     .text_xs()
-                                    .text_color(rgb(0x5C6370u32))
+                                    .text_color(theme.tokens.colors.text.muted)
                                     .child("Busca nuevos media/documentos y descarga pendientes"),
                             ),
                     );
@@ -2813,14 +2815,14 @@ impl GpuiRoot {
                     gallery = gallery.child(
                         div()
                             .text_xs()
-                            .text_color(rgb(0x5C6370u32))
+                            .text_color(theme.tokens.colors.text.muted)
                             .child("Conecta FamilySearch para revisar y traer media faltante"),
                     );
                 }
             }
 
             if pending_count > 0 {
-                gallery = gallery.child(div().text_xs().text_color(rgb(0x5C6370u32)).child(
+                gallery = gallery.child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(
                     format!("{pending_count} elemento(s) remoto(s) pendiente(s) de descargar"),
                 ));
             }
@@ -2842,19 +2844,19 @@ impl GpuiRoot {
                         .py_0p5()
                         .rounded(px(3.0))
                         .border_1()
-                        .border_color(rgb(0x3E4451u32))
+                        .border_color(theme.tokens.colors.border.default)
                         .bg(if active {
-                            rgb(0x3E4451u32)
+                            theme.tokens.colors.border.default
                         } else {
-                            rgb(0x2C313Cu32)
+                            theme.tokens.colors.bg.panel
                         })
                         .cursor_pointer()
-                        .hover(|h| h.bg(rgb(0x3A404Cu32)))
+                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                         .text_xs()
                         .text_color(if active {
-                            rgb(0xABB2BFu32)
+                            theme.tokens.colors.text.secondary
                         } else {
-                            rgb(0x828997u32)
+                            theme.tokens.colors.text.muted
                         })
                         .child(label)
                         .on_click(cx.listener(move |this, _, _, cx| {
@@ -2941,17 +2943,17 @@ impl GpuiRoot {
                         // Icon, short type label, accent color
                         let (icon, type_label, type_color) =
                             if mime.contains("pdf") || role.contains("pdf") {
-                                ("📄", "PDF", rgb(0xE5C07Bu32))
+                                ("📄", "PDF", theme.tokens.colors.status.warning)
                             } else if is_audio {
-                                ("🎵", "Audio", rgb(0xC678DDu32))
+                                ("🎵", "Audio", theme.tokens.colors.tech.code_inline)
                             } else if is_video {
-                                ("🎬", "Video", rgb(0x56B6C2u32))
+                                ("🎬", "Video", theme.tokens.colors.tech.code_inline)
                             } else if role.contains("attachment") {
-                                ("🔗", "Enlace", rgb(0x56B6C2u32))
+                                ("🔗", "Enlace", theme.tokens.colors.tech.code_inline)
                             } else if is_image {
-                                ("🖼", "Imagen", rgb(0x98C379u32))
+                                ("🖼", "Imagen", theme.tokens.colors.status.success)
                             } else {
-                                ("📄", "Documento", rgb(0x828997u32))
+                                ("📄", "Documento", theme.tokens.colors.text.muted)
                             };
 
                         // ── Thumbnail area ──
@@ -2979,7 +2981,7 @@ impl GpuiRoot {
                                     .w(px(IMG_TILE))
                                     .h(px(IMG_TILE))
                                     .rounded(px(4.0))
-                                    .bg(rgb(0x2C313Cu32))
+                                    .bg(theme.tokens.colors.bg.panel)
                                     .flex()
                                     .items_center()
                                     .justify_center()
@@ -2992,14 +2994,14 @@ impl GpuiRoot {
                                 .w(px(IMG_TILE))
                                 .h(px(IMG_TILE))
                                 .rounded(px(4.0))
-                                .bg(rgb(0x2C2828u32))
+                                .bg(theme.tokens.colors.bg.panel_muted)
                                 .flex()
                                 .flex_col()
                                 .items_center()
                                 .justify_center()
                                 .gap_1()
-                                .child(div().text_xl().text_color(rgb(0x98C37990u32)).child("🖼"))
-                                .child(div().text_xs().text_color(rgb(0x5C6370u32)).child("remoto"))
+                                .child(div().text_xl().text_color(theme.tokens.colors.status.success.opacity(0.3)).child("🖼"))
+                                .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("remoto"))
                                 .into_any_element()
                         } else if is_audio {
                             // Audio: large icon + ▶ Reproducir button
@@ -3007,7 +3009,7 @@ impl GpuiRoot {
                                 .w(px(IMG_TILE))
                                 .h(px(IMG_TILE))
                                 .rounded(px(4.0))
-                                .bg(rgb(0x2A1F3Du32))
+                                .bg(theme.tokens.colors.bg.selected)
                                 .flex()
                                 .flex_col()
                                 .items_center()
@@ -3016,7 +3018,7 @@ impl GpuiRoot {
                                 .child(
                                     div()
                                         .text_size(px(36.0))
-                                        .text_color(rgb(0xC678DDu32))
+                                        .text_color(theme.tokens.colors.tech.code_inline)
                                         .child("🎵"),
                                 );
                             if can_open {
@@ -3027,11 +3029,11 @@ impl GpuiRoot {
                                         .px_2()
                                         .py_1()
                                         .rounded(px(4.0))
-                                        .bg(rgb(0x5B3A8Cu32))
+                                        .bg(theme.tokens.colors.accent.active)
                                         .text_xs()
-                                        .text_color(rgb(0xE8DFFBu32))
+                                        .text_color(theme.tokens.colors.text.primary)
                                         .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x7B52B5u32)))
+                                        .hover(|h| h.bg(theme.tokens.colors.accent.hover))
                                         .child("▶ Reproducir")
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             if let Some(target) = open_target_for_audio.as_deref() {
@@ -3051,9 +3053,9 @@ impl GpuiRoot {
                                     div()
                                         .px_1()
                                         .rounded(px(2.0))
-                                        .bg(rgb(0x3A2A55u32))
+                                        .bg(theme.tokens.colors.bg.selected)
                                         .text_xs()
-                                        .text_color(rgb(0x9DA5B4u32))
+                                        .text_color(theme.tokens.colors.text.secondary)
                                         .child(file_hint.clone()),
                                 );
                             }
@@ -3064,7 +3066,7 @@ impl GpuiRoot {
                                 .w(px(IMG_TILE))
                                 .h(px(IMG_TILE))
                                 .rounded(px(4.0))
-                                .bg(rgb(0x1A2A33u32))
+                                .bg(theme.tokens.colors.bg.selected)
                                 .flex()
                                 .flex_col()
                                 .items_center()
@@ -3073,7 +3075,7 @@ impl GpuiRoot {
                                 .child(
                                     div()
                                         .text_size(px(36.0))
-                                        .text_color(rgb(0x56B6C2u32))
+                                        .text_color(theme.tokens.colors.tech.code_inline)
                                         .child("🎬"),
                                 );
                             if can_open {
@@ -3084,11 +3086,11 @@ impl GpuiRoot {
                                         .px_2()
                                         .py_1()
                                         .rounded(px(4.0))
-                                        .bg(rgb(0x2A4A55u32))
+                                        .bg(theme.tokens.colors.accent.active)
                                         .text_xs()
-                                        .text_color(rgb(0xD4EEF2u32))
+                                        .text_color(theme.tokens.colors.tech.code_inline)
                                         .cursor_pointer()
-                                        .hover(|h| h.bg(rgb(0x3A6A77u32)))
+                                        .hover(|h| h.bg(theme.tokens.colors.accent.hover))
                                         .child("▶ Reproducir")
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             if let Some(target) = open_target_for_video.as_deref()
@@ -3105,9 +3107,9 @@ impl GpuiRoot {
                                     div()
                                         .px_1()
                                         .rounded(px(2.0))
-                                        .bg(rgb(0x1F333Du32))
+                                        .bg(theme.tokens.colors.bg.surface)
                                         .text_xs()
-                                        .text_color(rgb(0x9DA5B4u32))
+                                        .text_color(theme.tokens.colors.text.secondary)
                                         .child(file_hint.clone()),
                                 );
                             }
@@ -3118,7 +3120,7 @@ impl GpuiRoot {
                                 .w(px(IMG_TILE))
                                 .h(px(IMG_TILE))
                                 .rounded(px(4.0))
-                                .bg(rgb(0x2C313Cu32))
+                                .bg(theme.tokens.colors.bg.panel)
                                 .flex()
                                 .flex_col()
                                 .items_center()
@@ -3127,7 +3129,7 @@ impl GpuiRoot {
                                 .child(
                                     div()
                                         .text_size(px(36.0))
-                                        .text_color(rgb(0x9DA5B4u32))
+                                        .text_color(theme.tokens.colors.text.secondary)
                                         .child(icon),
                                 )
                                 .child(
@@ -3135,7 +3137,7 @@ impl GpuiRoot {
                                         .px_2()
                                         .py_0p5()
                                         .rounded(px(3.0))
-                                        .bg(rgb(0x21252Bu32))
+                                        .bg(theme.tokens.colors.bg.panel_muted)
                                         .text_xs()
                                         .text_color(type_color)
                                         .child(type_label),
@@ -3145,9 +3147,9 @@ impl GpuiRoot {
                                     div()
                                         .px_1()
                                         .rounded(px(2.0))
-                                        .bg(rgb(0x21252Bu32))
+                                        .bg(theme.tokens.colors.bg.panel_muted)
                                         .text_xs()
-                                        .text_color(rgb(0x828997u32))
+                                        .text_color(theme.tokens.colors.text.muted)
                                         .child(file_hint.clone()),
                                 );
                             }
@@ -3167,7 +3169,7 @@ impl GpuiRoot {
                             .child(
                                 div()
                                     .text_xs()
-                                    .text_color(rgb(0xABB2BFu32))
+                                    .text_color(theme.tokens.colors.text.secondary)
                                     .overflow_hidden()
                                     .child(title_short),
                             )
@@ -3181,7 +3183,7 @@ impl GpuiRoot {
                                         div()
                                             .px_1()
                                             .rounded(px(3.0))
-                                            .bg(rgb(0x21252Bu32))
+                                            .bg(theme.tokens.colors.bg.panel_muted)
                                             .text_xs()
                                             .text_color(type_color)
                                             .child(type_label),
@@ -3189,7 +3191,7 @@ impl GpuiRoot {
                                     .child(
                                         div()
                                             .text_xs()
-                                            .text_color(rgb(0x5C6370u32))
+                                            .text_color(theme.tokens.colors.text.muted)
                                             .child(location_label),
                                     ),
                             );
@@ -3205,11 +3207,11 @@ impl GpuiRoot {
                                     .px_2()
                                     .py_0p5()
                                     .rounded(px(3.0))
-                                    .bg(rgb(0x3E4451u32))
+                                    .bg(theme.tokens.colors.border.default)
                                     .text_xs()
-                                    .text_color(rgb(0xABB2BFu32))
+                                    .text_color(theme.tokens.colors.text.secondary)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x4B5263u32)))
+                                    .hover(|h| h.bg(theme.tokens.colors.border.strong))
                                     .child("Abrir ↗")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if let Some(target) = open_target_for_button.as_deref()
@@ -3234,11 +3236,11 @@ impl GpuiRoot {
                             .cursor_pointer()
                             .overflow_hidden()
                             .when(is_selected, |d| {
-                                d.bg(rgb(0x1F3A5Eu32))
+                                d.bg(theme.tokens.colors.bg.selected)
                                     .border_1()
-                                    .border_color(rgb(0x61AFEFu32))
+                                    .border_color(theme.tokens.colors.accent.default)
                             })
-                            .when(!is_selected, |d| d.hover(|h| h.bg(rgb(0x2C313Cu32))))
+                            .when(!is_selected, |d| d.hover(|h| h.bg(theme.tokens.colors.bg.panel)))
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.person_media_selected_key = Some(media_key.clone());
                                 cx.notify();
@@ -3254,7 +3256,7 @@ impl GpuiRoot {
                 }
 
                 if pending_count > 0 {
-                    gallery = gallery.child(div().text_xs().text_color(rgb(0x5C6370u32)).child(
+                    gallery = gallery.child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(
                         format!("+ {pending_count} elemento(s) pendiente(s) o sin archivo local"),
                     ));
                 }
@@ -3274,11 +3276,11 @@ impl GpuiRoot {
                                     .py_0p5()
                                     .rounded(px(3.0))
                                     .border_1()
-                                    .border_color(rgb(0x3E4451))
+                                    .border_color(theme.tokens.colors.border.default)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .text_xs()
-                                    .text_color(rgb(0x9DA5B4))
+                                    .text_color(theme.tokens.colors.text.secondary)
                                     .child("‹")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if this.person_media_page > 0 {
@@ -3287,7 +3289,7 @@ impl GpuiRoot {
                                         cx.notify();
                                     })),
                             )
-                            .child(div().text_xs().text_color(rgb(0x5C6370)).child(format!(
+                            .child(div().text_xs().text_color(theme.tokens.colors.text.disabled).child(format!(
                                 "{}/{}",
                                 cur_img_page + 1,
                                 total_img_pages
@@ -3299,11 +3301,11 @@ impl GpuiRoot {
                                     .py_0p5()
                                     .rounded(px(3.0))
                                     .border_1()
-                                    .border_color(rgb(0x3E4451))
+                                    .border_color(theme.tokens.colors.border.default)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(rgb(0x2C313C)))
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .text_xs()
-                                    .text_color(rgb(0x9DA5B4))
+                                    .text_color(theme.tokens.colors.text.secondary)
                                     .child("›")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if this.person_media_page + 1 < total_img_pages {
@@ -3318,7 +3320,7 @@ impl GpuiRoot {
                 gallery = gallery.child(
                     div()
                         .text_xs()
-                        .text_color(rgb(0x5C6370u32))
+                        .text_color(theme.tokens.colors.text.muted)
                         .child("No hay elementos para este filtro"),
                 );
             }

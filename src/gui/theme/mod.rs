@@ -1,3 +1,5 @@
+#![allow(dead_code, unused_imports)]
+
 pub mod appearance;
 pub mod colors;
 pub mod density;

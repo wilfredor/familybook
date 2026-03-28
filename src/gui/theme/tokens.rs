@@ -8,6 +8,8 @@ pub enum ThemeMode {
     Light,
 }
 
+impl gpui::Global for ThemeMode {}
+
 #[derive(Debug, Clone)]
 pub struct DesignTokens {
     pub colors: ColorTokens,
