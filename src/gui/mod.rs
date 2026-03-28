@@ -4952,23 +4952,25 @@ impl GpuiRoot {
     fn status_segment(&self, text: impl Into<SharedString>, accent: bool) -> gpui::Div {
         let t = &self.theme;
         div()
-            .h(px(18.0))
-            .px_1p5()
-            .rounded(px(3.0))
+            .h(px(16.0))
+            .px_1()
             .flex()
             .items_center()
-            .bg(if accent {
-                t.tokens.colors.bg.selected
-            } else {
-                t.tokens.colors.bg.panel
-            })
             .text_xs()
             .text_color(if accent {
-                t.tokens.colors.text.accent
+                t.tokens.colors.text.primary
             } else {
                 t.tokens.colors.text.muted
             })
             .child(text.into())
+    }
+
+    fn status_divider(&self) -> gpui::Div {
+        let t = &self.theme;
+        div()
+            .h(px(12.0))
+            .w(px(1.0))
+            .bg(t.tokens.colors.border.muted)
     }
 
     fn render_bottom_status_bar(&self) -> impl IntoElement {
@@ -4985,13 +4987,16 @@ impl GpuiRoot {
             .flex_grow()
             .min_h(px(0.0))
             .overflow_hidden()
-            .gap_1()
+            .gap_0p5()
             .child(self.status_segment(
                 format!("Vista: {}", Self::active_view_label_es(self.active_view)),
                 false,
             ))
+            .child(self.status_divider())
             .child(self.status_segment(format!("Tema: {}", self.theme.mode.label_es()), false))
+            .child(self.status_divider())
             .child(self.status_segment(format!("DB: {db_name}"), false))
+            .child(self.status_divider())
             .child(self.status_segment(format!("Personas: {}", self.person_lookup.len()), false));
 
         let load_text = if self.tree_loading || self.people_lookup_loading {
@@ -5018,12 +5023,14 @@ impl GpuiRoot {
             .flex()
             .items_center()
             .overflow_hidden()
-            .gap_1()
+            .gap_0p5()
             .child(self.status_segment(
                 format!("Estado: {load_text}"),
                 self.tree_loading || self.people_lookup_loading,
             ))
+            .child(self.status_divider())
             .child(self.status_segment(sync_text, self.sync_running))
+            .child(self.status_divider())
             .child(self.status_segment(fs_text, self.fs_connected));
 
         if self.active_view == View::Tree {
@@ -5073,8 +5080,8 @@ impl GpuiRoot {
         div()
             .id("global_status_bar")
             .w_full()
-            .h(px(24.0))
-            .px_1p5()
+            .h(px(22.0))
+            .px_2()
             .border_t_1()
             .border_color(t.tokens.colors.border.muted)
             .bg(t.tokens.colors.bg.panel_muted)
