@@ -89,7 +89,7 @@ pub(crate) const MIN_ZOOM: f32 = 0.35;
 pub(crate) const MAX_ZOOM: f32 = 2.8;
 pub(crate) const NAME_MAX_CHARS: usize = 36;
 pub(crate) const NAME_LINE_CHARS: usize = 18;
-pub(crate) const SIDEBAR_WIDTH: f32 = 188.0;
+pub(crate) const SIDEBAR_WIDTH: f32 = 48.0;
 pub(crate) const ZED_UI_FONT: &str = "SF Pro Text";
 pub(crate) const ZED_MONO_FONT: &str = "SF Mono";
 pub(crate) const FS_CONFIG_FILENAME: &str = "env.familysearch.beta";
@@ -981,6 +981,7 @@ pub(crate) struct GpuiRoot {
     // Theme (wired to Cmd+Shift+L / Ctrl+Shift+L toggle)
     pub(crate) theme: crate::gui::theme::AppTheme,
     pub(crate) theme_combo_open: bool,
+    pub(crate) main_menu_open: bool,
 }
 
 impl GpuiRoot {
@@ -1207,6 +1208,7 @@ impl GpuiRoot {
             last_auto_enriched_root: None,
             theme: crate::gui::theme::AppTheme::new(crate::gui::theme::ThemeMode::Dark),
             theme_combo_open: false,
+            main_menu_open: false,
         };
 
         cx.set_global(crate::gui::theme::ThemeMode::Dark);
@@ -4662,6 +4664,7 @@ impl GpuiRoot {
     }
 
     fn on_navigate_to(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
+        self.main_menu_open = false;
         self.active_view = view;
         match view {
             View::Historical => self.load_historical_if_needed(cx),
@@ -4719,6 +4722,10 @@ impl GpuiRoot {
             }
             if self.theme_combo_open {
                 self.theme_combo_open = false;
+                handled = true;
+            }
+            if self.main_menu_open {
+                self.main_menu_open = false;
                 handled = true;
             }
             if self.auto_backup_restore_confirm.is_some() {
@@ -5250,77 +5257,188 @@ impl GpuiRoot {
         let active = self.active_view;
         let theme = &self.theme;
 
-        let mut col = div()
+        let icon_for = |view: View| -> &'static str {
+            match view {
+                View::Explorer => "P",
+                View::Tree => "A",
+                View::Connections => "C",
+                View::Dna => "D",
+                View::Historical => "E",
+                View::Dedupe => "X",
+                View::Sync => "S",
+                View::Data => "DB",
+                View::Book => "L",
+                View::Info => "I",
+                View::Settings => "*",
+            }
+        };
+
+        let mut rail = div()
             .w(px(SIDEBAR_WIDTH))
             .h_full()
+            .relative()
             .flex()
             .flex_col()
+            .items_center()
             .bg(theme.tokens.colors.bg.app)
             .border_r_1()
             .border_color(theme.tokens.colors.border.default)
-            .pt_1();
+            .pt_1()
+            .gap_1()
+            .child(
+                div()
+                    .id("main_menu_toggle")
+                    .w(px(34.0))
+                    .h(px(24.0))
+                    .rounded(px(4.0))
+                    .border_1()
+                    .border_color(if self.main_menu_open {
+                        theme.tokens.colors.border.selected
+                    } else {
+                        theme.tokens.colors.border.muted
+                    })
+                    .bg(if self.main_menu_open {
+                        theme.tokens.colors.bg.selected_inactive
+                    } else {
+                        theme.tokens.colors.bg.panel
+                    })
+                    .text_xs()
+                    .text_color(theme.tokens.colors.text.secondary)
+                    .cursor_pointer()
+                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child("≡")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.main_menu_open = !this.main_menu_open;
+                        cx.notify();
+                    })),
+            );
 
-        for item in SIDEBAR_ITEMS {
-            match item {
-                SidebarItem::Section(title) => {
-                    col = col.child(
-                        div()
-                            .px_3()
-                            .pt_2()
-                            .pb_1()
-                            .text_color(theme.tokens.colors.text.muted)
-                            .child(div().font_weight(FontWeight::BOLD).child(*title)),
-                    );
-                }
-                SidebarItem::Nav(v) => {
-                    let v = *v;
-                    let is_active = v == active;
-                    let active_bg = theme.tokens.colors.bg.selected_inactive;
-                    let inactive_bg = theme.tokens.colors.bg.app;
-                    let hover_bg = theme.tokens.colors.bg.hover;
-                    let accent_color = theme.tokens.colors.accent.default;
-                    let text_active = theme.tokens.colors.text.primary;
-                    let text_inactive = theme.tokens.colors.text.muted;
-                    let btn = div()
-                        .id(v.label())
-                        .flex()
-                        .flex_row()
-                        .items_center()
-                        .cursor_pointer()
-                        .h(px(26.0))
-                        .when(is_active, |d| d.bg(active_bg))
-                        .when(!is_active, |d| d.bg(inactive_bg).hover(|h| h.bg(hover_bg)))
-                        .child(
-                            div()
-                                .w(px(2.0))
-                                .h_full()
-                                .when(is_active, |d| d.bg(accent_color))
-                                .when(!is_active, |d| d.bg(inactive_bg)),
-                        )
-                        .child(
-                            div()
-                                .px_3()
-                                .flex_1()
-                                .text_sm()
-                                .text_color(if is_active {
-                                    text_active
-                                } else {
-                                    text_inactive
-                                })
-                                .child(v.label()),
-                        )
-                        .on_click(cx.listener(move |this, _, window, cx| {
-                            this.on_navigate_to(v, window, cx);
-                        }));
-                    col = col.child(btn);
-                }
-            }
+        for view in NAV_VIEWS {
+            let is_active = view == active;
+            rail = rail.child(
+                div()
+                    .id(gpui::SharedString::from(format!(
+                        "rail_nav_{}",
+                        view.label()
+                    )))
+                    .w(px(34.0))
+                    .h(px(28.0))
+                    .rounded(px(4.0))
+                    .border_1()
+                    .border_color(if is_active {
+                        theme.tokens.colors.border.selected
+                    } else {
+                        theme.tokens.colors.border.muted.opacity(0.0)
+                    })
+                    .bg(if is_active {
+                        theme.tokens.colors.bg.selected_inactive
+                    } else {
+                        theme.tokens.colors.bg.app
+                    })
+                    .text_xs()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(if is_active {
+                        theme.tokens.colors.text.primary
+                    } else {
+                        theme.tokens.colors.text.muted
+                    })
+                    .cursor_pointer()
+                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(icon_for(view))
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.on_navigate_to(view, window, cx);
+                    })),
+            );
         }
 
-        col
+        if self.main_menu_open {
+            let mut panel = div()
+                .id("main_menu_panel")
+                .absolute()
+                .left(px(SIDEBAR_WIDTH - 1.0))
+                .top(px(6.0))
+                .w(px(224.0))
+                .max_h(px(560.0))
+                .overflow_scroll()
+                .scrollbar_width(gpui::px(8.0))
+                .p_1()
+                .bg(theme.tokens.colors.bg.panel)
+                .border_1()
+                .border_color(theme.tokens.colors.border.default)
+                .shadow_lg()
+                .flex()
+                .flex_col()
+                .gap_0p5();
+
+            for item in SIDEBAR_ITEMS {
+                match item {
+                    SidebarItem::Section(title) => {
+                        panel = panel.child(
+                            div()
+                                .px_2()
+                                .pt_1()
+                                .pb_0p5()
+                                .text_xs()
+                                .font_weight(FontWeight::BOLD)
+                                .text_color(theme.tokens.colors.text.disabled)
+                                .child(*title),
+                        );
+                    }
+                    SidebarItem::Nav(v) => {
+                        let v = *v;
+                        let is_active = v == active;
+                        panel = panel.child(
+                            div()
+                                .id(gpui::SharedString::from(format!(
+                                    "main_menu_item_{}",
+                                    v.label()
+                                )))
+                                .h(px(26.0))
+                                .px_2()
+                                .rounded(px(4.0))
+                                .flex()
+                                .items_center()
+                                .justify_between()
+                                .cursor_pointer()
+                                .bg(if is_active {
+                                    theme.tokens.colors.bg.selected_inactive
+                                } else {
+                                    theme.tokens.colors.bg.panel
+                                })
+                                .text_color(if is_active {
+                                    theme.tokens.colors.text.primary
+                                } else {
+                                    theme.tokens.colors.text.secondary
+                                })
+                                .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                .child(v.label())
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .font_family(ZED_MONO_FONT)
+                                        .text_color(theme.tokens.colors.text.muted)
+                                        .child(icon_for(v)),
+                                )
+                                .on_click(cx.listener(move |this, _, window, cx| {
+                                    this.on_navigate_to(v, window, cx);
+                                })),
+                        );
+                    }
+                }
+            }
+
+            rail = rail.child(panel);
+        }
+
+        rail
     }
 }
-
 /// Extrae el anio de un texto de fecha libre ("15 MAR 1935", "1935", etc.).
 fn extract_year_from_text(text: &str) -> Option<i32> {
     familybook::domain::text::extract_year(text)

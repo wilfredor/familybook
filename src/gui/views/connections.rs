@@ -1,6 +1,6 @@
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
-use crate::gui::ui::primitives::{button, list_row, tab, tab_bar, ButtonVariant, ControlSize};
+use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button, list_row, tab, tab_bar};
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE};
 
 impl GpuiRoot {
