@@ -1,0 +1,676 @@
+/// Supported UI languages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Lang {
+    #[default]
+    Es,
+    En,
+}
+
+impl Lang {
+    pub fn code(self) -> &'static str {
+        match self {
+            Lang::Es => "es",
+            Lang::En => "en",
+        }
+    }
+
+    pub fn from_code(code: &str) -> Self {
+        match code {
+            "en" => Lang::En,
+            _ => Lang::Es,
+        }
+    }
+}
+
+/// All translatable UI strings.
+pub struct Translations {
+    // ── App menu ──────────────────────────────────────────────────────────────
+    pub menu_settings: &'static str,
+    pub menu_quit: &'static str,
+    pub menu_file: &'static str,
+    pub menu_goto: &'static str,
+    pub menu_tools: &'static str,
+    pub menu_people: &'static str,
+    pub menu_tree: &'static str,
+    pub menu_relationship: &'static str,
+    pub menu_events: &'static str,
+    pub menu_dna: &'static str,
+    pub menu_sync: &'static str,
+    pub menu_duplicates: &'static str,
+    pub menu_book: &'static str,
+    pub menu_data: &'static str,
+    pub menu_info: &'static str,
+
+    // ── Common ────────────────────────────────────────────────────────────────
+    pub loading: &'static str,
+    pub save: &'static str,
+    pub cancel: &'static str,
+    pub edit: &'static str,
+    pub delete: &'static str,
+    pub back: &'static str,
+    pub yes_delete: &'static str,
+    pub yes_unlink: &'static str,
+
+    // ── Info view ─────────────────────────────────────────────────────────────
+    pub about_title: &'static str,
+    pub about_subtitle: &'static str,
+    pub counts_title: &'static str,
+    pub loading_stats: &'static str,
+    pub people_in_memory: &'static str,
+    pub database_label: &'static str,
+
+    // ── Book view ─────────────────────────────────────────────────────────────
+    pub book_title: &'static str,
+    pub book_loading: &'static str,
+    pub book_empty: &'static str,
+    pub book_regen: &'static str,
+    pub book_regenerating: &'static str,
+    pub book_save_pdf: &'static str,
+
+    // ── Settings view ─────────────────────────────────────────────────────────
+    pub settings_title: &'static str,
+    pub db_config: &'static str,
+    pub db_path_label: &'static str,
+    pub tree_root_label: &'static str,
+    pub family_tree: &'static str,
+    pub pedigree_depth: &'static str,
+    pub apply_root: &'static str,
+    pub applying_root: &'static str,
+    pub appearance: &'static str,
+    pub app_theme: &'static str,
+    pub language_label: &'static str,
+    pub language_es: &'static str,
+    pub language_en: &'static str,
+    pub theme_dark: &'static str,
+    pub theme_light: &'static str,
+    pub theme_win95: &'static str,
+
+    // ── FamilySearch ──────────────────────────────────────────────────────────
+    pub fs_integration: &'static str,
+    pub fs_inactive: &'static str,
+    pub fs_connecting: &'static str,
+    pub fs_waiting_callback: &'static str,
+    pub fs_connected_prefix: &'static str,
+    pub fs_disconnect: &'static str,
+    pub fs_connect: &'static str,
+    pub fs_complete_callback: &'static str,
+
+    // ── Explorer view ─────────────────────────────────────────────────────────
+    pub people_loading: &'static str,
+    pub people_new: &'static str,
+    pub tree_empty: &'static str,
+    pub select_person: &'static str,
+    pub add_first_person: &'static str,
+    pub no_data: &'static str,
+    pub no_photo: &'static str,
+    pub local_label: &'static str,
+    pub not_synced: &'static str,
+    pub open_in_fs: &'static str,
+    pub edit_person: &'static str,
+    pub name_label: &'static str,
+    pub gender_label: &'static str,
+    pub male: &'static str,
+    pub female: &'static str,
+    pub desc_label: &'static str,
+    pub birth_date: &'static str,
+    pub birth_place: &'static str,
+    pub death_date: &'static str,
+    pub death_place: &'static str,
+    pub facts_title: &'static str,
+    pub fact_birth: &'static str,
+    pub fact_death: &'static str,
+    pub no_facts: &'static str,
+    pub incomplete_warning: &'static str,
+    pub parents_section: &'static str,
+    pub spouse_section: &'static str,
+    pub children_section: &'static str,
+    pub no_results: &'static str,
+    pub no_parents: &'static str,
+    pub no_spouse: &'static str,
+    pub no_children: &'static str,
+    pub biography_tab: &'static str,
+    pub timeline_tab: &'static str,
+    pub notes_tab: &'static str,
+    pub sources_tab: &'static str,
+    pub memories_tab: &'static str,
+    pub media_gallery: &'static str,
+    pub no_items_filter: &'static str,
+    pub play_media: &'static str,
+    pub remote_label: &'static str,
+    pub open_file: &'static str,
+    pub download_from_fs: &'static str,
+    pub connect_fs_to_download: &'static str,
+    pub relationship_label: &'static str,
+
+    // ── Sync view ─────────────────────────────────────────────────────────────
+    pub sync_title: &'static str,
+    pub sync_reload: &'static str,
+    pub sync_reloading: &'static str,
+    pub worker_actions: &'static str,
+    pub start_sync: &'static str,
+    pub sync_missing: &'static str,
+    pub stop_process: &'static str,
+    pub import_tree: &'static str,
+    pub ancestors: &'static str,
+    pub collateral: &'static str,
+    pub descendants: &'static str,
+    pub import_tree_btn: &'static str,
+    pub import_log: &'static str,
+    pub loading_sync: &'static str,
+    pub no_sync_runs: &'static str,
+
+    // ── Data view ─────────────────────────────────────────────────────────────
+    pub data_title: &'static str,
+    pub export_data: &'static str,
+    pub export_gedcom: &'static str,
+    pub backup_db: &'static str,
+    pub backup_zip: &'static str,
+    pub backup_7z: &'static str,
+    pub select_backup: &'static str,
+    pub import_backup: &'static str,
+    pub import_gedcom: &'static str,
+    pub select_gedcom: &'static str,
+    pub auto_backups: &'static str,
+
+    // ── Historical view ───────────────────────────────────────────────────────
+    pub new_event: &'static str,
+    pub sync_from_wikipedia: &'static str,
+    pub year_from: &'static str,
+    pub year_to: &'static str,
+    pub local_country: &'static str,
+    pub syncing_label: &'static str,
+    pub sync_service: &'static str,
+
+    // ── Dedupe view ───────────────────────────────────────────────────────────
+    pub loading_dupes: &'static str,
+    pub no_dupes: &'static str,
+
+    // ── DNA view ──────────────────────────────────────────────────────────────
+    pub dna_available: &'static str,
+    pub dna_unavailable: &'static str,
+    pub dna_person: &'static str,
+    pub dna_change: &'static str,
+    pub dna_no_matches: &'static str,
+    pub dna_import: &'static str,
+    // DNA tabs
+    pub dna_tab_summary: &'static str,
+    pub dna_tab_ethnicity: &'static str,
+    pub dna_tab_matches: &'static str,
+    pub dna_tab_painter: &'static str,
+    pub dna_tab_haplogroups: &'static str,
+    pub dna_tab_traits: &'static str,
+    pub dna_no_traits: &'static str,
+    pub dna_ethnicity_section: &'static str,
+
+    // ── Connections view ──────────────────────────────────────────────────────
+    pub conn_relationship: &'static str,
+    pub conn_hub: &'static str,
+    pub conn_source: &'static str,
+
+    // ── Person form ───────────────────────────────────────────────────────────
+    pub saving: &'static str,
+    pub not_dup: &'static str,
+    pub possible_dups: &'static str,
+    pub likely_dup_warning: &'static str,
+
+    // ── Sync progress ─────────────────────────────────────────────────────────
+    pub no_progress_detail: &'static str,
+
+    // ── Tree view ─────────────────────────────────────────────────────────────
+    pub tree_root_prefix: &'static str,
+
+    // ── Status messages (set_info / set_error) ────────────────────────────────
+    pub status_svg_exported: &'static str,
+    pub status_pdf_exported: &'static str,
+    pub status_gedcom_exported: &'static str,
+    pub status_backup_sqlite: &'static str,
+    pub status_backup_zip: &'static str,
+    pub status_backup_7z: &'static str,
+    pub status_dna_segments_imported: &'static str,
+    pub status_snps_imported: &'static str,
+    pub status_haplogroups_imported: &'static str,
+    pub status_matches_imported: &'static str,
+    // GEDCOM import result component labels
+    pub gedcom_imported_label: &'static str,
+    pub gedcom_created: &'static str,
+    pub gedcom_updated: &'static str,
+    pub gedcom_skipped: &'static str,
+    pub gedcom_errors_label: &'static str,
+    pub siblings_shown: &'static str,
+}
+
+pub const ES: Translations = Translations {
+    // Menu
+    menu_settings: "Ajustes",
+    menu_quit: "Salir de FamilyBook",
+    menu_file: "Archivo",
+    menu_goto: "Ir",
+    menu_tools: "Herramientas",
+    menu_people: "Personas",
+    menu_tree: "Árbol",
+    menu_relationship: "Relación",
+    menu_events: "Eventos",
+    menu_dna: "ADN",
+    menu_sync: "Sincronizar",
+    menu_duplicates: "Duplicados",
+    menu_book: "Libro",
+    menu_data: "Datos",
+    menu_info: "Información",
+
+    // Common
+    loading: "Cargando...",
+    save: "Guardar",
+    cancel: "Cancelar",
+    edit: "Editar",
+    delete: "Eliminar",
+    back: "← Atrás",
+    yes_delete: "Sí, eliminar",
+    yes_unlink: "Sí, desvincular",
+
+    // Info
+    about_title: "Acerca de FamilyBook",
+    about_subtitle: "FamilyBook — app de genealogía nativa",
+    counts_title: "Conteos por tabla",
+    loading_stats: "Cargando estadísticas...",
+    people_in_memory: "Personas en memoria",
+    database_label: "Base de datos",
+
+    // Book
+    book_title: "Book de familia",
+    book_loading: "Cargando libro...",
+    book_empty: "No hay libro generado.",
+    book_regen: "↺ Regenerar",
+    book_regenerating: "↺ Regenerando...",
+    book_save_pdf: "Guardar PDF",
+
+    // Settings
+    settings_title: "Ajustes",
+    db_config: "Configuración de base de datos",
+    db_path_label: "Ruta SQLite",
+    tree_root_label: "Raíz del árbol",
+    family_tree: "Árbol familiar",
+    pedigree_depth: "Profundidad pedigree",
+    apply_root: "Aplicar raíz",
+    applying_root: "Aplicando raíz...",
+    appearance: "Apariencia",
+    app_theme: "Tema de la app",
+    language_label: "Idioma",
+    language_es: "Español",
+    language_en: "English",
+    theme_dark: "Oscuro",
+    theme_light: "Claro",
+    theme_win95: "Windows 95",
+
+    // FamilySearch
+    fs_integration: "Integración FamilySearch",
+    fs_inactive: "Inactivo",
+    fs_connecting: "Conectando...",
+    fs_waiting_callback: "Esperando callback manual",
+    fs_connected_prefix: "Conectado",
+    fs_disconnect: "Desconectar",
+    fs_connect: "Conectar a FamilySearch",
+    fs_complete_callback: "Completa el callback en Ajustes",
+
+    // Explorer
+    people_loading: "Cargando personas...",
+    people_new: "+ Nuevo",
+    tree_empty: "El árbol está vacío",
+    select_person: "Selecciona una persona de la lista",
+    add_first_person: "+ Agregar primera persona",
+    no_data: "Sin datos",
+    no_photo: "Sin foto",
+    local_label: "Local",
+    not_synced: "No sincronizado",
+    open_in_fs: "Abrir en FamilySearch",
+    edit_person: "Editar persona",
+    name_label: "Nombre",
+    gender_label: "Sexo",
+    male: "♂ Hombre",
+    female: "♀ Mujer",
+    desc_label: "Desc.",
+    birth_date: "Fecha de nacimiento",
+    birth_place: "Lugar de nacimiento",
+    death_date: "Fecha de fallecimiento",
+    death_place: "Lugar de fallecimiento",
+    facts_title: "Hechos",
+    fact_birth: "Nacimiento",
+    fact_death: "Fallecimiento",
+    no_facts: "Sin hechos registrados",
+    incomplete_warning: "⚠ Incompleta",
+    parents_section: "PADRES",
+    spouse_section: "CÓNYUGE",
+    children_section: "HIJOS",
+    no_results: "Sin resultados",
+    no_parents: "Sin padres registrados",
+    no_spouse: "Sin cónyuge registrado",
+    no_children: "Sin hijos registrados",
+    biography_tab: "Biografía",
+    timeline_tab: "Línea de tiempo",
+    notes_tab: "Notas",
+    sources_tab: "Fuentes",
+    memories_tab: "Memorias",
+    media_gallery: "Galería de medios",
+    no_items_filter: "No hay elementos para este filtro",
+    play_media: "▶ Reproducir",
+    remote_label: "remoto",
+    open_file: "Abrir ↗",
+    download_from_fs: "⬇ Descargar de FamilySearch",
+    connect_fs_to_download: "Conecta FamilySearch para descargar este perfil",
+    relationship_label: "Relación",
+
+    // Sync
+    sync_title: "Sincronización",
+    sync_reload: "Recargar",
+    sync_reloading: "Recargando...",
+    worker_actions: "Acciones de worker",
+    start_sync: "↺ Iniciar sincronización",
+    sync_missing: "Sincronizar perfiles faltantes",
+    stop_process: "Detener proceso",
+    import_tree: "Importar árbol desde raíz (FamilySearch)",
+    ancestors: "Ancestros",
+    collateral: "Laterales",
+    descendants: "Descendientes",
+    import_tree_btn: "↓ Importar árbol desde raíz",
+    import_log: "Log de importación",
+    loading_sync: "Cargando estado de sincronización...",
+    no_sync_runs: "Sin ejecuciones de sync registradas.",
+
+    // Data
+    data_title: "Datos, importación y respaldos",
+    export_data: "Exportar datos",
+    export_gedcom: "Exportar GEDCOM",
+    backup_db: "Respaldo BD (.sqlite)",
+    backup_zip: "Respaldo completo (.zip)",
+    backup_7z: "Respaldo completo (.7z)",
+    select_backup: "↓ Seleccionar respaldo...",
+    import_backup: "Importar respaldo (.sqlite/.zip/.7z)",
+    import_gedcom: "Importar GEDCOM",
+    select_gedcom: "↓ Seleccionar archivo .ged...",
+    auto_backups: "Respaldos automáticos (al iniciar)",
+
+    // Historical
+    new_event: "+ Nuevo evento",
+    sync_from_wikipedia: "Sincronizar desde servicio (Wikipedia)",
+    year_from: "Año desde",
+    year_to: "Año hasta",
+    local_country: "País local",
+    syncing_label: "↻ Sincronizando...",
+    sync_service: "↻ Sincronizar servicio",
+
+    // Dedupe
+    loading_dupes: "Cargando candidatos duplicados...",
+    no_dupes: "No se encontraron candidatos duplicados.",
+
+    // DNA
+    dna_available: "Disponible",
+    dna_unavailable: "No disponible",
+    dna_person: "Persona:",
+    dna_change: "Cambiar",
+    dna_no_matches: "Sin coincidencias entre personas vivas.",
+    dna_import: "Importar:",
+    dna_tab_summary: "Resumen",
+    dna_tab_ethnicity: "Etnicidad",
+    dna_tab_matches: "Coincidencias",
+    dna_tab_painter: "Pintor",
+    dna_tab_haplogroups: "Haplogrupos",
+    dna_tab_traits: "Rasgos",
+    dna_no_traits: "Sin rasgos detectados.",
+    dna_ethnicity_section: "Etnicidad",
+
+    // Connections
+    conn_relationship: "Relación",
+    conn_hub: "Hub multi-persona",
+    conn_source: "Origen",
+
+    // Person form
+    saving: "Guardando…",
+    not_dup: "No es dup.",
+    possible_dups: "⚠ posible(s) duplicado(s) encontrado(s)",
+    likely_dup_warning: "Duplicado probable: {}. Marca como 'No es dup.' para continuar.",
+
+    // Sync progress
+    no_progress_detail: "Sin detalle de progreso.",
+
+    // Tree
+    tree_root_prefix: "Raíz",
+
+    // Status messages
+    status_svg_exported: "SVG exportado",
+    status_pdf_exported: "PDF exportado",
+    status_gedcom_exported: "GEDCOM exportado",
+    status_backup_sqlite: "Backup SQLite generado",
+    status_backup_zip: "Backup ZIP generado",
+    status_backup_7z: "Backup 7z generado",
+    status_dna_segments_imported: "Segmentos ADN importados",
+    status_snps_imported: "SNPs raw importados",
+    status_haplogroups_imported: "Haplogrupos ADN importados",
+    status_matches_imported: "Matches ADN importados",
+    gedcom_imported_label: "GEDCOM importado",
+    gedcom_created: "creados",
+    gedcom_updated: "actualizados",
+    gedcom_skipped: "omitidos",
+    gedcom_errors_label: "errores",
+    siblings_shown: "hermano(s) mostrado(s)",
+};
+
+pub const EN: Translations = Translations {
+    // Menu
+    menu_settings: "Settings",
+    menu_quit: "Quit FamilyBook",
+    menu_file: "File",
+    menu_goto: "Go",
+    menu_tools: "Tools",
+    menu_people: "People",
+    menu_tree: "Tree",
+    menu_relationship: "Relationship",
+    menu_events: "Events",
+    menu_dna: "DNA",
+    menu_sync: "Sync",
+    menu_duplicates: "Duplicates",
+    menu_book: "Book",
+    menu_data: "Data",
+    menu_info: "Information",
+
+    // Common
+    loading: "Loading...",
+    save: "Save",
+    cancel: "Cancel",
+    edit: "Edit",
+    delete: "Delete",
+    back: "← Back",
+    yes_delete: "Yes, delete",
+    yes_unlink: "Yes, unlink",
+
+    // Info
+    about_title: "About FamilyBook",
+    about_subtitle: "FamilyBook — native genealogy app",
+    counts_title: "Table counts",
+    loading_stats: "Loading statistics...",
+    people_in_memory: "People in memory",
+    database_label: "Database",
+
+    // Book
+    book_title: "Family book",
+    book_loading: "Loading book...",
+    book_empty: "No generated book.",
+    book_regen: "↺ Regenerate",
+    book_regenerating: "↺ Regenerating...",
+    book_save_pdf: "Save PDF",
+
+    // Settings
+    settings_title: "Settings",
+    db_config: "Database configuration",
+    db_path_label: "SQLite path",
+    tree_root_label: "Tree root",
+    family_tree: "Family tree",
+    pedigree_depth: "Pedigree depth",
+    apply_root: "Apply root",
+    applying_root: "Applying root...",
+    appearance: "Appearance",
+    app_theme: "Application theme",
+    language_label: "Language",
+    language_es: "Español",
+    language_en: "English",
+    theme_dark: "Dark",
+    theme_light: "Light",
+    theme_win95: "Windows 95",
+
+    // FamilySearch
+    fs_integration: "FamilySearch integration",
+    fs_inactive: "Inactive",
+    fs_connecting: "Connecting...",
+    fs_waiting_callback: "Waiting for manual callback",
+    fs_connected_prefix: "Connected",
+    fs_disconnect: "Disconnect",
+    fs_connect: "Connect to FamilySearch",
+    fs_complete_callback: "Complete the callback in Settings",
+
+    // Explorer
+    people_loading: "Loading people...",
+    people_new: "+ New",
+    tree_empty: "The tree is empty",
+    select_person: "Select a person from the list",
+    add_first_person: "+ Add first person",
+    no_data: "No data",
+    no_photo: "No photo",
+    local_label: "Local",
+    not_synced: "Not synced",
+    open_in_fs: "Open in FamilySearch",
+    edit_person: "Edit person",
+    name_label: "Name",
+    gender_label: "Gender",
+    male: "♂ Male",
+    female: "♀ Female",
+    desc_label: "Desc.",
+    birth_date: "Birth date",
+    birth_place: "Birth place",
+    death_date: "Death date",
+    death_place: "Death place",
+    facts_title: "Facts",
+    fact_birth: "Birth",
+    fact_death: "Death",
+    no_facts: "No facts recorded",
+    incomplete_warning: "⚠ Incomplete",
+    parents_section: "PARENTS",
+    spouse_section: "SPOUSE",
+    children_section: "CHILDREN",
+    no_results: "No results",
+    no_parents: "No parents recorded",
+    no_spouse: "No spouse recorded",
+    no_children: "No children recorded",
+    biography_tab: "Biography",
+    timeline_tab: "Timeline",
+    notes_tab: "Notes",
+    sources_tab: "Sources",
+    memories_tab: "Memories",
+    media_gallery: "Media gallery",
+    no_items_filter: "No items for this filter",
+    play_media: "▶ Play",
+    remote_label: "remote",
+    open_file: "Open ↗",
+    download_from_fs: "⬇ Download from FamilySearch",
+    connect_fs_to_download: "Connect FamilySearch to download this profile",
+    relationship_label: "Relationship",
+
+    // Sync
+    sync_title: "Sync",
+    sync_reload: "Reload",
+    sync_reloading: "Reloading...",
+    worker_actions: "Worker actions",
+    start_sync: "↺ Start sync",
+    sync_missing: "Sync missing profiles",
+    stop_process: "Stop process",
+    import_tree: "Import tree from root (FamilySearch)",
+    ancestors: "Ancestors",
+    collateral: "Collateral",
+    descendants: "Descendants",
+    import_tree_btn: "↓ Import tree from root",
+    import_log: "Import log",
+    loading_sync: "Loading sync status...",
+    no_sync_runs: "No sync runs recorded.",
+
+    // Data
+    data_title: "Data, import, and backups",
+    export_data: "Export data",
+    export_gedcom: "Export GEDCOM",
+    backup_db: "Backup DB (.sqlite)",
+    backup_zip: "Full backup (.zip)",
+    backup_7z: "Full backup (.7z)",
+    select_backup: "↓ Select backup...",
+    import_backup: "Import backup (.sqlite/.zip/.7z)",
+    import_gedcom: "Import GEDCOM",
+    select_gedcom: "↓ Select .ged file...",
+    auto_backups: "Automatic backups (startup)",
+
+    // Historical
+    new_event: "+ New event",
+    sync_from_wikipedia: "Sync from service (Wikipedia)",
+    year_from: "Year from",
+    year_to: "Year to",
+    local_country: "Local country",
+    syncing_label: "↻ Syncing...",
+    sync_service: "↻ Sync service",
+
+    // Dedupe
+    loading_dupes: "Loading duplicate candidates...",
+    no_dupes: "No duplicate candidates found.",
+
+    // DNA
+    dna_available: "Available",
+    dna_unavailable: "Not available",
+    dna_person: "Person:",
+    dna_change: "Change",
+    dna_no_matches: "No matches among living people.",
+    dna_import: "Import:",
+    dna_tab_summary: "Summary",
+    dna_tab_ethnicity: "Ethnicity",
+    dna_tab_matches: "Matches",
+    dna_tab_painter: "Painter",
+    dna_tab_haplogroups: "Haplogroups",
+    dna_tab_traits: "Traits",
+    dna_no_traits: "No traits detected.",
+    dna_ethnicity_section: "Ethnicity",
+
+    // Connections
+    conn_relationship: "Relationship",
+    conn_hub: "Multi-person hub",
+    conn_source: "Source",
+
+    // Person form
+    saving: "Saving…",
+    not_dup: "Not a dup.",
+    possible_dups: "⚠ possible duplicate(s) found",
+    likely_dup_warning: "Likely duplicate: {}. Mark as 'Not a dup.' to continue.",
+
+    // Sync progress
+    no_progress_detail: "No progress detail.",
+
+    // Tree
+    tree_root_prefix: "Root",
+
+    // Status messages
+    status_svg_exported: "SVG exported",
+    status_pdf_exported: "PDF exported",
+    status_gedcom_exported: "GEDCOM exported",
+    status_backup_sqlite: "SQLite backup created",
+    status_backup_zip: "ZIP backup created",
+    status_backup_7z: "7z backup created",
+    status_dna_segments_imported: "DNA segments imported",
+    status_snps_imported: "Raw SNPs imported",
+    status_haplogroups_imported: "DNA haplogroups imported",
+    status_matches_imported: "DNA matches imported",
+    gedcom_imported_label: "GEDCOM imported",
+    gedcom_created: "created",
+    gedcom_updated: "updated",
+    gedcom_skipped: "skipped",
+    gedcom_errors_label: "errors",
+    siblings_shown: "sibling(s) shown",
+};
+
+/// Returns the translations for the given language.
+pub fn t(lang: Lang) -> &'static Translations {
+    match lang {
+        Lang::Es => &ES,
+        Lang::En => &EN,
+    }
+}
