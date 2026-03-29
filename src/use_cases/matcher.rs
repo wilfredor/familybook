@@ -2,12 +2,12 @@ use crate::domain::dto::{DuplicateConfidence, FindDuplicatesRequest};
 use crate::domain::repository::CandidateRow;
 
 // ---------------------------------------------------------------------------
-// Umbrales
+// Thresholds
 // ---------------------------------------------------------------------------
 
 const POSSIBLE_THRESHOLD: f32 = 0.40;
 
-// Pesos de cada dimensión (deben sumar 1.0)
+// Weights for each dimension (must sum to 1.0)
 const WEIGHT_GIVEN_NAME: f32 = 0.22;
 const WEIGHT_SURNAME: f32 = 0.18;
 const WEIGHT_GENDER: f32 = 0.15;
@@ -15,19 +15,19 @@ const WEIGHT_BIRTH_YEAR: f32 = 0.30;
 const WEIGHT_BIRTH_PLACE: f32 = 0.15;
 
 // ---------------------------------------------------------------------------
-// Scorer público
+// Public scorer
 // ---------------------------------------------------------------------------
 
 pub struct DuplicateMatcher;
 
 impl DuplicateMatcher {
-    /// Puntúa un candidato contra el request de búsqueda.
-    /// Devuelve un valor en [0.0, 1.0].
+    /// Scores a candidate against the search request.
+    /// Returns a value in [0.0, 1.0].
     pub fn score(row: &CandidateRow, req: &FindDuplicatesRequest) -> f32 {
         let mut score = 0.0_f32;
         let mut weight = 0.0_f32;
 
-        // --- Nombre propio ---
+        // --- Given name ---
         let req_given = req.given_name.as_deref().unwrap_or("").trim();
         let row_given = row
             .given_name
@@ -41,7 +41,7 @@ impl DuplicateMatcher {
             score += WEIGHT_GIVEN_NAME * name_similarity(req_given, row_given);
         }
 
-        // --- Apellido ---
+        // --- Surname ---
         let req_surname = req.surname.as_deref().unwrap_or("").trim();
         let row_surname = row.surname.as_deref().unwrap_or("").trim();
 
@@ -50,7 +50,7 @@ impl DuplicateMatcher {
             score += WEIGHT_SURNAME * name_similarity(req_surname, row_surname);
         }
 
-        // --- Género ---
+        // --- Gender ---
         if let (Some(rg), Some(cg)) = (&req.gender, &row.gender) {
             weight += WEIGHT_GENDER;
             if rg.as_db_str() == cg.as_str() {
@@ -58,7 +58,7 @@ impl DuplicateMatcher {
             }
         }
 
-        // --- Año de nacimiento ---
+        // --- Birth year ---
         if let (Some(req_year), Some(row_year)) = (req.birth_year, row.birth_year) {
             weight += WEIGHT_BIRTH_YEAR;
             let diff = (req_year - row_year).unsigned_abs();
@@ -71,7 +71,7 @@ impl DuplicateMatcher {
                 };
         }
 
-        // --- Lugar de nacimiento ---
+        // --- Birth place ---
         let req_place = req.birth_place.as_deref().unwrap_or("").trim();
         let row_place = row.birth_place.as_deref().unwrap_or("").trim();
 
@@ -86,13 +86,13 @@ impl DuplicateMatcher {
         (score / weight).clamp(0.0, 1.0)
     }
 
-    /// Clasifica el score en uno de los tres niveles de confianza.
+    /// Classifies score into one of three confidence levels.
     pub fn confidence(score: f32) -> DuplicateConfidence {
         DuplicateConfidence::from_score(score)
     }
 
-    /// Filtra una lista de candidatos descartando los de baja confianza.
-    /// Ordena de mayor a menor score.
+    /// Filters candidate list, discarding low-confidence entries.
+    /// Sorts from highest to lowest score.
     pub fn filter_and_rank(mut candidates: Vec<ScoredCandidate>) -> Vec<ScoredCandidate> {
         candidates.retain(|c| c.score >= POSSIBLE_THRESHOLD);
         candidates.sort_by(|a, b| {
@@ -105,7 +105,7 @@ impl DuplicateMatcher {
 }
 
 // ---------------------------------------------------------------------------
-// Tipo intermedio
+// Intermediate type
 // ---------------------------------------------------------------------------
 
 pub struct ScoredCandidate {
@@ -127,11 +127,11 @@ impl ScoredCandidate {
 }
 
 // ---------------------------------------------------------------------------
-// Similitud de nombres
+// Name similarity
 // ---------------------------------------------------------------------------
 
-/// Similitud entre dos cadenas de nombre, ignorando mayúsculas y diacríticos.
-/// Combina coincidencia de prefijo (como Jaro-Winkler) con coeficiente de Sørensen-Dice.
+/// Similarity between two name strings, ignoring case and diacritics.
+/// Combines prefix matching (like Jaro-Winkler) with the Sorensen-Dice coefficient.
 fn name_similarity(a: &str, b: &str) -> f32 {
     let a = normalize_text(a);
     let b = normalize_text(b);
@@ -143,7 +143,7 @@ fn name_similarity(a: &str, b: &str) -> f32 {
         return 1.0;
     }
 
-    // Bonus de prefijo compartido (hasta 4 caracteres), peso 30 %
+    // Shared-prefix bonus (up to 4 chars), 30% weight
     let prefix_len = a
         .chars()
         .zip(b.chars())
@@ -152,13 +152,13 @@ fn name_similarity(a: &str, b: &str) -> f32 {
         .count();
     let prefix_score = prefix_len as f32 / 4.0;
 
-    // Coeficiente de Sørensen-Dice sobre bigramas, peso 70 %
+    // Sorensen-Dice coefficient on bigrams, 70% weight
     let dice = dice_bigrams(&a, &b);
 
     prefix_score * 0.30 + dice * 0.70
 }
 
-/// Similitud entre dos cadenas de lugar usando Jaccard sobre tokens.
+/// Similarity between two place strings using token Jaccard.
 fn place_similarity(a: &str, b: &str) -> f32 {
     let a = normalize_text(a);
     let b = normalize_text(b);
@@ -189,7 +189,7 @@ fn place_similarity(a: &str, b: &str) -> f32 {
     }
 }
 
-/// Coeficiente de Sørensen-Dice sobre el conjunto de bigramas de dos strings.
+/// Sorensen-Dice coefficient over the set of bigrams from two strings.
 fn dice_bigrams(a: &str, b: &str) -> f32 {
     let bigrams_a: std::collections::HashSet<(char, char)> = bigrams(a).collect();
     let bigrams_b: std::collections::HashSet<(char, char)> = bigrams(b).collect();
@@ -268,8 +268,8 @@ mod tests {
 
     #[test]
     fn identical_name_and_year_scores_probable() {
-        let r = req("Juan", "Pérez", Gender::Male, Some(1935), None);
-        let c = row("Juan", "Pérez", "M", Some(1935), None);
+        let r = req("Juan", "Perez", Gender::Male, Some(1935), None);
+        let c = row("Juan", "Perez", "M", Some(1935), None);
         let score = DuplicateMatcher::score(&c, &r);
         assert!(score >= 0.70, "score={score:.2}");
         assert_eq!(
@@ -280,36 +280,36 @@ mod tests {
 
     #[test]
     fn identical_with_diacritics_scores_high() {
-        let r = req("María", "López", Gender::Female, Some(1950), None);
+        let r = req("Maria", "Lopez", Gender::Female, Some(1950), None);
         let c = row("Maria", "Lopez", "F", Some(1950), None);
         let score = DuplicateMatcher::score(&c, &r);
-        // Los diacríticos se normalizan: debe seguir siendo alta similitud
+        // Diacritics are normalized: similarity should remain high
         assert!(score >= POSSIBLE_THRESHOLD, "score={score:.2}");
     }
 
     #[test]
     fn different_name_and_year_scores_below_probable() {
-        // Apellido diferente + año diferente + género diferente → no debería ser probable
-        let r = req("Juan", "García", Gender::Male, Some(1935), None);
-        let c = row("Rosa", "Martínez", "F", Some(1890), None);
+        // Different surname + different year + different gender -> should not be probable
+        let r = req("Juan", "Garcia", Gender::Male, Some(1935), None);
+        let c = row("Rosa", "Martinez", "F", Some(1890), None);
         let score = DuplicateMatcher::score(&c, &r);
         assert!(score < 0.70, "score={score:.2}");
     }
 
     #[test]
     fn gender_mismatch_reduces_score() {
-        let r = req("Juan", "Pérez", Gender::Male, Some(1935), None);
-        let c_same = row("Juan", "Pérez", "M", Some(1935), None);
-        let c_diff = row("Juan", "Pérez", "F", Some(1935), None);
+        let r = req("Juan", "Perez", Gender::Male, Some(1935), None);
+        let c_same = row("Juan", "Perez", "M", Some(1935), None);
+        let c_diff = row("Juan", "Perez", "F", Some(1935), None);
         let score_same = DuplicateMatcher::score(&c_same, &r);
         let score_diff = DuplicateMatcher::score(&c_diff, &r);
-        assert!(score_same > score_diff, "mismo género debería puntuar más");
+        assert!(score_same > score_diff, "same gender should score higher");
     }
 
     #[test]
     fn birth_year_off_by_one_still_scores_high() {
-        let r = req("Ana", "López", Gender::Female, Some(1940), None);
-        let c = row("Ana", "López", "F", Some(1941), None);
+        let r = req("Ana", "Lopez", Gender::Female, Some(1940), None);
+        let c = row("Ana", "Lopez", "F", Some(1941), None);
         let score = DuplicateMatcher::score(&c, &r);
         assert!(score >= POSSIBLE_THRESHOLD, "score={score:.2}");
     }
@@ -321,7 +321,7 @@ mod tests {
         let c_far = row("Pedro", "Ruiz", "M", Some(1950), None);
         let score_close = DuplicateMatcher::score(&c_close, &r);
         let score_far = DuplicateMatcher::score(&c_far, &r);
-        assert!(score_close > score_far, "año cercano debería puntuar más");
+        assert!(score_close > score_far, "close year should score higher");
     }
 
     #[test]
@@ -345,26 +345,26 @@ mod tests {
         let score_without = DuplicateMatcher::score(&c, &r_without);
         assert!(
             score_with >= score_without,
-            "lugar coincidente debería sumar"
+            "matching place should add score"
         );
     }
 
     #[test]
     fn low_confidence_candidate_filtered_out() {
-        let r = req("Juan", "Pérez", Gender::Male, Some(1935), None);
-        let c = ScoredCandidate::new(row("Carlos", "García", "F", Some(1800), None), &r);
+        let r = req("Juan", "Perez", Gender::Male, Some(1935), None);
+        let c = ScoredCandidate::new(row("Carlos", "Garcia", "F", Some(1800), None), &r);
         let ranked = DuplicateMatcher::filter_and_rank(vec![c]);
         assert!(
             ranked.is_empty(),
-            "candidato de baja confianza debe descartarse"
+            "low confidence candidate should be discarded"
         );
     }
 
     #[test]
     fn filter_and_rank_orders_by_score_desc() {
-        let r = req("Juan", "Pérez", Gender::Male, Some(1935), None);
-        let high = ScoredCandidate::new(row("Juan", "Pérez", "M", Some(1935), None), &r);
-        let mid = ScoredCandidate::new(row("Juan", "Pérez", "F", Some(1940), None), &r);
+        let r = req("Juan", "Perez", Gender::Male, Some(1935), None);
+        let high = ScoredCandidate::new(row("Juan", "Perez", "M", Some(1935), None), &r);
+        let mid = ScoredCandidate::new(row("Juan", "Perez", "F", Some(1940), None), &r);
         let ranked = DuplicateMatcher::filter_and_rank(vec![mid, high]);
         assert!(ranked[0].score >= ranked[1].score);
     }

@@ -17,7 +17,9 @@ impl GpuiRoot {
         .ok()
     }
 
-    pub(super) fn load_fs_session_snapshot_from_conn(conn: &rusqlite::Connection) -> FsSessionSnapshot {
+    pub(super) fn load_fs_session_snapshot_from_conn(
+        conn: &rusqlite::Connection,
+    ) -> FsSessionSnapshot {
         FsSessionSnapshot {
             token: Self::metadata_value(conn, "fs_access_token"),
             username: Self::metadata_value(conn, "fs_username"),
@@ -97,7 +99,7 @@ impl GpuiRoot {
             .token
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty())
-            .ok_or_else(|| anyhow!("No hay token FamilySearch. Conecta la cuenta primero."))
+            .ok_or_else(|| anyhow!("No FamilySearch token. Connect your account first."))
     }
 
     pub(super) fn load_fs_api_base_url_for_worker(&self) -> Result<String> {
@@ -125,14 +127,14 @@ impl GpuiRoot {
         let db_path = self.db_path.clone();
         match db::open_connection(&db_path) {
             Err(e) => {
-                self.set_error(format!("No se pudo abrir la base de datos: {e:#}"));
+                self.set_error(format!("Could not open database: {e:#}"));
                 return;
             }
             Ok(conn) => {
                 let ids = vec![person_id.clone()];
                 match db::sync::enqueue_persons_for_sync(&conn, &ids, 1) {
                     Err(e) => {
-                        self.set_error(format!("Error al encolar persona: {e:#}"));
+                        self.set_error(format!("Error queueing person: {e:#}"));
                         return;
                     }
                     Ok(_) => {}
@@ -147,7 +149,7 @@ impl GpuiRoot {
         } else {
             if let Err(e) = self.start_sync_worker(FsWorkerMode::Sync, cx) {
                 self.syncing_person_ids.remove(&person_id);
-                self.set_error(format!("No se pudo iniciar la sincronización: {e:#}"));
+                self.set_error(format!("Could not start sync: {e:#}"));
             }
         }
     }
@@ -180,12 +182,12 @@ impl GpuiRoot {
         }
         self.push_sync_log(match mode {
             Some(FsWorkerMode::ImportTree) => {
-                format!("Importacion FamilySearch completada ({count} personas).")
+                format!("FamilySearch import completed ({count} people).")
             }
             Some(FsWorkerMode::StubSync) => {
-                format!("Sync de perfiles faltantes completado ({count} personas).")
+                format!("Missing profile sync completed ({count} people).")
             }
-            _ => format!("Sincronizacion completada ({count} personas)."),
+            _ => format!("Sync completed ({count} people)."),
         });
 
         // If we were syncing specific persons from the detail view, reload the detail.
@@ -201,8 +203,8 @@ impl GpuiRoot {
             if count == 0 {
                 // Sync ran but fetched nothing — most likely the FamilySearch token expired.
                 self.set_error(
-                    "No se pudieron obtener los datos de FamilySearch. \
-                     El token puede haber expirado — ve a Sincronización para reconectarte."
+                    "Could not retrieve FamilySearch data. \
+                     The token may have expired - go to Sync to reconnect."
                         .to_string(),
                 );
             }
@@ -238,37 +240,41 @@ impl GpuiRoot {
     pub(super) fn handle_sync_worker_failed(&mut self, error: String, cx: &mut Context<Self>) {
         self.reset_sync_runtime_state();
         self.syncing_person_ids.clear();
-        self.push_sync_log(format!("Error en proceso de sync: {error}"));
+        self.push_sync_log(format!("Error in sync process: {error}"));
         self.set_error(error);
         self.sync_loading = false;
         self.sync_loaded = false;
         self.load_sync_snapshot_async(cx);
     }
 
-    pub(super) fn start_sync_worker(&mut self, mode: FsWorkerMode, cx: &mut Context<Self>) -> Result<()> {
+    pub(super) fn start_sync_worker(
+        &mut self,
+        mode: FsWorkerMode,
+        cx: &mut Context<Self>,
+    ) -> Result<()> {
         if self.sync_running {
             return Ok(());
         }
 
         if mode == FsWorkerMode::StubSync {
             let (stub_total, enqueued) = Self::enqueue_stub_sync_queue(&self.db_path, 5000)
-                .context("encolar perfiles faltantes")?;
+                .context("enqueue missing profiles")?;
             if stub_total == 0 {
-                self.set_info("No hay perfiles faltantes para sincronizar.");
+                self.set_info("No missing profiles to sync.");
                 cx.notify();
                 return Ok(());
             }
             if enqueued > 0 {
                 self.set_info(format!(
-                    "Perfiles faltantes encolados: {enqueued} de {stub_total}."
+                    "Missing profiles queued: {enqueued} of {stub_total}."
                 ));
             } else {
                 self.set_info(format!(
-                    "Perfiles faltantes detectados ({stub_total}), pero ya estaban en cola."
+                    "Missing profiles detected ({stub_total}), but they were already in queue."
                 ));
             }
             self.push_sync_log(format!(
-                "Stub sync preparado: {stub_total} faltantes, {enqueued} encolados."
+                "Stub sync prepared: {stub_total} missing, {enqueued} queued."
             ));
         }
 
@@ -284,7 +290,7 @@ impl GpuiRoot {
                 .to_uppercase();
             let root_person_id = if root.is_empty() { fallback_root } else { root };
             if root_person_id.is_empty() {
-                anyhow::bail!("Define Person ID raiz para la importacion.");
+                anyhow::bail!("Define a root Person ID for import.");
             }
             Some(TreeImportRequest {
                 root_person_id: root_person_id.clone(),
@@ -318,9 +324,9 @@ impl GpuiRoot {
         self.sync_progress_completed = 0;
         self.sync_progress_total = 0;
         self.sync_progress_detail = match mode {
-            FsWorkerMode::ImportTree => "Preparando importacion...".to_string(),
-            FsWorkerMode::StubSync => "Preparando sync de perfiles faltantes...".to_string(),
-            FsWorkerMode::Sync => "Preparando sincronizacion...".to_string(),
+            FsWorkerMode::ImportTree => "Preparing import...".to_string(),
+            FsWorkerMode::StubSync => "Preparing missing profile sync...".to_string(),
+            FsWorkerMode::Sync => "Preparing sync...".to_string(),
         };
         self.push_sync_log(self.sync_progress_detail.clone());
         self.start_sync_poller(cx);
@@ -330,7 +336,7 @@ impl GpuiRoot {
             Err(err) => {
                 self.reset_sync_runtime_state();
                 self.sync_poller_running = false;
-                return Err(anyhow!("obtener runtime worker para sync: {err:#}"));
+                return Err(anyhow!("get worker runtime for sync: {err:#}"));
             }
         };
 
@@ -386,7 +392,7 @@ impl GpuiRoot {
     pub(super) fn request_stop_sync_worker(&mut self) {
         if let Some(token) = self.sync_cancel_token.as_ref() {
             token.cancel();
-            self.push_sync_log("Solicitud de detencion enviada al proceso activo.");
+            self.push_sync_log("Stop request sent to the active process.");
         }
     }
 

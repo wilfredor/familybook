@@ -8,16 +8,16 @@ use crate::domain::dto::{
 use crate::domain::repository::{ExternalIdRepository, PersonRepository, RelationshipRepository};
 use crate::domain::validation::PersonValidator;
 
-/// Crea una persona nueva en el arbol genealogico.
+/// Creates a new person in the family tree.
 ///
-/// Flujo:
-/// 1. Validar el borrador (errores bloqueantes -> error inmediato).
-/// 2. Buscar duplicados probables no resueltos -> error si los hay.
-/// 3. Insertar la persona (names, facts, notas).
-/// 4. Crear la relacion familiar si el contexto lo requiere.
-/// 5. Guardar el ID externo si viene en el borrador.
+/// Flow:
+/// 1. Validate the draft (blocking errors -> immediate error).
+/// 2. Find unresolved probable duplicates -> error if any.
+/// 3. Insert the person (names, facts, notes).
+/// 4. Create the family relationship if context requires it.
+/// 5. Save external ID if present in the draft.
 ///
-/// Devuelve el `person_id` asignado y la lista de advertencias.
+/// Returns the assigned `person_id` and the list of warnings.
 ///
 /// # Dependency Inversion
 ///
@@ -28,11 +28,11 @@ pub fn create_person_in_tree(
     repo: &(impl PersonRepository + RelationshipRepository + ExternalIdRepository),
     request: CreatePersonRequest,
 ) -> Result<CreatePersonResponse> {
-    // 1. Validacion de dominio
+    // 1. Domain validation
     let report = PersonValidator::validate(&request.draft);
     if !report.is_valid() {
         bail!(
-            "validación fallida: {}",
+            "validation failed: {}",
             report
                 .blocking
                 .iter()
@@ -42,10 +42,10 @@ pub fn create_person_in_tree(
         );
     }
 
-    // 2. Deteccion de duplicados probables no resueltos
+    // 2. Detection of unresolved probable duplicates
     let dup_req = FindDuplicatesRequest::from_draft(&request.draft);
-    let candidates = find_potential_duplicates(repo, &dup_req)
-        .context("busqueda de duplicados previa al guardado")?;
+    let candidates =
+        find_potential_duplicates(repo, &dup_req).context("duplicate search before save")?;
 
     let unresolved: Vec<_> = candidates
         .iter()
@@ -58,23 +58,23 @@ pub fn create_person_in_tree(
     if !unresolved.is_empty() {
         let names: Vec<&str> = unresolved.iter().map(|c| c.full_name.as_str()).collect();
         bail!(
-            "hay {} duplicado(s) probable(s) sin resolver: {}. \
-             Confirma que no es la misma persona antes de guardar.",
+            "there are {} unresolved probable duplicate(s): {}. \
+             Confirm that it is not the same person before saving.",
             unresolved.len(),
             names.join(", ")
         );
     }
 
-    // 3. Crear la persona
+    // 3. Create person
     let person_id = repo
         .create_person(&request.draft)
-        .context("insertar persona nueva")?;
+        .context("insert new person")?;
 
-    // 4. Crear relacion familiar si el contexto lo indica
+    // 4. Create family relationship if context requires it
     let relationship_created = if request.context != AddPersonContext::Standalone {
         if let Some(rel_draft) = request.context.into_relationship_draft(&person_id) {
             repo.create_relationship(&rel_draft)
-                .context("crear relacion familiar")?;
+                .context("create family relationship")?;
             true
         } else {
             false
@@ -83,10 +83,10 @@ pub fn create_person_in_tree(
         false
     };
 
-    // 5. Guardar ID externo si viene en el borrador
+    // 5. Save external ID if present in draft
     if let Some(ext) = &request.draft.external_id {
         repo.upsert_external_id(&person_id, ext)
-            .context("guardar ID externo")?;
+            .context("save external ID")?;
     }
 
     Ok(CreatePersonResponse {

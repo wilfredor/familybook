@@ -58,7 +58,7 @@ pub fn get_person_timeline(
             entry_type: "person_life".to_string(),
             year,
             year_label: year.to_string(),
-            title: "Nacimiento".to_string(),
+            title: "Birth".to_string(),
             description: trim_to_option(birth_date.as_deref()),
             place: trim_to_option(birth_place.as_deref()),
             source_url: None,
@@ -162,7 +162,7 @@ pub fn get_person_timeline(
                 entry_type: "family_event".to_string(),
                 year,
                 year_label: year.to_string(),
-                title: format!("Nacimiento de {relation_label}: {display_name}"),
+                title: format!("Birth of {relation_label}: {display_name}"),
                 description: trim_to_option(rel_birth_date.as_deref()),
                 place: trim_to_option(rel_birth_place.as_deref()),
                 source_url: None,
@@ -251,10 +251,10 @@ fn query_current_year(conn: &Connection) -> Result<i64> {
 
 fn family_relation_label(relation_type: &str) -> Option<&'static str> {
     match relation_type {
-        "father" => Some("padre"),
-        "mother" => Some("madre"),
-        "spouse" | "spouses" => Some("cónyuge"),
-        "child" | "children" => Some("hijo/a"),
+        "father" => Some("father"),
+        "mother" => Some("mother"),
+        "spouse" | "spouses" => Some("spouse"),
+        "child" | "children" => Some("child"),
         _ => None,
     }
 }

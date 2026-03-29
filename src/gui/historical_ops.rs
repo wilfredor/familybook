@@ -40,7 +40,7 @@ impl GpuiRoot {
             .to_string();
 
         if title.is_empty() {
-            self.set_error("El título del evento es obligatorio.");
+            self.set_error("Event title is required.");
             cx.notify();
             return;
         }
@@ -48,7 +48,7 @@ impl GpuiRoot {
         let start_year: i64 = match start_str.parse() {
             Ok(v) => v,
             Err(_) => {
-                self.set_error("Año de inicio inválido.");
+                self.set_error("Invalid start year.");
                 cx.notify();
                 return;
             }
@@ -59,7 +59,7 @@ impl GpuiRoot {
             match end_str.parse() {
                 Ok(v) => v,
                 Err(_) => {
-                    self.set_error("Año de fin inválido.");
+                    self.set_error("Invalid end year.");
                     cx.notify();
                     return;
                 }
@@ -172,7 +172,7 @@ impl GpuiRoot {
         let year_from = match year_from_raw.parse::<i64>() {
             Ok(value) => value,
             Err(_) => {
-                self.set_error("Año inicial inválido para sync histórico.");
+                self.set_error("Invalid start year for historical sync.");
                 cx.notify();
                 return;
             }
@@ -184,7 +184,7 @@ impl GpuiRoot {
             match year_to_raw.parse::<i64>() {
                 Ok(value) => value,
                 Err(_) => {
-                    self.set_error("Año final inválido para sync histórico.");
+                    self.set_error("Invalid end year for historical sync.");
                     cx.notify();
                     return;
                 }
@@ -199,7 +199,7 @@ impl GpuiRoot {
 
         self.historical_sync_loading = true;
         self.set_info(format!(
-            "Sincronizando histórico {}-{} ({country})...",
+            "Syncing history {}-{} ({country})...",
             year_from.min(year_to),
             year_from.max(year_to)
         ));
@@ -210,7 +210,7 @@ impl GpuiRoot {
             Ok(rt) => rt,
             Err(err) => {
                 self.historical_sync_loading = false;
-                self.set_error(format!("runtime histórico: {err:#}"));
+                self.set_error(format!("historical runtime: {err:#}"));
                 cx.notify();
                 return;
             }
@@ -283,7 +283,7 @@ impl GpuiRoot {
                                 this.historical_page = 0;
                                 this.load_historical_if_needed(cx);
                                 this.set_info(format!(
-                                    "Histórico sincronizado: {} años · global {} · local {} ({})",
+                                    "History synced: {} years · global {} · local {} ({})",
                                     report.years_processed,
                                     report.stored_global,
                                     report.stored_local,
@@ -291,7 +291,7 @@ impl GpuiRoot {
                                 ));
                             }
                             Err(err) => {
-                                this.set_error(format!("sync histórico: {err:#}"));
+                                this.set_error(format!("historical sync: {err:#}"));
                             }
                         }
                         cx.notify();
@@ -332,7 +332,7 @@ impl GpuiRoot {
                             this.historical_events = events;
                             this.historical_loaded = true;
                         }
-                        Err(err) => this.set_error(format!("cargar historico: {err:#}")),
+                        Err(err) => this.set_error(format!("load history: {err:#}")),
                     }
                     cx.notify();
                 })

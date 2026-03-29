@@ -1,7 +1,7 @@
 use gpui::{Context, IntoElement, div, prelude::*, px, uniform_list};
 
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
-use crate::gui::{FsWorkerMode, GpuiRoot};
+use crate::gui::{FsWorkerMode, GpuiRoot, i18n};
 
 pub(crate) fn parse_generation_input(raw: &str, fallback: u32) -> u32 {
     let value = raw.trim();
@@ -14,6 +14,7 @@ pub(crate) fn parse_generation_input(raw: &str, fallback: u32) -> u32 {
 impl GpuiRoot {
     pub(crate) fn render_sync(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let queue_count = self.sync_queue_count;
         let stub_count = self.sync_stub_count;
         let runs = self.sync_runs.clone();
@@ -24,12 +25,12 @@ impl GpuiRoot {
         let sync_running = self.sync_running;
         let worker_status = if sync_running {
             match self.sync_worker_mode {
-                Some(FsWorkerMode::ImportTree) => "Importando arbol",
-                Some(FsWorkerMode::StubSync) => "Sync de faltantes",
-                _ => "Sincronizando incremental",
+                Some(FsWorkerMode::ImportTree) => t.import_tree,
+                Some(FsWorkerMode::StubSync) => t.sync_missing,
+                _ => t.start_sync,
             }
         } else {
-            "Inactivo"
+            t.fs_inactive
         };
         let worker_badge_bg = if sync_running {
             theme.tokens.colors.bg.selected
@@ -60,24 +61,25 @@ impl GpuiRoot {
             theme.tokens.colors.text.secondary
         };
         let auth_text = if fs_auth_in_progress {
-            "Conectando...".to_string()
+            t.fs_connecting.to_string()
         } else if fs_auth_pending {
-            "Esperando callback manual".to_string()
+            t.fs_waiting_callback.to_string()
         } else if fs_connected {
             format!(
-                "Conectado{}",
+                "{}{}",
+                t.fs_connected_prefix,
                 self.fs_username
                     .as_deref()
                     .map(|name| format!(" ({name})"))
                     .unwrap_or_default()
             )
         } else {
-            "Inactivo".to_string()
+            t.fs_inactive.to_string()
         };
         let auth_action: gpui::AnyElement = if fs_connected {
             button(
                 theme,
-                "Desconectar",
+                t.fs_disconnect,
                 ButtonVariant::Danger,
                 ControlSize::Sm,
                 fs_auth_in_progress,
@@ -97,11 +99,11 @@ impl GpuiRoot {
             button(
                 theme,
                 if fs_auth_in_progress {
-                    "Conectando..."
+                    t.fs_connecting
                 } else if fs_auth_pending {
-                    "Completa el callback en Ajustes"
+                    t.fs_complete_callback
                 } else {
-                    "Conectar con FamilySearch"
+                    t.fs_connect
                 },
                 ButtonVariant::Secondary,
                 ControlSize::Sm,
@@ -133,10 +135,10 @@ impl GpuiRoot {
                 self.sync_progress_completed, self.sync_progress_total
             )
         } else {
-            "Sin progreso activo".to_string()
+            "No active progress".to_string()
         };
         let progress_detail = if self.sync_progress_detail.trim().is_empty() {
-            "Sin detalle de progreso.".to_string()
+            t.no_progress_detail.to_string()
         } else {
             self.sync_progress_detail.clone()
         };
@@ -167,15 +169,15 @@ impl GpuiRoot {
                     div()
                         .text_sm()
                         .text_color(theme.tokens.colors.text.primary)
-                        .child("Sincronizacion"),
+                        .child(t.sync_title),
                 )
                 .child(
                     button(
                         theme,
                         if sync_loading {
-                            "Recargando..."
+                            t.sync_reloading
                         } else {
-                            "Recargar"
+                            t.sync_reload
                         },
                         ButtonVariant::Secondary,
                         ControlSize::Sm,
@@ -230,13 +232,13 @@ impl GpuiRoot {
                     div()
                         .text_sm()
                         .text_color(theme.tokens.colors.text.secondary)
-                        .child(format!("Personas pendientes: {queue_count}")),
+                        .child(format!("Pending people: {queue_count}")),
                 )
                 .child(
                     div()
                         .text_xs()
                         .text_color(theme.tokens.colors.text.muted)
-                        .child(format!("Perfiles faltantes (stub): {stub_count}")),
+                        .child(format!("Missing profiles (stub): {stub_count}")),
                 )
                 .child(div().flex().items_center().gap_2().child(auth_action)),
         );
@@ -254,7 +256,7 @@ impl GpuiRoot {
                         div()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.secondary)
-                            .child("Acciones de worker"),
+                            .child(t.worker_actions),
                     )
                     .child(
                         div()
@@ -263,7 +265,7 @@ impl GpuiRoot {
                             .child(
                                 button(
                                     theme,
-                                    "↺ Iniciar sincronización",
+                                    t.start_sync,
                                     ButtonVariant::Primary,
                                     ControlSize::Sm,
                                     !fs_connected || sync_running,
@@ -288,7 +290,7 @@ impl GpuiRoot {
                             .child(
                                 button(
                                     theme,
-                                    "Sincronizar perfiles faltantes",
+                                    t.sync_missing,
                                     ButtonVariant::Subtle,
                                     ControlSize::Sm,
                                     !fs_connected || sync_running || stub_count <= 0,
@@ -306,7 +308,7 @@ impl GpuiRoot {
                                             this.start_sync_worker(FsWorkerMode::StubSync, cx)
                                         {
                                             this.set_error(format!(
-                                                "iniciar sync perfiles faltantes: {err:#}"
+                                                "start missing profile sync: {err:#}"
                                             ));
                                         }
                                         cx.notify();
@@ -316,7 +318,7 @@ impl GpuiRoot {
                             .child(
                                 button(
                                     theme,
-                                    "Detener proceso",
+                                    t.stop_process,
                                     ButtonVariant::Danger,
                                     ControlSize::Sm,
                                     !sync_running,
@@ -337,7 +339,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
-                            .child("Importar árbol desde raíz (FamilySearch)"),
+                            .child(t.import_tree),
                     )
                     .child(div().w(px(280.0)).child(sync_input_root.clone()))
                     .child(
@@ -354,7 +356,7 @@ impl GpuiRoot {
                                         div()
                                             .text_xs()
                                             .text_color(theme.tokens.colors.text.muted)
-                                            .child("Ancestros"),
+                                            .child(t.ancestors),
                                     )
                                     .child(sync_input_ancestors.clone()),
                             )
@@ -368,7 +370,7 @@ impl GpuiRoot {
                                         div()
                                             .text_xs()
                                             .text_color(theme.tokens.colors.text.muted)
-                                            .child("Laterales"),
+                                            .child(t.collateral),
                                     )
                                     .child(sync_input_collateral.clone()),
                             )
@@ -382,7 +384,7 @@ impl GpuiRoot {
                                         div()
                                             .text_xs()
                                             .text_color(theme.tokens.colors.text.muted)
-                                            .child("Descendientes"),
+                                            .child(t.descendants),
                                     )
                                     .child(sync_input_descendants.clone()),
                             ),
@@ -390,7 +392,7 @@ impl GpuiRoot {
                     .child(
                         button(
                             theme,
-                            "↓ Importar árbol desde raíz",
+                            t.import_tree_btn,
                             ButtonVariant::Primary,
                             ControlSize::Sm,
                             !fs_connected || sync_running,
@@ -401,7 +403,7 @@ impl GpuiRoot {
                                 return;
                             }
                             if let Err(err) = this.start_sync_worker(FsWorkerMode::ImportTree, cx) {
-                                this.set_error(format!("iniciar importacion: {err:#}"));
+                                this.set_error(format!("start import: {err:#}"));
                             }
                             cx.notify();
                         })),
@@ -445,9 +447,9 @@ impl GpuiRoot {
                     ),
             );
 
-        // ── Log panel — patrón de Zed (miniprofiler_ui) ──────────────────────────
-        // index 0 = primer ítem = arriba; los más nuevos van al final (abajo).
-        // autoscroll: si está activo, cada frame se hace scroll al final.
+        // -- Log panel - Zed pattern (miniprofiler_ui) ------------------------------
+        // index 0 = first item = top; newest entries are appended at the bottom.
+        // autoscroll: when enabled, each frame scrolls to the end.
         // on_scroll_wheel desactiva autoscroll para que el usuario pueda revisar.
         let log_count = self.sync_log.len();
         let entries: std::sync::Arc<Vec<crate::gui::SyncLogEntry>> =
@@ -455,7 +457,7 @@ impl GpuiRoot {
         let entry_count = entries.len();
         let theme_clone = theme.clone();
 
-        // Igual que Zed: si autoscroll está habilitado, ir al final en cada render.
+        // Same as Zed: if autoscroll is enabled, go to the end on each render.
         if self.sync_log_autoscroll {
             self.sync_log_scroll_handle
                 .scroll_to_item(usize::MAX, gpui::ScrollStrategy::Bottom);
@@ -476,13 +478,13 @@ impl GpuiRoot {
                         {
                             theme.tokens.colors.status.error
                         } else if entry.summary.contains("✓")
-                            || entry.summary.contains("importada")
-                            || entry.summary.contains("completada")
+                            || entry.summary.contains("imported")
+                            || entry.summary.contains("completed")
                             || entry.summary.contains("confirmada")
                         {
                             theme.tokens.colors.status.success
                         } else if entry.summary.contains("Descubriendo")
-                            || entry.summary.contains("Descargando")
+                            || entry.summary.contains("Downloading")
                             || entry.summary.contains("Preparando")
                         {
                             theme.tokens.colors.accent.default
@@ -527,13 +529,13 @@ impl GpuiRoot {
                             div()
                                 .text_size(theme.text_sm())
                                 .text_color(theme.tokens.colors.text.secondary)
-                                .child("Log de importación"),
+                                .child(t.import_log),
                         )
                         .child(
                             div()
                                 .text_size(theme.text_xs())
                                 .text_color(theme.tokens.colors.text.disabled)
-                                .child(format!("{log_count} entradas")),
+                                .child(format!("{log_count} entries")),
                         ),
                 )
                 .child(log_list),
@@ -543,7 +545,7 @@ impl GpuiRoot {
                 div()
                     .text_xs()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Cargando estado de sincronización..."),
+                    .child(t.loading_sync),
             );
         }
 
@@ -552,7 +554,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("No hay ejecuciones de sincronización registradas."),
+                    .child(t.no_sync_runs),
             );
         } else {
             let mut run_list = div()

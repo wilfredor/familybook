@@ -40,7 +40,7 @@ fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<PersonNameRow> {
 // Write
 // ---------------------------------------------------------------------------
 
-/// Inserta un nombre estructurado y devuelve su `id`.
+/// Inserts a structured name and returns its `id`.
 pub fn insert_person_name(conn: &Connection, person_id: &str, name: &PersonName) -> Result<i64> {
     conn.execute(
         "
@@ -65,8 +65,8 @@ pub fn insert_person_name(conn: &Connection, person_id: &str, name: &PersonName)
     Ok(conn.last_insert_rowid())
 }
 
-/// Marca todos los nombres de la persona como no-preferidos (paso previo a
-/// establecer uno nuevo como preferido).
+/// Marks all names of the person as non-preferred (paso previo a
+/// set a new one as preferred).
 pub fn clear_preferred_names(conn: &Connection, person_id: &str) -> Result<()> {
     conn.execute(
         "UPDATE person_names SET preferred = 0 WHERE person_id = ?1",
@@ -80,7 +80,7 @@ pub fn clear_preferred_names(conn: &Connection, person_id: &str) -> Result<()> {
 // Read
 // ---------------------------------------------------------------------------
 
-/// Lista todos los nombres de una persona, preferido primero.
+/// Lists all names of a person, preferred first.
 pub fn list_person_names(conn: &Connection, person_id: &str) -> Result<Vec<PersonNameRow>> {
     let mut stmt = conn
         .prepare(
@@ -103,7 +103,7 @@ pub fn list_person_names(conn: &Connection, person_id: &str) -> Result<Vec<Perso
     Ok(rows)
 }
 
-/// Devuelve el nombre preferido de la persona, o `None` si no existe ninguno.
+/// Returns the preferred name for the person, or `None` if none exists.
 pub fn get_preferred_name(conn: &Connection, person_id: &str) -> Result<Option<PersonNameRow>> {
     let mut stmt = conn
         .prepare(

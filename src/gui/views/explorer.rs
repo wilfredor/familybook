@@ -5,11 +5,12 @@ use gpui::{
 
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::views::person_form::FormContext;
-use crate::gui::{GpuiRoot, ITEMS_PER_PAGE};
+use crate::gui::{GpuiRoot, ITEMS_PER_PAGE, i18n};
 
 impl GpuiRoot {
     pub(crate) fn render_explorer(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let filter = self.search_input.read(cx).content().to_lowercase();
         // Reset page to 0 whenever the search filter changes
         if filter != self.people_last_filter {
@@ -78,15 +79,15 @@ impl GpuiRoot {
                                 .text_sm()
                                 .text_color(theme.tokens.colors.text.primary)
                                 .child(if people_loading {
-                                    "Personas (cargando...)".to_string()
+                                    format!("{} ({})", t.menu_people, t.loading)
                                 } else {
-                                    format!("Personas ({total})")
+                                    format!("{} ({total})", t.menu_people)
                                 }),
                         )
                         .child(
                             button(
                                 theme,
-                                "+ Nueva",
+                                t.people_new,
                                 ButtonVariant::Primary,
                                 ControlSize::Xs,
                                 false,
@@ -214,7 +215,7 @@ impl GpuiRoot {
                     .py_2()
                     .text_xs()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Cargando personas..."),
+                    .child(t.people_loading),
             );
         }
         list_col = list_col.child(rows);
@@ -232,7 +233,7 @@ impl GpuiRoot {
                     div()
                         .text_sm()
                         .text_color(theme.tokens.colors.text.disabled)
-                        .child("Cargando..."),
+                        .child(t.loading),
                 )
                 .into_any_element()
         } else if !has_detail {
@@ -251,9 +252,9 @@ impl GpuiRoot {
                         .text_sm()
                         .text_color(theme.tokens.colors.text.disabled)
                         .child(if is_empty_list {
-                            "El árbol está vacío"
+                            t.tree_empty
                         } else {
-                            "Selecciona una persona de la lista"
+                            t.select_person
                         }),
                 )
                 .when(is_empty_list, |d| {
@@ -261,7 +262,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
-                            .child("Haz clic en \"+ Nueva\" para agregar la primera persona"),
+                            .child("Click \"+ New\" to add the first person"),
                     )
                     .child(
                         div()
@@ -274,7 +275,7 @@ impl GpuiRoot {
                             .text_sm()
                             .cursor_pointer()
                             .hover(|h| h.bg(theme.tokens.colors.status.success.opacity(0.8)))
-                            .child("+ Agregar primera persona")
+                            .child(t.add_first_person)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.open_person_form(FormContext::Standalone, cx);
                             })),
@@ -310,8 +311,9 @@ impl GpuiRoot {
 
     pub(crate) fn render_person_detail(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let Some(detail) = self.person_detail.as_ref() else {
-            return div().child("Sin datos").into_any_element();
+            return div().child(t.no_data).into_any_element();
         };
 
         // Spinner frame cycles through 4 states driven by the sync poller notify ticks.
@@ -328,8 +330,8 @@ impl GpuiRoot {
         let lifespan = detail.person.lifespan.clone().unwrap_or_default();
         let gender_raw = detail.person.gender.clone().unwrap_or_default();
         let gender = match gender_raw.to_uppercase().as_str() {
-            "M" => "♂ Masculino".to_string(),
-            "F" => "♀ Femenino".to_string(),
+            "M" => "♂ Male".to_string(),
+            "F" => "♀ Female".to_string(),
             other if !other.is_empty() => other.to_string(),
             _ => String::new(),
         };
@@ -389,7 +391,7 @@ impl GpuiRoot {
                     .justify_center()
                     .text_xs()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Sin foto")
+                    .child(t.no_photo)
                     .into_any_element()
             });
 
@@ -413,7 +415,7 @@ impl GpuiRoot {
                         .text_xs()
                         .text_color(theme.tokens.colors.text.disabled)
                         .hover(|h| h.text_color(theme.tokens.colors.accent.default))
-                        .child("← Atrás")
+                        .child(t.back)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.navigate_back(cx);
                         })),
@@ -483,7 +485,7 @@ impl GpuiRoot {
                                                 .rounded(px(3.0))
                                                 .bg(theme.tokens.colors.status.success.opacity(0.1))
                                                 .text_color(theme.tokens.colors.status.success)
-                                                .child("Local"),
+                                                .child(t.local_label),
                                         )
                                     })
                                     .when(!is_local_person && !is_stub, |d| {
@@ -503,7 +505,7 @@ impl GpuiRoot {
                                                 .rounded(px(3.0))
                                                 .bg(theme.tokens.colors.status.warning.opacity(0.1))
                                                 .text_color(theme.tokens.colors.status.warning)
-                                                .child("Sin sincronizar"),
+                                                .child(t.not_synced),
                                         )
                                     }),
                             )
@@ -521,7 +523,7 @@ impl GpuiRoot {
                                         .text_color(theme.tokens.colors.accent.default)
                                         .cursor_pointer()
                                         .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                        .child("Abrir en FamilySearch")
+                                        .child(t.open_in_fs)
                                         .on_click(cx.listener(move |_, _, _, _| {
                                             let _ = open::that_detached(&fs_url);
                                         })),
@@ -544,7 +546,7 @@ impl GpuiRoot {
                                             .text_color(theme.tokens.colors.text.secondary)
                                             .cursor_pointer()
                                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                            .child("Editar")
+                                            .child(t.edit)
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.begin_person_edit(cx);
                                             })),
@@ -560,7 +562,7 @@ impl GpuiRoot {
                                                 .text_color(theme.tokens.colors.text.inverse)
                                                 .cursor_pointer()
                                                 .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                                                .child("Guardar")
+                                                .child(t.save)
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.save_person_edits(cx);
                                                 })),
@@ -577,13 +579,13 @@ impl GpuiRoot {
                                                 .text_color(theme.tokens.colors.text.secondary)
                                                 .cursor_pointer()
                                                 .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                                .child("Cancelar")
+                                                .child(t.cancel)
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.cancel_person_edit(cx);
                                                 })),
                                         )
                                     })
-                                    // Botón Eliminar persona (solo personas locales)
+                                    // Delete Person button (local people only)
                                     .when(is_local_person, |d| {
                                         let pid_for_del = fs_person_id.clone();
                                         d.child(
@@ -607,7 +609,7 @@ impl GpuiRoot {
                                                         .error
                                                         .opacity(0.15))
                                                 })
-                                                .child("Eliminar")
+                                                .child(t.delete)
                                                 .on_click(cx.listener(move |this, _, _, cx| {
                                                     this.person_delete_confirm =
                                                         Some(pid_for_del.clone());
@@ -632,7 +634,7 @@ impl GpuiRoot {
                                         .text_color(theme.tokens.colors.status.warning)
                                         .cursor_pointer()
                                         .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                        .child("⬇ Descargar de FamilySearch")
+                                        .child(t.download_from_fs)
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.sync_single_person(pid_for_sync.clone(), cx);
                                         })),
@@ -644,7 +646,7 @@ impl GpuiRoot {
                                         .mt_1()
                                         .text_xs()
                                         .text_color(theme.tokens.colors.text.disabled)
-                                        .child("Conecta a FamilySearch para descargar este perfil"),
+                                        .child(t.connect_fs_to_download),
                                 )
                             }),
                     ), // close inner portrait+info div
@@ -664,7 +666,7 @@ impl GpuiRoot {
                     div()
                         .text_sm()
                         .text_color(theme.tokens.colors.text.secondary)
-                        .child("Editar persona"),
+                        .child(t.edit_person),
                 )
                 .child(
                     div()
@@ -675,7 +677,7 @@ impl GpuiRoot {
                             div()
                                 .text_xs()
                                 .text_color(theme.tokens.colors.text.muted)
-                                .child("Nombre"),
+                                .child(t.name_label),
                         )
                         .child(edit_name_input),
                 )
@@ -688,7 +690,7 @@ impl GpuiRoot {
                             div()
                                 .text_xs()
                                 .text_color(theme.tokens.colors.text.muted)
-                                .child("Género"),
+                                .child(t.gender_label),
                         )
                         .child(
                             div()
@@ -718,7 +720,7 @@ impl GpuiRoot {
                                         } else {
                                             theme.tokens.colors.text.muted
                                         })
-                                        .child("♂ Hombre")
+                                        .child(t.male)
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.person_edit_gender = "M".to_string();
                                             cx.notify();
@@ -748,7 +750,7 @@ impl GpuiRoot {
                                         } else {
                                             theme.tokens.colors.text.muted
                                         })
-                                        .child("♀ Mujer")
+                                        .child(t.female)
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.person_edit_gender = "F".to_string();
                                             cx.notify();
@@ -782,7 +784,7 @@ impl GpuiRoot {
                                                 theme.tokens.colors.text.muted
                                             },
                                         )
-                                        .child("Desc.")
+                                        .child(t.desc_label)
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.person_edit_gender = "U".to_string();
                                             cx.notify();
@@ -804,7 +806,7 @@ impl GpuiRoot {
                                     div()
                                         .text_xs()
                                         .text_color(theme.tokens.colors.text.muted)
-                                        .child("Fecha nacimiento"),
+                                        .child(t.birth_date),
                                 )
                                 .child(edit_birth_date_input)
                                 .child(date_hint_inline(edit_birth_date_validity)),
@@ -819,7 +821,7 @@ impl GpuiRoot {
                                     div()
                                         .text_xs()
                                         .text_color(theme.tokens.colors.text.muted)
-                                        .child("Lugar nacimiento"),
+                                        .child(t.birth_place),
                                 )
                                 .child(edit_birth_place_input),
                         ),
@@ -838,7 +840,7 @@ impl GpuiRoot {
                                     div()
                                         .text_xs()
                                         .text_color(theme.tokens.colors.text.muted)
-                                        .child("Fecha defunción"),
+                                        .child(t.death_date),
                                 )
                                 .child(edit_death_date_input)
                                 .child(date_hint_inline(edit_death_date_validity)),
@@ -853,12 +855,12 @@ impl GpuiRoot {
                                     div()
                                         .text_xs()
                                         .text_color(theme.tokens.colors.text.muted)
-                                        .child("Lugar defunción"),
+                                        .child(t.death_place),
                                 )
                                 .child(edit_death_place_input),
                         ),
                 )
-                // Mensajes de validación inline
+                // Inline validation messages
                 .when(!edit_blocking.is_empty(), |d| {
                     edit_blocking.iter().fold(d, |d, msg| {
                         d.child(
@@ -909,7 +911,7 @@ impl GpuiRoot {
             div()
                 .text_sm()
                 .text_color(theme.tokens.colors.text.muted)
-                .child("Hechos"),
+                .child(t.facts_title),
         );
 
         let has_birth_or_death = !birth.is_empty() || !death.is_empty();
@@ -928,7 +930,7 @@ impl GpuiRoot {
                         div()
                             .text_color(theme.tokens.colors.text.muted)
                             .w(px(80.0))
-                            .child("Nacimiento"),
+                            .child(t.fact_birth),
                     )
                     .child(
                         div()
@@ -952,7 +954,7 @@ impl GpuiRoot {
                         div()
                             .text_color(theme.tokens.colors.text.muted)
                             .w(px(80.0))
-                            .child("Defunción"),
+                            .child(t.fact_death),
                     )
                     .child(
                         div()
@@ -1002,11 +1004,11 @@ impl GpuiRoot {
                 div()
                     .text_xs()
                     .text_color(theme.tokens.colors.border.default)
-                    .child("Sin hechos registrados"),
+                    .child(t.no_facts),
             );
         }
 
-        // ── Parentesco ──────────────────────────────────────────────────────
+        // ── Relationship ──────────────────────────────────────────────────────
         let current_pid = fs_person_id.clone();
         let has_delete_confirm = self.person_delete_confirm.is_some();
         let rel_confirm = self.rel_delete_confirm.clone();
@@ -1043,7 +1045,7 @@ impl GpuiRoot {
                     .collect()
             };
 
-        // Diálogo de confirmación de eliminación de PERSONA
+        // PERSON deletion confirmation dialog
         let person_confirm_dialog: gpui::AnyElement = if has_delete_confirm {
             let _confirm_pid = self.person_delete_confirm.clone().unwrap_or_default();
             div()
@@ -1057,7 +1059,7 @@ impl GpuiRoot {
                 .flex_col()
                 .gap_2()
                 .child(div().text_xs().text_color(theme.tokens.colors.status.error).child(
-                    "¿Eliminar esta persona permanentemente? Esta acción no se puede deshacer.",
+                    "Delete this person permanently? This action cannot be undone.",
                 ))
                 .child(
                     div()
@@ -1074,7 +1076,7 @@ impl GpuiRoot {
                                 .cursor_pointer()
                                 .rounded(px(4.0))
                                 .hover(|h| h.bg(theme.tokens.colors.status.error.opacity(0.8)))
-                                .child("Sí, eliminar")
+                                .child(t.yes_delete)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.do_delete_person(cx);
                                 })),
@@ -1092,7 +1094,7 @@ impl GpuiRoot {
                                 .cursor_pointer()
                                 .rounded(px(4.0))
                                 .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                .child("Cancelar")
+                                .child(t.cancel)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.person_delete_confirm = None;
                                     cx.notify();
@@ -1104,16 +1106,16 @@ impl GpuiRoot {
             div().into_any_element()
         };
 
-        // Diálogo de confirmación de eliminación de VÍNCULO
+        // LINK deletion confirmation dialog
         let rel_confirm_dialog: gpui::AnyElement = if let Some((ref _pid, ref rtype, ref rid)) =
             rel_confirm
         {
             let rtype_label = match rtype.as_str() {
-                "spouse" => "cónyuge",
-                "child" => "hijo/a",
-                "parent" => "padre/madre",
-                "father" => "padre",
-                "mother" => "madre",
+                "spouse" => "spouse",
+                "child" => "child",
+                "parent" => "parent",
+                "father" => "father",
+                "mother" => "mother",
                 other => other,
             };
             let rel_name = detail
@@ -1136,7 +1138,7 @@ impl GpuiRoot {
                         .text_xs()
                         .text_color(theme.tokens.colors.status.warning)
                         .child(format!(
-                            "¿Eliminar vínculo de {rtype_label} con {rel_name}?"
+                            "Delete {rtype_label} link with {rel_name}?"
                         )),
                 )
                 .child(
@@ -1154,7 +1156,7 @@ impl GpuiRoot {
                                 .cursor_pointer()
                                 .rounded(px(4.0))
                                 .hover(|h| h.bg(theme.tokens.colors.status.warning.opacity(0.8)))
-                                .child("Sí, desvincular")
+                                .child(t.yes_unlink)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.do_delete_relationship(cx);
                                 })),
@@ -1172,7 +1174,7 @@ impl GpuiRoot {
                                 .cursor_pointer()
                                 .rounded(px(4.0))
                                 .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                .child("Cancelar")
+                                .child(t.cancel)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.rel_delete_confirm = None;
                                     cx.notify();
@@ -1193,14 +1195,14 @@ impl GpuiRoot {
             .flex_col()
             .gap_2();
 
-        // Cabecera de la sección
+        // Section header
         rels_col = rels_col.child(
             div().flex().items_center().justify_between().child(
                 div()
                     .text_sm()
                     .font_weight(gpui::FontWeight::SEMIBOLD)
                     .text_color(theme.tokens.colors.text.secondary)
-                    .child("Parentesco"),
+                    .child(t.relationship_label),
             ),
         );
 
@@ -1451,7 +1453,7 @@ impl GpuiRoot {
                             .rounded(px(4.0))
                             .text_xs()
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child(format!("+{extra} más")),
+                            .child(format!("+{extra} more")),
                     );
                 }
                 div()
@@ -1518,7 +1520,7 @@ impl GpuiRoot {
                             .text_xs()
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child("PADRES"),
+                            .child(t.parents_section),
                     )
                     .child(
                         div()
@@ -1538,7 +1540,7 @@ impl GpuiRoot {
                                         this.rel_link_mode = Some(crate::gui::RelLinkMode {
                                             current_pid: pid_link.clone(),
                                             link_type: "parent".to_string(),
-                                            link_type_label: "padre/madre".to_string(),
+                                            link_type_label: "parent".to_string(),
                                         });
                                         let fh = this.rel_link_input.read(cx).focus_handle.clone();
                                         window.focus(&fh);
@@ -1585,7 +1587,7 @@ impl GpuiRoot {
                     ),
             );
 
-            // Panel de autocomplete para vincular padre/madre existente
+            // Panel de autocomplete para vincular parent existente
             if parent_link_active {
                 let mut cand_col = div()
                     .mt_1()
@@ -1602,7 +1604,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child("Sin resultados"),
+                            .child(t.no_results),
                     );
                 }
                 for (ci, cand) in link_candidates.iter().enumerate() {
@@ -1680,7 +1682,7 @@ impl GpuiRoot {
                         .text_color(theme.tokens.colors.text.disabled)
                         .cursor_pointer()
                         .hover(|h| h.text_color(theme.tokens.colors.status.error))
-                        .child("Cancelar")
+                        .child("Cancel")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.rel_link_mode = None;
                             this.rel_link_input.update(cx, |i, _| i.clear());
@@ -1695,7 +1697,7 @@ impl GpuiRoot {
                     div()
                         .text_xs()
                         .text_color(theme.tokens.colors.border.default)
-                        .child("Sin padres registrados"),
+                        .child(t.no_parents),
                 );
             }
             for r in all_parents.iter().take(4) {
@@ -1742,7 +1744,7 @@ impl GpuiRoot {
                             theme.tokens.colors.text.muted
                         })
                         .child(if is_syncing {
-                            "Sincronizando...".to_string()
+                            "Syncing...".to_string()
                         } else {
                             r.related_person_id.clone()
                         })
@@ -1803,7 +1805,7 @@ impl GpuiRoot {
             rels_col = rels_col.child(group_col);
         }
 
-        // ── Cónyuge(s) ────────────────────────────────────────────────────
+        // ── Spouse(s) ────────────────────────────────────────────────────
         {
             let pid_add = current_pid.clone();
             let pid_link = current_pid.clone();
@@ -1827,7 +1829,7 @@ impl GpuiRoot {
                             .text_xs()
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child("CÓNYUGE"),
+                            .child(t.spouse_section),
                     )
                     .child(
                         div()
@@ -1847,7 +1849,7 @@ impl GpuiRoot {
                                         this.rel_link_mode = Some(crate::gui::RelLinkMode {
                                             current_pid: pid_link.clone(),
                                             link_type: "spouse".to_string(),
-                                            link_type_label: "cónyuge".to_string(),
+                                            link_type_label: "spouse".to_string(),
                                         });
                                         let fh = this.rel_link_input.read(cx).focus_handle.clone();
                                         window.focus(&fh);
@@ -1858,7 +1860,7 @@ impl GpuiRoot {
                             .child(
                                 button(
                                     theme,
-                                    "+ Nueva",
+                                    "+ New",
                                     ButtonVariant::Primary,
                                     ControlSize::Xs,
                                     false,
@@ -1876,7 +1878,7 @@ impl GpuiRoot {
                     ),
             );
 
-            // Panel de autocomplete para vincular cónyuge existente
+            // Autocomplete panel to link an existing spouse
             if spouse_link_active {
                 let mut cand_col = div()
                     .mt_1()
@@ -1893,7 +1895,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child("Sin resultados"),
+                            .child(t.no_results),
                     );
                 }
                 for (ci, cand) in link_candidates.iter().enumerate() {
@@ -1971,7 +1973,7 @@ impl GpuiRoot {
                         .text_color(theme.tokens.colors.text.disabled)
                         .cursor_pointer()
                         .hover(|h| h.text_color(theme.tokens.colors.status.error))
-                        .child("Cancelar")
+                        .child("Cancel")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.rel_link_mode = None;
                             this.rel_link_input.update(cx, |i, _| i.clear());
@@ -1986,7 +1988,7 @@ impl GpuiRoot {
                     div()
                         .text_xs()
                         .text_color(theme.tokens.colors.border.default)
-                        .child("Sin cónyuge registrado"),
+                        .child(t.no_spouse),
                 );
             }
             for r in spouses.iter().take(4) {
@@ -2033,7 +2035,7 @@ impl GpuiRoot {
                             theme.tokens.colors.text.muted
                         })
                         .child(if is_syncing {
-                            "Sincronizando...".to_string()
+                            "Syncing...".to_string()
                         } else {
                             r.related_person_id.clone()
                         })
@@ -2119,7 +2121,7 @@ impl GpuiRoot {
                             .text_xs()
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child("HIJOS"),
+                            .child(t.children_section),
                     )
                     .child(
                         div()
@@ -2139,7 +2141,7 @@ impl GpuiRoot {
                                         this.rel_link_mode = Some(crate::gui::RelLinkMode {
                                             current_pid: pid_link.clone(),
                                             link_type: "child".to_string(),
-                                            link_type_label: "hijo/a".to_string(),
+                                            link_type_label: "child".to_string(),
                                         });
                                         let fh = this.rel_link_input.read(cx).focus_handle.clone();
                                         window.focus(&fh);
@@ -2186,7 +2188,7 @@ impl GpuiRoot {
                     ),
             );
 
-            // Panel de autocomplete para vincular hijo/a existente
+            // Panel de autocomplete para vincular child existente
             if child_link_active {
                 let mut cand_col = div()
                     .mt_1()
@@ -2203,7 +2205,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child("Sin resultados"),
+                            .child(t.no_results),
                     );
                 }
                 for (ci, cand) in link_candidates.iter().enumerate() {
@@ -2281,7 +2283,7 @@ impl GpuiRoot {
                         .text_color(theme.tokens.colors.text.disabled)
                         .cursor_pointer()
                         .hover(|h| h.text_color(theme.tokens.colors.status.error))
-                        .child("Cancelar")
+                        .child("Cancel")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.rel_link_mode = None;
                             this.rel_link_input.update(cx, |i, _| i.clear());
@@ -2296,7 +2298,7 @@ impl GpuiRoot {
                     div()
                         .text_xs()
                         .text_color(theme.tokens.colors.border.default)
-                        .child("Sin hijos registrados"),
+                        .child(t.no_children),
                 );
             }
             for r in children.iter().take(12) {
@@ -2343,7 +2345,7 @@ impl GpuiRoot {
                             theme.tokens.colors.text.muted
                         })
                         .child(if is_syncing {
-                            "Sincronizando...".to_string()
+                            "Syncing...".to_string()
                         } else {
                             r.related_person_id.clone()
                         })
@@ -2417,7 +2419,7 @@ impl GpuiRoot {
                     div()
                         .text_sm()
                         .text_color(theme.tokens.colors.text.muted)
-                        .child("Biografia"),
+                        .child(t.biography_tab),
                 )
                 .child(
                     div()
@@ -2444,7 +2446,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.muted)
-                    .child("Cronología"),
+                    .child(t.timeline_tab),
             );
             for entry in self.person_timeline.iter().take(20) {
                 let badge_color = if entry.entry_type == "historical_event" {
@@ -2467,7 +2469,7 @@ impl GpuiRoot {
                         )
                         .child(div().text_color(badge_color).w(px(60.0)).child(
                             if entry.entry_type == "historical_event" {
-                                "Histórico"
+                                "Historical"
                             } else {
                                 "Personal"
                             },
@@ -2499,7 +2501,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.muted)
-                    .child("Notas"),
+                    .child(t.notes_tab),
             );
             for note in self.person_notes.iter().take(10) {
                 let title = note
@@ -2550,7 +2552,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.muted)
-                    .child("Fuentes"),
+                    .child(t.sources_tab),
             );
             for source in self.person_sources.iter().take(10) {
                 let title = source
@@ -2585,7 +2587,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.muted)
-                    .child("Memorias"),
+                    .child(t.memories_tab),
             );
             for memory in self.person_memories.iter().take(10) {
                 // Build a meaningful title: prefer explicit title, then description,
@@ -2617,7 +2619,7 @@ impl GpuiRoot {
                             .memory_type
                             .as_deref()
                             .map(|t| format!("({t})"))
-                            .unwrap_or_else(|| "(Sin título)".to_string())
+                            .unwrap_or_else(|| "(Untitled)".to_string())
                     });
                 // Secondary line: only show description/text if not already used as title
                 let used_desc_as_title = memory
@@ -2848,7 +2850,7 @@ impl GpuiRoot {
                             div()
                                 .text_sm()
                                 .text_color(theme.tokens.colors.text.muted)
-                                .child("Galería de media"),
+                                .child(t.media_gallery),
                         )
                         .child(
                             div()
@@ -2891,7 +2893,7 @@ impl GpuiRoot {
                                     .child(if is_syncing_this_person {
                                         "Revisando FamilySearch..."
                                     } else {
-                                        "Revisar faltantes en FamilySearch"
+                                        "Check missing items in FamilySearch"
                                     })
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if this.sync_running {
@@ -2905,7 +2907,7 @@ impl GpuiRoot {
                                 div()
                                     .text_xs()
                                     .text_color(theme.tokens.colors.text.muted)
-                                    .child("Busca nuevos media/documentos y descarga pendientes"),
+                                    .child("Find new media/documents and download pending items"),
                             ),
                     );
                 } else {
@@ -2913,7 +2915,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
-                            .child("Conecta FamilySearch para revisar y traer media faltante"),
+                            .child("Connect FamilySearch to check and fetch missing media"),
                     );
                 }
             }
@@ -2924,15 +2926,15 @@ impl GpuiRoot {
                         .text_xs()
                         .text_color(theme.tokens.colors.text.muted)
                         .child(format!(
-                            "{pending_count} elemento(s) remoto(s) pendiente(s) de descargar"
+                            "{pending_count} remote pending item(s) to download"
                         )),
                 );
             }
 
             let filter_buttons = [
-                (0u8, "Todos"),
-                (1u8, "Imagenes"),
-                (2u8, "Documentos"),
+                (0u8, "All"),
+                (1u8, "Images"),
+                (2u8, "Documents"),
                 (3u8, "Audio"),
                 (4u8, "Video"),
             ];
@@ -3112,7 +3114,7 @@ impl GpuiRoot {
                                     div()
                                         .text_xs()
                                         .text_color(theme.tokens.colors.text.muted)
-                                        .child("remoto"),
+                                        .child(t.remote_label),
                                 )
                                 .into_any_element()
                         } else if is_audio {
@@ -3146,13 +3148,13 @@ impl GpuiRoot {
                                         .text_color(theme.tokens.colors.text.primary)
                                         .cursor_pointer()
                                         .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                                        .child("▶ Reproducir")
+                                        .child(t.play_media)
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             if let Some(target) = open_target_for_audio.as_deref() {
                                                 // Try to open with default player
                                                 if let Err(err) = open::that_detached(target) {
                                                     this.set_error(format!(
-                                                        "Error al reproducir audio: {err:#}"
+                                                        "Error playing audio: {err:#}"
                                                     ));
                                                     cx.notify();
                                                 }
@@ -3203,7 +3205,7 @@ impl GpuiRoot {
                                         .text_color(theme.tokens.colors.tech.code_inline)
                                         .cursor_pointer()
                                         .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                                        .child("▶ Reproducir")
+                                        .child(t.play_media)
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             if let Some(target) = open_target_for_video.as_deref()
                                                 && let Err(err) = open::that_detached(target)
@@ -3270,7 +3272,7 @@ impl GpuiRoot {
 
                         // ── Footer: clean title + open button ──
                         let title_short: String = title.chars().take(30).collect();
-                        let location_label = if has_local { "local" } else { "remoto" };
+                        let location_label = if has_local { t.local_label } else { t.remote_label };
 
                         let mut footer = div()
                             .w(px(IMG_TILE))
@@ -3324,7 +3326,7 @@ impl GpuiRoot {
                                     .text_color(theme.tokens.colors.text.secondary)
                                     .cursor_pointer()
                                     .hover(|h| h.bg(theme.tokens.colors.border.strong))
-                                    .child("Abrir ↗")
+                                    .child(t.open_file)
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         if let Some(target) = open_target_for_button.as_deref()
                                             && let Err(err) = open::that_detached(target)
@@ -3375,7 +3377,7 @@ impl GpuiRoot {
                             .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
                             .child(format!(
-                                "+ {pending_count} elemento(s) pendiente(s) o sin archivo local"
+                                "+ {pending_count} pending item(s) or without local file"
                             )),
                     );
                 }
@@ -3441,7 +3443,7 @@ impl GpuiRoot {
                     div()
                         .text_xs()
                         .text_color(theme.tokens.colors.text.muted)
-                        .child("No hay elementos para este filtro"),
+                        .child(t.no_items_filter),
                 );
             }
 
@@ -3479,28 +3481,28 @@ fn date_hint_inline(
         DateValidity::Empty => (rgb(0x3E4451u32), ""),
         DateValidity::Valid => (rgb(0x98C379u32), "✓"),
         DateValidity::Partial => (rgb(0xE5C07Bu32), "⚠ Incompleta"),
-        DateValidity::Invalid => (rgb(0xE06C75u32), "✗ Formato inválido — Ej: 15 MAR 1935"),
+        DateValidity::Invalid => (rgb(0xE06C75u32), "✗ Invalid format - Example: 15 MAR 1935"),
     };
     div().text_xs().text_color(color).child(text)
 }
 
 fn translate_fact_label(label: &str) -> String {
     match label {
-        "Birth" => "Nacimiento",
-        "Death" => "Defunción",
-        "Marriage" => "Matrimonio",
-        "Divorce" => "Divorcio",
+        "Birth" => "Birth",
+        "Death" => "Death",
+        "Marriage" => "Marriage",
+        "Divorce" => "Divorce",
         "Baptism" | "Christening" => "Bautismo",
-        "Burial" => "Entierro",
-        "Residence" => "Residencia",
-        "Occupation" => "Ocupación",
-        "Education" => "Educación",
-        "Emigration" => "Emigración",
-        "Immigration" => "Inmigración",
-        "Naturalization" => "Naturalización",
+        "Burial" => "Burial",
+        "Residence" => "Residence",
+        "Occupation" => "Occupation",
+        "Education" => "Education",
+        "Emigration" => "Emigration",
+        "Immigration" => "Immigration",
+        "Naturalization" => "Naturalization",
         "Military" => "Servicio militar",
         "Will" => "Testamento",
-        "Probate" => "Sucesión",
+        "Probate" => "Probate",
         "Census" => "Censo",
         other => return other.to_string(),
     }
@@ -3543,14 +3545,14 @@ fn clean_media_title(title: Option<&str>, role: Option<&str>, mime: Option<&str>
     } else if role.contains("document") {
         "Documento".to_string()
     } else {
-        "(Sin título)".to_string()
+        "(Untitled)".to_string()
     }
 }
 
 fn compact_path_like_title(raw: &str) -> String {
     let t = raw.trim();
     if t.is_empty() {
-        return "(Sin título)".to_string();
+        return "(Untitled)".to_string();
     }
 
     let normalized = t.replace('\\', "/");

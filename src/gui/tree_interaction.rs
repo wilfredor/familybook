@@ -273,7 +273,7 @@ impl GpuiRoot {
                         match result {
                             Ok(enqueued) if enqueued > 0 => {
                                 this.push_sync_log(format!(
-                                    "Auto-enrich: {enqueued}/{stub_count} perfiles del árbol encolados."
+                                    "Auto-enrich: {enqueued}/{stub_count} tree profiles queued."
                                 ));
                                 let _ = this.start_sync_worker(FsWorkerMode::Sync, cx);
                             }
@@ -314,7 +314,7 @@ impl GpuiRoot {
                         let _ = this.update(&mut cx, |this, cx: &mut gpui::Context<Self>| {
                             match result {
                                 Ok(list) if list.is_empty() => {
-                                    this.set_info("No se encontraron hermanos en la base de datos");
+                                    this.set_info("No siblings found in the database");
                                 }
                                 Ok(list) => {
                                     let n = list.len();
@@ -338,10 +338,11 @@ impl GpuiRoot {
                                             this.animate_pan_to(target_pan_x, target_pan_y, cx);
                                         }
                                     }
-                                    this.set_info(format!("{n} hermano(s) mostrado(s)"));
+                                    let t = crate::gui::i18n::t(this.lang);
+                                    this.set_info(format!("{n} {}", t.siblings_shown));
                                 }
                                 Err(err) => {
-                                    this.set_error(format!("Error cargando hermanos: {err:#}"));
+                                    this.set_error(format!("Error loading siblings: {err:#}"));
                                 }
                             }
                             cx.notify();

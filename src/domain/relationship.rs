@@ -2,39 +2,39 @@ use serde::{Deserialize, Serialize};
 
 use super::person::{DateQualifier, NormalizedDate};
 
-/// Borrador de relación a crear entre dos personas.
+/// Relationship draft to create between two people.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RelationshipDraft {
     pub relationship_type: RelationshipType,
-    /// ID de la persona 1 (ya existe en DB).
+    /// ID of person 1 (already exists in DB).
     pub person1_id: String,
-    /// ID de la persona 2 (puede ser recién creada).
+    /// ID of person 2 (can be newly created).
     pub person2_id: String,
-    /// Hechos de la relación (matrimonio, divorcio…).
+    /// Relationship facts (marriage, divorce, ...).
     pub facts: Vec<RelationshipFact>,
     pub notes: Vec<String>,
-    /// Claves de fuentes ya existentes a asociar.
+    /// Keys of existing sources to associate.
     pub source_keys: Vec<String>,
 }
 
 impl RelationshipDraft {
-    /// Tipo de relación en el formato que espera la columna `relation_type` de `relationships`.
+    /// Relationship type in the format expected by the `relation_type` column in `relationships`.
     pub fn db_relation_type(&self) -> &'static str {
         self.relationship_type.as_db_str()
     }
 }
 
 // ---------------------------------------------------------------------------
-// Tipo de relación
+// Relationship type
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum RelationshipType {
-    /// Pareja (cónyuge, compañero).
+    /// Couple (spouse, partner).
     Couple,
-    /// Padre/madre → hijo.
+    /// Parent -> child.
     ParentChild,
-    /// Hijo con sus dos padres explícitos (para el caso de childAndParents de GEDCOM X).
+    /// Child with both explicit parents (for GEDCOM X childAndParents case).
     ChildAndParents {
         parent1_id: String,
         parent2_id: Option<String>,
@@ -57,15 +57,15 @@ impl RelationshipType {
 
     pub fn display_label(&self) -> &'static str {
         match self {
-            RelationshipType::Couple => "Cónyuge",
+            RelationshipType::Couple => "Spouse",
             RelationshipType::ParentChild => "Padre/Madre → Hijo",
-            RelationshipType::ChildAndParents { .. } => "Hijo con ambos padres",
+            RelationshipType::ChildAndParents { .. } => "Child with both parents",
         }
     }
 }
 
 // ---------------------------------------------------------------------------
-// Hecho de relación
+// Relationship fact
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -98,9 +98,9 @@ impl RelationshipFactType {
 
     pub fn display_label(&self) -> &str {
         match self {
-            RelationshipFactType::Marriage => "Matrimonio",
-            RelationshipFactType::Divorce => "Divorcio",
-            RelationshipFactType::Separation => "Separación",
+            RelationshipFactType::Marriage => "Marriage",
+            RelationshipFactType::Divorce => "Divorce",
+            RelationshipFactType::Separation => "Separation",
             RelationshipFactType::Custom(s) => s.as_str(),
         }
     }

@@ -148,7 +148,7 @@ impl GpuiRoot {
                             }
                         }
                         Err(err) => {
-                            this.set_error(format!("cargar detalle {person_id}: {err:#}"));
+                            this.set_error(format!("load details {person_id}: {err:#}"));
                         }
                     }
                     cx.notify();
@@ -303,7 +303,7 @@ impl GpuiRoot {
         {
             Ok(conn) => conn,
             Err(err) => {
-                self.set_error(format!("guardar persona {person_id}: {err:#}"));
+                self.set_error(format!("save person {person_id}: {err:#}"));
                 cx.notify();
                 return;
             }
@@ -318,19 +318,19 @@ impl GpuiRoot {
             death_place: death_place.as_deref(),
         };
         if let Err(err) = db::people::update_person_profile(&conn, &person_id, profile) {
-            self.set_error(format!("guardar persona {person_id}: {err:#}"));
+            self.set_error(format!("save person {person_id}: {err:#}"));
             cx.notify();
             return;
         }
 
         self.person_edit_mode = false;
         self.load_people_lookup_async(false, cx);
-        self.set_info(format!("Persona actualizada: {person_id}"));
+        self.set_info(format!("Person updated: {person_id}"));
         self.load_person_detail_for_id(person_id, cx);
         cx.notify();
     }
 
-    /// Ejecuta validación rápida del formulario de edición de persona
+    /// Runs quick validation for the person edit form
     /// (sin persistir) y actualiza `person_edit_validation`.
     pub(crate) fn validate_person_edit_form(&mut self, cx: &mut Context<Self>) {
         let name = self
@@ -356,11 +356,11 @@ impl GpuiRoot {
         let mut warnings = vec![];
 
         if name.is_empty() {
-            blocking.push("El nombre no puede estar vacío".to_string());
+            blocking.push("Name cannot be empty".to_string());
         }
 
-        // Detectar inconsistencia vivo/fallecido: si la persona está marcada
-        // como viva (sin fecha de muerte) pero se ingresó una fecha de muerte,
+        // Detect living/deceased inconsistency: if the person is marked
+        // as living (without death date) but a death date was entered,
         // o si la fecha de nacimiento es posterior a la de muerte
         if !birth_date.is_empty() && !death_date.is_empty() {
             let birth_yr = extract_year_from_text(&birth_date);
@@ -368,11 +368,11 @@ impl GpuiRoot {
             if let (Some(b), Some(d)) = (birth_yr, death_yr) {
                 if b > d {
                     blocking.push(format!(
-                        "La fecha de nacimiento ({b}) no puede ser posterior a la de defunción ({d})"
+                        "Birth date ({b}) cannot be later than death date ({d})"
                     ));
                 }
                 if d - b > 130 {
-                    warnings.push(format!("Edad al morir inusualmente alta: {} años", d - b));
+                    warnings.push(format!("Unusually high age at death: {} years", d - b));
                 }
             }
         }
@@ -385,7 +385,7 @@ impl GpuiRoot {
         cx.notify();
     }
 
-    /// Elimina definitivamente la persona cuyo ID está en `person_delete_confirm`.
+    /// Permanently deletes the person whose ID is in `person_delete_confirm`.
     pub(crate) fn do_delete_person(&mut self, cx: &mut Context<Self>) {
         let Some(person_id) = self.person_delete_confirm.take() else {
             return;
@@ -398,10 +398,10 @@ impl GpuiRoot {
 
         match result {
             Ok(0) => {
-                self.set_error(format!("Persona {person_id} no encontrada"));
+                self.set_error(format!("Person {person_id} not found"));
             }
             Ok(_) => {
-                // Limpiar detalle si era la persona activa
+                // Clear details if it was the active person
                 if self
                     .person_detail
                     .as_ref()
@@ -410,7 +410,7 @@ impl GpuiRoot {
                     self.person_detail = None;
                     self.person_edit_mode = false;
                 }
-                // Limpiar árbol si era la raíz
+                // Clear tree if it was the root
                 if self.root_person_id == person_id {
                     self.root_person_id = String::new();
                     self.pedigree = None;
@@ -419,16 +419,16 @@ impl GpuiRoot {
                 self.selected_person_id =
                     self.selected_person_id.take().filter(|id| id != &person_id);
                 self.load_people_lookup_async(true, cx);
-                self.set_info(format!("Persona {person_id} eliminada"));
+                self.set_info(format!("Person {person_id} deleted"));
             }
             Err(err) => {
-                self.set_error(format!("Error al eliminar {person_id}: {err:#}"));
+                self.set_error(format!("Error deleting {person_id}: {err:#}"));
             }
         }
         cx.notify();
     }
 
-    /// Elimina el vínculo guardado en `rel_delete_confirm` y recarga el detalle.
+    /// Deletes the link stored in `rel_delete_confirm` and reloads details.
     pub(crate) fn do_delete_relationship(&mut self, cx: &mut Context<Self>) {
         let Some((person_id, rel_type, related_id)) = self.rel_delete_confirm.take() else {
             return;
@@ -441,19 +441,19 @@ impl GpuiRoot {
 
         match result {
             Ok(()) => {
-                self.set_info(format!("Vínculo eliminado: {rel_type} → {related_id}"));
-                // Recargar detalle para reflejar el cambio
+                self.set_info(format!("Link removed: {rel_type} → {related_id}"));
+                // Reload details to reflect the change
                 self.load_person_detail_for_id(person_id, cx);
             }
             Err(err) => {
-                self.set_error(format!("Error al eliminar vínculo: {err:#}"));
+                self.set_error(format!("Error removing link: {err:#}"));
                 cx.notify();
             }
         }
     }
 
-    /// Vincula una persona existente (`related_pid`) a la persona actual
-    /// con el tipo de relación especificado en `rel_link_mode`.
+    /// Links an existing person (`related_pid`) to the current person
+    /// with the relation type specified in `rel_link_mode`.
     pub(crate) fn do_link_existing_person(&mut self, related_pid: String, cx: &mut Context<Self>) {
         let Some(mode) = self.rel_link_mode.take() else {
             return;
@@ -461,7 +461,7 @@ impl GpuiRoot {
 
         let draft = match mode.link_type.as_str() {
             "parent" => RelationshipDraft {
-                // parent → child: person1=padre/madre, person2=hijo/a actual
+                // parent → child: person1=parent, person2=child actual
                 relationship_type: RelationshipType::ParentChild,
                 person1_id: related_pid.clone(),
                 person2_id: mode.current_pid.clone(),
@@ -470,7 +470,7 @@ impl GpuiRoot {
                 source_keys: vec![],
             },
             "child" => RelationshipDraft {
-                // parent → child: person1=actual, person2=hijo/a
+                // parent → child: person1=actual, person2=child
                 relationship_type: RelationshipType::ParentChild,
                 person1_id: mode.current_pid.clone(),
                 person2_id: related_pid.clone(),
@@ -500,13 +500,13 @@ impl GpuiRoot {
         match result {
             Ok(()) => {
                 self.set_info(format!(
-                    "Vínculo de {} creado con {}",
+                    "Link from {} created with {}",
                     mode.link_type_label, related_pid
                 ));
                 self.load_person_detail_for_id(current_pid, cx);
             }
             Err(err) => {
-                self.set_error(format!("Error al vincular: {err:#}"));
+                self.set_error(format!("Error linking: {err:#}"));
                 cx.notify();
             }
         }

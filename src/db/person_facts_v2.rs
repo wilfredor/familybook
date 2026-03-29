@@ -42,7 +42,7 @@ fn map_row(row: &rusqlite::Row<'_>) -> rusqlite::Result<PersonFactRow> {
 // Write
 // ---------------------------------------------------------------------------
 
-/// Inserta un hecho vital estructurado y devuelve su `id`.
+/// Inserts a structured vital fact and returns its `id`.
 pub fn insert_person_fact(
     conn: &Connection,
     person_id: &str,
@@ -87,7 +87,7 @@ pub fn insert_person_fact(
 // Read
 // ---------------------------------------------------------------------------
 
-/// Lista todos los hechos de una persona, ordenados por `sort_order`.
+/// Lists all facts for a person, ordered by `sort_order`.
 pub fn list_person_facts(conn: &Connection, person_id: &str) -> Result<Vec<PersonFactRow>> {
     let mut stmt = conn
         .prepare(
@@ -139,7 +139,7 @@ pub fn get_primary_fact(
 }
 
 // ---------------------------------------------------------------------------
-// Conversión Row → dominio
+// Row -> domain conversion
 // ---------------------------------------------------------------------------
 
 impl From<PersonFactRow> for PersonFact {

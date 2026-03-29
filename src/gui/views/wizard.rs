@@ -31,7 +31,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child("El árbol genealógico está vacío. ¿Cómo deseas comenzar?"),
+                            .child("The family tree is empty. How would you like to start?"),
                     ),
             )
             .child(
@@ -60,13 +60,13 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.primary)
-                    .child("Importar GEDCOM"),
+                    .child("Import GEDCOM"),
             )
             .child(
                 div()
                     .text_xs()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Carga un archivo .ged exportado desde otro programa de genealogía."),
+                    .child("Load a .ged file exported from another genealogy program."),
             )
             .child(
                 div()
@@ -78,7 +78,7 @@ impl GpuiRoot {
                     .text_xs()
                     .cursor_pointer()
                     .hover(|h| h.bg(theme.tokens.colors.status.success.opacity(0.8)))
-                    .child("\u{2193} Seleccionar archivo .ged...")
+                    .child("\u{2193} Select .ged file...")
                     .on_click(cx.listener(|this, _, _, cx| {
                         let Some(path) = rfd::FileDialog::new()
                             .add_filter("GEDCOM", &["ged", "gedcom"])
@@ -107,14 +107,16 @@ impl GpuiRoot {
                                                 ));
                                             }
                                             Ok(report) => {
+                                                let t = crate::gui::i18n::t(this.lang);
                                                 this.load_people_lookup_async(false, cx);
                                                 this.active_view = View::Explorer;
                                                 this.set_info(format!(
-                                                    "GEDCOM importado: {} creados, {} actualizados, {} omitidos, {} errores",
-                                                    report.created,
-                                                    report.updated,
-                                                    report.skipped,
-                                                    report.errors.len()
+                                                    "{}: {} {}, {} {}, {} {}, {} {}",
+                                                    t.gedcom_imported_label,
+                                                    report.created, t.gedcom_created,
+                                                    report.updated, t.gedcom_updated,
+                                                    report.skipped, t.gedcom_skipped,
+                                                    report.errors.len(), t.gedcom_errors_label,
                                                 ));
                                             }
                                         }
@@ -142,10 +144,10 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.primary)
-                    .child("Importar de FamilySearch"),
+                    .child("Import from FamilySearch"),
             )
             .child(div().text_xs().text_color(theme.tokens.colors.text.disabled).child(
-                "Conecta con FamilySearch e importa el árbol a partir de una persona central.",
+                "Connect to FamilySearch and import your tree starting from a central person.",
             ))
             .child(
                 div()
@@ -159,7 +161,7 @@ impl GpuiRoot {
                     .text_xs()
                     .cursor_pointer()
                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    .child("Ir a Sincronización →")
+                    .child("Go to Sync →")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.active_view = View::Sync;
                         cx.notify();
@@ -182,13 +184,13 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.primary)
-                    .child("Crear árbol desde cero"),
+                    .child("Create tree from scratch"),
             )
             .child(
                 div()
                     .text_xs()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Empieza con una persona vacía y construye el árbol manualmente desde la sección Personas."),
+                    .child("Start with an empty person and build the tree manually from the People section."),
             )
             .child(
                 div()
@@ -202,7 +204,7 @@ impl GpuiRoot {
                     .text_xs()
                     .cursor_pointer()
                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    .child("Ir a Personas →")
+                    .child("Go to People →")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.active_view = View::Explorer;
                         cx.notify();

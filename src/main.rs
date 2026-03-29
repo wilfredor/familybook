@@ -25,7 +25,7 @@ struct Cli {
 
 fn main() -> Result<()> {
     // Inicializar logger. Por defecto solo muestra warn+error.
-    // Para ver más detalle: RUST_LOG=familybook=debug cargo run
+    // For more detail: RUST_LOG=familybook=debug cargo run
     env_logger::Builder::new()
         .filter_level(log::LevelFilter::Warn)
         .parse_default_env()
@@ -38,7 +38,7 @@ fn main() -> Result<()> {
         return gui::run_with_error(
             cli.db_path,
             cli.assets_path,
-            format!("Error creando backup automatico al iniciar: {err:#}"),
+            format!("Error creating automatic backup at startup: {err:#}"),
         );
     }
 
@@ -69,7 +69,7 @@ fn main() -> Result<()> {
                     cli.db_path,
                     cli.assets_path,
                     format!(
-                        "Fallo inicial de DB: {err:#}. No se encontro backup automatico valido para restaurar."
+                        "Initial DB failure: {err:#}. No valid automatic backup found to restore."
                     ),
                 ),
                 Err(restore_err) => gui::run_with_error(

@@ -1,11 +1,12 @@
 use gpui::{Context, IntoElement, div, prelude::*};
 
-use crate::gui::GpuiRoot;
+use crate::gui::{GpuiRoot, i18n};
 use crate::gui::views::tree::pick_save_path;
 
 impl GpuiRoot {
     pub(crate) fn render_book(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let book_loading = self.book_loading;
         let markdown_preview: gpui::AnyElement = if let Some(md) = &self.book_markdown {
             let preview = md.chars().take(5000).collect::<String>();
@@ -32,9 +33,9 @@ impl GpuiRoot {
                 .text_sm()
                 .text_color(theme.tokens.colors.text.disabled)
                 .child(if book_loading {
-                    "Cargando libro..."
+                    t.book_loading
                 } else {
-                    "No hay libro generado."
+                    t.book_empty
                 })
                 .into_any_element()
         };
@@ -57,7 +58,7 @@ impl GpuiRoot {
                         div()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.primary)
-                            .child("Libro de familia"),
+                            .child(t.book_title),
                     )
                     .child(
                         div()
@@ -79,9 +80,9 @@ impl GpuiRoot {
                                         d.bg(theme.tokens.colors.border.default).text_color(theme.tokens.colors.text.disabled)
                                     })
                                     .child(if book_loading {
-                                        "\u{21BA} Regenerando..."
+                                        t.book_regenerating
                                     } else {
-                                        "\u{21BA} Regenerar"
+                                        t.book_regen
                                     })
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if this.book_loading {
@@ -103,7 +104,7 @@ impl GpuiRoot {
                                         .text_sm()
                                         .cursor_pointer()
                                         .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                                        .child("Guardar PDF")
+                                        .child(t.book_save_pdf)
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             let Some(md) = this.book_markdown.clone() else {
                                                 return;

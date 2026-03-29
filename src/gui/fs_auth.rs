@@ -77,10 +77,10 @@ impl GpuiRoot {
         // Start polling for OAuth callback even before user manually completes it
         self.start_fs_auth_poller(cx);
         self.push_sync_log(
-            "Autenticacion FamilySearch iniciada. Abriendo navegador...".to_string(),
+            "FamilySearch authentication started. Opening browser...".to_string(),
         );
         self.set_info(
-            "Completa el login en el navegador. Si el navegador se abre correctamente, la autenticación será automática."
+            "Complete login in your browser. If it opens successfully, authentication will happen automatically."
                 .to_string(),
         );
 
@@ -95,7 +95,7 @@ impl GpuiRoot {
         let pending = self
             .fs_pending_auth
             .clone()
-            .ok_or_else(|| anyhow!("No hay autenticacion FamilySearch pendiente."))?;
+            .ok_or_else(|| anyhow!("No pending FamilySearch authentication."))?;
 
         // Try to get callback from server first (non-blocking check)
         let callback = if let Some(rx) = self.fs_callback_rx.take() {
@@ -136,7 +136,7 @@ impl GpuiRoot {
 
                     if callback_input.is_empty() {
                         anyhow::bail!(
-                            "El servidor de callback se desconectó y no hay entrada manual."
+                            "The callback server disconnected and there is no manual input."
                         );
                     }
 
@@ -168,7 +168,7 @@ impl GpuiRoot {
         callback: OAuthCallback,
     ) -> Result<()> {
         let runtime = shared_worker_runtime()
-            .map_err(|err| anyhow!("obtener runtime worker para auth: {err:#}"))?;
+            .map_err(|err| anyhow!("get worker runtime for auth: {err:#}"))?;
         let db_path = self.db_path.clone();
         let (auth_tx, auth_rx) = mpsc::channel::<FsAuthEvent>();
         self.fs_auth_rx = Some(auth_rx);
@@ -268,7 +268,7 @@ impl GpuiRoot {
         self.fs_input_callback_url.update(cx, |input, _| {
             input.clear();
         });
-        self.set_info("Autenticacion FamilySearch cancelada.".to_string());
+        self.set_info("FamilySearch authentication canceled.".to_string());
     }
 
     pub(super) fn drain_fs_auth_events(&mut self, cx: &mut Context<Self>) {
@@ -295,8 +295,8 @@ impl GpuiRoot {
                     });
                     self.fs_connected = true;
                     self.fs_username = username.clone();
-                    self.push_sync_log("Autenticacion FamilySearch completada.".to_string());
-                    self.set_info("Autenticacion FamilySearch completada.".to_string());
+                    self.push_sync_log("FamilySearch authentication completed.".to_string());
+                    self.set_info("FamilySearch authentication completed.".to_string());
                     self.sync_loading = false;
                     self.sync_loaded = false;
                     self.load_sync_snapshot_async(cx);
@@ -306,7 +306,7 @@ impl GpuiRoot {
                     self.fs_auth_rx = None;
                     self.fs_pending_auth_started = None;
                     self.fs_auto_callback_received = false;
-                    self.push_sync_log(format!("Error de autenticacion FamilySearch: {err}"));
+                    self.push_sync_log(format!("FamilySearch authentication error: {err}"));
                     self.set_error(err);
                 }
             }
@@ -408,7 +408,7 @@ impl GpuiRoot {
                 Ok(result) => {
                     log::info!("Auto-received OAuth callback from server");
                     self.push_sync_log(
-                        "Callback recibido automáticamente del navegador.".to_string(),
+                        "Callback received automatically from browser.".to_string(),
                     );
 
                     // Mark that we received callback automatically to prevent double-processing
@@ -426,7 +426,7 @@ impl GpuiRoot {
 
                     // Validate state
                     if callback.state != pending.pkce.state {
-                        self.set_error("oauth state mismatch en callback automático".to_string());
+                        self.set_error("OAuth state mismatch in automatic callback".to_string());
                         return;
                     }
 
@@ -450,13 +450,13 @@ impl GpuiRoot {
                         "OAuth callback receiver disconnected - falling back to manual input"
                     );
                     self.push_sync_log(
-                        "El servidor de callback se desconectó. Usa la entrada manual o reintenta."
+                        "The callback server disconnected. Use manual input or retry."
                             .to_string(),
                     );
                     self.fs_callback_rx = None;
                     self.fs_pending_auth = None;
                     self.fs_pending_auth_started = None;
-                    self.set_info("El servidor de callback se desconectó. Por favor pega la URL del callback o reintenta conectar.".to_string());
+                    self.set_info("The callback server disconnected. Please paste the callback URL or try connecting again.".to_string());
                     return;
                 }
             }

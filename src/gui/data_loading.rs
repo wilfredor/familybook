@@ -105,7 +105,7 @@ impl GpuiRoot {
                                     }
                                 }
                             }
-                            Err(err) => this.set_error(format!("cargar personas: {err:#}")),
+                            Err(err) => this.set_error(format!("load people: {err:#}")),
                         }
                         cx.notify();
                     })
@@ -158,7 +158,7 @@ impl GpuiRoot {
     ) {
         let normalized_root = root_id.trim().to_uppercase();
         if normalized_root.is_empty() {
-            self.set_error("ID raíz inválido: vacío.");
+            self.set_error("Invalid root ID: empty.");
             cx.notify();
             return;
         }
@@ -222,7 +222,7 @@ impl GpuiRoot {
                                 }
                             }
                             Err(err) => this
-                                .set_error(format!("cargar arbol para {normalized_root}: {err:#}")),
+                                .set_error(format!("load tree for {normalized_root}: {err:#}")),
                         }
                         cx.notify();
                     })
@@ -253,7 +253,7 @@ impl GpuiRoot {
             .trim()
             .to_uppercase();
         if requested_root.is_empty() {
-            self.set_error("ID raíz inválido: escribe un Person ID.");
+            self.set_error("Invalid root ID: enter a Person ID.");
             cx.notify();
             return;
         }
@@ -264,7 +264,7 @@ impl GpuiRoot {
             .any(|person| person.person_id == requested_root)
         {
             self.set_error(format!(
-                "ID raíz inválido: '{requested_root}' no existe en la base local."
+                "Invalid root ID: '{requested_root}' does not exist in the local database."
             ));
             cx.notify();
             return;
@@ -272,7 +272,7 @@ impl GpuiRoot {
 
         self.selected_person_id = Some(requested_root.clone());
         self.load_tree_for_root_async(requested_root.clone(), true, cx);
-        self.set_info(format!("Cambiando raíz del árbol a {requested_root}..."));
+        self.set_info(format!("Changing tree root to {requested_root}..."));
         cx.notify();
     }
 }

@@ -4,13 +4,14 @@ use std::time::UNIX_EPOCH;
 use anyhow::{Context as AnyhowContext, Result, anyhow};
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
-use crate::gui::GpuiRoot;
+use crate::gui::{GpuiRoot, i18n};
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use familybook::db;
 
 impl GpuiRoot {
     pub(crate) fn render_data(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         div()
             .size_full()
             .flex()
@@ -23,7 +24,7 @@ impl GpuiRoot {
                     .pb_1()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.primary)
-                    .child("Datos, importacion y backups"),
+                    .child(t.data_title),
             )
             .child(
             div()
@@ -39,7 +40,7 @@ impl GpuiRoot {
                 div()
                     .text_xs()
                     .text_color(theme.tokens.colors.text.muted)
-                    .child("Importa o exporta datos de FamilyBook."),
+                    .child("Import or export FamilyBook data."),
             )
             .child(
                 div()
@@ -54,13 +55,13 @@ impl GpuiRoot {
                         div()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.secondary)
-                            .child("Exportar datos"),
+                            .child(t.export_data),
                     )
                     .child(
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child("Genera archivos de intercambio y respaldo para guardar o mover la informacion."),
+                            .child("Generate export and backup files to save or move information."),
                     )
                     .child(
                         div()
@@ -79,7 +80,7 @@ impl GpuiRoot {
                             .flex()
                             .gap_2()
                             .child(
-                                button(theme, "Exportar GEDCOM", ButtonVariant::Secondary, ControlSize::Sm, false)
+                                button(theme, t.export_gedcom, ButtonVariant::Secondary, ControlSize::Sm, false)
                                     .id("export_gedcom_data")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Err(err) = this.export_gedcom() {
@@ -89,7 +90,7 @@ impl GpuiRoot {
                                     })),
                             )
                             .child(
-                                button(theme, "Backup DB (.sqlite)", ButtonVariant::Secondary, ControlSize::Sm, false)
+                                button(theme, t.backup_db, ButtonVariant::Secondary, ControlSize::Sm, false)
                                     .id("backup_sqlite_data")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Err(err) = this.backup_db_sqlite() {
@@ -104,7 +105,7 @@ impl GpuiRoot {
                             .flex()
                             .gap_2()
                             .child(
-                                button(theme, "Backup completo (.zip)", ButtonVariant::Secondary, ControlSize::Sm, false)
+                                button(theme, t.backup_zip, ButtonVariant::Secondary, ControlSize::Sm, false)
                                     .id("backup_zip_data")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Err(err) = this.backup_full_zip() {
@@ -114,7 +115,7 @@ impl GpuiRoot {
                                     })),
                             )
                             .child(
-                                button(theme, "Backup completo (.7z)", ButtonVariant::Secondary, ControlSize::Sm, false)
+                                button(theme, t.backup_7z, ButtonVariant::Secondary, ControlSize::Sm, false)
                                     .id("backup_7z_data")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if let Err(err) = this.backup_full_7z() {
@@ -139,18 +140,18 @@ impl GpuiRoot {
                         div()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.secondary)
-                            .child("Importar backup (.sqlite/.zip/.7z)"),
+                            .child(t.import_backup),
                     )
                     .child(
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.disabled)
                             .child(
-                                "Selecciona un backup para reemplazar la base de datos actual y recargar la app.",
+                                "Select a backup to replace the current database and reload the app.",
                             ),
                     )
                     .child(
-                        button(theme, "↓ Seleccionar backup...", ButtonVariant::Primary, ControlSize::Sm, false)
+                        button(theme, t.select_backup, ButtonVariant::Primary, ControlSize::Sm, false)
                             .id("import_backup_btn")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Err(err) = this.import_backup() {
@@ -173,16 +174,16 @@ impl GpuiRoot {
                         div()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.secondary)
-                            .child("Importar GEDCOM"),
+                            .child(t.import_gedcom),
                     )
                     .child(
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child("Importa un archivo .ged de GEDCOM 5.5.1. Anade personas y familias sin sobrescribir datos existentes."),
+                            .child("Import a .ged file from GEDCOM 5.5.1. Add people and families without overwriting existing data."),
                     )
                     .child(
-                        button(theme, "↓ Seleccionar archivo .ged...", ButtonVariant::Primary, ControlSize::Sm, false)
+                        button(theme, t.select_gedcom, ButtonVariant::Primary, ControlSize::Sm, false)
                             .id("import_gedcom_btn")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 let Some(path) = rfd::FileDialog::new()
@@ -215,12 +216,14 @@ impl GpuiRoot {
                                                     }
                                                     Ok(report) => {
                                                         this.load_people_lookup_async(false, cx);
+                                                        let t = crate::gui::i18n::t(this.lang);
                                                         this.set_info(format!(
-                                                            "GEDCOM importado: {} creados, {} actualizados, {} omitidos, {} errores",
-                                                            report.created,
-                                                            report.updated,
-                                                            report.skipped,
-                                                            report.errors.len()
+                                                            "{}: {} {}, {} {}, {} {}, {} {}",
+                                                            t.gedcom_imported_label,
+                                                            report.created, t.gedcom_created,
+                                                            report.updated, t.gedcom_updated,
+                                                            report.skipped, t.gedcom_skipped,
+                                                            report.errors.len(), t.gedcom_errors_label,
                                                         ));
                                                     }
                                                 }
@@ -353,7 +356,7 @@ pub(crate) fn add_dir_to_zip<W: std::io::Write + std::io::Seek>(
 
         let rel = path
             .strip_prefix(root)
-            .with_context(|| format!("path {} fuera de raiz {}", path.display(), root.display()))?;
+            .with_context(|| format!("path {} outside root {}", path.display(), root.display()))?;
         anyhow::ensure!(
             !rel.components().any(|component| {
                 matches!(
@@ -417,7 +420,7 @@ pub(crate) fn import_sqlite_from_zip(zip_path: &Path, dest: &Path) -> Result<()>
                 None
             }
         })
-        .ok_or_else(|| anyhow!("No se encontro archivo .sqlite en el ZIP"))?;
+        .ok_or_else(|| anyhow!("No .sqlite file found in ZIP"))?;
 
     let mut zip_file = archive
         .by_name(&sqlite_name)
@@ -494,7 +497,7 @@ pub(crate) fn import_sqlite_from_7z(archive_path: &Path, dest: &Path) -> Result<
             .with_context(|| format!("extract {}", archive_path.display()))?;
 
         let sqlite_path = find_first_file_with_extensions(&temp_root, &["sqlite", "db"])?
-            .ok_or_else(|| anyhow!("No se encontro archivo .sqlite/.db en el 7z"))?;
+            .ok_or_else(|| anyhow!("No .sqlite/.db file found in 7z"))?;
 
         std::fs::copy(&sqlite_path, dest)
             .with_context(|| format!("copy {} -> {}", sqlite_path.display(), dest.display()))?;
@@ -525,6 +528,7 @@ pub(crate) struct AutoBackupEntry {
 
 fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> impl IntoElement {
     let theme = &root.theme;
+    let t = i18n::t(root.lang);
     let mut panel = div()
         .p_3()
         .bg(theme.tokens.colors.bg.panel_muted)
@@ -536,13 +540,13 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
             div()
                 .text_sm()
                 .text_color(theme.tokens.colors.text.secondary)
-                .child("Backups automáticos (arranque)"),
+                .child(t.auto_backups),
         )
         .child(
             div()
                 .text_xs()
                 .text_color(theme.tokens.colors.text.disabled)
-                .child("Restaura un backup automático reciente (DB + assets)."),
+                .child("Restore a recent automatic backup (DB + assets)."),
         );
 
     if root.auto_backup_restore_confirm.is_some() {
@@ -555,7 +559,7 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
                 .border_color(theme.tokens.colors.status.warning.opacity(0.5))
                 .text_xs()
                 .text_color(theme.tokens.colors.text.secondary)
-                .child("Advertencia: al confirmar se reemplazará la base de datos y los assets actuales."),
+                .child("Warning: confirming will replace the current database and assets."),
         );
     }
 
@@ -565,7 +569,7 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
             div()
                 .text_xs()
                 .text_color(theme.tokens.colors.text.muted)
-                .child("No hay backups automáticos disponibles."),
+                .child("No automatic backups available."),
         );
     } else {
         for backup in backups.iter().take(12) {
@@ -601,7 +605,7 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
                         )))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Err(err) = this.restore_auto_backup(confirm_path.clone()) {
-                                this.set_error(format!("restaurar backup automático: {err:#}"));
+                                this.set_error(format!("restore automatic backup: {err:#}"));
                             }
                             cx.notify();
                         })),
@@ -609,7 +613,7 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
                     .child(
                         button(
                             theme,
-                            "Cancelar",
+                            "Cancel",
                             ButtonVariant::Subtle,
                             ControlSize::Xs,
                             false,
@@ -639,7 +643,7 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
                 )))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.auto_backup_restore_confirm = Some(pick_path.clone());
-                    this.set_info("Confirma la restauración del backup automático seleccionado.");
+                    this.set_info("Confirm restoration of the selected automatic backup.");
                     cx.notify();
                 }))
                 .into_any_element()
@@ -732,7 +736,7 @@ pub(crate) fn restore_full_zip_archive(
                 None
             }
         })
-        .ok_or_else(|| anyhow!("No se encontro archivo .sqlite/.db en el ZIP"))?;
+        .ok_or_else(|| anyhow!("No .sqlite/.db file found in ZIP"))?;
 
     let mut sqlite_buf = Vec::new();
     {

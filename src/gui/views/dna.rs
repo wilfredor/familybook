@@ -1,14 +1,14 @@
 use gpui::{Context, IntoElement, SharedString, canvas, div, prelude::*, px, rgb};
 
-use crate::gui::GpuiRoot;
+use crate::gui::{GpuiRoot, i18n};
 use crate::gui::theme::AppTheme;
 use crate::gui::views::tree::find_person_lookup_matches;
 
-pub(crate) fn dna_flag_row(label: &str, value: bool, theme: &AppTheme) -> impl IntoElement {
+pub(crate) fn dna_flag_row(label: &str, value: bool, theme: &AppTheme, t: &'static i18n::Translations) -> impl IntoElement {
     let (text, color) = if value {
-        ("Disponible", theme.tokens.colors.status.success)
+        (t.dna_available, theme.tokens.colors.status.success)
     } else {
-        ("No disponible", theme.tokens.colors.text.secondary)
+        (t.dna_unavailable, theme.tokens.colors.text.secondary)
     };
     div()
         .flex()
@@ -26,6 +26,7 @@ pub(crate) fn dna_flag_row(label: &str, value: bool, theme: &AppTheme) -> impl I
 impl GpuiRoot {
     pub(crate) fn render_dna(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let loaded = self.dna_loaded;
         let loading = self.dna_loading;
         let picker_open = self.dna_person_picker_open;
@@ -36,7 +37,7 @@ impl GpuiRoot {
             .and_then(|pid| self.person_lookup.iter().find(|p| &p.person_id == pid))
             .and_then(|p| p.name.clone())
             .or_else(|| self.dna_person_id.clone())
-            .unwrap_or_else(|| "Ninguna".to_string());
+            .unwrap_or_else(|| "None".to_string());
 
         // Living-only lookup for picker
         let living_people: Vec<_> = self
@@ -72,7 +73,7 @@ impl GpuiRoot {
                     div()
                         .text_sm()
                         .text_color(theme.tokens.colors.text.muted)
-                        .child("Persona:"),
+                        .child(t.dna_person),
                 )
                 .child(
                     div()
@@ -96,7 +97,7 @@ impl GpuiRoot {
                         .text_color(theme.tokens.colors.accent.default)
                         .cursor_pointer()
                         .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                        .child(if picker_open { "✕ Cerrar" } else { "Cambiar" })
+                        .child(if picker_open { "✕" } else { t.dna_change })
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.dna_person_picker_open = !this.dna_person_picker_open;
                             if !this.dna_person_picker_open {
@@ -125,14 +126,14 @@ impl GpuiRoot {
                     div()
                         .text_xs()
                         .text_color(theme.tokens.colors.text.disabled)
-                        .child("Escribe un nombre para buscar personas vivas..."),
+                        .child("Type a name to search living people..."),
                 );
             } else if search_matches.is_empty() {
                 picker = picker.child(
                     div()
                         .text_xs()
                         .text_color(theme.tokens.colors.text.disabled)
-                        .child("Sin coincidencias entre personas vivas."),
+                        .child(t.dna_no_matches),
                 );
             } else {
                 for (i, candidate) in search_matches.iter().enumerate() {
@@ -182,7 +183,7 @@ impl GpuiRoot {
                 div()
                     .text_xs()
                     .text_color(theme.tokens.colors.text.muted)
-                    .child("Importar:"),
+                    .child(t.dna_import),
             )
             .child(
                 div()
@@ -207,7 +208,7 @@ impl GpuiRoot {
                             return;
                         }
                         if let Err(err) = this.import_dna_segments(cx) {
-                            this.set_error(format!("importar segmentos ADN: {err:#}"));
+                            this.set_error(format!("import DNA segments: {err:#}"));
                         }
                         cx.notify();
                     })),
@@ -257,13 +258,13 @@ impl GpuiRoot {
                         d.text_color(theme.tokens.colors.accent.default)
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                     })
-                    .child("Etnicidad")
+                    .child(t.dna_ethnicity_section)
                     .on_click(cx.listener(|this, _, _, cx| {
                         if this.dna_loading || this.person_detail.is_none() {
                             return;
                         }
                         if let Err(err) = this.import_dna_ethnicity(cx) {
-                            this.set_error(format!("importar etnicidad ADN: {err:#}"));
+                            this.set_error(format!("import DNA ethnicity: {err:#}"));
                         }
                         cx.notify();
                     })),
@@ -291,7 +292,7 @@ impl GpuiRoot {
                             return;
                         }
                         if let Err(err) = this.import_dna_haplogroups(cx) {
-                            this.set_error(format!("importar haplogrupos ADN: {err:#}"));
+                            this.set_error(format!("import DNA haplogroups: {err:#}"));
                         }
                         cx.notify();
                     })),
@@ -340,9 +341,9 @@ impl GpuiRoot {
                         .items_center()
                         .justify_center()
                         .child(div().text_sm().text_color(theme.tokens.colors.text.disabled).child(if loading {
-                            "Cargando datos de ADN..."
+                            "Loading DNA data..."
                         } else {
-                            "No hay datos de ADN cargados. Selecciona una persona en Personas y pulsa 'Cargar ADN'."
+                            "No DNA data loaded. Select a person in People and click 'Load DNA'."
                         })),
                 )
                 .into_any_element();
@@ -350,12 +351,12 @@ impl GpuiRoot {
 
         let tab = self.dna_tab;
         let tabs: [(u8, &str); 6] = [
-            (0u8, "Resumen"),
-            (1u8, "Etnicidad"),
-            (2u8, "Coincidencias"),
-            (3u8, "Pintor"),
-            (4u8, "Haplogrupos"),
-            (5u8, "Rasgos"),
+            (0u8, t.dna_tab_summary),
+            (1u8, t.dna_tab_ethnicity),
+            (2u8, t.dna_tab_matches),
+            (3u8, t.dna_tab_painter),
+            (4u8, t.dna_tab_haplogroups),
+            (5u8, t.dna_tab_traits),
         ];
         let mut tab_bar = div()
             .flex()
@@ -416,6 +417,7 @@ impl GpuiRoot {
 
     pub(crate) fn render_dna_summary(&self) -> impl IntoElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let summary = self.dna_summary.as_ref();
         let mut col = div()
             .size_full()
@@ -439,17 +441,17 @@ impl GpuiRoot {
                         .text_color(theme.tokens.colors.text.secondary)
                         .child(format!("Fuente: {source_str}")),
                 )
-                .child(dna_flag_row("Segmentos de ADN", s.has_segments, theme))
-                .child(dna_flag_row("SNPs raw", s.has_raw_snps, theme))
-                .child(dna_flag_row("Etnicidad", s.has_ethnicity, theme))
-                .child(dna_flag_row("Haplogrupos", s.has_haplogroups, theme))
-                .child(dna_flag_row("Coincidencias", s.has_matches, theme));
+                .child(dna_flag_row("DNA Segments", s.has_segments, theme, t))
+                .child(dna_flag_row("SNPs raw", s.has_raw_snps, theme, t))
+                .child(dna_flag_row("Ethnicity", s.has_ethnicity, theme, t))
+                .child(dna_flag_row("Haplogroups", s.has_haplogroups, theme, t))
+                .child(dna_flag_row("Matches", s.has_matches, theme, t));
         } else {
             col = col.child(
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Sin datos de resumen."),
+                    .child("No summary data."),
             );
         }
 
@@ -473,7 +475,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Sin datos de etnicidad."),
+                    .child("No ethnicity data."),
             );
         };
 
@@ -482,7 +484,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Sin datos de etnicidad."),
+                    .child("No ethnicity data."),
             );
             return col;
         }
@@ -537,7 +539,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Sin datos de coincidencias."),
+                    .child("No match data."),
             );
         };
 
@@ -546,7 +548,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Sin coincidencias de ADN."),
+                    .child("No DNA matches."),
             );
         }
 
@@ -554,7 +556,7 @@ impl GpuiRoot {
             div()
                 .text_sm()
                 .text_color(theme.tokens.colors.text.secondary)
-                .child(format!("{} coincidencias", matches.items.len())),
+                .child(format!("{} matches", matches.items.len())),
         );
 
         for m in matches.items.iter().take(100) {
@@ -601,7 +603,7 @@ impl GpuiRoot {
                     div()
                         .text_sm()
                         .text_color(theme.tokens.colors.text.disabled)
-                        .child("Sin datos de segmentos."),
+                        .child("No segment data."),
                 )
                 .into_any_element();
         };
@@ -613,7 +615,7 @@ impl GpuiRoot {
                     div()
                         .text_sm()
                         .text_color(theme.tokens.colors.text.disabled)
-                        .child("Sin segmentos de ADN para pintar."),
+                        .child("No DNA segments to render."),
                 )
                 .into_any_element();
         }
@@ -675,7 +677,7 @@ impl GpuiRoot {
                 .text_xs()
                 .text_color(theme.tokens.colors.text.muted)
                 .mb_2()
-                .child(format!("{} segmentos totales", painter.segments.len())),
+                .child(format!("{} total segments", painter.segments.len())),
         );
 
         for (ci, chrom) in CHROMS.iter().enumerate() {
@@ -763,7 +765,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Sin datos de haplogrupos."),
+                    .child("No haplogroup data."),
             );
         };
 
@@ -790,7 +792,7 @@ impl GpuiRoot {
                         div()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.secondary)
-                            .child("Haplogrupo Y (línea paterna)"),
+                            .child("Y haplogroup (paternal line)"),
                     )
                     .child(
                         div()
@@ -812,7 +814,7 @@ impl GpuiRoot {
                         div()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.secondary)
-                            .child("Haplogrupo mt (línea materna)"),
+                            .child("mt haplogroup (maternal line)"),
                     )
                     .child(
                         div()
@@ -836,6 +838,7 @@ impl GpuiRoot {
 
     pub(crate) fn render_dna_traits(&self) -> impl IntoElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let mut col = div()
             .size_full()
             .id("dna_traits_scroll")
@@ -851,7 +854,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Sin datos de rasgos genéticos."),
+                    .child("No genetic trait data."),
             );
         };
 
@@ -882,7 +885,7 @@ impl GpuiRoot {
                     div()
                         .text_xs()
                         .text_color(theme.tokens.colors.text.disabled)
-                        .child("Sin rasgos detectados."),
+                        .child(t.dna_no_traits),
                 );
             } else {
                 for item in items.iter().take(24) {

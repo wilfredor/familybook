@@ -321,7 +321,7 @@ pub fn update_person_profile(
         .with_context(|| format!("update person profile {person_id}"))?;
 
     if updated == 0 {
-        return Err(anyhow!("persona no encontrada: {person_id}"));
+        return Err(anyhow!("person not found: {person_id}"));
     }
     Ok(())
 }
@@ -333,18 +333,18 @@ fn build_lifespan(birth_date: Option<&str>, death_date: Option<&str>) -> Option<
 }
 
 // ---------------------------------------------------------------------------
-// create_person_full — alta completa desde dominio
+// create_person_full - full create from domain
 // ---------------------------------------------------------------------------
 
-/// Crea una persona completa a partir de un `PersonDraft`.
+/// Creates a complete person from a `PersonDraft`.
 ///
-/// El proceso es:
-/// 1. Insertar fila en `persons` con los campos derivados del nombre preferido.
-/// 2. Insertar todos los nombres en `person_names`.
-/// 3. Insertar todos los hechos vitales en `person_facts_v2`.
-/// 4. Insertar notas en `person_notes`.
+/// The process is:
+/// 1. Insert row in `persons` with fields derived from preferred name.
+/// 2. Insert all names into `person_names`.
+/// 3. Insert all vital facts into `person_facts_v2`.
+/// 4. Insert notes into `person_notes`.
 ///
-/// Devuelve el `person_id` asignado (formato `GED-NNNNNNN`).
+/// Returns the assigned `person_id` (format `GED-NNNNNNN`).
 pub fn create_person_full(
     conn: &Connection,
     draft: &crate::domain::person::PersonDraft,
@@ -354,7 +354,7 @@ pub fn create_person_full(
     let person_id = allocate_local_person_id(conn)?;
     let now = super::events::utc_now();
 
-    // Nombre preferido para poblar los campos legacy de `persons`
+    // Preferred name used to fill legacy `persons` fields
     let preferred = draft
         .names
         .iter()
@@ -416,13 +416,13 @@ pub fn create_person_full(
     )
     .context("insert person_sync_state (create_person_full)")?;
 
-    // Nombres estructurados
+    // Names estructurados
     for name in &draft.names {
         person_names::insert_person_name(conn, &person_id, name)
             .context("insert person name (create_person_full)")?;
     }
 
-    // Hechos vitales estructurados
+    // Vital facts estructurados
     for (i, fact) in draft.facts.iter().enumerate() {
         person_facts_v2::insert_person_fact(conn, &person_id, fact, i as i64)
             .context("insert person fact (create_person_full)")?;
@@ -445,22 +445,22 @@ pub fn create_person_full(
 }
 
 // ---------------------------------------------------------------------------
-// find_name_candidates — búsqueda para detección de duplicados
+// find_name_candidates - search for duplicate detection
 // ---------------------------------------------------------------------------
 
 /// Backward-compatible re-export. The canonical definition now lives in
 /// `domain::repository::CandidateRow` (Dependency Inversion Principle).
 pub type CandidateRow = crate::domain::repository::CandidateRow;
 
-/// Devuelve hasta `limit` personas cuyo nombre (en `persons.name`) contenga
-/// alguno de los términos de búsqueda. Base para el scoring de duplicados.
+/// Returns up to `limit` people whose name (in `persons.name`) contains
+/// any of the search terms. Base for duplicate scoring.
 pub fn find_name_candidates(
     conn: &Connection,
     given_name: Option<&str>,
     surname: Option<&str>,
     limit: u32,
 ) -> Result<Vec<CandidateRow>> {
-    // Construimos un patrón LIKE por el término más específico disponible
+    // Build a LIKE pattern using the most specific available term
     let search_term = match (given_name, surname) {
         (Some(g), Some(s)) => format!("%{}%{}%", g.trim(), s.trim()),
         (Some(g), None) => format!("%{}%", g.trim()),
@@ -522,14 +522,14 @@ pub fn find_name_candidates(
     Ok(rows)
 }
 
-/// Elimina una persona y todos sus datos dependientes en cascada.
+/// Deletes a person and all dependent data in cascade.
 ///
-/// Tablas afectadas (en orden seguro):
+/// Affected tables (safe order):
 /// relationship_facts → relationships → person_facts_v2 → person_facts
 /// → person_names → person_notes → person_external_ids
 /// → person_sync_state → media_items → persons
 ///
-/// Devuelve el número de filas eliminadas de `persons` (0 = no existía).
+/// Returns the number of rows deleted from `persons` (0 = it did not exist).
 pub fn delete_person_cascade(conn: &Connection, person_id: &str) -> Result<usize> {
     conn.execute(
         "DELETE FROM relationship_facts WHERE person_id = ?1 OR related_person_id = ?1",

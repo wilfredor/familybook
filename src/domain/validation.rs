@@ -1,17 +1,17 @@
 use super::person::{FactType, PersonDraft};
 
 // ---------------------------------------------------------------------------
-// Informe de validacion
+// Validation report
 // ---------------------------------------------------------------------------
 
-/// Resultado completo de validar un `PersonDraft`.
+/// Full result of validating a `PersonDraft`.
 #[derive(Debug, Clone, Default)]
 pub struct ValidationReport {
-    /// Errores que bloquean el guardado.
+    /// Errors that block saving.
     pub blocking: Vec<BlockingError>,
-    /// Advertencias que se muestran pero no bloquean.
+    /// Warnings that are shown but do not block.
     pub warnings: Vec<ValidationWarning>,
-    /// Sugerencias de calidad de datos (tono informativo).
+    /// Data quality suggestions (informational tone).
     pub suggestions: Vec<DataQualitySuggestion>,
 }
 
@@ -22,67 +22,67 @@ impl ValidationReport {
 }
 
 // ---------------------------------------------------------------------------
-// Errores bloqueantes
+// Blocking errors
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum BlockingError {
-    /// No se proporciono ningun nombre.
+    /// No name was provided.
     NoNames,
-    /// El nombre preferido no tiene contenido util.
+    /// Preferred name has no useful content.
     EmptyFullName,
-    /// Ningun nombre esta marcado como preferido.
+    /// No name is marked as preferred.
     NoPreferredName,
-    /// Persona marcada como viva pero tiene hecho de defuncion.
+    /// Person marked as living but has a death fact.
     LivingPersonHasDeathFact,
-    /// Persona marcada como viva pero tiene hecho de entierro.
+    /// Person marked as living but has a burial fact.
     LivingPersonHasBurialFact,
-    /// La fecha de nacimiento es posterior a la de defuncion.
+    /// Birth date is later than death date.
     BirthAfterDeath { birth_key: i64, death_key: i64 },
-    /// La fecha de nacimiento es posterior a la de bautismo.
+    /// Birth date is later than christening date.
     BirthAfterChristening { birth_key: i64, chr_key: i64 },
-    /// La fecha de defuncion es posterior a la de entierro.
+    /// Death date is later than burial date.
     DeathAfterBurial { death_key: i64, burial_key: i64 },
 }
 
 impl BlockingError {
     pub fn user_message(&self) -> String {
         match self {
-            BlockingError::NoNames => "Debe ingresar al menos un nombre.".into(),
-            BlockingError::EmptyFullName => "El nombre no puede quedar vacio.".into(),
-            BlockingError::NoPreferredName => "Debe marcar un nombre como preferido.".into(),
+            BlockingError::NoNames => "At least one name is required.".into(),
+            BlockingError::EmptyFullName => "Name cannot be empty.".into(),
+            BlockingError::NoPreferredName => "A name must be marked as preferred.".into(),
             BlockingError::LivingPersonHasDeathFact => {
-                "Una persona viva no puede tener fecha de defuncion.".into()
+                "A living person cannot have a death date.".into()
             }
             BlockingError::LivingPersonHasBurialFact => {
-                "Una persona viva no puede tener fecha de entierro.".into()
+                "A living person cannot have a burial date.".into()
             }
             BlockingError::BirthAfterDeath { .. } => {
-                "La fecha de nacimiento es posterior a la de defuncion.".into()
+                "Birth date is later than death date.".into()
             }
             BlockingError::BirthAfterChristening { .. } => {
                 "La fecha de nacimiento es posterior a la del bautismo.".into()
             }
             BlockingError::DeathAfterBurial { .. } => {
-                "La fecha de defuncion es posterior a la del entierro.".into()
+                "Death date is later than burial date.".into()
             }
         }
     }
 }
 
 // ---------------------------------------------------------------------------
-// Advertencias
+// Warnings
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum ValidationWarning {
-    /// Edad estimada al matrimonio menor a 14 anos.
+    /// Estimated marriage age below 14 years.
     MarriageAgeTooYoung { age_years: u32 },
-    /// Edad estimada al fallecer mayor a 110 anos.
+    /// Estimated age at death above 110 years.
     UnusuallyOldAtDeath { age_years: u32 },
-    /// El hecho tiene fecha pero esta sin dia o mes.
+    /// Fact has a date but no day or month.
     IncompleteDate { fact_type: FactType },
-    /// No se ingresaron hechos vitales.
+    /// No vital facts were entered.
     NoVitalFacts,
 }
 
@@ -90,30 +90,30 @@ impl ValidationWarning {
     pub fn user_message(&self) -> String {
         match self {
             ValidationWarning::MarriageAgeTooYoung { age_years } => format!(
-                "Edad al matrimonio inusualmente baja ({age_years} anos). Verifique las fechas."
+                "Unusually low marriage age ({age_years} years). Verify dates."
             ),
             ValidationWarning::UnusuallyOldAtDeath { age_years } => format!(
-                "Edad al fallecer inusualmente alta ({age_years} anos). Verifique las fechas."
+                "Unusually high age at death ({age_years} years). Verify dates."
             ),
             ValidationWarning::IncompleteDate { fact_type } => {
-                format!("La fecha de {} esta incompleta.", fact_type.display_label())
+                format!("The {} date is incomplete.", fact_type.display_label())
             }
             ValidationWarning::NoVitalFacts => {
-                "No se ingresaron hechos vitales (nacimiento, defuncion, etc.).".into()
+                "No vital facts were entered (birth, death, etc.).".into()
             }
         }
     }
 }
 
 // ---------------------------------------------------------------------------
-// Sugerencias de calidad
+// Quality suggestions
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum DataQualitySuggestion {
-    /// Se recomienda agregar fecha de nacimiento.
+    /// Adding birth date is recommended.
     AddBirthFact,
-    /// Se recomienda agregar al menos una fuente.
+    /// Adding at least one source is recommended.
     AddSource,
 }
 
@@ -121,10 +121,10 @@ impl DataQualitySuggestion {
     pub fn user_message(&self) -> &'static str {
         match self {
             DataQualitySuggestion::AddBirthFact => {
-                "Considera agregar la fecha y lugar de nacimiento."
+                "Consider adding birth date and place."
             }
             DataQualitySuggestion::AddSource => {
-                "Considera agregar al menos una fuente para esta persona."
+                "Consider adding at least one source for this person."
             }
         }
     }

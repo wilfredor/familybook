@@ -2,10 +2,10 @@ use anyhow::{Result, bail};
 
 use crate::domain::repository::{PersonRepository, SourceRepository};
 
-/// Asocia una fuente existente a una persona, evitando duplicados.
+/// Associates an existing source to a person, avoiding duplicates.
 ///
-/// `source_key` debe ser una clave ya presente en `person_sources`.
-/// Si la persona ya tiene esa fuente, devuelve `Ok(())` sin insertar de nuevo.
+/// `source_key` must be a key already present in `person_sources`.
+/// If the person already has that source, returns `Ok(())` without inserting again.
 ///
 /// # SOLID improvements
 ///
@@ -18,12 +18,12 @@ pub fn attach_source(
     person_id: &str,
     source_key: &str,
 ) -> Result<()> {
-    // Verificar que la persona existe
+    // Verify that the person exists
     if !repo.person_exists(person_id)? {
-        bail!("persona no encontrada: {person_id}");
+        bail!("person not found: {person_id}");
     }
 
-    // Verificar duplicado de fuente (idempotente)
+    // Verify source duplicate (idempotent)
     if repo.is_source_attached(person_id, source_key)? {
         return Ok(());
     }

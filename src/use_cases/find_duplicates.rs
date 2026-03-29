@@ -4,15 +4,15 @@ use super::matcher::{DuplicateMatcher, ScoredCandidate};
 use crate::domain::dto::{DuplicateCandidate, FindDuplicatesRequest};
 use crate::domain::repository::PersonRepository;
 
-/// Maximo de candidatos a evaluar desde la DB.
+/// Maximum candidate count to evaluate from the DB.
 const CANDIDATE_FETCH_LIMIT: u32 = 60;
 
-/// Busca personas existentes que podrian ser la misma que se intenta crear.
+/// Finds existing people that could be the same as the one being created.
 ///
 /// - Consulta hasta `CANDIDATE_FETCH_LIMIT` registros por nombre.
-/// - Puntua cada uno con `DuplicateMatcher::score`.
-/// - Descarta los de baja confianza (score < 0.40).
-/// - Devuelve ordenados de mayor a menor score.
+/// - Scores each one with `DuplicateMatcher::score`.
+/// - Discards low-confidence ones (score < 0.40).
+/// - Returns sorted from highest to lowest score.
 ///
 /// # Dependency Inversion
 ///

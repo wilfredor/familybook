@@ -7,13 +7,13 @@ use crate::domain::relationship::{RelationshipDraft, RelationshipFact};
 // Escritura
 // ---------------------------------------------------------------------------
 
-/// Crea una relación tipada entre dos personas.
+/// Creates a typed relationship between two people.
 ///
 /// La tabla `relationships` usa la PK compuesta `(person_id, relation_type, related_person_id)`.
-/// Para `Couple` insertamos dos filas simétricas para que ambas personas
-/// puedan encontrarse mutuamente como cónyuge.
+/// For `Couple`, insert two symmetric rows so both people
+/// can find each other as spouses.
 ///
-/// Devuelve error si la relación ya existe (sin `override_existing`).
+/// Returns an error if the relationship already exists (without `override_existing`).
 pub fn create_relationship_typed(conn: &Connection, draft: &RelationshipDraft) -> Result<()> {
     ensure_person_exists(conn, &draft.person1_id, "person1")?;
     ensure_person_exists(conn, &draft.person2_id, "person2")?;
@@ -25,7 +25,7 @@ pub fn create_relationship_typed(conn: &Connection, draft: &RelationshipDraft) -
         &draft.person2_id,
     )? {
         return Err(anyhow::anyhow!(
-            "la relación {:?} ya existe entre {} y {}",
+            "relationship {:?} already exists between {} and {}",
             draft.relationship_type,
             draft.person1_id,
             draft.person2_id,
@@ -34,7 +34,7 @@ pub fn create_relationship_typed(conn: &Connection, draft: &RelationshipDraft) -
 
     let now = super::events::utc_now();
 
-    // Fila directa: person1 → person2
+    // Direct row: person1 → person2
     conn.execute(
         "
         INSERT OR IGNORE INTO relationships
@@ -50,7 +50,7 @@ pub fn create_relationship_typed(conn: &Connection, draft: &RelationshipDraft) -
     )
     .context("insert relationship (direct)")?;
 
-    // Para pareja insertamos la fila inversa para que la busqueda sea simetrica.
+    // For couples we insert the inverse row so search is symmetric.
     // Handle both "spouse" (legacy) and "spouses" (current convention).
     if matches!(draft.db_relation_type(), "spouse" | "spouses") {
         conn.execute(
@@ -69,8 +69,8 @@ pub fn create_relationship_typed(conn: &Connection, draft: &RelationshipDraft) -
         .context("insert relationship (inverse spouse)")?;
     }
 
-    // Para padre-hijo: determinar si el padre es 'father' o 'mother' por genero,
-    // o usar 'parent' como fallback si el genero no esta disponible.
+    // For father-child: determine whether the parent is 'father' or 'mother' by gender,
+    // or use 'parent' as fallback if gender is unavailable.
     // Handle both "child" (legacy) and "children" (current convention).
     if matches!(draft.db_relation_type(), "child" | "children") {
         // Lookup parent gender to store a precise inverse type
@@ -101,7 +101,7 @@ pub fn create_relationship_typed(conn: &Connection, draft: &RelationshipDraft) -
         .context("insert relationship (inverse parent)")?;
     }
 
-    // Hechos de la relación
+    // Relationship facts
     for fact in &draft.facts {
         insert_relationship_fact(
             conn,
@@ -158,7 +158,7 @@ fn ensure_person_exists(conn: &Connection, person_id: &str, role: &str) -> Resul
 
     anyhow::ensure!(
         exists.is_some(),
-        "no se puede crear la relación: {role} no existe ({person_id})"
+        "cannot create relationship: {role} does not exist ({person_id})"
     );
 
     Ok(())
@@ -200,10 +200,10 @@ pub fn insert_relationship_fact(
 }
 
 // ---------------------------------------------------------------------------
-// Lectura / verificación
+// Read / verification
 // ---------------------------------------------------------------------------
 
-/// Devuelve `true` si ya existe una relación con esa PK compuesta.
+/// Returns `true` if a relationship with that composite PK already exists.
 pub fn relationship_exists(
     conn: &Connection,
     person_id: &str,
@@ -225,7 +225,7 @@ pub fn relationship_exists(
     Ok(count > 0)
 }
 
-/// Lista las relaciones de una persona por tipo.
+/// Lists relationships for a person by type.
 pub fn list_relationships_for(
     conn: &Connection,
     person_id: &str,
@@ -265,20 +265,20 @@ pub struct RelationshipSummary {
     pub updated_at: String,
 }
 
-/// Elimina un vínculo entre dos personas y su inverso simétrico.
+/// Deletes a link between two people and its symmetric inverse.
 ///
-/// - `relation_type` es el tipo almacenado para person_id→related_person_id
-///   (ej. "spouse", "child", "parent").
-/// - El inverso se calcula automáticamente:
+/// - `relation_type` is the stored type for person_id->related_person_id
+///   (e.g. "spouse", "child", "parent").
+/// - The inverse is computed automatically:
 ///   spouse↔spouse, child↔parent, parent↔child.
-/// - También elimina los `relationship_facts` asociados.
+/// - Also deletes associated `relationship_facts`.
 pub fn delete_relationship_pair(
     conn: &Connection,
     person_id: &str,
     relation_type: &str,
     related_person_id: &str,
 ) -> Result<()> {
-    // Hechos del lado directo
+    // Facts on the direct side
     conn.execute(
         "DELETE FROM relationship_facts
          WHERE person_id = ?1 AND relation_type = ?2 AND related_person_id = ?3",
@@ -286,7 +286,7 @@ pub fn delete_relationship_pair(
     )
     .context("delete relationship_facts (direct)")?;
 
-    // Fila directa
+    // Direct row
     conn.execute(
         "DELETE FROM relationships
          WHERE person_id = ?1 AND relation_type = ?2 AND related_person_id = ?3",
@@ -294,8 +294,8 @@ pub fn delete_relationship_pair(
     )
     .context("delete relationship (direct)")?;
 
-    // Para parent-child, el inverso puede ser "parent", "father", o "mother"
-    // dependiendo de cuando fue creado el vínculo. Eliminamos todos los posibles.
+    // For parent-child, the inverse may be "parent", "father", or "mother"
+    // depending on when the link was created. We remove all possible variants.
     let inverse_types: Vec<&str> = match relation_type {
         "spouse" | "spouses" => vec!["spouse", "spouses"],
         "child" | "children" => vec!["parent", "father", "mother"],
@@ -304,7 +304,7 @@ pub fn delete_relationship_pair(
     };
 
     for inv in &inverse_types {
-        // Hechos del lado inverso
+        // Facts on the inverse side
         conn.execute(
             "DELETE FROM relationship_facts
              WHERE person_id = ?1 AND relation_type = ?2 AND related_person_id = ?3",
@@ -312,7 +312,7 @@ pub fn delete_relationship_pair(
         )
         .context("delete relationship_facts (inverse)")?;
 
-        // Fila inversa
+        // Inverse row
         conn.execute(
             "DELETE FROM relationships
              WHERE person_id = ?1 AND relation_type = ?2 AND related_person_id = ?3",

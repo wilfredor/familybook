@@ -68,6 +68,7 @@ impl AssetSource for FamilybookAssets {
 }
 use tokio_util::sync::CancellationToken;
 
+pub(crate) mod i18n;
 pub(crate) mod ui;
 pub(crate) mod views;
 
@@ -110,7 +111,9 @@ actions!(
         MenuGoData,
         MenuGoDedupe,
         MenuGoInfo,
-        MenuGoSettings
+        MenuGoSettings,
+        MenuReportBug,
+        MenuRequestFeature
     ]
 );
 
@@ -148,12 +151,17 @@ fn setup_native_app_menu(cx: &mut App) {
     cx.on_action(|_: &MenuGoDedupe, cx| navigate_active_window_to(View::Dedupe, cx));
     cx.on_action(|_: &MenuGoInfo, cx| navigate_active_window_to(View::Info, cx));
     cx.on_action(|_: &MenuGoSettings, cx| navigate_active_window_to(View::Settings, cx));
+    cx.on_action(|_: &MenuReportBug, cx| {
+        cx.open_url("https://github.com/wilfredor/familybook/issues/new/choose");
+    });
+    cx.on_action(|_: &MenuRequestFeature, cx| {
+        cx.open_url("https://github.com/wilfredor/familybook/issues/new?labels=enhancement&title=Feature%3A+");
+    });
 
     cx.set_menus(vec![
         Menu {
             name: "FamilyBook".into(),
             items: vec![
-                MenuItem::action("Informacion", MenuGoInfo),
                 MenuItem::action("Ajustes", MenuGoSettings),
                 MenuItem::separator(),
                 MenuItem::os_submenu("Services", SystemMenuType::Services),
@@ -162,37 +170,36 @@ fn setup_native_app_menu(cx: &mut App) {
             ],
         },
         Menu {
-            name: "Arbol".into(),
+            name: "File".into(),
             items: vec![
-                MenuItem::action("Personas", MenuGoExplorer),
-                MenuItem::action("Arbol", MenuGoTree),
-                MenuItem::action("Parentesco", MenuGoConnections),
+                MenuItem::action("Book", MenuGoBook),
+                MenuItem::action("Data", MenuGoData),
             ],
         },
         Menu {
-            name: "Contexto".into(),
+            name: "Ir".into(),
             items: vec![
-                MenuItem::action("Eventos", MenuGoHistorical),
+                MenuItem::action("People", MenuGoExplorer),
+                MenuItem::action("Tree", MenuGoTree),
+                MenuItem::action("Relationship", MenuGoConnections),
+                MenuItem::action("Events", MenuGoHistorical),
                 MenuItem::action("ADN", MenuGoDna),
             ],
         },
         Menu {
-            name: "Publicar".into(),
-            items: vec![MenuItem::action("Libro", MenuGoBook)],
-        },
-        Menu {
             name: "Herramientas".into(),
             items: vec![
-                MenuItem::action("Sincronizacion", MenuGoSync),
-                MenuItem::action("Datos", MenuGoData),
-                MenuItem::action("Duplicados", MenuGoDedupe),
+                MenuItem::action("Sync", MenuGoSync),
+                MenuItem::action("Duplicates", MenuGoDedupe),
             ],
         },
         Menu {
-            name: "Sistema".into(),
+            name: "Help".into(),
             items: vec![
-                MenuItem::action("Informacion", MenuGoInfo),
-                MenuItem::action("Ajustes", MenuGoSettings),
+                MenuItem::action("Report a bug", MenuReportBug),
+                MenuItem::action("Request a feature", MenuRequestFeature),
+                MenuItem::separator(),
+                MenuItem::action("Information", MenuGoInfo),
             ],
         },
     ]);
@@ -209,7 +216,7 @@ fn shared_worker_runtime() -> Result<&'static tokio::runtime::Runtime> {
         .thread_name("familybook-worker-runtime")
         .enable_all()
         .build()
-        .context("crear runtime async compartido")?;
+        .context("create shared async runtime")?;
 
     let _ = WORKER_RUNTIME.set(runtime);
     WORKER_RUNTIME
@@ -722,16 +729,16 @@ pub(crate) enum View {
 impl View {
     fn label(self) -> &'static str {
         match self {
-            View::Explorer => "Personas",
-            View::Tree => "Árbol",
-            View::Connections => "Parentesco",
+            View::Explorer => "People",
+            View::Tree => "Tree",
+            View::Connections => "Relationship",
             View::Dna => "ADN",
-            View::Historical => "Eventos",
-            View::Dedupe => "Duplicados",
-            View::Sync => "Sincronización",
-            View::Data => "Datos",
-            View::Book => "Libro",
-            View::Info => "Información",
+            View::Historical => "Events",
+            View::Dedupe => "Duplicates",
+            View::Sync => "Sync",
+            View::Data => "Data",
+            View::Book => "Book",
+            View::Info => "Information",
             View::Settings => "Ajustes",
         }
     }
@@ -824,18 +831,18 @@ pub(crate) struct PendingFsAuth {
     pub(crate) pkce: PkceChallenge,
 }
 
-/// Estado del panel de "Vincular persona existente" en la sección Parentesco.
+/// State for the "Link existing person" panel in the Relationship section.
 #[derive(Debug, Clone)]
 pub(crate) struct RelLinkMode {
-    /// ID de la persona actual (la que recibirá el nuevo vínculo).
+    /// ID of the current person (the one receiving the new link).
     pub current_pid: String,
-    /// Tipo de vínculo a crear: "parent", "spouse", "child".
+    /// Type of link to create: "parent", "spouse", "child".
     pub link_type: String,
     /// Etiqueta legible para el encabezado del panel.
     pub link_type_label: String,
 }
 
-/// Estado de validación inline para el formulario de edición de persona.
+/// Inline validation state for the person edit form.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct PersonEditValidation {
     pub blocking: Vec<String>,
@@ -1025,18 +1032,18 @@ pub(crate) struct GpuiRoot {
     pub(crate) pf_death_place: Entity<GpuiTextInput>,
 
     // Confirmaciones de borrado
-    /// person_id pendiente de confirmación para eliminar la persona
+    /// person_id pending confirmation to delete the person
     pub(crate) person_delete_confirm: Option<String>,
-    /// (person_id, relation_type, related_person_id) pendiente de confirmar eliminación de vínculo
+    /// (person_id, relation_type, related_person_id) pending confirmation to delete a link
     pub(crate) rel_delete_confirm: Option<(String, String, String)>,
-    /// backup automático pendiente de confirmación para restaurar
+    /// automatic backup pending confirmation to restore
     pub(crate) auto_backup_restore_confirm: Option<PathBuf>,
 
-    // Vincular persona existente (autocomplete en Parentesco)
+    // Link existing person (autocomplete in Relationship)
     pub(crate) rel_link_mode: Option<RelLinkMode>,
     pub(crate) rel_link_input: Entity<GpuiTextInput>,
 
-    // Validación inline del formulario de edición de persona
+    // Inline validation for person edit form
     pub(crate) person_edit_validation: PersonEditValidation,
 
     // Tree node inline add menu
@@ -1054,6 +1061,10 @@ pub(crate) struct GpuiRoot {
     // Theme (wired to Cmd+Shift+L / Ctrl+Shift+L toggle)
     pub(crate) theme: crate::gui::theme::AppTheme,
     pub(crate) theme_combo_open: bool,
+
+    // Language
+    pub(crate) lang: i18n::Lang,
+    pub(crate) lang_combo_open: bool,
 }
 
 impl GpuiRoot {
@@ -1063,49 +1074,62 @@ impl GpuiRoot {
         startup_error: Option<String>,
         cx: &mut Context<Self>,
     ) -> Self {
-        let search_input = cx.new(|cx| GpuiTextInput::new(cx, "Buscar persona..."));
-        let dna_person_search = cx.new(|cx| GpuiTextInput::new(cx, "Buscar persona viva..."));
-        let tree_search_input = cx.new(|cx| GpuiTextInput::new(cx, "Buscar raíz por nombre o ID"));
-        let pf_given_name = cx.new(|cx| GpuiTextInput::new(cx, "Nombre(s)..."));
-        let pf_surname = cx.new(|cx| GpuiTextInput::new(cx, "Apellido(s)..."));
+        // Load persisted language preference from DB metadata.
+        let initial_lang = db::open_connection(&db_path)
+            .ok()
+            .and_then(|conn| {
+                conn.query_row(
+                    "SELECT value FROM metadata WHERE key = 'ui_lang' LIMIT 1",
+                    [],
+                    |row| row.get::<_, String>(0),
+                )
+                .ok()
+            })
+            .map(|code| i18n::Lang::from_code(&code))
+            .unwrap_or_default();
+
+        let search_input = cx.new(|cx| GpuiTextInput::new(cx, "Search person..."));
+        let dna_person_search = cx.new(|cx| GpuiTextInput::new(cx, "Search living person..."));
+        let tree_search_input = cx.new(|cx| GpuiTextInput::new(cx, "Search root by name or ID"));
+        let pf_given_name = cx.new(|cx| GpuiTextInput::new(cx, "Given name(s)..."));
+        let pf_surname = cx.new(|cx| GpuiTextInput::new(cx, "Surname(s)..."));
         let pf_birth_date =
             cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · MAR 1935 · 1935 · ABT 1920"));
-        let pf_birth_place = cx.new(|cx| GpuiTextInput::new(cx, "Ciudad, País..."));
+        let pf_birth_place = cx.new(|cx| GpuiTextInput::new(cx, "City, Country..."));
         let pf_death_date =
             cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · ABT 1960 · BEF 1980"));
-        let pf_death_place = cx.new(|cx| GpuiTextInput::new(cx, "Ciudad, País..."));
+        let pf_death_place = cx.new(|cx| GpuiTextInput::new(cx, "City, Country..."));
         let conn_source_input = cx.new(|cx| GpuiTextInput::new(cx, "Filtrar..."));
         let conn_target_input = cx.new(|cx| GpuiTextInput::new(cx, "Filtrar..."));
-        let conn_hub_person_input = cx.new(|cx| GpuiTextInput::new(cx, "Buscar persona hub..."));
-        let conn_hub_add_input =
-            cx.new(|cx| GpuiTextInput::new(cx, "Buscar persona para agregar..."));
-        let historical_input_title = cx.new(|cx| GpuiTextInput::new(cx, "Título del evento..."));
-        let historical_input_start_year = cx.new(|cx| GpuiTextInput::new(cx, "Año inicio..."));
-        let historical_input_end_year = cx.new(|cx| GpuiTextInput::new(cx, "Año fin..."));
-        let historical_input_desc = cx.new(|cx| GpuiTextInput::new(cx, "Descripción..."));
-        let historical_input_source_url = cx.new(|cx| GpuiTextInput::new(cx, "URL fuente..."));
+        let conn_hub_person_input = cx.new(|cx| GpuiTextInput::new(cx, "Search hub person..."));
+        let conn_hub_add_input = cx.new(|cx| GpuiTextInput::new(cx, "Search person to add..."));
+        let historical_input_title = cx.new(|cx| GpuiTextInput::new(cx, "Event title..."));
+        let historical_input_start_year = cx.new(|cx| GpuiTextInput::new(cx, "Start year..."));
+        let historical_input_end_year = cx.new(|cx| GpuiTextInput::new(cx, "End year..."));
+        let historical_input_desc = cx.new(|cx| GpuiTextInput::new(cx, "Description..."));
+        let historical_input_source_url = cx.new(|cx| GpuiTextInput::new(cx, "Source URL..."));
         let historical_input_match_terms =
-            cx.new(|cx| GpuiTextInput::new(cx, "Términos (separados por coma)..."));
+            cx.new(|cx| GpuiTextInput::new(cx, "Terms (comma-separated)..."));
         let historical_sync_input_year_from = cx.new(|cx| GpuiTextInput::new(cx, "1900"));
         let historical_sync_input_year_to =
             cx.new(|cx| GpuiTextInput::new(cx, &db::events::utc_now()[0..4]));
         let historical_sync_input_country = cx.new(|cx| GpuiTextInput::new(cx, "Venezuela"));
-        let person_edit_input_name = cx.new(|cx| GpuiTextInput::new(cx, "Nombre"));
+        let person_edit_input_name = cx.new(|cx| GpuiTextInput::new(cx, "Name"));
         let person_edit_input_birth_date =
             cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · ABT 1920"));
-        let person_edit_input_birth_place = cx.new(|cx| GpuiTextInput::new(cx, "Ciudad, País..."));
+        let person_edit_input_birth_place = cx.new(|cx| GpuiTextInput::new(cx, "City, Country..."));
         let person_edit_input_death_date =
             cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · ABT 1960"));
-        let person_edit_input_death_place = cx.new(|cx| GpuiTextInput::new(cx, "Ciudad, País..."));
+        let person_edit_input_death_place = cx.new(|cx| GpuiTextInput::new(cx, "City, Country..."));
         let fs_input_client_id = cx.new(|cx| GpuiTextInput::new(cx, "Client ID"));
         let fs_input_authorization_url = cx.new(|cx| GpuiTextInput::new(cx, "Authorization URL"));
         let fs_input_token_url = cx.new(|cx| GpuiTextInput::new(cx, "Token URL"));
         let fs_input_redirect_uri = cx.new(|cx| GpuiTextInput::new(cx, "Redirect URI"));
         let fs_input_callback_url =
-            cx.new(|cx| GpuiTextInput::new(cx, "Pega la URL final o code=...&state=..."));
+            cx.new(|cx| GpuiTextInput::new(cx, "Paste the final URL or code=...&state=..."));
         let settings_root_input =
-            cx.new(|cx| GpuiTextInput::new(cx, "Person ID raiz (local, ej. KW7S-BBQ)"));
-        let sync_input_root = cx.new(|cx| GpuiTextInput::new(cx, "Person ID raiz (FamilySearch)"));
+            cx.new(|cx| GpuiTextInput::new(cx, "Root Person ID (local, e.g. KW7S-BBQ)"));
+        let sync_input_root = cx.new(|cx| GpuiTextInput::new(cx, "Root Person ID (FamilySearch)"));
         let sync_input_ancestors = cx.new(|cx| GpuiTextInput::new(cx, "4"));
         let sync_input_collateral = cx.new(|cx| GpuiTextInput::new(cx, "2"));
         let sync_input_descendants = cx.new(|cx| GpuiTextInput::new(cx, "3"));
@@ -1267,7 +1291,7 @@ impl GpuiRoot {
             rel_delete_confirm: None,
             auto_backup_restore_confirm: None,
             rel_link_mode: None,
-            rel_link_input: cx.new(|cx| GpuiTextInput::new(cx, "Buscar por nombre...")),
+            rel_link_input: cx.new(|cx| GpuiTextInput::new(cx, "Search by name...")),
             person_edit_validation: PersonEditValidation::default(),
             node_add_menu_open: None,
             expanded_siblings: std::collections::HashSet::new(),
@@ -1275,12 +1299,14 @@ impl GpuiRoot {
             last_auto_enriched_root: None,
             theme: crate::gui::theme::AppTheme::new(crate::gui::theme::ThemeMode::Dark),
             theme_combo_open: false,
+            lang: initial_lang,
+            lang_combo_open: false,
         };
 
         cx.set_global(crate::gui::theme::ThemeMode::Dark);
 
         if let Err(err) = ensure_assets_path(&this.assets_path) {
-            this.notice = Some(Notice::error(format!("preparar assets: {err:#}")));
+            this.notice = Some(Notice::error(format!("prepare assets: {err:#}")));
         }
 
         this.sync_input_ancestors.update(cx, |input, _| {
@@ -1407,7 +1433,7 @@ impl GpuiRoot {
                                     }
                                 }
                             }
-                            Err(err) => this.set_error(format!("cargar personas: {err:#}")),
+                            Err(err) => this.set_error(format!("load people: {err:#}")),
                         }
                         cx.notify();
                     })
@@ -1460,7 +1486,7 @@ impl GpuiRoot {
     ) {
         let normalized_root = root_id.trim().to_uppercase();
         if normalized_root.is_empty() {
-            self.set_error("ID raíz inválido: vacío.");
+            self.set_error("Invalid root ID: empty.");
             cx.notify();
             return;
         }
@@ -1522,8 +1548,9 @@ impl GpuiRoot {
                                     this.load_person_detail_for_id(root, cx);
                                 }
                             }
-                            Err(err) => this
-                                .set_error(format!("cargar arbol para {normalized_root}: {err:#}")),
+                            Err(err) => {
+                                this.set_error(format!("load tree for {normalized_root}: {err:#}"))
+                            }
                         }
                         cx.notify();
                     })
@@ -1554,7 +1581,7 @@ impl GpuiRoot {
             .trim()
             .to_uppercase();
         if requested_root.is_empty() {
-            self.set_error("ID raíz inválido: escribe un Person ID.");
+            self.set_error("Invalid root ID: enter a Person ID.");
             cx.notify();
             return;
         }
@@ -1565,7 +1592,7 @@ impl GpuiRoot {
             .any(|person| person.person_id == requested_root)
         {
             self.set_error(format!(
-                "ID raíz inválido: '{requested_root}' no existe en la base local."
+                "Invalid root ID: '{requested_root}' does not exist in the local database."
             ));
             cx.notify();
             return;
@@ -1573,7 +1600,7 @@ impl GpuiRoot {
 
         self.selected_person_id = Some(requested_root.clone());
         self.load_tree_for_root_async(requested_root.clone(), true, cx);
-        self.set_info(format!("Cambiando raíz del árbol a {requested_root}..."));
+        self.set_info(format!("Changing tree root to {requested_root}..."));
         cx.notify();
     }
 
@@ -1594,6 +1621,24 @@ impl GpuiRoot {
     fn cycle_theme_mode(&mut self, cx: &mut Context<Self>) {
         let next = self.theme.mode.next();
         self.set_theme_mode(next, cx);
+    }
+
+    fn set_lang(&mut self, lang: i18n::Lang, cx: &mut Context<Self>) {
+        self.lang = lang;
+        self.lang_combo_open = false;
+        let db_path = self.db_path.clone();
+        cx.background_executor()
+            .spawn(async move {
+                if let Ok(conn) = db::open_connection(&db_path) {
+                    let _ = conn.execute(
+                        "INSERT INTO metadata(key, value) VALUES('ui_lang', ?1)
+                         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                        [lang.code()],
+                    );
+                }
+            })
+            .detach();
+        cx.notify();
     }
 
     fn half_w(&self) -> f32 {
@@ -1665,7 +1710,8 @@ impl GpuiRoot {
             .with_context(|| format!("exportar svg {}", path.display()))?;
 
         let _ = open::that_detached(&path);
-        self.set_info(format!("SVG exportado: {}", path.display()));
+        let t = i18n::t(self.lang);
+        self.set_info(format!("{}: {}", t.status_svg_exported, path.display()));
         Ok(())
     }
 
@@ -1678,7 +1724,8 @@ impl GpuiRoot {
             .with_context(|| format!("exportar pdf {}", path.display()))?;
 
         let _ = open::that_detached(&path);
-        self.set_info(format!("PDF exportado: {}", path.display()));
+        let t = i18n::t(self.lang);
+        self.set_info(format!("{}: {}", t.status_pdf_exported, path.display()));
         Ok(())
     }
 
@@ -1705,7 +1752,8 @@ impl GpuiRoot {
         let bytes = familybook::gedcom::exporter::export_gedcom(&conn).context("export gedcom")?;
         std::fs::write(&path, bytes).with_context(|| format!("write {}", path.display()))?;
         let _ = open::that_detached(&path);
-        self.set_info(format!("GEDCOM exportado: {}", path.display()));
+        let t = i18n::t(self.lang);
+        self.set_info(format!("{}: {}", t.status_gedcom_exported, path.display()));
         Ok(())
     }
 
@@ -1727,7 +1775,8 @@ impl GpuiRoot {
         std::fs::copy(&self.db_path, &path)
             .with_context(|| format!("copy {} -> {}", self.db_path.display(), path.display()))?;
         let _ = open::that_detached(&path);
-        self.set_info(format!("Backup SQLite generado: {}", path.display()));
+        let t = i18n::t(self.lang);
+        self.set_info(format!("{}: {}", t.status_backup_sqlite, path.display()));
         Ok(())
     }
 
@@ -1742,7 +1791,8 @@ impl GpuiRoot {
 
         backup_full_zip_archive(&self.db_path, &self.assets_path, &path)?;
         let _ = open::that_detached(&path);
-        self.set_info(format!("Backup ZIP generado: {}", path.display()));
+        let t = i18n::t(self.lang);
+        self.set_info(format!("{}: {}", t.status_backup_zip, path.display()));
         Ok(())
     }
 
@@ -1757,7 +1807,8 @@ impl GpuiRoot {
 
         backup_full_7z_archive(&self.db_path, &self.assets_path, &path)?;
         let _ = open::that_detached(&path);
-        self.set_info(format!("Backup 7z generado: {}", path.display()));
+        let t = i18n::t(self.lang);
+        self.set_info(format!("{}: {}", t.status_backup_7z, path.display()));
         Ok(())
     }
 
@@ -1832,7 +1883,7 @@ impl GpuiRoot {
         }
 
         self.set_info(format!(
-            "Backup importado: {}. Datos recargados.",
+            "Imported backup: {}. Data reloaded.",
             src_path.display()
         ));
         Ok(())
@@ -1890,7 +1941,7 @@ impl GpuiRoot {
         }
 
         self.set_info(format!(
-            "Backup automático restaurado: {}. Datos recargados.",
+            "Automatic backup restored: {}. Data reloaded.",
             backup_path.display()
         ));
         Ok(())
@@ -1900,7 +1951,7 @@ impl GpuiRoot {
         self.person_detail
             .as_ref()
             .map(|detail| detail.person.person_id.clone())
-            .ok_or_else(|| anyhow!("Selecciona persona en Personas primero"))
+            .ok_or_else(|| anyhow!("Select a person in People first"))
     }
 
     fn refresh_dna_after_import(&mut self, person_id: String, cx: &mut Context<Self>) {
@@ -1919,16 +1970,17 @@ impl GpuiRoot {
 
         let bytes = std::fs::read(&path).with_context(|| format!("read {}", path.display()))?;
         let (source, segments) = familybook::dna::parse_dna_segments_payload(&bytes)
-            .with_context(|| format!("parsear segmentos ADN {}", path.display()))?;
+            .with_context(|| format!("parse DNA segments {}", path.display()))?;
 
         let conn = db::open_connection(&self.db_path)
             .with_context(|| format!("open db {}", self.db_path.display()))?;
         let stored =
             familybook::db::dna::upsert_dna_segments(&conn, &person_id, &source, &segments)
-                .context("guardar segmentos ADN")?;
+                .context("save DNA segments")?;
 
         self.refresh_dna_after_import(person_id, cx);
-        self.set_info(format!("Segmentos ADN importados: {stored} ({source})."));
+        let t = i18n::t(self.lang);
+        self.set_info(format!("{}: {stored} ({source}).", t.status_dna_segments_imported));
         Ok(())
     }
 
@@ -1949,10 +2001,11 @@ impl GpuiRoot {
         let conn = db::open_connection(&self.db_path)
             .with_context(|| format!("open db {}", self.db_path.display()))?;
         let stored = familybook::db::dna::replace_dna_raw_snps(&conn, &person_id, &snps)
-            .context("guardar SNPs raw")?;
+            .context("save raw SNPs")?;
 
         self.refresh_dna_after_import(person_id, cx);
-        self.set_info(format!("SNPs raw importados: {stored}."));
+        let t = i18n::t(self.lang);
+        self.set_info(format!("{}: {stored}.", t.status_snps_imported));
         Ok(())
     }
 
@@ -1968,15 +2021,15 @@ impl GpuiRoot {
         let bytes = std::fs::read(&path).with_context(|| format!("read {}", path.display()))?;
         let payload = String::from_utf8_lossy(&bytes);
         let rows = familybook::dna::parse_dna_ethnicity_payload(&payload)
-            .with_context(|| format!("parsear etnicidad ADN {}", path.display()))?;
+            .with_context(|| format!("parse DNA ethnicity {}", path.display()))?;
 
         let conn = db::open_connection(&self.db_path)
             .with_context(|| format!("open db {}", self.db_path.display()))?;
         let stored = familybook::db::dna::replace_dna_ethnicity(&conn, &person_id, &rows)
-            .context("guardar etnicidad ADN")?;
+            .context("save DNA ethnicity")?;
 
         self.refresh_dna_after_import(person_id, cx);
-        self.set_info(format!("Etnicidad ADN importada: {stored} filas."));
+        self.set_info(format!("DNA ethnicity imported: {stored} rows."));
         Ok(())
     }
 
@@ -1992,7 +2045,7 @@ impl GpuiRoot {
         let bytes = std::fs::read(&path).with_context(|| format!("read {}", path.display()))?;
         let payload = String::from_utf8_lossy(&bytes);
         let haplo = familybook::dna::parse_dna_haplogroups_payload(&payload)
-            .with_context(|| format!("parsear haplogrupos ADN {}", path.display()))?;
+            .with_context(|| format!("parse DNA haplogroups {}", path.display()))?;
 
         let conn = db::open_connection(&self.db_path)
             .with_context(|| format!("open db {}", self.db_path.display()))?;
@@ -2005,10 +2058,11 @@ impl GpuiRoot {
             haplo.mt_timeline.as_ref(),
             haplo.notes.as_ref(),
         )
-        .context("guardar haplogrupos ADN")?;
+        .context("save DNA haplogroups")?;
 
         self.refresh_dna_after_import(person_id, cx);
-        self.set_info("Haplogrupos ADN importados.".to_string());
+        let t = i18n::t(self.lang);
+        self.set_info(t.status_haplogroups_imported.to_string());
         Ok(())
     }
 
@@ -2029,10 +2083,11 @@ impl GpuiRoot {
         let conn = db::open_connection(&self.db_path)
             .with_context(|| format!("open db {}", self.db_path.display()))?;
         let stored = familybook::db::dna::replace_dna_matches(&conn, &person_id, &matches)
-            .context("guardar matches ADN")?;
+            .context("save DNA matches")?;
 
         self.refresh_dna_after_import(person_id, cx);
-        self.set_info(format!("Matches ADN importados: {stored} registros."));
+        let t = i18n::t(self.lang);
+        self.set_info(format!("{}: {stored} registros.", t.status_matches_imported));
         Ok(())
     }
 
@@ -2297,17 +2352,16 @@ impl GpuiRoot {
                         })
                         .await;
 
-                    let _ = this.update(&mut cx, |this, cx: &mut gpui::Context<Self>| {
-                        match result {
+                    let _ =
+                        this.update(&mut cx, |this, cx: &mut gpui::Context<Self>| match result {
                             Ok(enqueued) if enqueued > 0 => {
                                 this.push_sync_log(format!(
-                                    "Auto-enrich: {enqueued}/{stub_count} perfiles del árbol encolados."
+                                    "Auto-enrich: {enqueued}/{stub_count} tree profiles queued."
                                 ));
                                 let _ = this.start_sync_worker(FsWorkerMode::Sync, cx);
                             }
                             _ => {}
-                        }
-                    });
+                        });
                 }
             },
         );
@@ -2342,7 +2396,7 @@ impl GpuiRoot {
                         let _ = this.update(&mut cx, |this, cx: &mut gpui::Context<Self>| {
                             match result {
                                 Ok(list) if list.is_empty() => {
-                                    this.set_info("No se encontraron hermanos en la base de datos");
+                                    this.set_info("No siblings found in the database");
                                 }
                                 Ok(list) => {
                                     let n = list.len();
@@ -2366,10 +2420,11 @@ impl GpuiRoot {
                                             this.animate_pan_to(target_pan_x, target_pan_y, cx);
                                         }
                                     }
-                                    this.set_info(format!("{n} hermano(s) mostrado(s)"));
+                                    let t = i18n::t(this.lang);
+                                    this.set_info(format!("{n} {}", t.siblings_shown));
                                 }
                                 Err(err) => {
-                                    this.set_error(format!("Error cargando hermanos: {err:#}"));
+                                    this.set_error(format!("Error loading siblings: {err:#}"));
                                 }
                             }
                             cx.notify();
@@ -2527,7 +2582,7 @@ impl GpuiRoot {
                             }
                         }
                         Err(err) => {
-                            this.set_error(format!("cargar detalle {person_id}: {err:#}"));
+                            this.set_error(format!("load details {person_id}: {err:#}"));
                         }
                     }
                     cx.notify();
@@ -2682,7 +2737,7 @@ impl GpuiRoot {
         {
             Ok(conn) => conn,
             Err(err) => {
-                self.set_error(format!("guardar persona {person_id}: {err:#}"));
+                self.set_error(format!("save person {person_id}: {err:#}"));
                 cx.notify();
                 return;
             }
@@ -2697,19 +2752,19 @@ impl GpuiRoot {
             death_place: death_place.as_deref(),
         };
         if let Err(err) = db::people::update_person_profile(&conn, &person_id, profile) {
-            self.set_error(format!("guardar persona {person_id}: {err:#}"));
+            self.set_error(format!("save person {person_id}: {err:#}"));
             cx.notify();
             return;
         }
 
         self.person_edit_mode = false;
         self.load_people_lookup_async(false, cx);
-        self.set_info(format!("Persona actualizada: {person_id}"));
+        self.set_info(format!("Person updated: {person_id}"));
         self.load_person_detail_for_id(person_id, cx);
         cx.notify();
     }
 
-    /// Elimina definitivamente la persona cuyo ID está en `person_delete_confirm`.
+    /// Permanently deletes the person whose ID is in `person_delete_confirm`.
     pub(crate) fn do_delete_person(&mut self, cx: &mut Context<Self>) {
         let Some(person_id) = self.person_delete_confirm.take() else {
             return;
@@ -2722,10 +2777,10 @@ impl GpuiRoot {
 
         match result {
             Ok(0) => {
-                self.set_error(format!("Persona {person_id} no encontrada"));
+                self.set_error(format!("Person {person_id} not found"));
             }
             Ok(_) => {
-                // Limpiar detalle si era la persona activa
+                // Clear details if it was the active person
                 if self
                     .person_detail
                     .as_ref()
@@ -2734,7 +2789,7 @@ impl GpuiRoot {
                     self.person_detail = None;
                     self.person_edit_mode = false;
                 }
-                // Limpiar árbol si era la raíz
+                // Clear tree if it was the root
                 if self.root_person_id == person_id {
                     self.root_person_id = String::new();
                     self.pedigree = None;
@@ -2743,16 +2798,16 @@ impl GpuiRoot {
                 self.selected_person_id =
                     self.selected_person_id.take().filter(|id| id != &person_id);
                 self.load_people_lookup_async(true, cx);
-                self.set_info(format!("Persona {person_id} eliminada"));
+                self.set_info(format!("Person {person_id} deleted"));
             }
             Err(err) => {
-                self.set_error(format!("Error al eliminar {person_id}: {err:#}"));
+                self.set_error(format!("Error deleting {person_id}: {err:#}"));
             }
         }
         cx.notify();
     }
 
-    /// Elimina el vínculo guardado en `rel_delete_confirm` y recarga el detalle.
+    /// Deletes the link stored in `rel_delete_confirm` and reloads details.
     pub(crate) fn do_delete_relationship(&mut self, cx: &mut Context<Self>) {
         let Some((person_id, rel_type, related_id)) = self.rel_delete_confirm.take() else {
             return;
@@ -2765,19 +2820,19 @@ impl GpuiRoot {
 
         match result {
             Ok(()) => {
-                self.set_info(format!("Vínculo eliminado: {rel_type} → {related_id}"));
-                // Recargar detalle para reflejar el cambio
+                self.set_info(format!("Link removed: {rel_type} → {related_id}"));
+                // Reload details to reflect the change
                 self.load_person_detail_for_id(person_id, cx);
             }
             Err(err) => {
-                self.set_error(format!("Error al eliminar vínculo: {err:#}"));
+                self.set_error(format!("Error removing link: {err:#}"));
                 cx.notify();
             }
         }
     }
 
-    /// Vincula una persona existente (`related_pid`) a la persona actual
-    /// con el tipo de relación especificado en `rel_link_mode`.
+    /// Links an existing person (`related_pid`) to the current person
+    /// with the relation type specified in `rel_link_mode`.
     pub(crate) fn do_link_existing_person(&mut self, related_pid: String, cx: &mut Context<Self>) {
         let Some(mode) = self.rel_link_mode.take() else {
             return;
@@ -2785,7 +2840,7 @@ impl GpuiRoot {
 
         let draft = match mode.link_type.as_str() {
             "parent" => RelationshipDraft {
-                // parent → child: person1=padre/madre, person2=hijo/a actual
+                // parent → child: person1=parent, person2=child actual
                 relationship_type: RelationshipType::ParentChild,
                 person1_id: related_pid.clone(),
                 person2_id: mode.current_pid.clone(),
@@ -2794,7 +2849,7 @@ impl GpuiRoot {
                 source_keys: vec![],
             },
             "child" => RelationshipDraft {
-                // parent → child: person1=actual, person2=hijo/a
+                // parent → child: person1=actual, person2=child
                 relationship_type: RelationshipType::ParentChild,
                 person1_id: mode.current_pid.clone(),
                 person2_id: related_pid.clone(),
@@ -2824,19 +2879,19 @@ impl GpuiRoot {
         match result {
             Ok(()) => {
                 self.set_info(format!(
-                    "Vínculo de {} creado con {}",
+                    "Link from {} created with {}",
                     mode.link_type_label, related_pid
                 ));
                 self.load_person_detail_for_id(current_pid, cx);
             }
             Err(err) => {
-                self.set_error(format!("Error al vincular: {err:#}"));
+                self.set_error(format!("Error linking: {err:#}"));
                 cx.notify();
             }
         }
     }
 
-    /// Ejecuta validación rápida del formulario de edición de persona
+    /// Runs quick validation for the person edit form
     /// (sin persistir) y actualiza `person_edit_validation`.
     pub(crate) fn validate_person_edit_form(&mut self, cx: &mut Context<Self>) {
         let name = self
@@ -2862,11 +2917,11 @@ impl GpuiRoot {
         let mut warnings = vec![];
 
         if name.is_empty() {
-            blocking.push("El nombre no puede estar vacío".to_string());
+            blocking.push("Name cannot be empty".to_string());
         }
 
-        // Detectar inconsistencia vivo/fallecido: si la persona está marcada
-        // como viva (sin fecha de muerte) pero se ingresó una fecha de muerte,
+        // Detect living/deceased inconsistency: if the person is marked
+        // as living (without death date) but a death date was entered,
         // o si la fecha de nacimiento es posterior a la de muerte
         if !birth_date.is_empty() && !death_date.is_empty() {
             let birth_yr = extract_year_from_text(&birth_date);
@@ -2874,11 +2929,11 @@ impl GpuiRoot {
             if let (Some(b), Some(d)) = (birth_yr, death_yr) {
                 if b > d {
                     blocking.push(format!(
-                        "La fecha de nacimiento ({b}) no puede ser posterior a la de defunción ({d})"
+                        "Birth date ({b}) cannot be later than death date ({d})"
                     ));
                 }
                 if d - b > 130 {
-                    warnings.push(format!("Edad al morir inusualmente alta: {} años", d - b));
+                    warnings.push(format!("Unusually high age at death: {} years", d - b));
                 }
             }
         }
@@ -2930,7 +2985,7 @@ impl GpuiRoot {
             .to_string();
 
         if title.is_empty() {
-            self.set_error("El título del evento es obligatorio.");
+            self.set_error("Event title is required.");
             cx.notify();
             return;
         }
@@ -2938,7 +2993,7 @@ impl GpuiRoot {
         let start_year: i64 = match start_str.parse() {
             Ok(v) => v,
             Err(_) => {
-                self.set_error("Año de inicio inválido.");
+                self.set_error("Invalid start year.");
                 cx.notify();
                 return;
             }
@@ -2949,7 +3004,7 @@ impl GpuiRoot {
             match end_str.parse() {
                 Ok(v) => v,
                 Err(_) => {
-                    self.set_error("Año de fin inválido.");
+                    self.set_error("Invalid end year.");
                     cx.notify();
                     return;
                 }
@@ -3062,7 +3117,7 @@ impl GpuiRoot {
         let year_from = match year_from_raw.parse::<i64>() {
             Ok(value) => value,
             Err(_) => {
-                self.set_error("Año inicial inválido para sync histórico.");
+                self.set_error("Invalid start year for historical sync.");
                 cx.notify();
                 return;
             }
@@ -3074,7 +3129,7 @@ impl GpuiRoot {
             match year_to_raw.parse::<i64>() {
                 Ok(value) => value,
                 Err(_) => {
-                    self.set_error("Año final inválido para sync histórico.");
+                    self.set_error("Invalid end year for historical sync.");
                     cx.notify();
                     return;
                 }
@@ -3089,7 +3144,7 @@ impl GpuiRoot {
 
         self.historical_sync_loading = true;
         self.set_info(format!(
-            "Sincronizando histórico {}-{} ({country})...",
+            "Syncing history {}-{} ({country})...",
             year_from.min(year_to),
             year_from.max(year_to)
         ));
@@ -3100,7 +3155,7 @@ impl GpuiRoot {
             Ok(rt) => rt,
             Err(err) => {
                 self.historical_sync_loading = false;
-                self.set_error(format!("runtime histórico: {err:#}"));
+                self.set_error(format!("historical runtime: {err:#}"));
                 cx.notify();
                 return;
             }
@@ -3173,7 +3228,7 @@ impl GpuiRoot {
                                 this.historical_page = 0;
                                 this.load_historical_if_needed(cx);
                                 this.set_info(format!(
-                                    "Histórico sincronizado: {} años · global {} · local {} ({})",
+                                    "History synced: {} years · global {} · local {} ({})",
                                     report.years_processed,
                                     report.stored_global,
                                     report.stored_local,
@@ -3181,7 +3236,7 @@ impl GpuiRoot {
                                 ));
                             }
                             Err(err) => {
-                                this.set_error(format!("sync histórico: {err:#}"));
+                                this.set_error(format!("historical sync: {err:#}"));
                             }
                         }
                         cx.notify();
@@ -3222,7 +3277,7 @@ impl GpuiRoot {
                             this.historical_events = events;
                             this.historical_loaded = true;
                         }
-                        Err(err) => this.set_error(format!("cargar historico: {err:#}")),
+                        Err(err) => this.set_error(format!("load history: {err:#}")),
                     }
                     cx.notify();
                 })
@@ -3254,7 +3309,7 @@ impl GpuiRoot {
                             this.dedupe_candidates = items;
                             this.dedupe_loaded = true;
                         }
-                        Err(err) => this.set_error(format!("cargar duplicados: {err:#}")),
+                        Err(err) => this.set_error(format!("load duplicates: {err:#}")),
                     }
                     cx.notify();
                 })
@@ -3368,7 +3423,7 @@ impl GpuiRoot {
                         this.db_status_loading = false;
                         match result {
                             Ok(status) => this.db_status = Some(status),
-                            Err(err) => this.set_error(format!("cargar estado: {err:#}")),
+                            Err(err) => this.set_error(format!("load status: {err:#}")),
                         }
                         cx.notify();
                     })
@@ -3411,7 +3466,7 @@ impl GpuiRoot {
                         Ok(conn_result) => {
                             this.conn_result = conn_result;
                         }
-                        Err(err) => this.set_error(format!("parentesco: {err:#}")),
+                        Err(err) => this.set_error(format!("relationship: {err:#}")),
                     }
                     cx.notify();
                 })
@@ -3458,7 +3513,7 @@ impl GpuiRoot {
                         Ok(hub_result) => {
                             this.conn_hub_result = Some(hub_result);
                         }
-                        Err(err) => this.set_error(format!("hub parentesco: {err:#}")),
+                        Err(err) => this.set_error(format!("hub relationship: {err:#}")),
                     }
                     cx.notify();
                 })
@@ -3564,7 +3619,7 @@ impl GpuiRoot {
             .token
             .map(|value| value.trim().to_string())
             .filter(|value| !value.is_empty())
-            .ok_or_else(|| anyhow!("No hay token FamilySearch. Conecta la cuenta primero."))
+            .ok_or_else(|| anyhow!("No FamilySearch token. Connect your account first."))
     }
 
     fn load_fs_api_base_url_for_worker(&self) -> Result<String> {
@@ -3592,14 +3647,14 @@ impl GpuiRoot {
         let db_path = self.db_path.clone();
         match db::open_connection(&db_path) {
             Err(e) => {
-                self.set_error(format!("No se pudo abrir la base de datos: {e:#}"));
+                self.set_error(format!("Could not open database: {e:#}"));
                 return;
             }
             Ok(conn) => {
                 let ids = vec![person_id.clone()];
                 match db::sync::enqueue_persons_for_sync(&conn, &ids, 1) {
                     Err(e) => {
-                        self.set_error(format!("Error al encolar persona: {e:#}"));
+                        self.set_error(format!("Error queueing person: {e:#}"));
                         return;
                     }
                     Ok(_) => {}
@@ -3614,7 +3669,7 @@ impl GpuiRoot {
         } else {
             if let Err(e) = self.start_sync_worker(FsWorkerMode::Sync, cx) {
                 self.syncing_person_ids.remove(&person_id);
-                self.set_error(format!("No se pudo iniciar la sincronización: {e:#}"));
+                self.set_error(format!("Could not start sync: {e:#}"));
             }
         }
     }
@@ -3647,12 +3702,12 @@ impl GpuiRoot {
         }
         self.push_sync_log(match mode {
             Some(FsWorkerMode::ImportTree) => {
-                format!("Importacion FamilySearch completada ({count} personas).")
+                format!("FamilySearch import completed ({count} people).")
             }
             Some(FsWorkerMode::StubSync) => {
-                format!("Sync de perfiles faltantes completado ({count} personas).")
+                format!("Missing profile sync completed ({count} people).")
             }
-            _ => format!("Sincronizacion completada ({count} personas)."),
+            _ => format!("Sync completed ({count} people)."),
         });
 
         // If we were syncing specific persons from the detail view, reload the detail.
@@ -3668,8 +3723,8 @@ impl GpuiRoot {
             if count == 0 {
                 // Sync ran but fetched nothing — most likely the FamilySearch token expired.
                 self.set_error(
-                    "No se pudieron obtener los datos de FamilySearch. \
-                     El token puede haber expirado — ve a Sincronización para reconectarte."
+                    "Could not retrieve FamilySearch data. \
+                     The token may have expired - go to Sync to reconnect."
                         .to_string(),
                 );
             }
@@ -3705,7 +3760,7 @@ impl GpuiRoot {
     fn handle_sync_worker_failed(&mut self, error: String, cx: &mut Context<Self>) {
         self.reset_sync_runtime_state();
         self.syncing_person_ids.clear();
-        self.push_sync_log(format!("Error en proceso de sync: {error}"));
+        self.push_sync_log(format!("Error in sync process: {error}"));
         self.set_error(error);
         self.sync_loading = false;
         self.sync_loaded = false;
@@ -3719,23 +3774,23 @@ impl GpuiRoot {
 
         if mode == FsWorkerMode::StubSync {
             let (stub_total, enqueued) = Self::enqueue_stub_sync_queue(&self.db_path, 5000)
-                .context("encolar perfiles faltantes")?;
+                .context("enqueue missing profiles")?;
             if stub_total == 0 {
-                self.set_info("No hay perfiles faltantes para sincronizar.");
+                self.set_info("No missing profiles to sync.");
                 cx.notify();
                 return Ok(());
             }
             if enqueued > 0 {
                 self.set_info(format!(
-                    "Perfiles faltantes encolados: {enqueued} de {stub_total}."
+                    "Missing profiles queued: {enqueued} of {stub_total}."
                 ));
             } else {
                 self.set_info(format!(
-                    "Perfiles faltantes detectados ({stub_total}), pero ya estaban en cola."
+                    "Missing profiles detected ({stub_total}), but they were already in queue."
                 ));
             }
             self.push_sync_log(format!(
-                "Stub sync preparado: {stub_total} faltantes, {enqueued} encolados."
+                "Stub sync prepared: {stub_total} missing, {enqueued} queued."
             ));
         }
 
@@ -3759,7 +3814,7 @@ impl GpuiRoot {
                 .to_uppercase();
             let root_person_id = if root.is_empty() { fallback_root } else { root };
             if root_person_id.is_empty() {
-                anyhow::bail!("Define Person ID raiz para la importacion.");
+                anyhow::bail!("Define a root Person ID for import.");
             }
             Some(TreeImportRequest {
                 root_person_id: root_person_id.clone(),
@@ -3792,9 +3847,9 @@ impl GpuiRoot {
         self.sync_progress_completed = 0;
         self.sync_progress_total = 0;
         self.sync_progress_detail = match mode {
-            FsWorkerMode::ImportTree => "Preparando importacion...".to_string(),
-            FsWorkerMode::StubSync => "Preparando sync de perfiles faltantes...".to_string(),
-            FsWorkerMode::Sync => "Preparando sincronizacion...".to_string(),
+            FsWorkerMode::ImportTree => "Preparing import...".to_string(),
+            FsWorkerMode::StubSync => "Preparing missing profile sync...".to_string(),
+            FsWorkerMode::Sync => "Preparing sync...".to_string(),
         };
         self.push_sync_log(self.sync_progress_detail.clone());
         self.start_sync_poller(cx);
@@ -3804,7 +3859,7 @@ impl GpuiRoot {
             Err(err) => {
                 self.reset_sync_runtime_state();
                 self.sync_poller_running = false;
-                return Err(anyhow!("obtener runtime worker para sync: {err:#}"));
+                return Err(anyhow!("get worker runtime for sync: {err:#}"));
             }
         };
 
@@ -3853,7 +3908,7 @@ impl GpuiRoot {
     fn request_stop_sync_worker(&mut self) {
         if let Some(token) = self.sync_cancel_token.as_ref() {
             token.cancel();
-            self.push_sync_log("Solicitud de detencion enviada al proceso activo.");
+            self.push_sync_log("Stop request sent to the active process.");
         }
     }
 
@@ -4012,11 +4067,9 @@ impl GpuiRoot {
 
         // Start polling for OAuth callback even before user manually completes it
         self.start_fs_auth_poller(cx);
-        self.push_sync_log(
-            "Autenticacion FamilySearch iniciada. Abriendo navegador...".to_string(),
-        );
+        self.push_sync_log("FamilySearch authentication started. Opening browser...".to_string());
         self.set_info(
-            "Completa el login en el navegador. Si el navegador se abre correctamente, la autenticación será automática."
+            "Complete login in your browser. If it opens successfully, authentication will happen automatically."
                 .to_string(),
         );
 
@@ -4031,7 +4084,7 @@ impl GpuiRoot {
         let pending = self
             .fs_pending_auth
             .clone()
-            .ok_or_else(|| anyhow!("No hay autenticacion FamilySearch pendiente."))?;
+            .ok_or_else(|| anyhow!("No pending FamilySearch authentication."))?;
 
         // Try to get callback from server first (non-blocking check)
         let callback = if let Some(rx) = self.fs_callback_rx.take() {
@@ -4072,7 +4125,7 @@ impl GpuiRoot {
 
                     if callback_input.is_empty() {
                         anyhow::bail!(
-                            "El servidor de callback se desconectó y no hay entrada manual."
+                            "The callback server disconnected and there is no manual input."
                         );
                     }
 
@@ -4104,7 +4157,7 @@ impl GpuiRoot {
         callback: OAuthCallback,
     ) -> Result<()> {
         let runtime = shared_worker_runtime()
-            .map_err(|err| anyhow!("obtener runtime worker para auth: {err:#}"))?;
+            .map_err(|err| anyhow!("get worker runtime for auth: {err:#}"))?;
         let db_path = self.db_path.clone();
         let (auth_tx, auth_rx) = mpsc::channel::<FsAuthEvent>();
         self.fs_auth_rx = Some(auth_rx);
@@ -4204,7 +4257,7 @@ impl GpuiRoot {
         self.fs_input_callback_url.update(cx, |input, _| {
             input.clear();
         });
-        self.set_info("Autenticacion FamilySearch cancelada.".to_string());
+        self.set_info("FamilySearch authentication canceled.".to_string());
     }
 
     fn drain_fs_auth_events(&mut self, cx: &mut Context<Self>) {
@@ -4231,8 +4284,8 @@ impl GpuiRoot {
                     });
                     self.fs_connected = true;
                     self.fs_username = username.clone();
-                    self.push_sync_log("Autenticacion FamilySearch completada.".to_string());
-                    self.set_info("Autenticacion FamilySearch completada.".to_string());
+                    self.push_sync_log("FamilySearch authentication completed.".to_string());
+                    self.set_info("FamilySearch authentication completed.".to_string());
                     self.sync_loading = false;
                     self.sync_loaded = false;
                     self.load_sync_snapshot_async(cx);
@@ -4242,7 +4295,7 @@ impl GpuiRoot {
                     self.fs_auth_rx = None;
                     self.fs_pending_auth_started = None;
                     self.fs_auto_callback_received = false;
-                    self.push_sync_log(format!("Error de autenticacion FamilySearch: {err}"));
+                    self.push_sync_log(format!("FamilySearch authentication error: {err}"));
                     self.set_error(err);
                 }
             }
@@ -4343,9 +4396,7 @@ impl GpuiRoot {
             match rx.try_recv() {
                 Ok(result) => {
                     log::info!("Auto-received OAuth callback from server");
-                    self.push_sync_log(
-                        "Callback recibido automáticamente del navegador.".to_string(),
-                    );
+                    self.push_sync_log("Callback received automatically from browser.".to_string());
 
                     // Mark that we received callback automatically to prevent double-processing
                     self.fs_auto_callback_received = true;
@@ -4362,7 +4413,7 @@ impl GpuiRoot {
 
                     // Validate state
                     if callback.state != pending.pkce.state {
-                        self.set_error("oauth state mismatch en callback automático".to_string());
+                        self.set_error("OAuth state mismatch in automatic callback".to_string());
                         return;
                     }
 
@@ -4386,13 +4437,12 @@ impl GpuiRoot {
                         "OAuth callback receiver disconnected - falling back to manual input"
                     );
                     self.push_sync_log(
-                        "El servidor de callback se desconectó. Usa la entrada manual o reintenta."
-                            .to_string(),
+                        "The callback server disconnected. Use manual input or retry.".to_string(),
                     );
                     self.fs_callback_rx = None;
                     self.fs_pending_auth = None;
                     self.fs_pending_auth_started = None;
-                    self.set_info("El servidor de callback se desconectó. Por favor pega la URL del callback o reintenta conectar.".to_string());
+                    self.set_info("The callback server disconnected. Please paste the callback URL or try connecting again.".to_string());
                     return;
                 }
             }
@@ -4619,7 +4669,7 @@ impl GpuiRoot {
                             }
                             Err(err) => {
                                 this.dna_loaded = false;
-                                this.set_error(format!("cargar ADN {person_id}: {err:#}"));
+                                this.set_error(format!("load DNA {person_id}: {err:#}"));
                             }
                         }
                         cx.notify();
@@ -4840,16 +4890,11 @@ impl Render for GpuiRoot {
             .line_height(px(18.0))
             .text_color(t.tokens.colors.text.primary)
             .child(
-                div().flex_grow().min_h(px(0.0)).p_2().child(
-                    div()
-                        .size_full()
-                        .border_1()
-                        .border_color(t.tokens.colors.border.default)
-                        .bg(t.tokens.colors.bg.panel)
-                        .overflow_hidden()
-                        .shadow_sm()
-                        .child(content),
-                ),
+                div()
+                    .flex_grow()
+                    .min_h(px(0.0))
+                    .overflow_hidden()
+                    .child(content),
             );
 
         let mut root = div()
@@ -4905,7 +4950,7 @@ impl Render for GpuiRoot {
                             .bg(rgb(0x21252B))
                             .cursor_pointer()
                             .hover(|h| h.bg(rgb(0x2C313C)))
-                            .child("Cerrar")
+                            .child("Close")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.notice = None;
                                 cx.notify();
@@ -4919,22 +4964,6 @@ impl Render for GpuiRoot {
 }
 
 impl GpuiRoot {
-    fn active_view_label_es(view: View) -> &'static str {
-        match view {
-            View::Tree => "Arbol",
-            View::Explorer => "Explorador",
-            View::Connections => "Conexiones",
-            View::Dna => "DNA",
-            View::Historical => "Historico",
-            View::Dedupe => "Duplicados",
-            View::Sync => "Sync",
-            View::Data => "Datos",
-            View::Book => "Libro",
-            View::Info => "Info",
-            View::Settings => "Ajustes",
-        }
-    }
-
     fn status_segment(&self, text: impl Into<SharedString>, accent: bool) -> gpui::Div {
         let t = &self.theme;
         div()
@@ -4972,19 +5001,19 @@ impl GpuiRoot {
             .min_h(px(0.0))
             .overflow_hidden()
             .gap_0p5()
-            .child(self.status_segment(format!("{person_count} personas"), false));
+            .child(self.status_segment(format!("{person_count} people"), false));
 
         if is_loading {
             left = left
                 .child(self.status_divider())
-                .child(self.status_segment("Cargando...", true));
+                .child(self.status_segment("Loading...", true));
         }
 
         if self.sync_running {
             let sync_label = if self.sync_queue_count > 0 {
-                format!("Sync activo — {} en cola", self.sync_queue_count)
+                format!("Active sync - {} in queue", self.sync_queue_count)
             } else {
-                "Sync activo".to_string()
+                "Active sync".to_string()
             };
             left = left
                 .child(self.status_divider())
@@ -4992,10 +5021,7 @@ impl GpuiRoot {
         } else if self.sync_queue_count > 0 {
             left = left
                 .child(self.status_divider())
-                .child(self.status_segment(
-                    format!("{} en cola", self.sync_queue_count),
-                    false,
-                ));
+                .child(self.status_segment(format!("{} in queue", self.sync_queue_count), false));
         }
 
         if self.active_view == View::Tree {
@@ -5016,13 +5042,7 @@ impl GpuiRoot {
             .flex()
             .items_center()
             .gap_1()
-            .child(
-                div()
-                    .w(px(6.0))
-                    .h(px(6.0))
-                    .rounded_full()
-                    .bg(fs_dot_color),
-            )
+            .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(fs_dot_color))
             .child(
                 div()
                     .text_xs()
@@ -5057,9 +5077,9 @@ impl GpuiRoot {
         let queue_count = self.sync_queue_count;
 
         let mode_label = match self.sync_worker_mode {
-            Some(FsWorkerMode::ImportTree) => "Importando árbol",
-            Some(FsWorkerMode::StubSync) => "Sincronizando perfiles",
-            _ => "Sincronizando",
+            Some(FsWorkerMode::ImportTree) => "Importing tree",
+            Some(FsWorkerMode::StubSync) => "Syncing profiles",
+            _ => "Syncing",
         };
 
         let progress_ratio = if total > 0 {
@@ -5071,7 +5091,7 @@ impl GpuiRoot {
         let counter_text = if total > 0 {
             format!("{completed} / {total}")
         } else if queue_count > 0 {
-            format!("{queue_count} en cola")
+            format!("{queue_count} in queue")
         } else {
             "Iniciando...".to_string()
         };
@@ -5153,90 +5173,6 @@ impl GpuiRoot {
                         this.request_stop_sync_worker();
                         cx.notify();
                     })),
-            )
-    }
-
-    fn render_top_chrome(&self, _cx: &mut Context<Self>) -> impl IntoElement {
-        let t = &self.theme;
-        let active_view = Self::active_view_label_es(self.active_view);
-
-        div()
-            .h_full()
-            .px_3()
-            .flex()
-            .items_center()
-            .justify_between()
-            .bg(t.tokens.colors.bg.app)
-            .border_b_1()
-            .border_color(t.tokens.colors.border.muted)
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .gap_2()
-                    .child(gpui::img("app/icon_32x32.png").size(px(16.0)))
-                    .child(
-                        div()
-                            .text_size(t.text_sm())
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(t.tokens.colors.text.primary)
-                            .child("FamilyBook"),
-                    )
-                    .child(
-                        div()
-                            .text_size(t.text_xs())
-                            .text_color(t.tokens.colors.text.muted)
-                            .child(">"),
-                    )
-                    .child(
-                        div()
-                            .text_size(t.text_sm())
-                            .text_color(t.tokens.colors.text.secondary)
-                            .child(active_view),
-                    )
-                    .when(!self.root_person_id.is_empty(), |d| {
-                        d.child(
-                            div()
-                                .text_size(t.text_xs())
-                                .text_color(t.tokens.colors.text.muted)
-                                .child(">"),
-                        )
-                        .child(
-                            div()
-                                .text_size(t.text_xs())
-                                .font_family(ZED_MONO_FONT)
-                                .text_color(t.tokens.colors.text.muted)
-                                .child(self.root_person_id.clone()),
-                        )
-                    }),
-            )
-            .child(
-                div()
-                    .px_2()
-                    .py_0p5()
-                    .rounded(px(t.tokens.density.radius.sm))
-                    .border_1()
-                    .border_color(if self.fs_connected {
-                        t.tokens.colors.status.success
-                    } else {
-                        t.tokens.colors.border.muted
-                    })
-                    .bg(if self.fs_connected {
-                        t.tokens.colors.status.success.opacity(0.12)
-                    } else {
-                        t.tokens.colors.bg.app.opacity(0.0)
-                    })
-                    .text_size(t.text_xs())
-                    .text_color(if self.fs_connected {
-                        t.tokens.colors.status.success
-                    } else {
-                        t.tokens.colors.text.muted
-                    })
-                    .child(if self.fs_connected {
-                        "FamilySearch conectado"
-                    } else {
-                        "FamilySearch desconectado"
-                    }),
             )
     }
 }

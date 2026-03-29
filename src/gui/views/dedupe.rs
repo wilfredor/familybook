@@ -1,10 +1,11 @@
 use gpui::{Context, IntoElement, div, prelude::*};
 
-use crate::gui::{GpuiRoot, ITEMS_PER_PAGE, View};
+use crate::gui::{GpuiRoot, ITEMS_PER_PAGE, View, i18n};
 
 impl GpuiRoot {
     pub(crate) fn render_dedupe(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let total = self.dedupe_candidates.len();
         let start = self.dedupe_page * ITEMS_PER_PAGE;
         let end = (start + ITEMS_PER_PAGE).min(total);
@@ -29,7 +30,7 @@ impl GpuiRoot {
                     div()
                         .text_sm()
                         .text_color(theme.tokens.colors.text.primary)
-                        .child(format!("Candidatos a duplicado ({total})")),
+                        .child(format!("{} ({total})", t.menu_duplicates)),
                 )
                 .when(total_pages > 1, |d| {
                     d.child(
@@ -90,7 +91,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Cargando candidatos a duplicado..."),
+                    .child(t.loading_dupes),
             );
         }
 
@@ -99,7 +100,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("No se encontraron candidatos a duplicado."),
+                    .child(t.no_dupes),
             );
         } else if total > 0 {
             let mut list = div()

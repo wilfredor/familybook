@@ -95,7 +95,7 @@ pub fn import_gedcom(
         if let Some(existing_id) = matched {
             let Some(existing) = existing_by_id.get(&existing_id).cloned() else {
                 report.errors.push(format!(
-                    "No se encontro persona existente para {existing_id}"
+                    "No existing person found for {existing_id}"
                 ));
                 continue;
             };
@@ -221,12 +221,12 @@ pub fn import_gedcom(
             if let Err(err) = upsert_relationship(conn, a, "spouses", b, &now) {
                 report
                     .errors
-                    .push(format!("Error relacion spouses {a}->{b}: {err}"));
+                    .push(format!("Relationship error spouses {a}->{b}: {err}"));
             }
             if let Err(err) = upsert_relationship(conn, b, "spouses", a, &now) {
                 report
                     .errors
-                    .push(format!("Error relacion spouses {b}->{a}: {err}"));
+                    .push(format!("Relationship error spouses {b}->{a}: {err}"));
             }
         }
 
@@ -238,13 +238,13 @@ pub fn import_gedcom(
             if let Some(father_id) = husb.as_deref() {
                 if let Err(err) = upsert_relationship(conn, &child_id, "father", father_id, &now) {
                     report.errors.push(format!(
-                        "Error relacion father {child_id}->{father_id}: {err}"
+                        "Relationship error father {child_id}->{father_id}: {err}"
                     ));
                 }
                 if let Err(err) = upsert_relationship(conn, father_id, "children", &child_id, &now)
                 {
                     report.errors.push(format!(
-                        "Error relacion children {father_id}->{child_id}: {err}"
+                        "Relationship error children {father_id}->{child_id}: {err}"
                     ));
                 }
             }
@@ -252,13 +252,13 @@ pub fn import_gedcom(
             if let Some(mother_id) = wife.as_deref() {
                 if let Err(err) = upsert_relationship(conn, &child_id, "mother", mother_id, &now) {
                     report.errors.push(format!(
-                        "Error relacion mother {child_id}->{mother_id}: {err}"
+                        "Relationship error mother {child_id}->{mother_id}: {err}"
                     ));
                 }
                 if let Err(err) = upsert_relationship(conn, mother_id, "children", &child_id, &now)
                 {
                     report.errors.push(format!(
-                        "Error relacion children {mother_id}->{child_id}: {err}"
+                        "Relationship error children {mother_id}->{child_id}: {err}"
                     ));
                 }
             }

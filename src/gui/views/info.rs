@@ -1,22 +1,23 @@
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
-use crate::gui::GpuiRoot;
+use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
     pub(crate) fn render_info(&self, _cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let person_count = self.person_lookup.len();
         let counts_section: gpui::AnyElement = if let Some(status) = &self.db_status {
             fn table_label(table: &str) -> String {
                 match table {
-                    "persons" => "Personas",
-                    "relationships" => "Relaciones",
-                    "person_notes" => "Notas de personas",
-                    "person_sources" => "Fuentes de personas",
-                    "person_memories" => "Memorias de personas",
-                    "media_items" => "Archivos multimedia",
-                    "sync_runs" => "Ejecuciones de sincronización",
-                    "sync_queue" => "Cola de sincronización",
+                    "persons" => "People",
+                    "relationships" => "Relationships",
+                    "person_notes" => "Person notes",
+                    "person_sources" => "Person sources",
+                    "person_memories" => "Person memories",
+                    "media_items" => "Files multimedia",
+                    "sync_runs" => "Sync runs",
+                    "sync_queue" => "Sync queue",
                     other => other,
                 }
                 .to_string()
@@ -48,7 +49,7 @@ impl GpuiRoot {
             div()
                 .text_xs()
                 .text_color(theme.tokens.colors.text.disabled)
-                .child("Cargando estadísticas...")
+                .child(t.loading_stats)
                 .into_any_element()
         };
 
@@ -64,7 +65,7 @@ impl GpuiRoot {
                     .pb_1()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.primary)
-                    .child("Acerca de FamilyBook"),
+                    .child(t.about_title),
             )
             .child(
                 div()
@@ -90,19 +91,19 @@ impl GpuiRoot {
                                 div()
                                     .text_sm()
                                     .text_color(theme.tokens.colors.text.secondary)
-                                    .child("FamilyBook \u{2014} aplicación nativa de genealogía"),
+                                    .child(t.about_subtitle),
                             )
                             .child(
                                 div()
                                     .text_xs()
                                     .text_color(theme.tokens.colors.text.muted)
-                                    .child(format!("Personas en memoria: {person_count}")),
+                                    .child(format!("{}: {person_count}", t.people_in_memory)),
                             )
                             .child(
                                 div()
                                     .text_xs()
                                     .text_color(theme.tokens.colors.text.muted)
-                                    .child(format!("Base de datos: {}", self.db_path.display())),
+                                    .child(format!("{}: {}", t.database_label, self.db_path.display())),
                             ),
                     )
                     .child(
@@ -118,7 +119,7 @@ impl GpuiRoot {
                                 div()
                                     .text_sm()
                                     .text_color(theme.tokens.colors.text.secondary)
-                                    .child("Conteos por tabla"),
+                                    .child(t.counts_title),
                             )
                             .child(counts_section),
                     ),

@@ -1,37 +1,55 @@
 # FamilyBook
 
-FamilyBook es una aplicación de escritorio para la gestión de genealogía y árboles genealógicos, construida con Rust y [GPUI](https://gpui.rs/). Está diseñada para ser rápida, confiable y capaz de sincronizarse directamente con FamilySearch.
+FamilyBook is a native desktop app for genealogy and family tree management, built with Rust and [GPUI](https://gpui.rs/). It is designed to be fast, reliable, and able to sync directly with FamilySearch.
 
-## Características Principales
+## Key Features
 
-- **Base de datos local:** Acceso rápido en modo sin conexión (offline) utilizando SQLite.
-- **Sincronización con FamilySearch:** Descarga, visualiza y sincroniza tu árbol genealógico directamente desde FamilySearch mediante OAuth.
-- **Interfaz Moderna:** Construida íntegramente de forma nativa utilizando el motor GPUI, acelerada por GPU para una experiencia de usuario rápida y fluida.
-- **Multiplataforma:** Compatible de forma nativa con compilación para Windows, macOS y Linux.
-- **Visores incorporados:** Explora datos vitales, contexto histórico, ADN, gestión de duplicados y detalles multimedia desde un solo lugar.
+- **Local database:** Fast offline access powered by SQLite.
+- **FamilySearch sync:** Download, view, and sync your family tree directly from FamilySearch using OAuth.
+- **Modern native UI:** Fully native interface built on GPUI with GPU acceleration.
+- **Cross-platform:** Native builds for Windows, macOS, and Linux.
+- **Built-in views:** Explore vital records, historical context, DNA data, duplicate management, and media details in one place.
 
-## Descargas
+## Downloads
 
-Las builds se publican como **snapshot releases** en GitHub.
-
-Descarga desde:
+All builds are published on GitHub Releases:
 [https://github.com/wilfredor/familybook/releases](https://github.com/wilfredor/familybook/releases)
 
-En cada release encontrarás estos artefactos por plataforma:
+### Quick Download (Latest Release)
 
-- `familybook-windows-x86_64.zip` (Windows x86_64)
-- `familybook-macos-x86_64.tar.gz` (macOS Intel)
-- `familybook-macos-arm64.tar.gz` (macOS Apple Silicon)
-- `familybook-linux-x86_64.tar.gz` (Linux x86_64)
-- `familybook-installer-windows-x86_64.msi` (instalador Windows)
-- `familybook-installer-macos-x86_64.dmg` (instalador macOS Intel)
-- `familybook-installer-macos-arm64.dmg` (instalador macOS Apple Silicon)
-- `familybook-installer-linux-x86_64.deb` (instalador Linux)
-- `SHA256SUMS.txt` (checksums de verificación)
+#### Windows
 
-## Verificación de Integridad
+- Installer (`.msi`): [familybook-installer-windows-x86_64.msi](https://github.com/wilfredor/familybook/releases/latest/download/familybook-installer-windows-x86_64.msi)
+- Portable (`.zip`): [familybook-windows-x86_64.zip](https://github.com/wilfredor/familybook/releases/latest/download/familybook-windows-x86_64.zip)
 
-Después de descargar un artefacto, verifica su checksum con `SHA256SUMS.txt`.
+#### macOS (Apple Silicon / M1/M2/M3)
+
+- Installer (`.dmg`): [familybook-installer-macos-arm64.dmg](https://github.com/wilfredor/familybook/releases/latest/download/familybook-installer-macos-arm64.dmg)
+- App bundle (`.tar.gz`): [familybook-macos-arm64.tar.gz](https://github.com/wilfredor/familybook/releases/latest/download/familybook-macos-arm64.tar.gz)
+
+#### macOS (Intel)
+
+- Installer (`.dmg`): [familybook-installer-macos-x86_64.dmg](https://github.com/wilfredor/familybook/releases/latest/download/familybook-installer-macos-x86_64.dmg)
+- App bundle (`.tar.gz`): [familybook-macos-x86_64.tar.gz](https://github.com/wilfredor/familybook/releases/latest/download/familybook-macos-x86_64.tar.gz)
+
+#### Linux (x86_64)
+
+- Debian installer (`.deb`): [familybook-installer-linux-x86_64.deb](https://github.com/wilfredor/familybook/releases/latest/download/familybook-installer-linux-x86_64.deb)
+- Binary (`.tar.gz`): [familybook-linux-x86_64.tar.gz](https://github.com/wilfredor/familybook/releases/latest/download/familybook-linux-x86_64.tar.gz)
+
+#### Checksums
+
+- Verification file: [SHA256SUMS.txt](https://github.com/wilfredor/familybook/releases/latest/download/SHA256SUMS.txt)
+
+### Snapshot Note
+
+The links above point to `latest`.
+If you are using a specific pre-release snapshot, download it directly from the Releases page:
+[https://github.com/wilfredor/familybook/releases](https://github.com/wilfredor/familybook/releases)
+
+## Integrity Verification
+
+After downloading an artifact, verify its checksum with `SHA256SUMS.txt`.
 
 macOS / Linux:
 
@@ -45,5 +63,4 @@ Windows (PowerShell):
 Get-FileHash .\familybook-installer-windows-x86_64.msi -Algorithm SHA256
 ```
 
-Compara el hash mostrado con el valor correspondiente en `SHA256SUMS.txt`.
-
+Compare the displayed hash with the corresponding value in `SHA256SUMS.txt`.

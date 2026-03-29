@@ -1,7 +1,7 @@
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button, list_row, tab, tab_bar};
-use crate::gui::{GpuiRoot, ITEMS_PER_PAGE};
+use crate::gui::{GpuiRoot, ITEMS_PER_PAGE, i18n};
 
 impl GpuiRoot {
     pub(crate) fn render_connections(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -17,11 +17,12 @@ impl GpuiRoot {
     // -----------------------------------------------------------------------
 
     fn render_conn_tabs(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = i18n::t(self.lang);
         let hub_mode = self.conn_hub_mode;
 
         tab_bar(&self.theme)
             .child(
-                tab(&self.theme, "Parentesco", !hub_mode)
+                tab(&self.theme, t.conn_relationship, !hub_mode)
                     .id("tab_pair")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.conn_hub_mode = false;
@@ -29,7 +30,7 @@ impl GpuiRoot {
                     })),
             )
             .child(
-                tab(&self.theme, "Hub multipersona", hub_mode)
+                tab(&self.theme, t.conn_hub, hub_mode)
                     .id("tab_hub")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.conn_hub_mode = true;
@@ -44,6 +45,7 @@ impl GpuiRoot {
 
     fn render_connections_pair(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let people_loading = self.people_lookup_loading;
         // Source filter
         let src_filter = self.conn_source_input.read(cx).content().to_lowercase();
@@ -124,7 +126,7 @@ impl GpuiRoot {
                     div()
                         .text_xs()
                         .text_color(theme.tokens.colors.text.secondary)
-                        .child("Origen"),
+                        .child(t.conn_source),
                 )
                 .when(src_total_pages > 1, |d| {
                     d.child(
@@ -299,11 +301,11 @@ impl GpuiRoot {
         let find_btn = button(
             theme,
             if loading {
-                "Buscando..."
+                "Searching..."
             } else if people_loading {
-                "Cargando personas..."
+                "Loading people..."
             } else {
-                "Buscar parentesco"
+                "Find relationship"
             },
             ButtonVariant::Primary,
             ControlSize::Sm,
@@ -326,13 +328,13 @@ impl GpuiRoot {
             div()
                 .text_xs()
                 .text_color(theme.tokens.colors.text.disabled)
-                .child("Buscando parentesco...")
+                .child("Searching relationship...")
                 .into_any_element()
         } else if people_loading {
             div()
                 .text_xs()
                 .text_color(theme.tokens.colors.text.disabled)
-                .child("Cargando personas para parentesco...")
+                .child("Loading people for relationship...")
                 .into_any_element()
         } else if let Some(result) = self.conn_result.as_ref() {
             if !result.found || result.paths.is_empty() {
@@ -355,14 +357,14 @@ impl GpuiRoot {
                             .bg(theme.tokens.colors.bg.panel)
                             .text_sm()
                             .text_color(theme.tokens.colors.status.warning)
-                            .child("Sin parentesco encontrado entre estas personas."),
+                            .child("No relationship found between these people."),
                     )
                     .into_any_element()
             } else {
                 let rel_label = result
                     .relationship
                     .clone()
-                    .unwrap_or_else(|| "Parentesco encontrado".to_string());
+                    .unwrap_or_else(|| "Relationship found".to_string());
 
                 let mut result_col = div().flex().flex_row().gap_2().items_start().child(
                     div()
@@ -439,7 +441,7 @@ impl GpuiRoot {
             div()
                 .text_xs()
                 .text_color(theme.tokens.colors.text.disabled)
-                .child("Selecciona origen y destino y pulsa Buscar parentesco.")
+                .child("Select source and target, then click Find relationship.")
                 .into_any_element()
         };
 
@@ -460,7 +462,7 @@ impl GpuiRoot {
                         div()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.primary)
-                            .child("Buscar parentesco entre dos personas"),
+                            .child("Find relationship between two people"),
                     )
                     .child(
                         div()
@@ -482,6 +484,7 @@ impl GpuiRoot {
 
     fn render_connections_hub(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
+        let _t = i18n::t(self.lang);
         let people_loading = self.people_lookup_loading;
         let hub_loading = self.conn_hub_loading;
         let hub_id = self.conn_hub_id.clone();
@@ -559,7 +562,7 @@ impl GpuiRoot {
                     div()
                         .text_xs()
                         .text_color(theme.tokens.colors.text.secondary)
-                        .child("Persona hub"),
+                        .child("Hub person"),
                 )
                 .when(hub_total_pages > 1, |d| {
                     d.child(
@@ -654,7 +657,7 @@ impl GpuiRoot {
                     div()
                         .text_xs()
                         .text_color(theme.tokens.colors.text.secondary)
-                        .child("Agregar personas"),
+                        .child("Add persons"),
                 )
                 .when(add_total_pages > 1, |d| {
                     d.child(
@@ -784,7 +787,7 @@ impl GpuiRoot {
                     div()
                         .text_xs()
                         .text_color(theme.tokens.colors.text.secondary)
-                        .child(format!("Seleccionadas ({})", hub_people.len())),
+                        .child(format!("Selected ({})", hub_people.len())),
                 )
                 .when(!hub_people.is_empty(), |d| {
                     d.child(
@@ -820,7 +823,7 @@ impl GpuiRoot {
                     .py_2()
                     .text_xs()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Ninguna persona agregada"),
+                    .child("No person added"),
             );
         } else {
             for (idx, pid) in hub_people.iter().enumerate() {
@@ -867,11 +870,11 @@ impl GpuiRoot {
         let find_btn = button(
             theme,
             if hub_loading {
-                "Buscando..."
+                "Searching..."
             } else if people_loading {
-                "Cargando personas..."
+                "Loading people..."
             } else {
-                "Buscar parentescos hub"
+                "Find hub relationships"
             },
             ButtonVariant::Primary,
             ControlSize::Sm,
@@ -895,7 +898,7 @@ impl GpuiRoot {
             div()
                 .text_xs()
                 .text_color(theme.tokens.colors.text.disabled)
-                .child("Buscando parentescos...")
+                .child("Searching relationships...")
                 .into_any_element()
         } else if let Some(entries) = hub_result {
             let hub_name = hub_id
@@ -912,7 +915,7 @@ impl GpuiRoot {
                 div()
                     .text_xs()
                     .text_color(theme.tokens.colors.text.secondary)
-                    .child(format!("Parentescos con {}:", hub_name)),
+                    .child(format!("Relationships with {}:", hub_name)),
             );
 
             for entry in entries.iter() {
@@ -926,12 +929,12 @@ impl GpuiRoot {
                     let rel = entry
                         .relationship
                         .clone()
-                        .unwrap_or_else(|| "parentesco".to_string());
+                        .unwrap_or_else(|| "relationship".to_string());
                     (theme.tokens.colors.status.success, rel)
                 } else {
                     (
                         theme.tokens.colors.status.warning,
-                        "sin parentesco".to_string(),
+                        "no relationship".to_string(),
                     )
                 };
 
@@ -1017,7 +1020,7 @@ impl GpuiRoot {
             div()
                 .text_xs()
                 .text_color(theme.tokens.colors.text.disabled)
-                .child("Selecciona persona hub, agrega personas y pulsa Buscar.")
+                .child("Select a hub person, add people, and click Search.")
                 .into_any_element()
         };
 
@@ -1041,7 +1044,7 @@ impl GpuiRoot {
                         div()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.primary)
-                            .child("Parentesco de múltiples personas respecto a un hub"),
+                            .child("Relationships of multiple people relative to a hub"),
                     )
                     .child(
                         div()

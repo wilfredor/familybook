@@ -10,7 +10,7 @@ use familybook::use_cases::create_person::create_person_in_tree;
 use familybook::use_cases::find_duplicates::find_potential_duplicates;
 use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px, rgb};
 
-use crate::gui::{GpuiRoot, ZED_MONO_FONT};
+use crate::gui::{GpuiRoot, ZED_MONO_FONT, i18n};
 
 // ---------------------------------------------------------------------------
 // State types
@@ -32,14 +32,14 @@ pub(crate) enum FormContext {
 impl FormContext {
     pub(crate) fn header_label(&self) -> &'static str {
         match self {
-            FormContext::Standalone => "Nueva persona",
-            FormContext::AsSpouseOf(_) => "Agregar cónyuge",
-            FormContext::AsChildOf(_) => "Agregar hijo/a",
-            FormContext::AsSonOf(_) => "Agregar hijo",
-            FormContext::AsDaughterOf(_) => "Agregar hija",
-            FormContext::AsParentOf(_) => "Agregar padre/madre",
-            FormContext::AsFatherOf(_) => "Agregar padre",
-            FormContext::AsMotherOf(_) => "Agregar madre",
+            FormContext::Standalone => "New person",
+            FormContext::AsSpouseOf(_) => "Add spouse",
+            FormContext::AsChildOf(_) => "Add child",
+            FormContext::AsSonOf(_) => "Add son",
+            FormContext::AsDaughterOf(_) => "Add daughter",
+            FormContext::AsParentOf(_) => "Add parent",
+            FormContext::AsFatherOf(_) => "Add father",
+            FormContext::AsMotherOf(_) => "Add mother",
         }
     }
 
@@ -116,6 +116,7 @@ impl GpuiRoot {
     /// Full-screen overlay modal. Call when person_form.is_some().
     pub(crate) fn render_person_form_modal(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let Some(state) = self.person_form.as_ref() else {
             return div().into_any_element();
         };
@@ -242,7 +243,7 @@ impl GpuiRoot {
                     } else {
                         theme.tokens.colors.text.muted
                     })
-                    .child("Desconocido")
+                    .child("Unknown")
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(s) = &mut this.person_form {
                             s.gender = "U".to_string();
@@ -292,9 +293,9 @@ impl GpuiRoot {
                     .text_xs()
                     .text_color(theme.tokens.colors.text.primary)
                     .child(if living {
-                        "Persona viva"
+                        "Living person"
                     } else {
-                        "Persona fallecida"
+                        "Deceased person"
                     }),
             );
 
@@ -308,7 +309,7 @@ impl GpuiRoot {
                     .text_xs()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("DATOS BÁSICOS"),
+                    .child("BASIC INFO"),
             )
             .child(living_row)
             .child(gender_row)
@@ -322,7 +323,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
-                            .child("Nombre(s)"),
+                            .child("Given name(s)"),
                     )
                     .child(given_name_input),
             )
@@ -336,7 +337,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
-                            .child("Apellido(s)"),
+                            .child("Surname(s)"),
                     )
                     .child(surname_input),
             );
@@ -422,11 +423,7 @@ impl GpuiRoot {
                         } else {
                             theme.tokens.colors.text.muted
                         })
-                        .child(if death_open {
-                            "▾ DEFUNCIÓN"
-                        } else {
-                            "▸ DEFUNCIÓN"
-                        })
+                        .child(if death_open { "▾ DEATH" } else { "▸ DEATH" })
                         .on_click(cx.listener(|this, _, _, cx| {
                             if let Some(s) = &mut this.person_form {
                                 s.death_open = !s.death_open;
@@ -473,7 +470,7 @@ impl GpuiRoot {
                     .rounded(px(4.0))
                     .text_xs()
                     .text_color(theme.tokens.colors.status.error)
-                    .child(format!("Error búsqueda: {msg}"))
+                    .child(format!("Search error: {msg}"))
                     .into_any_element()
             }
             DupSearchState::Done(candidates) if candidates.is_empty() => div().into_any_element(),
@@ -486,10 +483,7 @@ impl GpuiRoot {
                         .text_xs()
                         .font_weight(FontWeight::SEMIBOLD)
                         .text_color(theme.tokens.colors.status.warning)
-                        .child(format!(
-                            "⚠ {} posible(s) duplicado(s) encontrado(s)",
-                            candidates.len()
-                        )),
+                        .child(format!("{} {}", candidates.len(), t.possible_dups)),
                 );
 
                 for (idx, candidate) in candidates.iter().enumerate() {
@@ -549,7 +543,7 @@ impl GpuiRoot {
                                 .border_color(theme.tokens.colors.border.default)
                                 .text_color(theme.tokens.colors.status.success)
                                 .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                .child("No es dup.")
+                                .child(t.not_dup)
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     if let Some(s) = &mut this.person_form {
                                         s.override_dup_ids.push(pid_for_btn.clone());
@@ -597,7 +591,7 @@ impl GpuiRoot {
                     .text_xs()
                     .font_family(ZED_MONO_FONT)
                     .text_color(theme.tokens.colors.status.success)
-                    .child(format!("✓ Persona creada: {pid}"))
+                    .child(format!("✓ Person created: {pid}"))
                     .into_any_element()
             }
         };
@@ -621,7 +615,7 @@ impl GpuiRoot {
                     .bg(theme.tokens.colors.bg.panel)
                     .text_color(theme.tokens.colors.text.primary)
                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    .child(if save_success { "Cerrar" } else { "Cancelar" })
+                    .child(if save_success { "Close" } else { "Cancel" })
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.close_person_form(cx);
                     })),
@@ -644,7 +638,7 @@ impl GpuiRoot {
                                 .bg(theme.tokens.colors.bg.panel)
                                 .text_color(theme.tokens.colors.status.warning)
                                 .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                .child("Buscar duplicados")
+                                .child("Find duplicates")
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.person_form_search_duplicates(cx);
                                 })),
@@ -668,7 +662,7 @@ impl GpuiRoot {
                                 })
                                 .text_color(theme.tokens.colors.accent.default)
                                 .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                                .child(if is_saving { "Guardando…" } else { "Guardar" })
+                                .child(if is_saving { t.saving } else { t.save })
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.person_form_save(cx);
                                 })),
@@ -1000,6 +994,7 @@ impl GpuiRoot {
     }
 
     pub(crate) fn person_form_save(&mut self, cx: &mut Context<Self>) {
+        let t = i18n::t(self.lang);
         // If dup check hasn't run yet, run it automatically on first save attempt.
         // If it finds blocking duplicates, abort so the user can review them.
         let needs_dup_check = self
@@ -1035,10 +1030,7 @@ impl GpuiRoot {
                     .collect();
                 if !blocking.is_empty() {
                     let names: Vec<_> = blocking.iter().map(|c| c.full_name.as_str()).collect();
-                    let msg = format!(
-                        "Duplicado probable: {}. Marca como 'No es dup.' para continuar.",
-                        names.join(", ")
-                    );
+                    let msg = t.likely_dup_warning.replace("{}", &names.join(", "));
                     if let Some(s) = &mut self.person_form {
                         s.save_state = FormSaveState::Error(msg);
                     }
@@ -1057,8 +1049,8 @@ impl GpuiRoot {
 
         // Require a family connection when the tree already has people.
         if context == FormContext::Standalone && !self.person_lookup.is_empty() {
-            let msg = "Debes conectar esta persona a alguien del árbol (padre, madre, cónyuge o hijo/a). \
-                       Solo la primera persona puede añadirse sin conexión."
+            let msg = "You must connect this person to someone in the tree (father, mother, spouse, or child). \
+                       Only the first person can be added without a connection."
                 .to_string();
             if let Some(s) = &mut self.person_form {
                 s.save_state = FormSaveState::Error(msg);
@@ -1097,7 +1089,7 @@ impl GpuiRoot {
                         person_id: person_id.clone(),
                     };
                 }
-                self.set_info(format!("Persona creada: {person_id}"));
+                self.set_info(format!("Person created: {person_id}"));
                 self.load_people_lookup_async(true, cx);
             }
             Err(err) => {
@@ -1236,9 +1228,9 @@ fn date_hint_row(validity: DateValidity) -> impl gpui::IntoElement {
             rgb(0x3E4451u32),
             "Ej: 15 MAR 1935 · MAR 1935 · 1935 · ABT 1920",
         ),
-        DateValidity::Valid => (rgb(0x98C379u32), "✓ Fecha válida"),
-        DateValidity::Partial => (rgb(0xE5C07Bu32), "⚠ Incompleta — añade mes o año"),
-        DateValidity::Invalid => (rgb(0xE06C75u32), "✗ Formato inválido — Ej: 15 MAR 1935"),
+        DateValidity::Valid => (rgb(0x98C379u32), "✓ Valid date"),
+        DateValidity::Partial => (rgb(0xE5C07Bu32), "⚠ Incomplete - add month or year"),
+        DateValidity::Invalid => (rgb(0xE06C75u32), "✗ Invalid format - Example: 15 MAR 1935"),
     };
     div().text_xs().text_color(color).child(text)
 }

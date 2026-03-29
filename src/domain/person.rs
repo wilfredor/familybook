@@ -1,24 +1,24 @@
 use serde::{Deserialize, Serialize};
 
-/// Borrador completo de persona a crear en el árbol.
-/// No contiene `person_id` — se asigna al persistir.
+/// Complete person draft to create in the tree.
+/// Does not include `person_id` - assigned on persistence.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PersonDraft {
     pub living: bool,
     pub gender: Gender,
-    /// Al menos un nombre requerido; el preferido va primero por convención.
+    /// At least one name is required; preferred name goes first by convention.
     pub names: Vec<PersonName>,
     pub facts: Vec<PersonFact>,
-    /// Notas de texto libre.
+    /// Free-text notes.
     pub notes: Vec<String>,
-    /// IDs de fuentes ya existentes en la DB a asociar.
+    /// IDs of existing sources in the DB to associate.
     pub source_keys: Vec<String>,
-    /// ID externo opcional (FamilySearch, GEDCOM, etc.).
+    /// Optional external ID (FamilySearch, GEDCOM, etc.).
     pub external_id: Option<ExternalPersonId>,
 }
 
 // ---------------------------------------------------------------------------
-// Género
+// Gender
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -30,7 +30,7 @@ pub enum Gender {
 }
 
 impl Gender {
-    /// Valor almacenado en la columna `persons.gender`.
+    /// Value stored in `persons.gender` column.
     pub fn as_db_str(&self) -> &'static str {
         match self {
             Gender::Male => "M",
@@ -49,34 +49,34 @@ impl Gender {
 
     pub fn display_label(&self) -> &'static str {
         match self {
-            Gender::Male => "Masculino",
-            Gender::Female => "Femenino",
-            Gender::Unknown => "Desconocido",
+            Gender::Male => "Male",
+            Gender::Female => "Female",
+            Gender::Unknown => "Unknown",
         }
     }
 }
 
 // ---------------------------------------------------------------------------
-// Nombre
+// Name
 // ---------------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PersonName {
     pub name_type: NameType,
-    /// Nombre preferido para mostrar en el árbol.
+    /// Preferred display name for the tree.
     pub preferred: bool,
-    /// Texto completo del nombre. Se computa desde las partes si viene vacío.
+    /// Full name text. Computed from parts if empty.
     pub full_text: String,
     pub given_name: Option<String>,
     pub surname: Option<String>,
     pub prefix: Option<String>,
     pub suffix: Option<String>,
-    /// Código BCP-47, p.ej. "es", "en".
+    /// BCP-47 code, e.g. "es", "en".
     pub language: Option<String>,
 }
 
 impl PersonName {
-    /// Calcula `full_text` desde las partes cuando el usuario no lo ingresó directamente.
+    /// Computes `full_text` from parts when the user did not enter it directly.
     pub fn compute_full_text(&mut self) {
         if !self.full_text.trim().is_empty() {
             return;
@@ -94,7 +94,7 @@ impl PersonName {
         .join(" ");
     }
 
-    /// Indica si el nombre tiene contenido útil en al menos un campo.
+    /// Indicates whether the name has useful content in at least one field.
     pub fn has_content(&self) -> bool {
         !self.full_text.trim().is_empty()
             || self
@@ -150,14 +150,14 @@ impl NameType {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct PersonFact {
     pub fact_type: FactType,
-    /// Texto tal como lo ingresó el usuario ("circa 1935", "15 de marzo de 1940").
+    /// Text exactly as entered by the user ("circa 1935", "March 15, 1940").
     pub date_original: Option<String>,
-    /// Fecha normalizada para comparaciones y orden cronológico.
+    /// Normalized date for comparisons and chronological ordering.
     pub date_normalized: Option<NormalizedDate>,
     pub date_qualifier: Option<DateQualifier>,
-    /// Lugar tal como lo ingresó el usuario.
+    /// Place exactly as entered by the user.
     pub place_original: Option<String>,
-    /// Lugar normalizado (ciudad, estado, país).
+    /// Normalized place (city, state, country).
     pub place_normalized: Option<String>,
     /// Valor de texto para tipos como Occupation, Custom.
     pub value: Option<String>,
@@ -195,19 +195,19 @@ impl FactType {
 
     pub fn display_label(&self) -> &str {
         match self {
-            FactType::Birth => "Nacimiento",
-            FactType::Christening => "Bautismo / Cristianización",
-            FactType::Death => "Defunción",
-            FactType::Burial => "Entierro",
-            FactType::Marriage => "Matrimonio",
-            FactType::Divorce => "Divorcio",
-            FactType::Residence => "Residencia",
-            FactType::Occupation => "Ocupación",
+            FactType::Birth => "Birth",
+            FactType::Christening => "Baptism / Christening",
+            FactType::Death => "Death",
+            FactType::Burial => "Burial",
+            FactType::Marriage => "Marriage",
+            FactType::Divorce => "Divorce",
+            FactType::Residence => "Residence",
+            FactType::Occupation => "Occupation",
             FactType::Custom(s) => s.as_str(),
         }
     }
 
-    /// Los hechos de muerte no aplican a personas vivas.
+    /// Death facts do not apply to living people.
     pub fn is_death_related(&self) -> bool {
         matches!(self, FactType::Death | FactType::Burial)
     }
@@ -238,12 +238,12 @@ impl DateQualifier {
 
     pub fn display_label(&self) -> &'static str {
         match self {
-            DateQualifier::Exact => "Exacta",
-            DateQualifier::About => "Aproximada",
-            DateQualifier::Estimated => "Estimada",
-            DateQualifier::Calculated => "Calculada",
-            DateQualifier::Before => "Antes de",
-            DateQualifier::After => "Después de",
+            DateQualifier::Exact => "Exact",
+            DateQualifier::About => "Approximate",
+            DateQualifier::Estimated => "Estimated",
+            DateQualifier::Calculated => "Calculated",
+            DateQualifier::Before => "Before",
+            DateQualifier::After => "After",
         }
     }
 }
@@ -252,8 +252,8 @@ impl DateQualifier {
 // Fecha normalizada
 // ---------------------------------------------------------------------------
 
-/// Fecha parcial: solo año, año+mes, o año+mes+día.
-/// Permite comparaciones cronológicas aunque el día/mes sea desconocido.
+/// Partial date: year only, year+month, or year+month+day.
+/// Allows chronological comparisons even when day/month is unknown.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct NormalizedDate {
     pub year: i32,
@@ -286,15 +286,15 @@ impl NormalizedDate {
         }
     }
 
-    /// Clave numérica para ordenación: year*10000 + month*100 + day.
-    /// Meses/días desconocidos se tratan como 1 para no bloquear comparación.
+    /// Numeric sort key: year*10000 + month*100 + day.
+    /// Unknown months/days are treated as 1 to avoid blocking comparison.
     pub fn sort_key(&self) -> i64 {
         let m = self.month.unwrap_or(1) as i64;
         let d = self.day.unwrap_or(1) as i64;
         self.year as i64 * 10_000 + m * 100 + d
     }
 
-    /// Representación para almacenar en DB: "2024", "2024-03", "2024-03-15".
+    /// Representation for DB storage: "2024", "2024-03", "2024-03-15".
     pub fn to_db_str(&self) -> String {
         match (self.month, self.day) {
             (Some(m), Some(d)) => format!("{:04}-{:02}-{:02}", self.year, m, d),

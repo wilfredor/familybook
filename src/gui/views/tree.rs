@@ -13,6 +13,7 @@ use gpui::{
 use crate::gui::views::person_form::FormContext;
 use crate::gui::{
     GpuiRoot, H_SPACING, NAME_LINE_CHARS, NAME_MAX_CHARS, NODE_RADIUS, SIDEBAR_WIDTH, V_SPACING,
+    i18n,
 };
 
 pub(crate) fn pick_save_path(default_name: &str) -> Option<PathBuf> {
@@ -638,6 +639,7 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let vp = window.viewport_size();
         self.tree_w = (f32::from(vp.width) - SIDEBAR_WIDTH).max(100.0);
         self.tree_h = f32::from(vp.height).max(100.0);
@@ -1021,7 +1023,7 @@ impl GpuiRoot {
                                         h.bg(theme.tokens.colors.bg.hover)
                                             .text_color(theme.tokens.colors.status.success)
                                     })
-                                    .child("↓ Agregar hijo")
+                                    .child("↓ Add son")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
                                         this.node_add_menu_open = None;
@@ -1045,7 +1047,7 @@ impl GpuiRoot {
                                         h.bg(theme.tokens.colors.bg.hover)
                                             .text_color(theme.tokens.colors.status.success)
                                     })
-                                    .child("↓ Agregar hija")
+                                    .child("↓ Add daughter")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
                                         this.node_add_menu_open = None;
@@ -1069,7 +1071,7 @@ impl GpuiRoot {
                                         h.bg(theme.tokens.colors.bg.selected)
                                             .text_color(theme.tokens.colors.text.primary)
                                     })
-                                    .child("↑ Agregar padre")
+                                    .child("↑ Add father")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
                                         this.node_add_menu_open = None;
@@ -1093,7 +1095,7 @@ impl GpuiRoot {
                                         h.bg(theme.tokens.colors.bg.selected)
                                             .text_color(theme.tokens.colors.text.primary)
                                     })
-                                    .child("↑ Agregar madre")
+                                    .child("↑ Add mother")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
                                         this.node_add_menu_open = None;
@@ -1103,7 +1105,7 @@ impl GpuiRoot {
                                         );
                                     })),
                             )
-                            // + Cónyuge
+                            // + Spouse
                             .child(
                                 div()
                                     .id(("node-sp", node_idx))
@@ -1117,7 +1119,7 @@ impl GpuiRoot {
                                         h.bg(theme.tokens.colors.bg.selected)
                                             .text_color(theme.tokens.colors.accent.hover)
                                     })
-                                    .child("+ Agregar cónyuge")
+                                    .child("+ Add spouse")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         cx.stop_propagation();
                                         this.node_add_menu_open = None;
@@ -1153,7 +1155,7 @@ impl GpuiRoot {
                     .text_center()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.muted)
-                    .child("No hay datos de arbol para mostrar"),
+                    .child("No tree data to display"),
             );
         }
 
@@ -1304,7 +1306,7 @@ impl GpuiRoot {
                             .child("Imprimir")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Err(err) = this.print_tree() {
-                                    this.set_error(format!("imprimir arbol: {err:#}"));
+                                    this.set_error(format!("print tree: {err:#}"));
                                 }
                                 cx.notify();
                             })),
@@ -1320,7 +1322,7 @@ impl GpuiRoot {
                             .cursor_pointer()
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .text_xs()
-                            .child("Guardar SVG")
+                            .child("Save SVG")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Err(err) = this.export_svg() {
                                     this.set_error(format!("exportar svg: {err:#}"));
@@ -1339,7 +1341,7 @@ impl GpuiRoot {
                             .cursor_pointer()
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .text_xs()
-                            .child("Guardar PDF")
+                            .child("Save PDF")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Err(err) = this.export_pdf() {
                                     this.set_error(format!("exportar pdf: {err:#}"));
@@ -1362,15 +1364,15 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .gap_0p5()
-            .child("Árbol genealógico")
-            .child(format!("Raiz: {}", self.root_person_id))
+            .child("Family tree")
+            .child(format!("{}: {}", t.tree_root_prefix, self.root_person_id))
             .child(root_name)
-            .child("Rueda: desplaza | Ctrl/⌘+rueda: zoom | Clic: nueva raiz")
+            .child("Wheel: pan | Ctrl/⌘+wheel: zoom | Click: new root")
             .when(self.tree_loading, |d| {
                 d.child(
                     div()
                         .text_color(theme.tokens.colors.status.warning)
-                        .child("Cargando arbol..."),
+                        .child("Loading tree..."),
                 )
             })
             .child({
@@ -1417,7 +1419,7 @@ impl GpuiRoot {
                     .child(
                         div()
                             .text_color(theme.tokens.colors.text.muted)
-                            .child("Buscar raiz"),
+                            .child("Search root"),
                     )
                     .child(tree_search_input.clone())
                     .child(
@@ -1432,7 +1434,7 @@ impl GpuiRoot {
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .text_xs()
                             .text_center()
-                            .child("Ir al primer resultado")
+                            .child("Go to first result")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 let query =
                                     this.tree_search_input.read(cx).content().trim().to_string();
@@ -1447,7 +1449,7 @@ impl GpuiRoot {
                                     this.select_root_from_node(first.person_id, cx);
                                 } else {
                                     this.set_error(format!(
-                                        "No se encontro persona para '{query}'"
+                                        "No person found for '{query}'"
                                     ));
                                     cx.notify();
                                 }
@@ -1459,7 +1461,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
-                            .child(format!("{} coincidencias", tree_search_matches.len())),
+                            .child(format!("{} matches", tree_search_matches.len())),
                     );
                 }
 

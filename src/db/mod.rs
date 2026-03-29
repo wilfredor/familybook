@@ -416,7 +416,7 @@ fn apply_migration_v8(tx: &Transaction<'_>) -> Result<()> {
 fn apply_migration_v10(tx: &Transaction<'_>) -> Result<()> {
     tx.execute_batch(
         "
-        -- Nombres estructurados por persona (soporta varios nombres por persona)
+        -- Structured names by person (supports multiple names per person)
         CREATE TABLE IF NOT EXISTS person_names (
             id          INTEGER PRIMARY KEY AUTOINCREMENT,
             person_id   TEXT NOT NULL REFERENCES persons(person_id) ON DELETE CASCADE,
@@ -435,7 +435,7 @@ fn apply_migration_v10(tx: &Transaction<'_>) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_person_names_preferred
             ON person_names(person_id, preferred);
 
-        -- Hechos vitales estructurados (no reemplaza person_facts; coexiste con ella)
+        -- Structured vital facts (does not replace person_facts; coexists with it)
         CREATE TABLE IF NOT EXISTS person_facts_v2 (
             id               INTEGER PRIMARY KEY AUTOINCREMENT,
             person_id        TEXT NOT NULL REFERENCES persons(person_id) ON DELETE CASCADE,
@@ -456,7 +456,7 @@ fn apply_migration_v10(tx: &Transaction<'_>) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_person_facts_v2_type
             ON person_facts_v2(person_id, fact_type);
 
-        -- Hechos de relaciones (matrimonio, divorcio…)
+        -- Relationship facts (marriage, divorce, ...)
         CREATE TABLE IF NOT EXISTS relationship_facts (
             id               INTEGER PRIMARY KEY AUTOINCREMENT,
             person_id        TEXT NOT NULL,
@@ -475,7 +475,7 @@ fn apply_migration_v10(tx: &Transaction<'_>) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_relationship_facts_rel
             ON relationship_facts(person_id, relation_type, related_person_id);
 
-        -- Mapping persona interna -> ID en sistema externo (FamilySearch, GEDCOM…)
+        -- Internal person mapping -> ID in external system (FamilySearch, GEDCOM...)
         CREATE TABLE IF NOT EXISTS person_external_ids (
             id            INTEGER PRIMARY KEY AUTOINCREMENT,
             person_id     TEXT NOT NULL REFERENCES persons(person_id) ON DELETE CASCADE,

@@ -454,7 +454,7 @@ fn event_relevance_score(line: &str, country: Option<&str>) -> f64 {
         "founded",
         "foundation",
         "independencia",
-        "constitución",
+        "constitution",
         "tratado",
         "pandemic",
         "epidemic",
@@ -589,6 +589,6 @@ mod tests {
 
     #[test]
     fn slugify_normalizes_country() {
-        assert_eq!(slugify("República Dominicana"), "rep-blica-dominicana");
+        assert_eq!(slugify("Dominican Republic"), "dominican-republic");
     }
 }

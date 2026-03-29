@@ -3,13 +3,13 @@ use anyhow::{Context, Result};
 use crate::domain::relationship::RelationshipDraft;
 use crate::domain::repository::RelationshipRepository;
 
-/// Crea una relacion tipada entre dos personas ya existentes en la DB.
+/// Creates a typed relationship between two existing people in the DB.
 ///
-/// Rechaza con error si:
-/// - La relacion directa ya existe (evita duplicados silenciosos).
+/// Rejects with error if:
+/// - The direct relationship already exists (avoids silent duplicates).
 ///
-/// Para parejas inserta filas simetricas (person1->person2 y person2->person1).
-/// Para padre-hijo inserta la fila inversa con tipo "parent".
+/// For couples inserts symmetric rows (person1->person2 and person2->person1).
+/// For father-child inserts the inverse row with type "parent".
 ///
 /// # Dependency Inversion
 ///
@@ -19,5 +19,5 @@ pub fn create_relationship(
     draft: &RelationshipDraft,
 ) -> Result<()> {
     repo.create_relationship(draft)
-        .context("crear relacion tipada")
+        .context("create typed relationship")
 }

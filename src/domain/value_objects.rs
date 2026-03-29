@@ -1,18 +1,18 @@
-/// Value Objects para dominio de personas.
+/// Value objects for person domain.
 ///
-/// Value objects encapsulan reglas de validación y transformación
-/// que deben mantenerse invariantes. A diferencia de entities,
-/// los value objects se identifican por sus valores, no por ID.
+/// Value objects encapsulate validation and transformation rules
+/// that must remain invariant. Unlike entities,
+/// value objects are identified by their values, not by ID.
 use std::fmt;
 
-/// PersonId: Identificador único de una persona.
+/// PersonId: unique identifier for a person.
 ///
-/// Garantiza que el ID está en un formato válido (GED-XXXXXXX o FS-...).
+/// Ensures ID is in a valid format (GED-XXXXXXX or FS-...).
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct PersonId(String);
 
 impl PersonId {
-    /// Crear un PersonId validado.
+    /// Create a validated PersonId.
     pub fn new(id: impl Into<String>) -> Result<Self, String> {
         let id = id.into();
         if Self::is_valid(&id) {
@@ -22,29 +22,29 @@ impl PersonId {
         }
     }
 
-    /// Validar formato de ID.
+    /// Validate ID format.
     fn is_valid(id: &str) -> bool {
         if id.is_empty() || id.len() > 50 {
             return false;
         }
-        // IDs locales: GED-XXXXXXX
-        // IDs externos: FS-... (FamilySearch)
+        // Local IDs: GED-XXXXXXX
+        // External IDs: FS-... (FamilySearch)
         id.starts_with("GED-")
             || id.starts_with("FS-")
             || id.chars().all(|c| c.is_alphanumeric() || c == '-')
     }
 
-    /// Obtener el ID como string.
+    /// Get ID as string.
     pub fn as_str(&self) -> &str {
         &self.0
     }
 
-    /// Es un ID generado localmente?
+    /// Is it a locally generated ID?
     pub fn is_local(&self) -> bool {
         self.0.starts_with("GED-")
     }
 
-    /// Es un ID de FamilySearch?
+    /// Is it a FamilySearch ID?
     pub fn is_familysearch(&self) -> bool {
         self.0.starts_with("FS-")
     }
@@ -62,9 +62,9 @@ impl From<PersonId> for String {
     }
 }
 
-/// PersonName value object con validación.
+/// PersonName value object with validation.
 ///
-/// Encapsula reglas de nombre válido.
+/// Encapsulates valid-name rules.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FullName {
     given: Option<String>,
@@ -74,7 +74,7 @@ pub struct FullName {
 }
 
 impl FullName {
-    /// Crear un nombre completo.
+    /// Create a full name.
     pub fn new(given: Option<String>, surname: Option<String>) -> Result<Self, String> {
         if (given.is_none() || given.as_ref().map_or(false, |s| s.trim().is_empty()))
             && (surname.is_none() || surname.as_ref().map_or(false, |s| s.trim().is_empty()))

@@ -840,7 +840,7 @@ pub fn upsert_dna_segments(
     segments: &[DnaSegmentInput],
 ) -> Result<usize> {
     let source_norm = source.trim();
-    anyhow::ensure!(!source_norm.is_empty(), "dna source vacío");
+    anyhow::ensure!(!source_norm.is_empty(), "dna source is empty");
 
     let now = crate::db::events::utc_now();
     conn.execute(

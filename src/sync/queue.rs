@@ -187,7 +187,7 @@ pub async fn run_sync_worker(
     })
     .await?;
 
-    send_progress(&progress_tx, format!("Sync run #{run_id} iniciada"));
+    send_progress(&progress_tx, format!("Sync run #{run_id} started"));
 
     // Reset any previously-failed entries so they are retried in this run.
     let reset_count = run_repository_op(repository.clone(), "reset failed entries", move |repo| {
@@ -213,21 +213,21 @@ pub async fn run_sync_worker(
         })
         .await?;
 
-        send_progress(&progress_tx, "No hay personas pendientes en sync_queue");
+        send_progress(&progress_tx, "No pending people in sync_queue");
         let _ = progress_tx.send(SyncProgressEvent::Done(0));
         return Ok(0);
     }
 
     send_progress(
         &progress_tx,
-        format!("Personas pendientes para sync: {}", person_ids.len()),
+        format!("Pending people for sync: {}", person_ids.len()),
     );
     #[allow(clippy::cast_possible_truncation)]
     let total_people = person_ids.len() as u32;
     let _ = progress_tx.send(SyncProgressEvent::Progress {
         completed: 0,
         total: total_people,
-        detail: "Preparando sincronizacion".to_string(),
+        detail: "Preparing sync".to_string(),
     });
 
     let mut synced_count: u32 = 0;
@@ -238,7 +238,7 @@ pub async fn run_sync_worker(
     for person_id in person_ids {
         if cancellation.is_cancelled() {
             cancelled = true;
-            send_progress(&progress_tx, "Sincronizacion cancelada por usuario");
+            send_progress(&progress_tx, "Sync canceled by user");
             break;
         }
 
@@ -248,11 +248,11 @@ pub async fn run_sync_worker(
         })
         .await?;
 
-        send_progress(&progress_tx, format!("Descargando persona {person_id}..."));
+        send_progress(&progress_tx, format!("Downloading person {person_id}..."));
         let _ = progress_tx.send(SyncProgressEvent::Progress {
             completed: processed_count,
             total: total_people,
-            detail: format!("Descargando {person_id}..."),
+            detail: format!("Downloading {person_id}..."),
         });
         let fetch_result = fetch_sync_bundle(provider.as_ref(), &person_id).await;
 
@@ -288,12 +288,12 @@ pub async fn run_sync_worker(
                 let _ = progress_tx.send(SyncProgressEvent::Progress {
                     completed: processed_count,
                     total: total_people,
-                    detail: format!("Persona {person_id} sincronizada y persistida"),
+                    detail: format!("Person {person_id} synced and persisted"),
                 });
                 send_progress(
                     &progress_tx,
                     format!(
-                        "Persona {person_id} sincronizada ({synced_count} completadas) · rel={} notas={} fuentes={} recuerdos={} media={}",
+                        "Person {person_id} synced ({synced_count} completed) · rel={} notes={} sources={} memories={} media={}",
                         persist_stats.relationships,
                         persist_stats.notes,
                         persist_stats.sources,
@@ -315,11 +315,11 @@ pub async fn run_sync_worker(
                 let _ = progress_tx.send(SyncProgressEvent::Progress {
                     completed: processed_count,
                     total: total_people,
-                    detail: format!("Error sincronizando {person_id}"),
+                    detail: format!("Error syncing {person_id}"),
                 });
                 send_progress(
                     &progress_tx,
-                    format!("Error en persona {person_id}: {error_text}"),
+                    format!("Error on person {person_id}: {error_text}"),
                 );
             }
         }
@@ -332,11 +332,11 @@ pub async fn run_sync_worker(
     .await?;
 
     if cancelled {
-        send_progress(&progress_tx, "Sincronizacion finalizada por cancelacion");
+        send_progress(&progress_tx, "Sync ended by cancellation");
     } else {
         send_progress(
             &progress_tx,
-            format!("Sincronizacion finalizada: {synced_count} personas"),
+            format!("Sync finished: {synced_count} people"),
         );
     }
 

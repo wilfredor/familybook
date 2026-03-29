@@ -6,7 +6,7 @@ use gpui::{Context, IntoElement, div, prelude::*, px};
 
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{
-    FS_CONFIG_FILENAME, FS_CONFIG_LEGACY_FILENAME, FS_DEFAULT_REDIRECT_URI, GpuiRoot,
+    FS_CONFIG_FILENAME, FS_CONFIG_LEGACY_FILENAME, FS_DEFAULT_REDIRECT_URI, GpuiRoot, i18n,
 };
 use familybook::db;
 use familybook::sync::oauth::{FAMILYSEARCH_AUTHORIZATION_URL, FAMILYSEARCH_TOKEN_URL};
@@ -476,6 +476,7 @@ mod tests {
 impl GpuiRoot {
     pub(crate) fn render_settings(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let root_id = self.root_person_id.clone();
         let db_path = self.db_path.display().to_string();
         let fs_config_path = self.fs_config_path.display().to_string();
@@ -483,19 +484,20 @@ impl GpuiRoot {
         let fs_auth_in_progress = self.fs_auth_in_progress;
         let fs_auth_pending = self.fs_pending_auth.is_some();
         let fs_status_text = if fs_auth_in_progress {
-            "Conectando...".to_string()
+            t.fs_connecting.to_string()
         } else if fs_auth_pending {
-            "Esperando callback manual".to_string()
+            t.fs_waiting_callback.to_string()
         } else if fs_connected {
             format!(
-                "Conectado{}",
+                "{}{}",
+                t.fs_connected_prefix,
                 self.fs_username
                     .as_deref()
                     .map(|name| format!(" ({name})"))
                     .unwrap_or_default()
             )
         } else {
-            "Inactivo".to_string()
+            t.fs_inactive.to_string()
         };
         let fs_status_bg = if fs_auth_in_progress {
             theme.tokens.colors.status.warning.opacity(0.2)
@@ -536,7 +538,7 @@ impl GpuiRoot {
                     .pb_1()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.primary)
-                    .child("Ajustes"),
+                    .child(t.settings_title),
             )
             .child(
             div()
@@ -560,7 +562,7 @@ impl GpuiRoot {
                         div()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.secondary)
-                            .child("Configuracion de base de datos"),
+                            .child(t.db_config),
                     )
                     .child(
                         div()
@@ -571,7 +573,7 @@ impl GpuiRoot {
                                 div()
                                     .text_color(theme.tokens.colors.text.muted)
                                     .w(px(120.0))
-                                    .child("Ruta SQLite"),
+                                    .child(t.db_path_label),
                             )
                             .child(div().text_color(theme.tokens.colors.text.primary).child(db_path)),
                     )
@@ -584,7 +586,7 @@ impl GpuiRoot {
                                 div()
                                     .text_color(theme.tokens.colors.text.muted)
                                     .w(px(120.0))
-                                    .child("Raiz del arbol"),
+                                    .child(t.tree_root_label),
                             )
                             .child(div().text_color(theme.tokens.colors.text.primary).child(root_id)),
                     ),
@@ -601,7 +603,7 @@ impl GpuiRoot {
                         div()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.secondary)
-                            .child("Árbol genealógico"),
+                            .child(t.family_tree),
                     )
                     .child(
                         div()
@@ -613,7 +615,7 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(theme.tokens.colors.text.muted)
                                     .w(px(150.0))
-                                    .child("Profundidad pedigree"),
+                                    .child(t.pedigree_depth),
                             )
                             .child(
                                 button(theme, "−", ButtonVariant::Subtle, ControlSize::Xs, false)
@@ -661,16 +663,16 @@ impl GpuiRoot {
                                 div()
                                     .text_xs()
                                     .text_color(theme.tokens.colors.text.muted)
-                                    .child("Person ID raíz (persistente)"),
+                                    .child("Root Person ID (persistent)"),
                             )
                             .child(settings_root_input.clone())
                             .child(
                                 button(
                                     theme,
                                     if tree_loading {
-                                        "Aplicando raíz..."
+                                        t.applying_root
                                     } else {
-                                        "Aplicar raíz"
+                                        t.apply_root
                                     },
                                     ButtonVariant::Primary,
                                     ControlSize::Sm,
@@ -698,7 +700,7 @@ impl GpuiRoot {
                         div()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.secondary)
-                            .child("Apariencia"),
+                            .child(t.appearance),
                     )
                     .child(
                         div()
@@ -710,7 +712,7 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(theme.tokens.colors.text.muted)
                                     .w(px(150.0))
-                                    .child("Tema de la aplicación"),
+                                    .child(t.app_theme),
                             )
                             .child(
                                 div()
@@ -733,7 +735,11 @@ impl GpuiRoot {
                                             .flex()
                                             .justify_between()
                                             .items_center()
-                                            .child(self.theme.mode.label_es())
+                                            .child(match self.theme.mode {
+                                                crate::gui::theme::ThemeMode::Dark => t.theme_dark,
+                                                crate::gui::theme::ThemeMode::Light => t.theme_light,
+                                                crate::gui::theme::ThemeMode::Win95 => t.theme_win95,
+                                            })
                                             .child("v")
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.theme_combo_open = !this.theme_combo_open;
@@ -765,7 +771,7 @@ impl GpuiRoot {
                                                             theme.tokens.colors.text.secondary
                                                         })
                                                         .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                                        .child("Oscuro")
+                                                        .child(t.theme_dark)
                                                         .on_click(cx.listener(|this, _, _, cx| {
                                                             this.set_theme_mode(crate::gui::theme::ThemeMode::Dark, cx);
                                                             cx.notify();
@@ -789,7 +795,7 @@ impl GpuiRoot {
                                                             theme.tokens.colors.text.secondary
                                                         })
                                                         .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                                        .child("Claro")
+                                                        .child(t.theme_light)
                                                         .on_click(cx.listener(|this, _, _, cx| {
                                                             this.set_theme_mode(crate::gui::theme::ThemeMode::Light, cx);
                                                             cx.notify();
@@ -813,10 +819,110 @@ impl GpuiRoot {
                                                             theme.tokens.colors.text.secondary
                                                         })
                                                         .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                                        .child("Windows 95")
+                                                        .child(t.theme_win95)
                                                         .on_click(cx.listener(|this, _, _, cx| {
                                                             this.set_theme_mode(crate::gui::theme::ThemeMode::Win95, cx);
                                                             cx.notify();
+                                                        })),
+                                                ),
+                                        )
+                                    }),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .items_center()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .w(px(150.0))
+                                    .child(t.language_label),
+                            )
+                            .child(
+                                div()
+                                    .w(px(220.0))
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    .child(
+                                        div()
+                                            .id("lang_combo_trigger")
+                                            .px_2()
+                                            .py_1()
+                                            .bg(theme.tokens.colors.bg.surface)
+                                            .border_1()
+                                            .border_color(theme.tokens.colors.border.muted)
+                                            .text_sm()
+                                            .text_color(theme.tokens.colors.text.primary)
+                                            .cursor_pointer()
+                                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                            .flex()
+                                            .justify_between()
+                                            .items_center()
+                                            .child(match self.lang {
+                                                i18n::Lang::Es => t.language_es,
+                                                i18n::Lang::En => t.language_en,
+                                            })
+                                            .child("v")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.lang_combo_open = !this.lang_combo_open;
+                                                cx.notify();
+                                            })),
+                                    )
+                                    .when(self.lang_combo_open, |d| {
+                                        d.child(
+                                            div()
+                                                .bg(theme.tokens.colors.bg.panel_muted)
+                                                .rounded(px(3.0))
+                                                .flex()
+                                                .flex_col()
+                                                .child(
+                                                    div()
+                                                        .id("lang_option_es")
+                                                        .px_2()
+                                                        .py_1()
+                                                        .text_sm()
+                                                        .cursor_pointer()
+                                                        .bg(if self.lang == i18n::Lang::Es {
+                                                            theme.tokens.colors.bg.selected_inactive
+                                                        } else {
+                                                            theme.tokens.colors.bg.panel
+                                                        })
+                                                        .text_color(if self.lang == i18n::Lang::Es {
+                                                            theme.tokens.colors.text.primary
+                                                        } else {
+                                                            theme.tokens.colors.text.secondary
+                                                        })
+                                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                                        .child(t.language_es)
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.set_lang(i18n::Lang::Es, cx);
+                                                        })),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .id("lang_option_en")
+                                                        .px_2()
+                                                        .py_1()
+                                                        .text_sm()
+                                                        .cursor_pointer()
+                                                        .bg(if self.lang == i18n::Lang::En {
+                                                            theme.tokens.colors.bg.selected_inactive
+                                                        } else {
+                                                            theme.tokens.colors.bg.panel
+                                                        })
+                                                        .text_color(if self.lang == i18n::Lang::En {
+                                                            theme.tokens.colors.text.primary
+                                                        } else {
+                                                            theme.tokens.colors.text.secondary
+                                                        })
+                                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                                        .child(t.language_en)
+                                                        .on_click(cx.listener(|this, _, _, cx| {
+                                                            this.set_lang(i18n::Lang::En, cx);
                                                         })),
                                                 ),
                                         )
@@ -841,13 +947,13 @@ impl GpuiRoot {
                                 div()
                                     .text_sm()
                                     .text_color(theme.tokens.colors.text.secondary)
-                                    .child("Integración con FamilySearch"),
+                                    .child(t.fs_integration),
                             )
                             .child(
                                 div()
                                     .text_xs()
                                     .text_color(theme.tokens.colors.text.disabled)
-                                    .child("Opcional. También puedes importar desde GEDCOM o desde un backup en la sección Datos."),
+                                    .child("Optional. You can also import from GEDCOM or from a backup in the Data section."),
                             ),
                     )
                     .child(
@@ -903,7 +1009,7 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(theme.tokens.colors.text.disabled)
                                     .child(
-                                        "Pega la URL final del navegador o solo la query con code y state; si el navegador muestra error tras redirigir, copia igual la URL de la barra de direcciones.",
+                                        "Paste the final browser URL or only the query with code and state; if the browser shows an error after redirecting, still copy the URL from the address bar.",
                                     ),
                             )
                     })
@@ -914,7 +1020,7 @@ impl GpuiRoot {
                             .child(
                                 button(
                                     theme,
-                                    "Recargar",
+                                    "Reload",
                                     ButtonVariant::Secondary,
                                     ControlSize::Sm,
                                     false,
@@ -928,7 +1034,7 @@ impl GpuiRoot {
                             .child(
                                 button(
                                     theme,
-                                    "Guardar configuracion",
+                                    "Save settings",
                                     ButtonVariant::Primary,
                                     ControlSize::Sm,
                                     false,
@@ -937,7 +1043,7 @@ impl GpuiRoot {
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     if let Err(err) = this.save_fs_settings(cx) {
                                         this.set_error(format!(
-                                            "guardar config familysearch: {err:#}"
+                                            "save FamilySearch config: {err:#}"
                                         ));
                                     }
                                     cx.notify();
@@ -947,11 +1053,11 @@ impl GpuiRoot {
                                 button(
                                     theme,
                                     if fs_auth_in_progress {
-                                        "Conectando..."
+                                        t.fs_connecting
                                     } else if fs_auth_pending {
-                                        "Esperando callback..."
+                                        t.fs_waiting_callback
                                     } else {
-                                        "Conectar con FamilySearch"
+                                        t.fs_connect
                                     },
                                     ButtonVariant::Secondary,
                                     ControlSize::Sm,
@@ -977,7 +1083,7 @@ impl GpuiRoot {
                                         if fs_auth_in_progress {
                                             "Procesando callback..."
                                         } else {
-                                            "Completar autenticacion"
+                                            "Complete authentication"
                                         },
                                         ButtonVariant::Primary,
                                         ControlSize::Sm,
@@ -999,7 +1105,7 @@ impl GpuiRoot {
                                 .child(
                                     button(
                                         theme,
-                                        "Cancelar auth",
+                                        "Cancel auth",
                                         ButtonVariant::Subtle,
                                         ControlSize::Sm,
                                         fs_auth_in_progress,
@@ -1017,7 +1123,7 @@ impl GpuiRoot {
                             .child(
                                 button(
                                     theme,
-                                    "Desconectar",
+                                    t.fs_disconnect,
                                     ButtonVariant::Danger,
                                     ControlSize::Sm,
                                     !fs_connected || fs_auth_in_progress || fs_auth_pending,
@@ -1050,9 +1156,9 @@ impl GpuiRoot {
                         button(
                             theme,
                             if people_lookup_loading {
-                                "Recargando personas..."
+                                "Reloading people..."
                             } else {
-                                "Recargar lista de personas"
+                                "Reload people list"
                             },
                             ButtonVariant::Secondary,
                             ControlSize::Sm,
@@ -1064,14 +1170,14 @@ impl GpuiRoot {
                                 return;
                             }
                             this.load_people_lookup_async(false, cx);
-                            this.set_info("Recargando lista de personas...");
+                            this.set_info("Reloading people list...");
                             cx.notify();
                         })),
                     )
                     .child(
                         button(
                             theme,
-                            "Mostrar base de datos en Finder",
+                            "Show database in Finder",
                             ButtonVariant::Secondary,
                             ControlSize::Sm,
                             false,
@@ -1087,7 +1193,7 @@ impl GpuiRoot {
                     .child(
                         button(
                             theme,
-                            "Ir a Árbol",
+                            "Go to Tree",
                             ButtonVariant::Primary,
                             ControlSize::Sm,
                             false,

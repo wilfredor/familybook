@@ -1,40 +1,40 @@
-/// Trait de abstracción para proveedores de datos de personas.
+/// Abstraction trait for person data providers.
 ///
-/// Desacopla los workers de sync/import de FamilySearch concretamente,
-/// permitiendo inyectar mocks en tests o fuentes alternativas (GEDCOM, etc.).
-/// Principio DIP: los workers dependen de esta abstracción, no de la implementación.
+/// Decouples sync/import workers from FamilySearch implementation,
+/// allowing mock injection in tests or alternative sources (GEDCOM, etc.).
+/// DIP principle: workers depend on this abstraction, not implementation.
 use anyhow::Result;
 use async_trait::async_trait;
 use serde_json::Value;
 
 use super::familysearch::{MemoryData, NoteData, PersonData, SourceData};
 
-/// Proveedor de datos de personas para un árbol genealógico remoto.
+/// Person data provider for a remote family tree.
 ///
-/// Cada método corresponde a un recurso distinto del proveedor externo.
-/// Los métodos opcionales (notas, fuentes, recuerdos) pueden retornar
-/// `Ok(vec![])` si el proveedor no los soporta.
+/// Each method maps to a different external provider resource.
+/// Optional methods (notes, sources, memories) may return
+/// `Ok(vec![])` if the provider does not support them.
 #[async_trait]
 pub trait PersonDataProvider: Send + Sync {
-    /// Obtener datos base de una persona por ID.
+    /// Get base person data by ID.
     async fn get_person(&self, id: &str) -> Result<PersonData>;
 
-    /// Obtener el payload raw de relaciones de una persona.
+    /// Get raw relationships payload for a person.
     ///
-    /// Retorna el JSON completo (sin parsear) para ser procesado por los mappers.
+    /// Returns full JSON (unparsed) to be processed by mappers.
     async fn get_person_relationships_payload(&self, id: &str) -> Result<Value>;
 
-    /// Obtener notas asociadas a una persona. Puede retornar `Ok(vec![])`.
+    /// Get notes associated with a person. May return `Ok(vec![])`.
     async fn get_person_notes(&self, id: &str) -> Result<Vec<NoteData>>;
 
-    /// Obtener fuentes/citas asociadas a una persona. Puede retornar `Ok(vec![])`.
+    /// Get sources/citations associated with a person. May return `Ok(vec![])`.
     async fn get_person_sources(&self, id: &str) -> Result<Vec<SourceData>>;
 
-    /// Obtener memorias/media asociadas a una persona. Puede retornar `Ok(vec![])`.
+    /// Get memories/media associated with a person. May return `Ok(vec![])`.
     async fn get_person_memories(&self, id: &str) -> Result<Vec<MemoryData>>;
 
-    /// Descargar bytes crudos de una URL (imágenes, retratos).
+    /// Download raw bytes from a URL (images, portraits).
     ///
-    /// Retorna `(bytes, content_type_opcional)`.
+    /// Returns `(bytes, optional_content_type)`.
     async fn fetch_bytes(&self, url: &str) -> Result<(Vec<u8>, Option<String>)>;
 }

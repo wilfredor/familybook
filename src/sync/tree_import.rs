@@ -95,7 +95,7 @@ pub async fn run_tree_import_worker(
     };
 
     if normalized_request.root_person_id.is_empty() {
-        return Err(anyhow!("Person ID raiz obligatorio para importar"));
+        return Err(anyhow!("Root Person ID is required for import"));
     }
 
     let started_at = db::events::utc_now();
@@ -110,7 +110,7 @@ pub async fn run_tree_import_worker(
     send_line(
         &progress_tx,
         format!(
-            "Importacion FamilySearch iniciada (run #{run_id}) · raiz={} · ancestros={} · laterales={} · descendientes={}",
+            "FamilySearch import started (run #{run_id}) · root={} · ancestors={} · collateral={} · descendants={}",
             normalized_request.root_person_id,
             normalized_request.ancestors_generations,
             normalized_request.collateral_generations,
@@ -138,7 +138,7 @@ pub async fn run_tree_import_worker(
             };
             let last_error = if summary.failed > 0 {
                 Some(format!(
-                    "{} persona(s) con error en importacion",
+                    "{} person(s) with import errors",
                     summary.failed
                 ))
             } else {
@@ -161,12 +161,12 @@ pub async fn run_tree_import_worker(
             .context("join finalize_import_run success")??;
 
             if summary.cancelled {
-                send_line(&progress_tx, "Importacion cancelada por usuario");
+                send_line(&progress_tx, "Import canceled by user");
             } else {
                 send_line(
                     &progress_tx,
                     format!(
-                        "Importacion finalizada: {} importadas, {} con error",
+                        "Import finished: {} imported, {} errors",
                         summary.imported, summary.failed
                     ),
                 );
@@ -215,13 +215,13 @@ async fn run_tree_import_inner(
     // ── Step 0: Validate root person ────────────────────────────────────
     send_line(
         progress_tx,
-        format!("Validando persona raiz {} en FamilySearch...", root_id),
+        format!("Validating root person {} in FamilySearch...", root_id),
     );
 
     let root_person = client
         .get_person(&root_id)
         .await
-        .with_context(|| format!("No se pudo obtener la persona raiz {root_id} de FamilySearch"))?;
+        .with_context(|| format!("Could not fetch root person {root_id} from FamilySearch"))?;
 
     let actual_root_id = root_person
         .raw
@@ -255,7 +255,7 @@ async fn run_tree_import_inner(
     send_line(
         progress_tx,
         format!(
-            "Persona raiz confirmada: {} · {} · {} · {}",
+            "Root person confirmed: {} · {} · {} · {}",
             actual_root_id, root_name, root_gender, root_lifespan
         ),
     );
@@ -264,7 +264,7 @@ async fn run_tree_import_inner(
         send_line(
             progress_tx,
             format!(
-                "⚠ ADVERTENCIA: ID solicitado={} difiere del ID real={}. FamilySearch pudo haber redireccionado (persona fusionada). Usando ID real.",
+                "⚠ WARNING: requested ID={} differs from actual ID={}. FamilySearch may have redirected (merged person). Using actual ID.",
                 root_id, actual_root_id
             ),
         );
@@ -305,7 +305,7 @@ async fn run_tree_import_inner(
                 Err(err) => {
                     send_line(
                         progress_tx,
-                        format!("No se pudieron leer relaciones (ancestros) de {person_id}: {err}"),
+                        format!("Could not read relationships (ancestors) for {person_id}: {err}"),
                     );
                     continue;
                 }
@@ -314,7 +314,7 @@ async fn run_tree_import_inner(
             send_line(
                 progress_tx,
                 format!(
-                    "  [{}/ancestros] {} → padre={}, madre={}, hijos={}, conyuges={}",
+                    "  [{}/ancestors] {} → father={}, mother={}, children={}, spouses={}",
                     depth + 1,
                     person_id,
                     relations.index.father.as_deref().unwrap_or("-"),
@@ -367,7 +367,7 @@ async fn run_tree_import_inner(
                     send_line(
                         progress_tx,
                         format!(
-                            "No se pudieron leer relaciones (descendientes) de {person_id}: {err}"
+                            "Could not read relationships (descendants) for {person_id}: {err}"
                         ),
                     );
                     continue;
@@ -377,7 +377,7 @@ async fn run_tree_import_inner(
             send_line(
                 progress_tx,
                 format!(
-                    "  [{}/descendientes] {} → padre={}, madre={}, hijos={}, conyuges={}",
+                    "  [{}/descendants] {} → father={}, mother={}, children={}, spouses={}",
                     depth + 1,
                     person_id,
                     relations.index.father.as_deref().unwrap_or("-"),
@@ -423,7 +423,7 @@ async fn run_tree_import_inner(
                 Err(err) => {
                     send_line(
                         progress_tx,
-                        format!("No se pudieron leer relaciones (laterales) de {person_id}: {err}"),
+                        format!("Could not read relationships (collateral) for {person_id}: {err}"),
                     );
                     continue;
                 }
@@ -432,7 +432,7 @@ async fn run_tree_import_inner(
             send_line(
                 progress_tx,
                 format!(
-                    "  [{}/laterales] {} → padre={}, madre={}, hijos={}, conyuges={}",
+                    "  [{}/collateral] {} → father={}, mother={}, children={}, spouses={}",
                     depth + 1,
                     person_id,
                     relations.index.father.as_deref().unwrap_or("-"),
@@ -462,13 +462,13 @@ async fn run_tree_import_inner(
     let total = target_ids.len() as u32;
     send_line(
         progress_tx,
-        format!("Personas objetivo para importacion: {total}"),
+        format!("Target people for import: {total}"),
     );
     send_progress(
         progress_tx,
         0,
         total,
-        "Preparando descarga de perfiles".to_string(),
+        "Preparing profile download".to_string(),
     );
 
     let mut summary = ImportSummary::default();
@@ -485,7 +485,7 @@ async fn run_tree_import_inner(
             progress_tx,
             current,
             total,
-            format!("Descargando persona {person_id}"),
+            format!("Downloading person {person_id}"),
         );
 
         let person = match client.get_person(person_id).await {
@@ -494,7 +494,7 @@ async fn run_tree_import_inner(
                 summary.failed = summary.failed.saturating_add(1);
                 send_line(
                     progress_tx,
-                    format!("Error descargando persona {person_id}: {err}"),
+                    format!("Error downloading person {person_id}: {err}"),
                 );
                 send_progress(
                     progress_tx,
@@ -588,7 +588,7 @@ async fn run_tree_import_inner(
                 send_line(
                     progress_tx,
                     format!(
-                        "✓ {person_id} · {imported_name} importada (rels={}, notas={}, fuentes={}, recuerdos={}, media={})",
+                        "✓ {person_id} · {imported_name} imported (rels={}, notes={}, sources={}, memories={}, media={})",
                         counts.relationships,
                         counts.notes,
                         counts.sources,
@@ -607,7 +607,7 @@ async fn run_tree_import_inner(
                 summary.failed = summary.failed.saturating_add(1);
                 send_line(
                     progress_tx,
-                    format!("Error guardando persona {person_id}: {err}"),
+                    format!("Error saving person {person_id}: {err}"),
                 );
                 send_progress(
                     progress_tx,
@@ -1029,7 +1029,7 @@ pub fn persist_person_bundle_for_incremental_sync(
 ) -> Result<PersistBundleStats> {
     let normalized_person_id = person_id.trim().to_uppercase();
     if normalized_person_id.is_empty() {
-        anyhow::bail!("person_id vacío al persistir sync incremental");
+        anyhow::bail!("empty person_id while persisting incremental sync");
     }
 
     let relations = CachedRelations {
@@ -1130,8 +1130,8 @@ fn persist_person_bundle(
     .with_context(|| format!("delete legacy person_facts for {person_id}"))?;
 
     // -----------------------------------------------------------------------
-    // Tablas estructuradas: person_names, person_facts_v2, person_external_ids
-    // Este es el camino canónico para FamilySearch.
+    // Structured tables: person_names, person_facts_v2, person_external_ids
+    // This is the canonical path for FamilySearch.
     // -----------------------------------------------------------------------
     persist_domain_tables(&*tx, &persisted_person_id, &person.raw)?;
 
@@ -1896,7 +1896,7 @@ pub async fn download_pending_portraits(
         if let Err(err) = std::fs::create_dir_all(dir) {
             send_line(
                 progress_tx,
-                format!("No se pudo crear directorio {}: {err}", dir.display()),
+                format!("Could not create directory {}: {err}", dir.display()),
             );
             return;
         }
@@ -1938,14 +1938,14 @@ pub async fn download_pending_portraits(
         Ok(Err(err)) => {
             send_line(
                 progress_tx,
-                format!("Error consultando media pendiente: {err}"),
+                format!("Error checking pending media: {err}"),
             );
             return;
         }
         Err(err) => {
             send_line(
                 progress_tx,
-                format!("Error consultando media pendiente (join): {err}"),
+                format!("Error checking pending media (join): {err}"),
             );
             return;
         }
@@ -1963,7 +1963,7 @@ pub async fn download_pending_portraits(
     send_line(
         progress_tx,
         format!(
-            "Descargando media: {} retrato(s), {} archivo(s)...",
+            "Downloading media: {} retrato(s), {} archivo(s)...",
             portrait_count, other_count
         ),
     );
@@ -2431,21 +2431,21 @@ mod tests {
 }
 
 // ---------------------------------------------------------------------------
-// Persistencia en tablas de dominio v2
+// Persistence in v2 domain tables
 // ---------------------------------------------------------------------------
 
-/// Rellena `person_names`, `person_facts_v2` y `person_external_ids` a partir
-/// del JSON crudo de FamilySearch. Se llama dentro de `persist_person_bundle`
-/// como camino canónico de persistencia estructurada.
+/// Populates `person_names`, `person_facts_v2`, and `person_external_ids` from
+/// raw FamilySearch JSON. Called inside `persist_person_bundle`
+/// as the canonical path for structured persistence.
 ///
-/// Usa DELETE + re-insert para ser idempotente con resync.
+/// Uses DELETE + re-insert to be idempotent during resync.
 fn persist_domain_tables(tx: &rusqlite::Connection, person_id: &str, raw: &Value) -> Result<()> {
     use crate::db::{external_ids, person_facts_v2, person_names};
     use crate::sync::fs_mapper;
 
     let draft = fs_mapper::draft_from_fs_json(person_id, raw);
 
-    // --- person_names: borrar y reinsertar ---
+    // --- person_names: delete and reinsert ---
     tx.execute(
         "DELETE FROM person_names WHERE person_id = ?1",
         params![person_id],

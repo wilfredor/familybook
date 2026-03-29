@@ -104,7 +104,7 @@ pub fn export_svg(
     path: &Path,
 ) -> Result<()> {
     let layout = layout_from_sources(pedigree, family_tree)
-        .ok_or_else(|| anyhow!("No hay datos de arbol para exportar"))?;
+        .ok_or_else(|| anyhow!("No tree data to export"))?;
     let export = build_export_layout(&layout);
 
     let mut svg = String::new();
@@ -166,7 +166,7 @@ pub fn export_pdf(
     path: &Path,
 ) -> Result<()> {
     let layout = layout_from_sources(pedigree, family_tree)
-        .ok_or_else(|| anyhow!("No hay datos de arbol para exportar"))?;
+        .ok_or_else(|| anyhow!("No tree data to export"))?;
     let export = build_export_layout(&layout);
 
     const PX_TO_MM: f32 = 0.264_583_32;

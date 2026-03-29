@@ -80,7 +80,7 @@ pub fn parse_dna_csv(bytes: &[u8]) -> Result<(DnaFormat, Vec<DnaSegment>)> {
         break;
     }
 
-    let header = header_line.ok_or_else(|| anyhow!("DNA CSV sin cabecera"))?;
+    let header = header_line.ok_or_else(|| anyhow!("DNA CSV without header"))?;
     let format = detect_format(&header);
     if format == DnaFormat::Unknown {
         return Ok((DnaFormat::Unknown, Vec::new()));

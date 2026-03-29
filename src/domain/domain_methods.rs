@@ -1,13 +1,13 @@
-/// Métodos de dominio para Person y Relationship.
+/// Domain methods for Person and Relationship.
 ///
-/// Encapsulan lógica de negocio que no depende de persistencia.
-/// Estos métodos implementan reglas de dominio (invariantes).
+/// Encapsulate business logic independent from persistence.
+/// These methods implement domain rules (invariants).
 use super::person::{Gender, PersonDraft};
 use super::relationship::{RelationshipDraft, RelationshipType};
 
-/// Extensión de métodos para PersonDraft.
+/// Method extensions for PersonDraft.
 impl PersonDraft {
-    /// Validar que el draft es válido para inserción.
+    /// Validate that the draft is valid for insertion.
     pub fn validate(&self) -> Result<(), String> {
         if self.names.is_empty() {
             return Err("Al menos un nombre es requerido".to_string());
@@ -16,7 +16,7 @@ impl PersonDraft {
         for (i, name) in self.names.iter().enumerate() {
             if name.full_text.trim().is_empty() {
                 return Err(format!(
-                    "Nombre {}: el texto completo no puede estar vacío",
+                    "Name {}: full text cannot be empty",
                     i + 1
                 ));
             }
@@ -25,12 +25,12 @@ impl PersonDraft {
         Ok(())
     }
 
-    /// ¿Tiene un nombre preferido?
+    /// Has a preferred name?
     pub fn has_preferred_name(&self) -> bool {
         self.names.iter().any(|n| n.preferred)
     }
 
-    /// Obtener el primer nombre preferido o el primero disponible.
+    /// Get the first preferred name or the first available one.
     pub fn primary_name(&self) -> Option<&str> {
         self.names
             .iter()
@@ -39,12 +39,12 @@ impl PersonDraft {
             .map(|n| n.full_text.as_str())
     }
 
-    /// ¿Es una persona viviente?
+    /// Is the person living?
     pub fn is_living(&self) -> bool {
         self.living
     }
 
-    /// ¿Es de género desconocido?
+    /// Is the gender unknown?
     pub fn has_unknown_gender(&self) -> bool {
         self.gender == Gender::Unknown
     }
@@ -54,37 +54,37 @@ impl PersonDraft {
         self.facts.len()
     }
 
-    /// ¿Tiene notas asociadas?
+    /// Has associated notes?
     pub fn has_notes(&self) -> bool {
         !self.notes.is_empty()
     }
 }
 
-/// Extensión de métodos para RelationshipDraft.
+/// Method extensions for RelationshipDraft.
 impl RelationshipDraft {
-    /// Validar que la relación es válida.
+    /// Validate that the relationship is valid.
     pub fn validate(&self) -> Result<(), String> {
         if self.person1_id.is_empty() {
-            return Err("person1_id no puede estar vacío".to_string());
+            return Err("person1_id cannot be empty".to_string());
         }
 
         if self.person2_id.is_empty() {
-            return Err("person2_id no puede estar vacío".to_string());
+            return Err("person2_id cannot be empty".to_string());
         }
 
         if self.person1_id == self.person2_id {
-            return Err("Una persona no puede relacionarse a sí misma".to_string());
+            return Err("A person cannot be related to themselves".to_string());
         }
 
         Ok(())
     }
 
-    /// ¿Es una relación simétrica (ambas direcciones son iguales)?
+    /// Is this a symmetric relationship (both directions are the same)?
     pub fn is_symmetric(&self) -> bool {
         matches!(self.relationship_type, RelationshipType::Couple)
     }
 
-    /// ¿Es una relación parent-child?
+    /// Is this a parent-child relationship?
     pub fn is_parent_child(&self) -> bool {
         matches!(
             self.relationship_type,
@@ -92,17 +92,17 @@ impl RelationshipDraft {
         )
     }
 
-    /// ¿Es una relación de pareja?
+    /// Is this a couple relationship?
     pub fn is_couple(&self) -> bool {
         matches!(self.relationship_type, RelationshipType::Couple)
     }
 
-    /// Cantidad de hechos en la relación.
+    /// Number of facts in the relationship.
     pub fn fact_count(&self) -> usize {
         self.facts.len()
     }
 
-    /// ¿Tiene matrimonio registrado?
+    /// Has recorded marriage?
     pub fn has_marriage(&self) -> bool {
         self.facts
             .iter()

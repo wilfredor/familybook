@@ -7,8 +7,8 @@ use crate::domain::person::ExternalPersonId;
 // Write
 // ---------------------------------------------------------------------------
 
-/// Crea o actualiza el ID externo de una persona para un sistema dado.
-/// Si ya existe un registro para `(person_id, source_system)`, actualiza el `external_id`.
+/// Creates or updates the external ID of a person for a given system.
+/// If a record for `(person_id, source_system)` already exists, updates `external_id`.
 pub fn upsert_external_id(
     conn: &Connection,
     person_id: &str,
@@ -33,7 +33,7 @@ pub fn upsert_external_id(
 // Read
 // ---------------------------------------------------------------------------
 
-/// Devuelve el ID externo de una persona en un sistema dado, o `None`.
+/// Returns the external ID of a person in a given system, or `None`.
 pub fn get_external_id(
     conn: &Connection,
     person_id: &str,
@@ -51,7 +51,7 @@ pub fn get_external_id(
     .context("get person_external_id")
 }
 
-/// Lista todos los IDs externos de una persona.
+/// Lists all external IDs for a person.
 pub fn list_external_ids(conn: &Connection, person_id: &str) -> Result<Vec<ExternalPersonId>> {
     let mut stmt = conn
         .prepare(
@@ -78,8 +78,8 @@ pub fn list_external_ids(conn: &Connection, person_id: &str) -> Result<Vec<Exter
     Ok(rows)
 }
 
-/// Busca el `person_id` local asociado a un ID externo dado.
-/// Útil para evitar importar dos veces la misma persona de FamilySearch.
+/// Finds the local `person_id` associated with a given external ID.
+/// Useful to avoid importing the same FamilySearch person twice.
 pub fn find_person_by_external_id(
     conn: &Connection,
     source_system: &str,

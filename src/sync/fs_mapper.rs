@@ -1,8 +1,8 @@
-/// Convierte datos JSON de la API de FamilySearch a los tipos de dominio del módulo `domain`.
+/// Converts JSON data from the FamilySearch API to domain types in the `domain` module.
 ///
-/// Diseñado para ser llamado desde `persist_person_bundle` después de la
-/// persistencia en las tablas legacy, añadiendo datos a las tablas v2
-/// sin romper el flujo existente.
+/// Designed to be called from `persist_person_bundle` after
+/// persisting legacy tables, adding data to v2 tables
+/// without breaking the existing flow.
 use serde_json::Value;
 
 use crate::domain::person::{
@@ -11,13 +11,13 @@ use crate::domain::person::{
 };
 
 // ---------------------------------------------------------------------------
-// Punto de entrada principal
+// Main entry point
 // ---------------------------------------------------------------------------
 
-/// Construye un `PersonDraft` a partir del JSON crudo de FamilySearch.
-/// Sólo se usa para alimentar las tablas `person_names`, `person_facts_v2`
-/// y `person_external_ids`; el borrador no se persiste directamente vía
-/// `create_person_full` para no romper el flujo de import existente.
+/// Builds a `PersonDraft` from raw FamilySearch JSON.
+/// Only used to feed `person_names`, `person_facts_v2`
+/// and `person_external_ids`; the draft is not directly persisted via
+/// `create_person_full` to avoid breaking existing import flow.
 pub fn draft_from_fs_json(person_id: &str, raw: &Value) -> PersonDraft {
     PersonDraft {
         living: extract_living(raw),
@@ -38,19 +38,19 @@ pub fn draft_from_fs_json(person_id: &str, raw: &Value) -> PersonDraft {
 // ---------------------------------------------------------------------------
 
 fn extract_living(raw: &Value) -> bool {
-    // FamilySearch devuelve "living": true | false en el JSON raíz
+    // FamilySearch returns "living": true | false in the root JSON
     raw.get("living").and_then(Value::as_bool).unwrap_or(false)
 }
 
 // ---------------------------------------------------------------------------
-// Género
+// Gender
 // ---------------------------------------------------------------------------
 
 fn extract_gender(raw: &Value) -> Gender {
-    // Opción 1: campo estructurado {"gender": {"type": "http://gedcomx.org/Male"}}
+    // Option 1: structured field {"gender": {"type": "http://gedcomx.org/Male"}}
     let structured = raw.pointer("/gender/type").and_then(Value::as_str);
 
-    // Opción 2: campo display "/display/gender" → "Male" | "Female" | "Unknown"
+    // Option 2: display field "/display/gender" -> "Male" | "Female" | "Unknown"
     let display = raw.pointer("/display/gender").and_then(Value::as_str);
 
     let raw_str = structured.or(display).unwrap_or("");
@@ -66,18 +66,18 @@ fn fs_gender_to_db(raw: &str) -> &str {
 }
 
 // ---------------------------------------------------------------------------
-// Nombres
+// Names
 // ---------------------------------------------------------------------------
 
 fn extract_names(raw: &Value) -> Vec<PersonName> {
     let Some(names_arr) = raw.get("names").and_then(Value::as_array) else {
-        // Fallback: usar el nombre del campo display
+        // Fallback: use the display field name
         return fallback_name(raw);
     };
 
     let mut result: Vec<PersonName> = names_arr.iter().map(map_name).collect();
 
-    // Garantizar que al menos uno esté marcado como preferido
+    // Ensure at least one is marked preferred
     if !result.is_empty() && !result.iter().any(|n| n.preferred) {
         result[0].preferred = true;
     }
@@ -97,7 +97,7 @@ fn map_name(name_val: &Value) -> PersonName {
         .and_then(Value::as_bool)
         .unwrap_or(false);
 
-    // nameForms[0] contiene el nombre en el idioma principal
+    // nameForms[0] contains the name in the primary language
     let form = name_val
         .get("nameForms")
         .and_then(Value::as_array)
@@ -152,7 +152,7 @@ fn extract_name_parts(parts: &[Value]) -> (Option<String>, Option<String>) {
         } else if type_uri.ends_with("/Surname") {
             surname = Some(value.to_string());
         } else if type_uri.ends_with("/Prefix") {
-            // ignorar aquí; se podría extender PersonName si hace falta
+            // ignore here; PersonName could be extended if needed
         }
     }
     (given, surname)
@@ -171,7 +171,7 @@ fn map_name_type(uri: &str) -> NameType {
     NameType::Unknown
 }
 
-/// Si no hay array `names` en el JSON, construye un nombre mínimo desde `/display/name`.
+/// If there is no `names` array in JSON, build a minimal name from `/display/name`.
 fn fallback_name(raw: &Value) -> Vec<PersonName> {
     let display = raw
         .pointer("/display/name")
@@ -196,7 +196,7 @@ fn fallback_name(raw: &Value) -> Vec<PersonName> {
 }
 
 // ---------------------------------------------------------------------------
-// Hechos vitales
+// Vital facts
 // ---------------------------------------------------------------------------
 
 fn extract_facts(raw: &Value) -> Vec<PersonFact> {
@@ -236,7 +236,7 @@ fn map_fact(fact_val: &Value, is_first: bool) -> PersonFact {
         .filter(|s| !s.is_empty())
         .map(str::to_owned);
 
-    // Valor textual (ocupación, residencia, etc.)
+    // Text value (occupation, residence, etc.)
     let value = fact_val
         .get("value")
         .and_then(Value::as_str)
@@ -250,15 +250,15 @@ fn map_fact(fact_val: &Value, is_first: bool) -> PersonFact {
         date_normalized,
         date_qualifier,
         place_original,
-        place_normalized: None, // se normaliza en el futuro con servicio de lugares
+        place_normalized: None, // normalized later with a place service
         value,
         is_primary: is_first,
     }
 }
 
-/// Mapea URIs de FamilySearch / GEDCOM X a `FactType`.
+/// Maps FamilySearch / GEDCOM X URIs to `FactType`.
 fn map_fact_type(uri: &str) -> FactType {
-    // Eliminar el prefijo de namespace para comparar sólo el fragmento
+    // Remove namespace prefix to compare only the fragment
     let fragment = uri.rsplit('/').next().unwrap_or(uri);
     match fragment {
         "Birth" => FactType::Birth,
@@ -273,31 +273,31 @@ fn map_fact_type(uri: &str) -> FactType {
     }
 }
 
-/// Parsea la fecha formal de FS y el texto original para obtener
-/// `NormalizedDate` y `DateQualifier`.
+/// Parses FS formal date and original text to obtain
+/// `NormalizedDate` and `DateQualifier`.
 ///
-/// La fecha formal sigue el formato GEDCOM X: `+YYYY`, `+YYYY-MM`, `+YYYY-MM-DD`.
-/// Los modificadores de calidad vienen en el texto original: "Abt", "Bef", "Aft", "Est", "Cal".
+/// Formal date follows GEDCOM X format: `+YYYY`, `+YYYY-MM`, `+YYYY-MM-DD`.
+/// Quality modifiers come from original text: "Abt", "Bef", "Aft", "Est", "Cal".
 fn parse_fs_date_fields(
     formal: Option<&str>,
     original: Option<&str>,
 ) -> (Option<NormalizedDate>, Option<DateQualifier>) {
     let normalized = formal.and_then(parse_formal_date);
 
-    // Intentar detectar calificador desde el texto original primero,
-    // luego desde el prefijo de la fecha formal.
+    // Try detecting qualifier from original text first,
+    // then from the formal date prefix.
     let qualifier = original
         .and_then(parse_qualifier_from_original)
         .or_else(|| formal.and_then(parse_qualifier_from_formal))
-        // Si hay fecha normalizada pero sin calificador detectado → Exact
+        // If there is a normalized date but no detected qualifier -> Exact
         .or_else(|| normalized.as_ref().map(|_| DateQualifier::Exact));
 
     (normalized, qualifier)
 }
 
-/// Parsea `+YYYY[-MM[-DD]]` o `A+YYYY[-MM[-DD]]` (approximate prefix).
+/// Parses `+YYYY[-MM[-DD]]` or `A+YYYY[-MM[-DD]]` (approximate prefix).
 fn parse_formal_date(formal: &str) -> Option<NormalizedDate> {
-    // Remover prefijos de calidad antes del signo
+    // Remove quality prefixes before the sign
     let s = formal
         .trim()
         .trim_start_matches(|c: char| c.is_alphabetic());
@@ -449,29 +449,29 @@ mod tests {
                 "type": "http://gedcomx.org/BirthName",
                 "preferred": true,
                 "nameForms": [{
-                    "fullText": "Juan Pérez",
+                    "fullText": "John Smith",
                     "parts": [
                         {"type": "http://gedcomx.org/Given",   "value": "Juan"},
-                        {"type": "http://gedcomx.org/Surname", "value": "Pérez"}
+                        {"type": "http://gedcomx.org/Surname", "value": "Smith"}
                     ]
                 }]
             }]
         });
         let names = extract_names(&raw);
         assert_eq!(names.len(), 1);
-        assert_eq!(names[0].full_text, "Juan Pérez");
+        assert_eq!(names[0].full_text, "John Smith");
         assert_eq!(names[0].given_name.as_deref(), Some("Juan"));
-        assert_eq!(names[0].surname.as_deref(), Some("Pérez"));
+        assert_eq!(names[0].surname.as_deref(), Some("Smith"));
         assert!(names[0].preferred);
         assert_eq!(names[0].name_type, NameType::Birth);
     }
 
     #[test]
     fn fallback_name_from_display_when_no_names_array() {
-        let raw = json!({"display": {"name": "Ana García"}});
+        let raw = json!({"display": {"name": "Anna Smith"}});
         let names = extract_names(&raw);
         assert_eq!(names.len(), 1);
-        assert_eq!(names[0].full_text, "Ana García");
+        assert_eq!(names[0].full_text, "Anna Smith");
         assert!(names[0].preferred);
     }
 
@@ -482,12 +482,12 @@ mod tests {
                 {
                     "type": "http://gedcomx.org/Birth",
                     "date": {"original": "15 Mar 1935", "formal": "+1935-03-15"},
-                    "place": {"original": "Guadalajara, Jalisco, México"}
+                    "place": {"original": "Boston, Massachusetts, USA"}
                 },
                 {
                     "type": "http://gedcomx.org/Death",
                     "date": {"original": "Abt 1998", "formal": "A+1998"},
-                    "place": {"original": "Ciudad de México"}
+                    "place": {"original": "Boston"}
                 }
             ]
         });
@@ -505,7 +505,7 @@ mod tests {
         assert_eq!(birth.date_qualifier, Some(DateQualifier::Exact));
         assert_eq!(
             birth.place_original.as_deref(),
-            Some("Guadalajara, Jalisco, México")
+            Some("Boston, Massachusetts, USA")
         );
 
         let death = &facts[1];
