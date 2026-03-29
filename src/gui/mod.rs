@@ -162,11 +162,11 @@ fn setup_native_app_menu(cx: &mut App) {
         Menu {
             name: "FamilyBook".into(),
             items: vec![
-                MenuItem::action("Ajustes", MenuGoSettings),
+                MenuItem::action("Settings", MenuGoSettings),
                 MenuItem::separator(),
                 MenuItem::os_submenu("Services", SystemMenuType::Services),
                 MenuItem::separator(),
-                MenuItem::action("Salir de FamilyBook", MenuQuit),
+                MenuItem::action("Quit FamilyBook", MenuQuit),
             ],
         },
         Menu {
@@ -177,17 +177,17 @@ fn setup_native_app_menu(cx: &mut App) {
             ],
         },
         Menu {
-            name: "Ir".into(),
+            name: "Go".into(),
             items: vec![
                 MenuItem::action("People", MenuGoExplorer),
                 MenuItem::action("Tree", MenuGoTree),
                 MenuItem::action("Relationship", MenuGoConnections),
                 MenuItem::action("Events", MenuGoHistorical),
-                MenuItem::action("ADN", MenuGoDna),
+                MenuItem::action("DNA", MenuGoDna),
             ],
         },
         Menu {
-            name: "Herramientas".into(),
+            name: "Tools".into(),
             items: vec![
                 MenuItem::action("Sync", MenuGoSync),
                 MenuItem::action("Duplicates", MenuGoDedupe),
@@ -739,7 +739,7 @@ impl View {
             View::Data => "Data",
             View::Book => "Book",
             View::Info => "Information",
-            View::Settings => "Ajustes",
+            View::Settings => "Settings",
         }
     }
 }

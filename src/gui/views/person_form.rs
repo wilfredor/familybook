@@ -179,7 +179,7 @@ impl GpuiRoot {
                     } else {
                         theme.tokens.colors.text.muted
                     })
-                    .child("♂ Hombre")
+                    .child(t.male)
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(s) = &mut this.person_form {
                             s.gender = "M".to_string();
@@ -211,7 +211,7 @@ impl GpuiRoot {
                     } else {
                         theme.tokens.colors.text.muted
                     })
-                    .child("♀ Mujer")
+                    .child(t.female)
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(s) = &mut this.person_form {
                             s.gender = "F".to_string();
@@ -367,9 +367,9 @@ impl GpuiRoot {
                         theme.tokens.colors.text.muted
                     })
                     .child(if birth_open {
-                        "▾ NACIMIENTO"
+                        format!("▾ {}", t.fact_birth.to_uppercase())
                     } else {
-                        "▸ NACIMIENTO"
+                        format!("▸ {}", t.fact_birth.to_uppercase())
                     })
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(s) = &mut this.person_form {
@@ -423,7 +423,11 @@ impl GpuiRoot {
                         } else {
                             theme.tokens.colors.text.muted
                         })
-                        .child(if death_open { "▾ DEATH" } else { "▸ DEATH" })
+                        .child(if death_open {
+                            format!("▾ {}", t.fact_death.to_uppercase())
+                        } else {
+                            format!("▸ {}", t.fact_death.to_uppercase())
+                        })
                         .on_click(cx.listener(|this, _, _, cx| {
                             if let Some(s) = &mut this.person_form {
                                 s.death_open = !s.death_open;

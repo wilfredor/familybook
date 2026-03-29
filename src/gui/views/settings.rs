@@ -1151,7 +1151,7 @@ impl GpuiRoot {
                     .flex()
                     .flex_col()
                     .gap_2()
-                    .child(div().text_sm().text_color(theme.tokens.colors.text.secondary).child("Acciones"))
+                    .child(div().text_sm().text_color(theme.tokens.colors.text.secondary).child(t.section_actions))
                     .child(
                         button(
                             theme,
