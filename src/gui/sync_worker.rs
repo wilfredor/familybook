@@ -314,6 +314,7 @@ impl GpuiRoot {
         self.sync_cancel_token = Some(cancel_token);
         self.sync_running = true;
         self.sync_worker_mode = Some(mode);
+        self.sync_log_autoscroll = true;
         self.sync_progress_completed = 0;
         self.sync_progress_total = 0;
         self.sync_progress_detail = match mode {

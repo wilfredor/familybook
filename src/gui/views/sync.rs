@@ -1,4 +1,4 @@
-use gpui::{Context, IntoElement, div, prelude::*, px};
+use gpui::{Context, IntoElement, div, prelude::*, px, uniform_list};
 
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{FsWorkerMode, GpuiRoot};
@@ -445,225 +445,71 @@ impl GpuiRoot {
                     ),
             );
 
+        // ── Log panel — patrón de Zed (miniprofiler_ui) ──────────────────────────
+        // index 0 = primer ítem = arriba; los más nuevos van al final (abajo).
+        // autoscroll: si está activo, cada frame se hace scroll al final.
+        // on_scroll_wheel desactiva autoscroll para que el usuario pueda revisar.
         let log_count = self.sync_log.len();
-        let page_rows: usize = 14;
-        const LOG_VIEWPORT_HEIGHT: f32 = 400.0;
-        const LOG_SCROLL_COL_WIDTH: f32 = 6.0;
-        const LOG_SCROLL_TRACK_HEIGHT: f32 = LOG_VIEWPORT_HEIGHT;
+        let entries: std::sync::Arc<Vec<crate::gui::SyncLogEntry>> =
+            std::sync::Arc::new(self.sync_log.iter().take(500).cloned().collect());
+        let entry_count = entries.len();
+        let theme_clone = theme.clone();
 
-        let entries: Vec<&crate::gui::SyncLogEntry> =
-            self.sync_log.iter().rev().take(500).collect();
-        let max_offset = entries.len().saturating_sub(page_rows);
-        if max_offset == 0 {
-            self.sync_log_thumb_dragging = false;
-            self.sync_log_offset = 0;
-        }
-        let log_offset = self.sync_log_offset.min(max_offset);
-        let thumb_ratio = if entries.is_empty() {
-            1.0
-        } else {
-            (page_rows as f32 / entries.len() as f32).clamp(0.18, 1.0)
-        };
-        let thumb_height =
-            (LOG_SCROLL_TRACK_HEIGHT * thumb_ratio).clamp(25.0, LOG_SCROLL_TRACK_HEIGHT);
-        let thumb_travel = (LOG_SCROLL_TRACK_HEIGHT - thumb_height).max(0.0);
-        let thumb_top = if max_offset > 0 {
-            thumb_travel * (log_offset as f32 / max_offset as f32)
-        } else {
-            0.0
-        };
-        let scroll_alpha = if self.sync_log_thumb_dragging {
-            1.0
-        } else {
-            self.sync_log_scroll_alpha
-        }
-        .clamp(0.0, 1.0);
-
-        let mut log_list = div()
-            .id("sync_log_list")
-            .flex()
-            .flex_col()
-            .min_h(px(120.0))
-            .h(px(LOG_VIEWPORT_HEIGHT))
-            .bg(theme.tokens.colors.text.inverse)
-            .rounded(px(3.0))
-            .p_1()
-            .overflow_hidden()
-            .w_full();
-
-        if entries.is_empty() {
-            log_list = log_list.child(
-                div()
-                    .text_xs()
-                    .text_color(theme.tokens.colors.text.disabled)
-                    .p_2()
-                    .child("No hay eventos aun."),
-            );
-        } else {
-            for entry in entries.iter().skip(log_offset).take(page_rows) {
-                let text_color = if entry.summary.contains("Error")
-                    || entry.summary.contains("error")
-                    || entry.summary.contains("⚠")
-                    || entry.summary.contains("ADVERTENCIA")
-                {
-                    theme.tokens.colors.status.error
-                } else if entry.summary.contains("✓")
-                    || entry.summary.contains("importada")
-                    || entry.summary.contains("completada")
-                    || entry.summary.contains("confirmada")
-                {
-                    theme.tokens.colors.status.success
-                } else if entry.summary.contains("Descubriendo")
-                    || entry.summary.contains("Descargando")
-                    || entry.summary.contains("Preparando")
-                {
-                    theme.tokens.colors.accent.default
-                } else {
-                    theme.tokens.colors.text.secondary
-                };
-
-                log_list = log_list.child(
-                    div()
-                        .px_1p5()
-                        .py_0p5()
-                        .text_xs()
-                        .text_color(text_color)
-                        .child(format!("[{:>4}] {}", entry.id, entry.summary)),
-                );
-            }
+        // Igual que Zed: si autoscroll está habilitado, ir al final en cada render.
+        if self.sync_log_autoscroll {
+            self.sync_log_scroll_handle
+                .scroll_to_item(usize::MAX, gpui::ScrollStrategy::Bottom);
         }
 
-        let log_scroll_shell = div()
-            .flex()
-            .w_full()
-            .gap_1()
-            .child(log_list.flex_grow())
-            .child(
-                div()
-                    .id("sync_log_scroll")
-                    .w(px(LOG_SCROLL_COL_WIDTH))
-                    .h(px(LOG_VIEWPORT_HEIGHT))
-                    .on_mouse_move(cx.listener(
-                        move |this, ev: &gpui::MouseMoveEvent, window, cx| {
-                            this.reveal_sync_log_scrollbar(cx);
-                            if !this.sync_log_thumb_dragging
-                                || ev.pressed_button != Some(gpui::MouseButton::Left)
-                                || max_offset == 0
-                                || thumb_travel <= f32::EPSILON
-                            {
-                                return;
-                            }
-
-                            let bounds = this.sync_log_track_handle.bounds();
-                            if bounds.size.height <= px(0.0) {
-                                return;
-                            }
-
-                            let local_y = f32::from(ev.position.y - bounds.origin.y)
-                                .clamp(0.0, LOG_SCROLL_TRACK_HEIGHT);
-                            let target_top = (local_y - this.sync_log_thumb_drag_grab_y)
-                                .clamp(0.0, thumb_travel);
-                            let next = ((target_top / thumb_travel) * max_offset as f32)
-                                .round()
-                                .clamp(0.0, max_offset as f32)
-                                as usize;
-
-                            if next != this.sync_log_offset {
-                                this.sync_log_offset = next;
-                                cx.notify();
-                            }
-                            window.prevent_default();
-                        },
-                    ))
-                    .on_mouse_up(
-                        gpui::MouseButton::Left,
-                        cx.listener(|this, _, _, cx| {
-                            if this.sync_log_thumb_dragging {
-                                this.sync_log_thumb_dragging = false;
-                                cx.notify();
-                            }
-                        }),
-                    )
-                    .child(
+        let log_list = uniform_list(
+            "sync_log_list",
+            entry_count,
+            move |range, _window, _cx| {
+                let theme = &theme_clone;
+                range
+                    .map(|i| {
+                        let entry = &entries[i];
+                        let text_color = if entry.summary.contains("Error")
+                            || entry.summary.contains("error")
+                            || entry.summary.contains("⚠")
+                            || entry.summary.contains("ADVERTENCIA")
+                        {
+                            theme.tokens.colors.status.error
+                        } else if entry.summary.contains("✓")
+                            || entry.summary.contains("importada")
+                            || entry.summary.contains("completada")
+                            || entry.summary.contains("confirmada")
+                        {
+                            theme.tokens.colors.status.success
+                        } else if entry.summary.contains("Descubriendo")
+                            || entry.summary.contains("Descargando")
+                            || entry.summary.contains("Preparando")
+                        {
+                            theme.tokens.colors.accent.default
+                        } else {
+                            theme.tokens.colors.text.secondary
+                        };
                         div()
-                            .id("sync_log_scroll_track")
-                            .track_scroll(&self.sync_log_track_handle)
-                            .h(px(LOG_SCROLL_TRACK_HEIGHT))
-                            .w(px(LOG_SCROLL_COL_WIDTH))
-                            .bg(theme
-                                .tokens
-                                .colors
-                                .bg
-                                .panel_muted
-                                .opacity((0.08 + 0.22 * scroll_alpha).clamp(0.0, 1.0)))
-                            .cursor_pointer()
-                            .on_mouse_down(
-                                gpui::MouseButton::Left,
-                                cx.listener(move |this, ev: &gpui::MouseDownEvent, window, cx| {
-                                    this.reveal_sync_log_scrollbar(cx);
-                                    if max_offset == 0 {
-                                        return;
-                                    }
+                            .px_2()
+                            .py_0p5()
+                            .text_size(theme.text_xs())
+                            .font_family(theme.tokens.typography.family.mono.clone())
+                            .text_color(text_color)
+                            .child(format!("[{:>4}] {}", entry.id, entry.summary))
+                    })
+                    .collect()
+            },
+        )
+        .track_scroll(self.sync_log_scroll_handle.clone())
+        // Igual que Zed: scroll del usuario desactiva autoscroll
+        .on_scroll_wheel(cx.listener(|this, _ev, _window, cx| {
+            this.sync_log_autoscroll = false;
+            cx.notify();
+        }))
+        .flex_grow()
+        .min_h(px(120.0))
+        .h(px(360.0));
 
-                                    let bounds = this.sync_log_track_handle.bounds();
-                                    if bounds.size.height <= px(0.0) {
-                                        return;
-                                    }
-
-                                    let local_y = f32::from(ev.position.y - bounds.origin.y)
-                                        .clamp(0.0, LOG_SCROLL_TRACK_HEIGHT);
-                                    let current_offset = this.sync_log_offset.min(max_offset);
-                                    let current_top = if max_offset > 0 {
-                                        thumb_travel * (current_offset as f32 / max_offset as f32)
-                                    } else {
-                                        0.0
-                                    };
-                                    let current_bottom = current_top + thumb_height;
-
-                                    if local_y >= current_top && local_y <= current_bottom {
-                                        this.sync_log_thumb_dragging = true;
-                                        this.sync_log_thumb_drag_grab_y =
-                                            (local_y - current_top).clamp(0.0, thumb_height);
-                                        window.prevent_default();
-                                        cx.notify();
-                                        return;
-                                    }
-
-                                    // Zed-like track click: center thumb around click position.
-                                    let target_top =
-                                        (local_y - thumb_height / 2.0).clamp(0.0, thumb_travel);
-                                    let next = if thumb_travel > f32::EPSILON {
-                                        ((target_top / thumb_travel) * max_offset as f32)
-                                            .round()
-                                            .clamp(0.0, max_offset as f32)
-                                            as usize
-                                    } else {
-                                        0
-                                    };
-
-                                    this.sync_log_thumb_dragging = false;
-                                    if next != this.sync_log_offset {
-                                        this.sync_log_offset = next;
-                                        cx.notify();
-                                    }
-                                }),
-                            )
-                            .child(
-                                div()
-                                    .id("sync_log_scroll_thumb")
-                                    .mt(px(thumb_top))
-                                    .w(px(LOG_SCROLL_COL_WIDTH))
-                                    .h(px(thumb_height))
-                                    .bg(theme
-                                        .tokens
-                                        .colors
-                                        .tech
-                                        .scrollbar_thumb
-                                        .opacity(scroll_alpha))
-                                    .rounded_sm(),
-                            ),
-                    ),
-            );
         col = col.child(
             div()
                 .p_2()
@@ -672,47 +518,6 @@ impl GpuiRoot {
                 .flex()
                 .flex_col()
                 .gap_2()
-                .on_mouse_move(
-                    cx.listener(move |this, ev: &gpui::MouseMoveEvent, window, cx| {
-                        this.reveal_sync_log_scrollbar(cx);
-                        if !this.sync_log_thumb_dragging
-                            || ev.pressed_button != Some(gpui::MouseButton::Left)
-                            || max_offset == 0
-                            || thumb_travel <= f32::EPSILON
-                        {
-                            return;
-                        }
-
-                        let bounds = this.sync_log_track_handle.bounds();
-                        if bounds.size.height <= px(0.0) {
-                            return;
-                        }
-
-                        let local_y = f32::from(ev.position.y - bounds.origin.y)
-                            .clamp(0.0, LOG_SCROLL_TRACK_HEIGHT);
-                        let target_top =
-                            (local_y - this.sync_log_thumb_drag_grab_y).clamp(0.0, thumb_travel);
-                        let next = ((target_top / thumb_travel) * max_offset as f32)
-                            .round()
-                            .clamp(0.0, max_offset as f32)
-                            as usize;
-
-                        if next != this.sync_log_offset {
-                            this.sync_log_offset = next;
-                            cx.notify();
-                        }
-                        window.prevent_default();
-                    }),
-                )
-                .on_mouse_up(
-                    gpui::MouseButton::Left,
-                    cx.listener(|this, _, _, cx| {
-                        if this.sync_log_thumb_dragging {
-                            this.sync_log_thumb_dragging = false;
-                            cx.notify();
-                        }
-                    }),
-                )
                 .child(
                     div()
                         .flex()
@@ -720,18 +525,18 @@ impl GpuiRoot {
                         .items_center()
                         .child(
                             div()
-                                .text_sm()
+                                .text_size(theme.text_sm())
                                 .text_color(theme.tokens.colors.text.secondary)
                                 .child("Log de importación"),
                         )
                         .child(
                             div()
-                                .text_xs()
+                                .text_size(theme.text_xs())
                                 .text_color(theme.tokens.colors.text.disabled)
-                                .child(format!("{} entradas", log_count)),
+                                .child(format!("{log_count} entradas")),
                         ),
                 )
-                .child(log_scroll_shell),
+                .child(log_list),
         );
         if sync_loading {
             col = col.child(

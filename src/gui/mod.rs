@@ -25,7 +25,8 @@ use gpui::{
     ElementInputHandler, Entity, EntityInputHandler, FocusHandle, Focusable, FontWeight, Menu,
     MenuItem, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render,
     ScrollDelta, ScrollHandle, ScrollWheelEvent, SharedString, SystemMenuType, UTF16Selection,
-    Window, WindowBounds, WindowOptions, actions, div, prelude::*, px, rgb, size,
+    UniformListScrollHandle, Window, WindowBounds, WindowOptions, actions, div, prelude::*, px,
+    rgb, size, uniform_list,
 };
 
 /// Asset source that maps `/assets/<rel>` virtual paths to real files under `assets_path`.
@@ -123,12 +124,14 @@ fn navigate_active_window_to(view: View, cx: &mut App) {
         return;
     };
 
-    let _ = cx.update_window(window_handle, |root_view, window, cx| {
-        if let Ok(root) = root_view.downcast::<GpuiRoot>() {
-            root.update(cx, |root, cx| {
-                root.on_navigate_to(view, window, cx);
-            });
-        }
+    cx.defer(move |cx| {
+        let _ = cx.update_window(window_handle, |root_view, window, cx| {
+            if let Ok(root) = root_view.downcast::<GpuiRoot>() {
+                root.update(cx, |root, cx| {
+                    root.on_navigate_to(view, window, cx);
+                });
+            }
+        });
     });
 }
 
@@ -869,7 +872,7 @@ pub(crate) struct GpuiRoot {
     pub(crate) pan_animating: bool,
 
     pub(crate) scroll_handle: ScrollHandle,
-    pub(crate) sync_log_track_handle: ScrollHandle,
+    pub(crate) sync_log_scroll_handle: UniformListScrollHandle,
     pub(crate) notice: Option<Notice>,
 
     pub(crate) active_view: View,
@@ -963,12 +966,7 @@ pub(crate) struct GpuiRoot {
     pub(crate) sync_progress_detail: String,
     pub(crate) sync_log: Vec<SyncLogEntry>,
     pub(crate) sync_log_next_id: u64,
-    pub(crate) sync_log_offset: usize,
-    pub(crate) sync_log_thumb_dragging: bool,
-    pub(crate) sync_log_thumb_drag_grab_y: f32,
-    pub(crate) sync_log_scroll_alpha: f32,
-    pub(crate) sync_log_scroll_visible_until: Option<std::time::Instant>,
-    pub(crate) sync_log_scroll_fader_running: bool,
+    pub(crate) sync_log_autoscroll: bool,
     pub(crate) sync_progress_rx: Option<StdReceiver<SyncProgressEvent>>,
     pub(crate) sync_cancel_token: Option<CancellationToken>,
     pub(crate) sync_poller_running: bool,
@@ -1136,7 +1134,7 @@ impl GpuiRoot {
             pan_target_y: 0.0,
             pan_animating: false,
             scroll_handle: ScrollHandle::new(),
-            sync_log_track_handle: ScrollHandle::new(),
+            sync_log_scroll_handle: UniformListScrollHandle::new(),
             notice: startup_error.map(Notice::error),
             active_view: View::Explorer,
             people_lookup_loading: false,
@@ -1218,12 +1216,7 @@ impl GpuiRoot {
             sync_progress_detail: String::new(),
             sync_log: Vec::new(),
             sync_log_next_id: 1,
-            sync_log_offset: 0,
-            sync_log_thumb_dragging: false,
-            sync_log_thumb_drag_grab_y: 0.0,
-            sync_log_scroll_alpha: 0.0,
-            sync_log_scroll_visible_until: None,
-            sync_log_scroll_fader_running: false,
+            sync_log_autoscroll: true,
             sync_progress_rx: None,
             sync_cancel_token: None,
             sync_poller_running: false,
@@ -3626,71 +3619,6 @@ impl GpuiRoot {
         }
     }
 
-    pub(crate) fn reveal_sync_log_scrollbar(&mut self, cx: &mut Context<Self>) {
-        self.sync_log_scroll_visible_until =
-            Some(std::time::Instant::now() + Duration::from_secs(1));
-        if self.sync_log_scroll_alpha < 1.0 {
-            self.sync_log_scroll_alpha = 1.0;
-            cx.notify();
-        }
-
-        if self.sync_log_scroll_fader_running {
-            return;
-        }
-        self.sync_log_scroll_fader_running = true;
-
-        cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-            let mut cx = cx.clone();
-            async move {
-                loop {
-                    cx.background_executor()
-                        .timer(Duration::from_millis(40))
-                        .await;
-
-                    let keep_running = this
-                        .update(&mut cx, |this, cx| {
-                            let now = std::time::Instant::now();
-                            let Some(visible_until) = this.sync_log_scroll_visible_until else {
-                                this.sync_log_scroll_alpha = 0.0;
-                                this.sync_log_scroll_fader_running = false;
-                                cx.notify();
-                                return false;
-                            };
-
-                            if now <= visible_until {
-                                if this.sync_log_scroll_alpha < 1.0 {
-                                    this.sync_log_scroll_alpha = 1.0;
-                                    cx.notify();
-                                }
-                                return true;
-                            }
-
-                            let elapsed = (now - visible_until).as_secs_f32();
-                            let next_alpha = (1.0 - (elapsed / 0.4)).clamp(0.0, 1.0);
-                            if (next_alpha - this.sync_log_scroll_alpha).abs() > 0.01 {
-                                this.sync_log_scroll_alpha = next_alpha;
-                                cx.notify();
-                            }
-
-                            if next_alpha <= 0.0 {
-                                this.sync_log_scroll_alpha = 0.0;
-                                this.sync_log_scroll_visible_until = None;
-                                this.sync_log_scroll_fader_running = false;
-                                return false;
-                            }
-                            true
-                        })
-                        .unwrap_or(false);
-
-                    if !keep_running {
-                        break;
-                    }
-                }
-            }
-        })
-        .detach();
-    }
-
     fn push_sync_log(&mut self, summary: impl Into<String>) {
         let id = self.sync_log_next_id;
         self.sync_log_next_id = self.sync_log_next_id.saturating_add(1);
@@ -3698,12 +3626,6 @@ impl GpuiRoot {
             id,
             summary: summary.into(),
         });
-
-        // If user is browsing older entries, keep visual anchor stable as new rows arrive.
-        if self.sync_log_offset > 0 {
-            let max_offset = self.sync_log.len().min(500).saturating_sub(14);
-            self.sync_log_offset = self.sync_log_offset.saturating_add(1).min(max_offset);
-        }
     }
 
     fn reset_sync_runtime_state(&mut self) {
@@ -4904,8 +4826,6 @@ impl Render for GpuiRoot {
                 View::Settings => self.render_settings(cx).into_any_element(),
             }
         };
-        let top_chrome = self.render_top_chrome(cx).into_any_element();
-
         let has_modal = self.person_form.is_some();
         let sync_running = self.sync_running;
 
@@ -4939,14 +4859,7 @@ impl Render for GpuiRoot {
             .min_h(px(0.0))
             .relative()
             .bg(t.tokens.colors.bg.app)
-            .on_key_down(cx.listener(Self::on_global_key_down))
-            .child(
-                div()
-                    .h(px(34.0))
-                    .border_b_1()
-                    .border_color(t.tokens.colors.border.default)
-                    .child(top_chrome),
-            );
+            .on_key_down(cx.listener(Self::on_global_key_down));
 
         if sync_running {
             root = root.child(self.render_sync_status_strip(cx));
@@ -5048,12 +4961,10 @@ impl GpuiRoot {
 
     fn render_bottom_status_bar(&self) -> impl IntoElement {
         let t = &self.theme;
-        let db_name = self
-            .db_path
-            .file_name()
-            .and_then(|v| v.to_str())
-            .unwrap_or("db");
+        let person_count = self.person_lookup.len();
+        let is_loading = self.tree_loading || self.people_lookup_loading;
 
+        // LEFT: person count, loading indicator, sync status, tree zoom
         let mut left = div()
             .flex()
             .items_center()
@@ -5061,94 +4972,67 @@ impl GpuiRoot {
             .min_h(px(0.0))
             .overflow_hidden()
             .gap_0p5()
-            .child(self.status_segment(
-                format!("Vista: {}", Self::active_view_label_es(self.active_view)),
-                false,
-            ))
-            .child(self.status_divider())
-            .child(self.status_segment(format!("Tema: {}", self.theme.mode.label_es()), false))
-            .child(self.status_divider())
-            .child(self.status_segment(format!("DB: {db_name}"), false))
-            .child(self.status_divider())
-            .child(self.status_segment(format!("Personas: {}", self.person_lookup.len()), false));
+            .child(self.status_segment(format!("{person_count} personas"), false));
 
-        let load_text = if self.tree_loading || self.people_lookup_loading {
-            "Cargando"
-        } else {
-            "Listo"
-        };
+        if is_loading {
+            left = left
+                .child(self.status_divider())
+                .child(self.status_segment("Cargando...", true));
+        }
 
-        let sync_text = if self.sync_running {
-            format!("Sync: activo (cola {})", self.sync_queue_count)
+        if self.sync_running {
+            let sync_label = if self.sync_queue_count > 0 {
+                format!("Sync activo — {} en cola", self.sync_queue_count)
+            } else {
+                "Sync activo".to_string()
+            };
+            left = left
+                .child(self.status_divider())
+                .child(self.status_segment(sync_label, true));
         } else if self.sync_queue_count > 0 {
-            format!("Sync: en cola {}", self.sync_queue_count)
-        } else {
-            "Sync: inactivo".to_string()
-        };
-
-        let fs_text = if self.fs_connected {
-            "FamilySearch: conectado".to_string()
-        } else {
-            "FamilySearch: desconectado".to_string()
-        };
-
-        let mut right = div()
-            .flex()
-            .items_center()
-            .overflow_hidden()
-            .gap_0p5()
-            .child(self.status_segment(
-                format!("Estado: {load_text}"),
-                self.tree_loading || self.people_lookup_loading,
-            ))
-            .child(self.status_divider())
-            .child(self.status_segment(sync_text, self.sync_running))
-            .child(self.status_divider())
-            .child(self.status_segment(fs_text, self.fs_connected));
+            left = left
+                .child(self.status_divider())
+                .child(self.status_segment(
+                    format!("{} en cola", self.sync_queue_count),
+                    false,
+                ));
+        }
 
         if self.active_view == View::Tree {
-            let root_label: SharedString = if self.root_person_id.trim().is_empty() {
-                "Raiz: sin definir".into()
-            } else {
-                format!("Raiz: {}", self.root_person_id).into()
-            };
-            let nodes = self.layout.as_ref().map(|l| l.nodes.len()).unwrap_or(0);
-            let edges = self.layout.as_ref().map(|l| l.edges.len()).unwrap_or(0);
-            let generations = self
-                .pedigree
-                .as_ref()
-                .map(|p| p.generations as usize)
-                .unwrap_or(0);
             let zoom_pct = (self.zoom * 100.0).round() as i32;
-
-            left =
-                left.child(self.status_segment(root_label, !self.root_person_id.trim().is_empty()));
-            if nodes > 0 {
-                left = left.child(self.status_segment(format!("Nodos: {nodes}"), true));
-            }
-            if edges > 0 {
-                left = left.child(self.status_segment(format!("Aristas: {edges}"), false));
-            }
-            if generations > 0 {
-                left =
-                    left.child(self.status_segment(format!("Generaciones: {generations}"), false));
-            }
-
-            right = right.child(self.status_segment(format!("Zoom: {zoom_pct}%"), false));
-        } else {
-            let selected_label: SharedString = self
-                .selected_person_id
-                .as_ref()
-                .map(|id| format!("Seleccion: {id}"))
-                .or_else(|| {
-                    self.person_detail
-                        .as_ref()
-                        .map(|d| format!("Seleccion: {}", d.person.person_id))
-                })
-                .unwrap_or_else(|| "Seleccion: ninguna".to_string())
-                .into();
-            left = left.child(self.status_segment(selected_label, false));
+            left = left
+                .child(self.status_divider())
+                .child(self.status_segment(format!("Zoom {zoom_pct}%"), false));
         }
+
+        // RIGHT: FamilySearch connection dot
+        let (fs_dot_color, fs_label) = if self.fs_connected {
+            (t.tokens.colors.status.success, "FamilySearch")
+        } else {
+            (t.tokens.colors.text.disabled, "FamilySearch")
+        };
+
+        let fs_pill = div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(
+                div()
+                    .w(px(6.0))
+                    .h(px(6.0))
+                    .rounded_full()
+                    .bg(fs_dot_color),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(if self.fs_connected {
+                        t.tokens.colors.text.secondary
+                    } else {
+                        t.tokens.colors.text.disabled
+                    })
+                    .child(fs_label),
+            );
 
         div()
             .id("global_status_bar")
@@ -5162,10 +5046,11 @@ impl GpuiRoot {
             .items_center()
             .justify_between()
             .child(left)
-            .child(right)
+            .child(fs_pill)
     }
 
     fn render_sync_status_strip(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let t = &self.theme;
         let completed = self.sync_progress_completed;
         let total = self.sync_progress_total;
         let detail = self.sync_progress_detail.clone();
@@ -5203,9 +5088,9 @@ impl GpuiRoot {
         div()
             .w_full()
             .h(px(30.0))
-            .bg(rgb(0x1A2332))
+            .bg(t.tokens.colors.bg.surface)
             .border_b_1()
-            .border_color(rgb(0x2A3F5E))
+            .border_color(t.tokens.colors.border.muted)
             .flex()
             .items_center()
             .gap_3()
@@ -5213,9 +5098,9 @@ impl GpuiRoot {
             // mode label
             .child(
                 div()
-                    .text_xs()
+                    .text_size(t.text_xs())
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgb(0x61AFEF))
+                    .text_color(t.tokens.colors.status.info)
                     .child(format!("⟳ {mode_label}")),
             )
             // visual progress bar
@@ -5223,23 +5108,30 @@ impl GpuiRoot {
                 div()
                     .w(px(bar_w))
                     .h(px(5.0))
-                    .bg(rgb(0x2A3F5E))
+                    .rounded(px(t.tokens.density.radius.xs))
+                    .bg(t.tokens.colors.border.muted)
                     .flex()
-                    .child(div().h_full().w(px(fill_w)).bg(rgb(0x61AFEF))),
+                    .child(
+                        div()
+                            .h_full()
+                            .w(px(fill_w))
+                            .rounded(px(t.tokens.density.radius.xs))
+                            .bg(t.tokens.colors.status.info),
+                    ),
             )
             // counter
             .child(
                 div()
-                    .text_xs()
-                    .text_color(rgb(0x9DA5B4))
+                    .text_size(t.text_xs())
+                    .text_color(t.tokens.colors.text.secondary)
                     .child(counter_text),
             )
             // detail (flex-grow to take remaining space)
             .child(
                 div()
                     .flex_1()
-                    .text_xs()
-                    .text_color(rgb(0x828997))
+                    .text_size(t.text_xs())
+                    .text_color(t.tokens.colors.text.muted)
                     .child(detail_short),
             )
             // stop button
@@ -5248,13 +5140,14 @@ impl GpuiRoot {
                     .id("sync_stop_strip_btn")
                     .px_2()
                     .py_0p5()
+                    .rounded(px(t.tokens.density.radius.sm))
                     .border_1()
-                    .border_color(rgb(0xFCA5A5))
-                    .bg(rgb(0x2C1E22))
-                    .text_xs()
-                    .text_color(rgb(0xF28B98))
+                    .border_color(t.tokens.colors.status.error.opacity(0.6))
+                    .bg(t.tokens.colors.status.error.opacity(0.10))
+                    .text_size(t.text_xs())
+                    .text_color(t.tokens.colors.status.error)
                     .cursor_pointer()
-                    .hover(|h| h.bg(rgb(0x4A252E)))
+                    .hover(|h| h.bg(t.tokens.colors.status.error.opacity(0.20)))
                     .child("■ Detener")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.request_stop_sync_worker();
@@ -5264,52 +5157,80 @@ impl GpuiRoot {
     }
 
     fn render_top_chrome(&self, _cx: &mut Context<Self>) -> impl IntoElement {
+        let t = &self.theme;
+        let active_view = Self::active_view_label_es(self.active_view);
+
         div()
             .h_full()
             .px_3()
             .flex()
             .items_center()
             .justify_between()
-            .bg(rgb(0x1D2126))
+            .bg(t.tokens.colors.bg.app)
+            .border_b_1()
+            .border_color(t.tokens.colors.border.muted)
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .gap_3()
-                    .child(gpui::img("app/icon_32x32.png").size(px(18.0)))
+                    .gap_2()
+                    .child(gpui::img("app/icon_32x32.png").size(px(16.0)))
                     .child(
                         div()
-                            .text_sm()
+                            .text_size(t.text_sm())
                             .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(rgb(0xABB2BF))
+                            .text_color(t.tokens.colors.text.primary)
                             .child("FamilyBook"),
                     )
+                    .child(
+                        div()
+                            .text_size(t.text_xs())
+                            .text_color(t.tokens.colors.text.muted)
+                            .child(">"),
+                    )
+                    .child(
+                        div()
+                            .text_size(t.text_sm())
+                            .text_color(t.tokens.colors.text.secondary)
+                            .child(active_view),
+                    )
                     .when(!self.root_person_id.is_empty(), |d| {
-                        d.child(div().text_xs().text_color(rgb(0x5C6370)).child("·"))
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .font_family(ZED_MONO_FONT)
-                                    .text_color(rgb(0x828997))
-                                    .child(self.root_person_id.clone()),
-                            )
+                        d.child(
+                            div()
+                                .text_size(t.text_xs())
+                                .text_color(t.tokens.colors.text.muted)
+                                .child(">"),
+                        )
+                        .child(
+                            div()
+                                .text_size(t.text_xs())
+                                .font_family(ZED_MONO_FONT)
+                                .text_color(t.tokens.colors.text.muted)
+                                .child(self.root_person_id.clone()),
+                        )
                     }),
             )
             .child(
                 div()
                     .px_2()
                     .py_0p5()
-                    .border_l_1()
+                    .rounded(px(t.tokens.density.radius.sm))
+                    .border_1()
                     .border_color(if self.fs_connected {
-                        rgb(0x98C379)
+                        t.tokens.colors.status.success
                     } else {
-                        rgb(0x3E4451)
+                        t.tokens.colors.border.muted
                     })
-                    .text_xs()
-                    .text_color(if self.fs_connected {
-                        rgb(0x98C379)
+                    .bg(if self.fs_connected {
+                        t.tokens.colors.status.success.opacity(0.12)
                     } else {
-                        rgb(0x5C6370)
+                        t.tokens.colors.bg.app.opacity(0.0)
+                    })
+                    .text_size(t.text_xs())
+                    .text_color(if self.fs_connected {
+                        t.tokens.colors.status.success
+                    } else {
+                        t.tokens.colors.text.muted
                     })
                     .child(if self.fs_connected {
                         "FamilySearch conectado"
