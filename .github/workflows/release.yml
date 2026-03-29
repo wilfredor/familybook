@@ -212,7 +212,10 @@ jobs:
           Copy-Item $artifact.FullName "dist\${{ matrix.artifact_name }}.${{ matrix.extension }}"
 
       - name: Sign Windows installer (optional)
-        if: runner.os == 'Windows' && secrets.WINDOWS_SIGN_PFX_BASE64 != '' && secrets.WINDOWS_SIGN_PASSWORD != ''
+        if: runner.os == 'Windows' && env.WINDOWS_SIGN_PFX_BASE64 != '' && env.WINDOWS_SIGN_PASSWORD != ''
+        env:
+          WINDOWS_SIGN_PFX_BASE64: ${{ secrets.WINDOWS_SIGN_PFX_BASE64 }}
+          WINDOWS_SIGN_PASSWORD: ${{ secrets.WINDOWS_SIGN_PASSWORD }}
         shell: pwsh
         run: |
           $pfxPath = Join-Path $env:RUNNER_TEMP "codesign.pfx"
@@ -224,7 +227,10 @@ jobs:
           signtool sign /f $pfxPath /p "${{ secrets.WINDOWS_SIGN_PASSWORD }}" /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 $msi.FullName
 
       - name: Setup macOS signing keychain (optional)
-        if: runner.os == 'macOS' && secrets.MACOS_CERTIFICATE_P12_BASE64 != '' && secrets.MACOS_CERTIFICATE_PASSWORD != ''
+        if: runner.os == 'macOS' && env.MACOS_CERTIFICATE_P12_BASE64 != '' && env.MACOS_CERTIFICATE_PASSWORD != ''
+        env:
+          MACOS_CERTIFICATE_P12_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
         run: |
           set -euo pipefail
           CERT_PATH="$RUNNER_TEMP/macos-signing.p12"
@@ -237,7 +243,9 @@ jobs:
           security list-keychains -d user -s "$KEYCHAIN_PATH"
 
       - name: Sign macOS installer (optional)
-        if: runner.os == 'macOS' && secrets.MACOS_SIGNING_IDENTITY != ''
+        if: runner.os == 'macOS' && env.MACOS_SIGNING_IDENTITY != ''
+        env:
+          MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
         run: |
           set -euo pipefail
           dmg="$(find dist -type f -name '*.dmg' | head -n 1 || true)"
@@ -248,7 +256,11 @@ jobs:
           codesign --force --sign "${{ secrets.MACOS_SIGNING_IDENTITY }}" --timestamp "$dmg"
 
       - name: Notarize macOS installer (optional)
-        if: runner.os == 'macOS' && secrets.APPLE_ID != '' && secrets.APPLE_APP_SPECIFIC_PASSWORD != '' && secrets.APPLE_TEAM_ID != ''
+        if: runner.os == 'macOS' && env.APPLE_ID != '' && env.APPLE_APP_SPECIFIC_PASSWORD != '' && env.APPLE_TEAM_ID != ''
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           set -euo pipefail
           dmg="$(find dist -type f -name '*.dmg' | head -n 1 || true)"
