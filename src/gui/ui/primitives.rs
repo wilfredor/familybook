@@ -96,7 +96,7 @@ pub fn divider(theme: &AppTheme) -> Div {
 }
 
 pub fn toolbar(theme: &AppTheme) -> Div {
-    div()
+    let mut toolbar = div()
         .h(theme.control_md())
         .w_full()
         .flex()
@@ -105,7 +105,14 @@ pub fn toolbar(theme: &AppTheme) -> Div {
         .px_2()
         .bg(theme.tokens.colors.bg.panel)
         .border_b_1()
-        .border_color(theme.tokens.colors.border.muted)
+        .border_color(theme.tokens.colors.border.muted);
+    
+    if theme.mode == ThemeMode::Win95 {
+        toolbar = toolbar
+            .border_b_2()
+            .border_color(theme.tokens.colors.bevel.dark_shadow);
+    }
+    toolbar
 }
 
 pub fn button(
@@ -128,20 +135,51 @@ pub fn button(
         .font_weight(FontWeight::MEDIUM);
 
     if theme.mode == ThemeMode::Win95 {
-        base = base.rounded(px(0.0));
+        base = base
+            .rounded(px(0.0))
+            .border_2()
+            .border_color(theme.tokens.colors.bevel.light_highlight);
     }
 
     base = match variant {
-        ButtonVariant::Primary => base
-            .bg(theme.tokens.colors.bg.surface)
-            .border_color(theme.tokens.colors.border.muted.opacity(0.0))
-            .text_color(theme.tokens.colors.text.primary)
-            .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
-        ButtonVariant::Secondary => base
-            .bg(theme.tokens.colors.bg.surface)
-            .border_color(theme.tokens.colors.border.default)
-            .text_color(theme.tokens.colors.text.primary)
-            .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
+        ButtonVariant::Primary => {
+            let mut btn = base
+                .bg(theme.tokens.colors.bg.surface)
+                .text_color(theme.tokens.colors.text.primary);
+            
+            if theme.mode == ThemeMode::Win95 {
+                btn = btn
+                    .border_color(theme.tokens.colors.bevel.light_highlight)
+                    .hover(|this| {
+                        this.bg(theme.tokens.colors.bg.hover)
+                            .border_color(theme.tokens.colors.bevel.light_highlight)
+                    });
+            } else {
+                btn = btn
+                    .border_color(theme.tokens.colors.border.muted.opacity(0.0))
+                    .hover(|this| this.bg(theme.tokens.colors.bg.hover));
+            }
+            btn
+        }
+        ButtonVariant::Secondary => {
+            let mut btn = base
+                .bg(theme.tokens.colors.bg.surface)
+                .text_color(theme.tokens.colors.text.primary);
+            
+            if theme.mode == ThemeMode::Win95 {
+                btn = btn
+                    .border_color(theme.tokens.colors.bevel.light_highlight)
+                    .hover(|this| {
+                        this.bg(theme.tokens.colors.bg.hover)
+                            .border_color(theme.tokens.colors.bevel.light_highlight)
+                    });
+            } else {
+                btn = btn
+                    .border_color(theme.tokens.colors.border.default)
+                    .hover(|this| this.bg(theme.tokens.colors.bg.hover));
+            }
+            btn
+        }
         ButtonVariant::Subtle => base
             .bg(theme.tokens.colors.bg.surface.opacity(0.0))
             .border_color(theme.tokens.colors.border.muted.opacity(0.0))
@@ -187,6 +225,13 @@ pub fn icon_button(
         .cursor_pointer()
         .font_family(theme.tokens.typography.family.mono)
         .text_size(theme.text_xs());
+
+    if theme.mode == ThemeMode::Win95 {
+        base = base
+            .rounded(px(0.0))
+            .border_2()
+            .border_color(theme.tokens.colors.bevel.light_highlight);
+    }
 
     base = match variant {
         IconButtonVariant::Toolbar => base
@@ -242,18 +287,48 @@ pub fn text_input_frame(
         .border_color(theme.tokens.colors.border.default)
         .text_color(theme.tokens.colors.text.primary);
 
+    if theme.mode == ThemeMode::Win95 {
+        base = base
+            .rounded(px(0.0))
+            .border_2()
+            .border_color(theme.tokens.colors.bevel.dark_shadow)
+            .bg(theme.tokens.colors.tech.code_bg);
+    }
+
     base = match variant {
         InputVariant::Default => base,
-        InputVariant::Search => base
-            .bg(theme.tokens.colors.bg.surface)
-            .border_color(theme.tokens.colors.border.muted),
-        InputVariant::Invalid => base
-            .bg(theme.tokens.colors.status.error.opacity(0.06))
-            .border_color(theme.tokens.colors.status.error),
-        InputVariant::Disabled => base
-            .bg(theme.tokens.colors.bg.panel_muted)
-            .border_color(theme.tokens.colors.border.muted)
-            .text_color(theme.tokens.colors.text.disabled),
+        InputVariant::Search => {
+            let mut input = base
+                .bg(theme.tokens.colors.bg.surface)
+                .border_color(theme.tokens.colors.border.muted);
+            if theme.mode == ThemeMode::Win95 {
+                input = input
+                    .border_color(theme.tokens.colors.bevel.dark_shadow)
+                    .bg(theme.tokens.colors.tech.code_bg);
+            }
+            input
+        }
+        InputVariant::Invalid => {
+            let mut input = base
+                .bg(theme.tokens.colors.status.error.opacity(0.06))
+                .border_color(theme.tokens.colors.status.error);
+            if theme.mode == ThemeMode::Win95 {
+                input = input
+                    .border_color(theme.tokens.colors.status.error);
+            }
+            input
+        }
+        InputVariant::Disabled => {
+            let mut input = base
+                .bg(theme.tokens.colors.bg.panel_muted)
+                .border_color(theme.tokens.colors.border.muted)
+                .text_color(theme.tokens.colors.text.disabled);
+            if theme.mode == ThemeMode::Win95 {
+                input = input
+                    .border_color(theme.tokens.colors.bevel.dark_shadow);
+            }
+            input
+        }
     };
 
     if focused {
@@ -299,7 +374,7 @@ pub fn menu(theme: &AppTheme) -> Div {
 }
 
 pub fn menu_item(theme: &AppTheme, label: impl Into<SharedString>) -> Div {
-    div()
+    let mut item = div()
         .h(theme.control_sm())
         .px_2()
         .rounded(px(theme.tokens.density.radius.sm))
@@ -312,30 +387,53 @@ pub fn menu_item(theme: &AppTheme, label: impl Into<SharedString>) -> Div {
         .hover(|this| {
             this.bg(theme.tokens.colors.bg.hover)
                 .text_color(theme.tokens.colors.text.primary)
-        })
-        .child(label.into())
+        });
+    
+    if theme.mode == ThemeMode::Win95 {
+        item = item.rounded(px(0.0));
+    }
+    
+    item.child(label.into())
 }
 
 pub fn checkbox(theme: &AppTheme, checked: bool, label: impl Into<SharedString>) -> Div {
+    let checkbox_inner = if theme.mode == ThemeMode::Win95 {
+        div()
+            .h(theme.control_xs())
+            .w(theme.control_xs())
+            .rounded(px(0.0))
+            .border_2()
+            .border_color(theme.tokens.colors.bevel.dark_shadow)
+            .bg(if checked {
+                theme.tokens.colors.accent.default
+            } else {
+                theme.tokens.colors.tech.code_bg
+            })
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(if checked { "✓" } else { "" })
+    } else {
+        div()
+            .h(theme.control_xs())
+            .w(theme.control_xs())
+            .rounded(px(theme.tokens.density.radius.xs))
+            .border_1()
+            .border_color(theme.tokens.colors.border.default)
+            .bg(if checked {
+                theme.tokens.colors.accent.default
+            } else {
+                theme.tokens.colors.bg.surface
+            })
+            .child(if checked { "x" } else { "" })
+    };
+    
     div()
         .h(theme.control_sm())
         .flex()
         .items_center()
         .gap_2()
-        .child(
-            div()
-                .h(theme.control_xs())
-                .w(theme.control_xs())
-                .rounded(px(theme.tokens.density.radius.xs))
-                .border_1()
-                .border_color(theme.tokens.colors.border.default)
-                .bg(if checked {
-                    theme.tokens.colors.accent.default
-                } else {
-                    theme.tokens.colors.bg.surface
-                })
-                .child(if checked { "x" } else { "" }),
-        )
+        .child(checkbox_inner)
         .child(
             div()
                 .text_size(theme.text_sm())
@@ -345,21 +443,43 @@ pub fn checkbox(theme: &AppTheme, checked: bool, label: impl Into<SharedString>)
 }
 
 pub fn radio(theme: &AppTheme, checked: bool, label: impl Into<SharedString>) -> Div {
+    let radio_inner = if theme.mode == ThemeMode::Win95 {
+        div()
+            .h(theme.control_xs())
+            .w(theme.control_xs())
+            .rounded(px(theme.tokens.density.radius.xs))
+            .border_2()
+            .border_color(theme.tokens.colors.bevel.dark_shadow)
+            .bg(theme.tokens.colors.tech.code_bg)
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(if checked {
+                div()
+                    .h(px(4.0))
+                    .w(px(4.0))
+                    .rounded_full()
+                    .bg(theme.tokens.colors.accent.default)
+            } else {
+                div()
+            })
+    } else {
+        div()
+            .h(theme.control_xs())
+            .w(theme.control_xs())
+            .rounded_full()
+            .border_1()
+            .border_color(theme.tokens.colors.border.default)
+            .bg(theme.tokens.colors.bg.surface)
+            .child(if checked { "•" } else { "" })
+    };
+    
     div()
         .h(theme.control_sm())
         .flex()
         .items_center()
         .gap_2()
-        .child(
-            div()
-                .h(theme.control_xs())
-                .w(theme.control_xs())
-                .rounded_full()
-                .border_1()
-                .border_color(theme.tokens.colors.border.default)
-                .bg(theme.tokens.colors.bg.surface)
-                .child(if checked { "•" } else { "" }),
-        )
+        .child(radio_inner)
         .child(
             div()
                 .text_size(theme.text_sm())
@@ -369,24 +489,38 @@ pub fn radio(theme: &AppTheme, checked: bool, label: impl Into<SharedString>) ->
 }
 
 pub fn toggle(theme: &AppTheme, enabled: bool, label: impl Into<SharedString>) -> Div {
+    let toggle_inner = if theme.mode == ThemeMode::Win95 {
+        div()
+            .h(theme.control_xs())
+            .w(px(theme.tokens.density.control_height.xs * 1.7))
+            .rounded(px(0.0))
+            .border_2()
+            .border_color(theme.tokens.colors.bevel.dark_shadow)
+            .bg(if enabled {
+                theme.tokens.colors.accent.default
+            } else {
+                theme.tokens.colors.bg.surface
+            })
+    } else {
+        div()
+            .h(theme.control_xs())
+            .w(px(theme.tokens.density.control_height.xs * 1.7))
+            .rounded_full()
+            .border_1()
+            .border_color(theme.tokens.colors.border.default)
+            .bg(if enabled {
+                theme.tokens.colors.accent.default
+            } else {
+                theme.tokens.colors.bg.panel_muted
+            })
+    };
+    
     div()
         .h(theme.control_sm())
         .flex()
         .items_center()
         .gap_2()
-        .child(
-            div()
-                .h(theme.control_xs())
-                .w(px(theme.tokens.density.control_height.xs * 1.7))
-                .rounded_full()
-                .border_1()
-                .border_color(theme.tokens.colors.border.default)
-                .bg(if enabled {
-                    theme.tokens.colors.accent.default
-                } else {
-                    theme.tokens.colors.bg.panel_muted
-                }),
-        )
+        .child(toggle_inner)
         .child(
             div()
                 .text_size(theme.text_sm())
@@ -419,7 +553,7 @@ pub fn badge(theme: &AppTheme, label: impl Into<SharedString>, variant: BadgeVar
         ),
     };
 
-    div()
+    let mut badge = div()
         .h(theme.control_xs())
         .px_1()
         .rounded(px(theme.tokens.density.radius.xs))
@@ -428,8 +562,13 @@ pub fn badge(theme: &AppTheme, label: impl Into<SharedString>, variant: BadgeVar
         .bg(bg)
         .text_size(theme.text_xs())
         .text_color(text)
-        .font_weight(FontWeight::MEDIUM)
-        .child(label.into())
+        .font_weight(FontWeight::MEDIUM);
+    
+    if theme.mode == ThemeMode::Win95 {
+        badge = badge.rounded(px(0.0));
+    }
+    
+    badge.child(label.into())
 }
 
 pub fn tooltip(theme: &AppTheme, text: impl Into<SharedString>) -> Div {
@@ -451,6 +590,10 @@ pub fn tab(theme: &AppTheme, label: impl Into<SharedString>, active: bool) -> Di
         .text_size(theme.text_sm())
         .font_weight(FontWeight::MEDIUM)
         .child(label.into());
+    
+    if theme.mode == ThemeMode::Win95 {
+        base = base.rounded(px(0.0)).border_2();
+    }
 
     if active {
         base = base

@@ -28,6 +28,12 @@ pub struct BorderTokens {
 }
 
 #[derive(Debug, Clone)]
+pub struct BevelTokens {
+    pub light_highlight: Hsla,
+    pub dark_shadow: Hsla,
+}
+
+#[derive(Debug, Clone)]
 pub struct TextTokens {
     pub primary: Hsla,
     pub secondary: Hsla,
@@ -69,6 +75,7 @@ pub struct TechnicalContentTokens {
 pub struct ColorTokens {
     pub bg: BackgroundTokens,
     pub border: BorderTokens,
+    pub bevel: BevelTokens,
     pub text: TextTokens,
     pub accent: AccentTokens,
     pub status: StatusTokens,
@@ -97,6 +104,10 @@ impl ColorTokens {
                 strong: c(0x4B5263),
                 focus: c(0x528BFF),
                 selected: c(0x3E4452),
+            },
+            bevel: BevelTokens {
+                light_highlight: c(0x3E4452),
+                dark_shadow: c(0x1A1E27),
             },
             text: TextTokens {
                 primary: c(0xABB2BF),
@@ -153,6 +164,10 @@ impl ColorTokens {
                 focus: c(0x7D82E8),
                 selected: c(0xCBCDF6),
             },
+            bevel: BevelTokens {
+                light_highlight: c(0xFAFAFA),
+                dark_shadow: c(0x7E8087),
+            },
             text: TextTokens {
                 primary: c(0x242529),
                 secondary: c(0x58585A),
@@ -207,6 +222,10 @@ impl ColorTokens {
                 focus: c(0x000080),
                 selected: c(0x000080),
             },
+            bevel: BevelTokens {
+                light_highlight: c(0xDFDFDF),
+                dark_shadow: c(0x808080),
+            },
             text: TextTokens {
                 primary: c(0x000000),
                 secondary: c(0x101010),
@@ -234,8 +253,8 @@ impl ColorTokens {
                 list_row_hover: c(0xDCDCDC),
                 list_row_selected: c(0x000080),
                 pane_drop_target: c(0xA0A0A0),
-                scrollbar_thumb: c(0x808080),
-                scrollbar_thumb_hover: c(0x5A5A5A),
+                scrollbar_thumb: c(0xC0C0C0),
+                scrollbar_thumb_hover: c(0x808080),
             },
         }
     }

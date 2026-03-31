@@ -9,7 +9,7 @@ pub mod typography;
 
 pub use appearance::{
     AppTheme, apply_code_text, apply_control_focus_ring, apply_panel_default, apply_panel_elevated,
-    apply_panel_muted, apply_text_muted, apply_text_secondary,
+    apply_panel_muted, apply_text_muted, apply_text_secondary, apply_raised_bevel, apply_sunken_bevel,
 };
 pub use elevation::ElevationIndex;
 pub use tokens::{DesignTokens, ThemeMode};
