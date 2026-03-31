@@ -82,3 +82,28 @@ impl TypographyTokens {
         }
     }
 }
+
+use gpui::{Pixels, Styled, px};
+use super::ActiveTheme;
+
+/// Trait to apply typography sizes to styled elements using context access.
+/// Allows elements to access the active theme without receiving it as a parameter.
+pub trait StyledTypography: gpui::Styled + Sized {
+    fn text_ui(self, cx: &gpui::App) -> Self {
+        self.text_size(cx.theme().text_md())
+    }
+    
+    fn text_ui_sm(self, cx: &gpui::App) -> Self {
+        self.text_size(cx.theme().text_sm())
+    }
+    
+    fn text_ui_xs(self, cx: &gpui::App) -> Self {
+        self.text_size(cx.theme().text_xs())
+    }
+    
+    fn text_ui_lg(self, cx: &gpui::App) -> Self {
+        self.text_size(cx.theme().text_lg())
+    }
+}
+
+impl<E: gpui::Styled> StyledTypography for E {}

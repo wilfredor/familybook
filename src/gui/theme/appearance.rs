@@ -8,6 +8,8 @@ pub struct AppTheme {
     pub tokens: DesignTokens,
 }
 
+impl gpui::Global for AppTheme {}
+
 impl AppTheme {
     pub fn new(mode: ThemeMode) -> Self {
         Self {

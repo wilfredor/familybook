@@ -22,11 +22,12 @@ use familybook::sync::queue::SyncProgressEvent;
 use familybook::sync::tree_import::TreeImportRequest;
 use gpui::{
     App, Application, AssetSource, Bounds, ClipboardItem, Context, CursorStyle,
-    ElementInputHandler, Entity, EntityInputHandler, FocusHandle, Focusable, FontWeight, Menu,
-    MenuItem, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render,
-    ScrollDelta, ScrollHandle, ScrollWheelEvent, SharedString, SystemMenuType, UTF16Selection,
-    UniformListScrollHandle, Window, WindowBounds, WindowOptions, actions, div, prelude::*, px,
-    rgb, size, uniform_list,
+    ElementId, ElementInputHandler, Entity, EntityInputHandler, FocusHandle, Focusable,
+    FontWeight, GlobalElementId, InspectorElementId, LayoutId, Menu, MenuItem, MouseButton,
+    MouseDownEvent, MouseMoveEvent, MouseUpEvent, PaintQuad, Pixels, Render, ScrollDelta,
+    ScrollHandle, ScrollWheelEvent, SharedString, Style, SystemMenuType, TextRun, UTF16Selection,
+    UnderlineStyle, UniformListScrollHandle, Window, WindowBounds, WindowOptions, actions, div,
+    fill, point, prelude::*, px, relative, rgb, size, uniform_list,
 };
 
 /// Asset source that maps `/assets/<rel>` virtual paths to real files under `assets_path`.
@@ -312,6 +313,9 @@ pub(crate) struct GpuiTextInput {
     selected_range: std::ops::Range<usize>,
     selection_reversed: bool,
     marked_range: Option<std::ops::Range<usize>>,
+    last_layout: Option<gpui::ShapedLine>,
+    last_bounds: Option<Bounds<Pixels>>,
+    is_selecting: bool,
 }
 
 impl GpuiTextInput {
@@ -323,7 +327,24 @@ impl GpuiTextInput {
             selected_range: 0..0,
             selection_reversed: false,
             marked_range: None,
+            last_layout: None,
+            last_bounds: None,
+            is_selecting: false,
         }
+    }
+
+    fn index_for_mouse_position(&self, position: gpui::Point<Pixels>) -> usize {
+        let (Some(bounds), Some(line)) = (self.last_bounds.as_ref(), self.last_layout.as_ref())
+        else {
+            return 0;
+        };
+        if position.y < bounds.top() {
+            return 0;
+        }
+        if position.y > bounds.bottom() {
+            return self.content.len();
+        }
+        line.closest_index_for_x(position.x - bounds.left())
     }
 
     fn content(&self) -> &str {
@@ -430,10 +451,15 @@ impl EntityInputHandler for GpuiTextInput {
             .or(self.marked_range.clone())
             .unwrap_or(self.selected_range.clone());
 
+        // Clamp to actual content length to guard against stale IME ranges
+        // (macOS can fire insert_text with an old range after the field was cleared).
+        let len = self.content.len();
+        let end = range.end.min(len);
+        let start = range.start.min(end);
+
         self.content =
-            (self.content[0..range.start].to_owned() + new_text + &self.content[range.end..])
-                .into();
-        self.selected_range = range.start + new_text.len()..range.start + new_text.len();
+            (self.content[0..start].to_owned() + new_text + &self.content[end..]).into();
+        self.selected_range = start + new_text.len()..start + new_text.len();
         self.marked_range = None;
         cx.notify();
     }
@@ -452,100 +478,290 @@ impl EntityInputHandler for GpuiTextInput {
             .or(self.marked_range.clone())
             .unwrap_or(self.selected_range.clone());
 
+        let len = self.content.len();
+        let end = range.end.min(len);
+        let start = range.start.min(end);
+
         self.content =
-            (self.content[0..range.start].to_owned() + new_text + &self.content[range.end..])
-                .into();
+            (self.content[0..start].to_owned() + new_text + &self.content[end..]).into();
         if !new_text.is_empty() {
-            self.marked_range = Some(range.start..range.start + new_text.len());
+            self.marked_range = Some(start..start + new_text.len());
         } else {
             self.marked_range = None;
         }
         self.selected_range = new_selected_range_utf16
             .as_ref()
             .map(|r| self.range_from_utf16(r))
-            .map(|new_range| range.start + new_range.start..range.start + new_range.end)
-            .unwrap_or_else(|| range.start + new_text.len()..range.start + new_text.len());
+            .map(|new_range| start + new_range.start..start + new_range.end)
+            .unwrap_or_else(|| start + new_text.len()..start + new_text.len());
         cx.notify();
     }
 
     fn bounds_for_range(
         &mut self,
-        _range_utf16: std::ops::Range<usize>,
+        range_utf16: std::ops::Range<usize>,
         _bounds: gpui::Bounds<Pixels>,
         _window: &mut Window,
         _cx: &mut Context<Self>,
     ) -> Option<gpui::Bounds<Pixels>> {
-        None
+        let bounds = self.last_bounds?;
+        let line = self.last_layout.as_ref()?;
+        let range = self.range_from_utf16(&range_utf16);
+        Some(gpui::Bounds::from_corners(
+            point(bounds.left() + line.x_for_index(range.start), bounds.top()),
+            point(bounds.left() + line.x_for_index(range.end), bounds.bottom()),
+        ))
     }
 
     fn character_index_for_point(
         &mut self,
-        _point: gpui::Point<Pixels>,
+        p: gpui::Point<Pixels>,
         _window: &mut Window,
         _cx: &mut Context<Self>,
     ) -> Option<usize> {
-        None
+        let bounds = self.last_bounds?;
+        let line = self.last_layout.as_ref()?;
+        let _local = bounds.localize(&p)?;
+        let utf8_index = line.index_for_x(p.x - bounds.left())?;
+        Some(self.offset_to_utf16(utf8_index))
+    }
+}
+
+/// Inner element that shapes and paints text with proper cursor/selection quads.
+/// Follows the pattern from the official GPUI `examples/input.rs`.
+struct GpuiInputElement {
+    input: Entity<GpuiTextInput>,
+}
+
+struct InputPrepaintState {
+    line: Option<gpui::ShapedLine>,
+    cursor: Option<PaintQuad>,
+    selection: Option<PaintQuad>,
+}
+
+impl gpui::IntoElement for GpuiInputElement {
+    type Element = Self;
+    fn into_element(self) -> Self { self }
+}
+
+impl gpui::Element for GpuiInputElement {
+    type RequestLayoutState = ();
+    type PrepaintState = InputPrepaintState;
+
+    fn id(&self) -> Option<ElementId> { None }
+    fn source_location(&self) -> Option<&'static core::panic::Location<'static>> { None }
+
+    fn request_layout(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        let mut style = Style::default();
+        style.size.width = relative(1.).into();
+        style.size.height = window.line_height().into();
+        (window.request_layout(style, [], cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) -> InputPrepaintState {
+        let input = self.input.read(cx);
+        let content = input.content.clone();
+        let selected_range = input.selected_range.clone();
+        let cursor_pos = if input.selection_reversed {
+            input.selected_range.start
+        } else {
+            input.selected_range.end
+        };
+        let is_focused = input.focus_handle.is_focused(window);
+        let is_empty = content.is_empty();
+
+        let tokens = cx.read_global::<crate::gui::theme::ThemeMode, _>(|mode, _| {
+            crate::gui::theme::tokens::DesignTokens::new(*mode)
+        });
+
+        let (display_text, text_color) = if is_empty {
+            (input.placeholder.clone(), tokens.colors.text.muted)
+        } else {
+            (content, tokens.colors.text.primary)
+        };
+
+        let style = window.text_style();
+        let font_size = style.font_size.to_pixels(window.rem_size());
+
+        let run = TextRun {
+            len: display_text.len(),
+            font: style.font(),
+            color: text_color,
+            background_color: None,
+            underline: None,
+            strikethrough: None,
+        };
+
+        let runs = if let Some(marked_range) = input.marked_range.as_ref() {
+            vec![
+                TextRun { len: marked_range.start, ..run.clone() },
+                TextRun {
+                    len: marked_range.end - marked_range.start,
+                    underline: Some(UnderlineStyle {
+                        color: Some(run.color),
+                        thickness: px(1.0),
+                        wavy: false,
+                    }),
+                    ..run.clone()
+                },
+                TextRun { len: display_text.len() - marked_range.end, ..run },
+            ]
+            .into_iter()
+            .filter(|r| r.len > 0)
+            .collect()
+        } else {
+            vec![run]
+        };
+
+        let line = window.text_system().shape_line(display_text, font_size, &runs, None);
+
+        let (selection, cursor_quad) = if !is_focused || is_empty {
+            (None, None)
+        } else if selected_range.is_empty() {
+            let x = line.x_for_index(cursor_pos);
+            (
+                None,
+                Some(fill(
+                    Bounds::new(
+                        point(bounds.left() + x, bounds.top()),
+                        size(px(1.5), bounds.bottom() - bounds.top()),
+                    ),
+                    tokens.colors.accent.default,
+                )),
+            )
+        } else {
+            (
+                Some(fill(
+                    Bounds::from_corners(
+                        point(bounds.left() + line.x_for_index(selected_range.start), bounds.top()),
+                        point(bounds.left() + line.x_for_index(selected_range.end), bounds.bottom()),
+                    ),
+                    tokens.colors.accent.subtle,
+                )),
+                None,
+            )
+        };
+
+        InputPrepaintState { line: Some(line), cursor: cursor_quad, selection }
+    }
+
+    fn paint(
+        &mut self,
+        _id: Option<&GlobalElementId>,
+        _inspector_id: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        _: &mut (),
+        prepaint: &mut InputPrepaintState,
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let focus_handle = self.input.read(cx).focus_handle.clone();
+        window.handle_input(
+            &focus_handle,
+            ElementInputHandler::new(bounds, self.input.clone()),
+            cx,
+        );
+
+        if let Some(selection) = prepaint.selection.take() {
+            window.paint_quad(selection);
+        }
+
+        if let Some(line) = prepaint.line.take() {
+            line.paint(bounds.origin, window.line_height(), window, cx).ok();
+            // Defer update to avoid borrowing the entity while GPUI still holds a reference
+            // to it during the draw cycle (would cause a RefCell double-borrow panic).
+            let entity = self.input.clone();
+            let line_for_defer = line.clone();
+            cx.defer(move |cx| {
+                entity.update(cx, |input, _| {
+                    input.last_layout = Some(line_for_defer);
+                    input.last_bounds = Some(bounds);
+                });
+            });
+        }
+
+        if focus_handle.is_focused(window) {
+            if let Some(cursor) = prepaint.cursor.take() {
+                window.paint_quad(cursor);
+            }
+        }
     }
 }
 
 impl Render for GpuiTextInput {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let is_empty = self.content.is_empty();
         let is_focused = self.focus_handle.is_focused(window);
 
-        // Show cursor at the correct byte position within the content
-        let display_text: String = if is_empty {
-            if is_focused {
-                "|".to_string()
-            } else {
-                self.placeholder.to_string()
-            }
-        } else if is_focused {
-            let pos = self.selected_range.start.min(self.content.len());
-            let before = self.content.get(..pos).unwrap_or("");
-            let after = self.content.get(pos..).unwrap_or("");
-            format!("{before}|{after}")
-        } else {
-            self.content.to_string()
-        };
-
-        let focus_handle = self.focus_handle.clone();
-        let entity = cx.entity();
         let tokens = cx.read_global::<crate::gui::theme::ThemeMode, _>(|mode, _| {
             crate::gui::theme::tokens::DesignTokens::new(*mode)
         });
         let colors = &tokens.colors;
+        let ctrl_height = tokens.density.control_height.sm; // 24.0
+        let line_height = tokens.typography.line_height.tight; // 14.0
+        let vert_pad = (ctrl_height - line_height) / 2.0; // 5.0
 
         div()
             .key_context("TextInput")
-            .track_focus(&focus_handle)
+            .track_focus(&self.focus_handle)
             .cursor(CursorStyle::IBeam)
             .w_full()
-            .h(px(24.0))
+            .h(px(ctrl_height))
             .px_2()
-            .rounded(px(3.0))
+            .py(px(vert_pad))
+            .rounded(px(tokens.density.radius.sm))
             .font_family(tokens.typography.family.ui)
-            .text_sm()
-            .line_height(px(tokens.typography.line_height.tight))
+            .text_size(px(tokens.typography.size.sm))
+            .line_height(px(line_height))
             .border_1()
-            .border_color(colors.border.default)
+            .border_color(if is_focused { colors.border.focus } else { colors.border.default })
             .bg(colors.bg.surface)
-            .when(is_empty && !is_focused, |d| d.text_color(colors.text.muted))
-            .when(!is_empty || is_focused, |d| {
-                d.text_color(colors.text.primary)
-            })
-            .when(is_focused, |d| {
-                d.border_color(colors.border.focus).bg(colors.bg.surface)
-            })
-            .child(display_text)
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(move |this, _ev, window, cx| {
+                cx.listener(|this, ev: &MouseDownEvent, window, cx| {
                     window.focus(&this.focus_handle);
+                    let pos = this.index_for_mouse_position(ev.position);
+                    this.selected_range = pos..pos;
+                    this.is_selecting = true;
                     cx.notify();
                 }),
             )
-            // Handle editing keys (backspace, delete, arrows) via key events
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    this.is_selecting = false;
+                    cx.notify();
+                }),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    this.is_selecting = false;
+                    cx.notify();
+                }),
+            )
+            .on_mouse_move(cx.listener(|this, ev: &MouseMoveEvent, _, cx| {
+                if this.is_selecting {
+                    let pos = this.index_for_mouse_position(ev.position);
+                    if this.selected_range.end != pos {
+                        this.selected_range.end = pos;
+                        cx.notify();
+                    }
+                }
+            }))
             .on_key_down(cx.listener(|this, event: &gpui::KeyDownEvent, _, cx| {
                 let key = event.keystroke.key.to_ascii_lowercase();
 
@@ -605,14 +821,12 @@ impl Render for GpuiTextInput {
                 match key.as_str() {
                     "backspace" => {
                         if this.selected_range.start < this.selected_range.end {
-                            // Delete selection
                             let s = this.selected_range.start;
                             let e = this.selected_range.end;
                             this.content =
                                 (this.content[..s].to_owned() + &this.content[e..]).into();
                             this.selected_range = s..s;
                         } else if this.selected_range.start > 0 {
-                            // Delete the character immediately before the cursor
                             let end = this.selected_range.start;
                             let start = this.content[..end]
                                 .char_indices()
@@ -648,7 +862,6 @@ impl Render for GpuiTextInput {
                     }
                     "left" => {
                         if this.selected_range.start < this.selected_range.end {
-                            // Collapse selection to its start
                             let s = this.selected_range.start;
                             this.selected_range = s..s;
                         } else if this.selected_range.start > 0 {
@@ -664,7 +877,6 @@ impl Render for GpuiTextInput {
                     }
                     "right" => {
                         if this.selected_range.start < this.selected_range.end {
-                            // Collapse selection to its end
                             let e = this.selected_range.end;
                             this.selected_range = e..e;
                         } else if this.selected_range.end < this.content.len() {
@@ -690,16 +902,7 @@ impl Render for GpuiTextInput {
                     _ => {}
                 }
             }))
-            .child(div().size(px(0.0)).child(gpui::canvas(move |_, _, _| {}, {
-                let entity = entity.clone();
-                move |bounds, _, window, cx| {
-                    window.handle_input(
-                        &entity.read(cx).focus_handle.clone(),
-                        ElementInputHandler::new(bounds, entity.clone()),
-                        cx,
-                    );
-                }
-            })))
+            .child(GpuiInputElement { input: cx.entity() })
     }
 }
 
@@ -1304,6 +1507,7 @@ impl GpuiRoot {
         };
 
         cx.set_global(crate::gui::theme::ThemeMode::Dark);
+        cx.set_global(this.theme.clone());
 
         if let Err(err) = ensure_assets_path(&this.assets_path) {
             this.notice = Some(Notice::error(format!("prepare assets: {err:#}")));
@@ -1616,6 +1820,9 @@ impl GpuiRoot {
         self.theme.set_mode(mode);
         self.theme_combo_open = false;
         cx.set_global(self.theme.mode);
+        cx.update_global::<crate::gui::theme::AppTheme, _>(|theme, _| {
+            theme.set_mode(mode);
+        });
     }
 
     fn cycle_theme_mode(&mut self, cx: &mut Context<Self>) {

@@ -607,3 +607,256 @@ pub fn scroll_container(theme: &AppTheme) -> Div {
         .overflow_hidden()
         .bg(theme.tokens.colors.bg.surface)
 }
+
+// ========================
+// Struct-based Components (Zed-style)
+// ========================
+
+use crate::gui::theme::ActiveTheme;
+
+/// Struct-based button component with builder pattern.
+/// Renders as a stylized button with theme access via context.
+#[derive(IntoElement)]
+pub struct AppButton {
+    id: gpui::ElementId,
+    label: SharedString,
+    variant: ButtonVariant,
+    size: ControlSize,
+    disabled: bool,
+    #[children]
+    children: Vec<AnyElement>,
+}
+
+impl AppButton {
+    pub fn new(id: impl Into<gpui::ElementId>, label: impl Into<SharedString>) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+            variant: ButtonVariant::Primary,
+            size: ControlSize::Md,
+            disabled: false,
+            children: Vec::new(),
+        }
+    }
+    
+    pub fn variant(mut self, v: ButtonVariant) -> Self {
+        self.variant = v;
+        self
+    }
+    
+    pub fn size(mut self, s: ControlSize) -> Self {
+        self.size = s;
+        self
+    }
+    
+    pub fn disabled(mut self, d: bool) -> Self {
+        self.disabled = d;
+        self
+    }
+}
+
+impl gpui::RenderOnce for AppButton {
+    fn render(self, window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
+        let theme = cx.theme();
+        let mut base = div()
+            .id(self.id.clone())
+            .h(control_height(theme, self.size))
+            .px_2()
+            .rounded(px(theme.tokens.density.radius.sm))
+            .border_1()
+            .flex()
+            .items_center()
+            .justify_center()
+            .cursor_pointer()
+            .text_size(theme.text_sm())
+            .font_weight(FontWeight::MEDIUM);
+
+        if theme.mode == ThemeMode::Win95 {
+            base = base.rounded(px(0.0));
+        }
+
+        base = match self.variant {
+            ButtonVariant::Primary => base
+                .bg(theme.tokens.colors.bg.surface)
+                .border_color(theme.tokens.colors.border.muted.opacity(0.0))
+                .text_color(theme.tokens.colors.text.primary)
+                .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
+            ButtonVariant::Secondary => base
+                .bg(theme.tokens.colors.bg.surface)
+                .border_color(theme.tokens.colors.border.default)
+                .text_color(theme.tokens.colors.text.primary)
+                .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
+            ButtonVariant::Subtle => base
+                .bg(theme.tokens.colors.bg.surface.opacity(0.0))
+                .border_color(theme.tokens.colors.border.muted.opacity(0.0))
+                .text_color(theme.tokens.colors.text.secondary)
+                .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
+            ButtonVariant::Danger => base
+                .bg(theme.tokens.colors.status.error.opacity(0.15))
+                .border_color(theme.tokens.colors.status.error.opacity(0.6))
+                .text_color(theme.tokens.colors.status.error)
+                .hover(|this| this.bg(theme.tokens.colors.status.error.opacity(0.24))),
+            ButtonVariant::Ghost => base
+                .bg(theme.tokens.colors.bg.panel.opacity(0.0))
+                .border_color(theme.tokens.colors.border.muted.opacity(0.0))
+                .text_color(theme.tokens.colors.text.secondary)
+                .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
+        };
+
+        base = base.focus(|this| apply_control_focus_ring(this, theme));
+
+        if self.disabled {
+            base = base.opacity(theme.tokens.density.opacity.disabled);
+        }
+
+        base.child(self.label)
+    }
+}
+
+/// Struct-based panel component.
+#[derive(IntoElement)]
+pub struct AppPanel {
+    variant: PanelVariant,
+    #[children]
+    children: Vec<AnyElement>,
+}
+
+impl AppPanel {
+    pub fn new(variant: PanelVariant) -> Self {
+        Self {
+            variant,
+            children: Vec::new(),
+        }
+    }
+    
+    pub fn default() -> Self {
+        Self::new(PanelVariant::Default)
+    }
+    
+    pub fn elevated() -> Self {
+        Self::new(PanelVariant::Elevated)
+    }
+    
+    pub fn muted() -> Self {
+        Self::new(PanelVariant::Muted)
+    }
+}
+
+impl gpui::RenderOnce for AppPanel {
+    fn render(self, window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
+        let theme = cx.theme();
+        let base = div().flex().flex_col().overflow_hidden();
+        
+        let styled = match self.variant {
+            PanelVariant::Default => apply_panel_default(base, theme),
+            PanelVariant::Muted => apply_panel_muted(base, theme),
+            PanelVariant::Elevated => apply_panel_elevated(base, theme),
+        };
+        
+        styled
+    }
+}
+
+/// Struct-based badge component.
+#[derive(IntoElement)]
+pub struct AppBadge {
+    label: SharedString,
+    variant: BadgeVariant,
+}
+
+impl AppBadge {
+    pub fn new(label: impl Into<SharedString>, variant: BadgeVariant) -> Self {
+        Self {
+            label: label.into(),
+            variant,
+        }
+    }
+}
+
+impl gpui::RenderOnce for AppBadge {
+    fn render(self, window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
+        let theme = cx.theme();
+        let (bg, text) = match self.variant {
+            BadgeVariant::Neutral => (
+                theme.tokens.colors.bg.panel_muted,
+                theme.tokens.colors.text.secondary,
+            ),
+            BadgeVariant::Info => (
+                theme.tokens.colors.status.info.opacity(0.18),
+                theme.tokens.colors.status.info,
+            ),
+            BadgeVariant::Success => (
+                theme.tokens.colors.status.success.opacity(0.18),
+                theme.tokens.colors.status.success,
+            ),
+            BadgeVariant::Warning => (
+                theme.tokens.colors.status.warning.opacity(0.18),
+                theme.tokens.colors.status.warning,
+            ),
+            BadgeVariant::Error => (
+                theme.tokens.colors.status.error.opacity(0.18),
+                theme.tokens.colors.status.error,
+            ),
+        };
+
+        div()
+            .h(theme.control_xs())
+            .px_1()
+            .rounded(px(theme.tokens.density.radius.xs))
+            .border_1()
+            .border_color(bg)
+            .bg(bg)
+            .text_size(theme.text_xs())
+            .text_color(text)
+            .child(self.label)
+    }
+}
+
+/// Struct-based divider component.
+#[derive(IntoElement)]
+pub struct AppDivider;
+
+impl gpui::RenderOnce for AppDivider {
+    fn render(self, window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
+        let theme = cx.theme();
+        div()
+            .h(px(1.0))
+            .w_full()
+            .bg(theme.tokens.colors.border.muted)
+    }
+}
+
+/// Struct-based section component (panel with title and body).
+#[derive(IntoElement)]
+pub struct AppSection {
+    title: SharedString,
+    #[children]
+    children: Vec<AnyElement>,
+}
+
+impl AppSection {
+    pub fn new(title: impl Into<SharedString>) -> Self {
+        Self {
+            title: title.into(),
+            children: Vec::new(),
+        }
+    }
+}
+
+impl gpui::RenderOnce for AppSection {
+    fn render(self, window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
+        let theme = cx.theme();
+        let base = div().flex().flex_col().overflow_hidden();
+        
+        apply_panel_default(base, theme)
+            .p_2()
+            .gap_2()
+            .child(
+                div()
+                    .text_size(theme.text_sm())
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .text_color(theme.tokens.colors.text.secondary)
+                    .child(self.title),
+            )
+    }
+}
