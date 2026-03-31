@@ -1,4 +1,4 @@
-use gpui::{IntoElement, Styled};
+use gpui::{IntoElement, ParentElement, Styled};
 use crate::gui::theme::ActiveTheme;
 
 /// Typed icon names for the application.
@@ -122,7 +122,7 @@ impl Icon {
 }
 
 impl gpui::RenderOnce for Icon {
-    fn render(self, window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
+    fn render(self, _window: &mut gpui::Window, _cx: &mut gpui::App) -> impl IntoElement {
         let mut element = gpui::div().child(self.name.symbol());
         
         if let Some(size) = self.size {

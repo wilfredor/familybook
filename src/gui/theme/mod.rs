@@ -26,9 +26,3 @@ impl ActiveTheme for gpui::App {
         self.global::<AppTheme>()
     }
 }
-
-impl ActiveTheme for gpui::WindowContext<'_> {
-    fn theme(&self) -> &AppTheme {
-        self.global::<AppTheme>()
-    }
-}

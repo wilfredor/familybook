@@ -623,8 +623,6 @@ pub struct AppButton {
     variant: ButtonVariant,
     size: ControlSize,
     disabled: bool,
-    #[children]
-    children: Vec<AnyElement>,
 }
 
 impl AppButton {
@@ -635,7 +633,6 @@ impl AppButton {
             variant: ButtonVariant::Primary,
             size: ControlSize::Md,
             disabled: false,
-            children: Vec::new(),
         }
     }
     
@@ -656,7 +653,7 @@ impl AppButton {
 }
 
 impl gpui::RenderOnce for AppButton {
-    fn render(self, window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
+    fn render(self, _window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
         let theme = cx.theme();
         let mut base = div()
             .id(self.id.clone())
@@ -717,15 +714,12 @@ impl gpui::RenderOnce for AppButton {
 #[derive(IntoElement)]
 pub struct AppPanel {
     variant: PanelVariant,
-    #[children]
-    children: Vec<AnyElement>,
 }
 
 impl AppPanel {
     pub fn new(variant: PanelVariant) -> Self {
         Self {
             variant,
-            children: Vec::new(),
         }
     }
     
@@ -743,7 +737,7 @@ impl AppPanel {
 }
 
 impl gpui::RenderOnce for AppPanel {
-    fn render(self, window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
+    fn render(self, _window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
         let theme = cx.theme();
         let base = div().flex().flex_col().overflow_hidden();
         
@@ -774,7 +768,7 @@ impl AppBadge {
 }
 
 impl gpui::RenderOnce for AppBadge {
-    fn render(self, window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
+    fn render(self, _window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
         let theme = cx.theme();
         let (bg, text) = match self.variant {
             BadgeVariant::Neutral => (
@@ -817,7 +811,7 @@ impl gpui::RenderOnce for AppBadge {
 pub struct AppDivider;
 
 impl gpui::RenderOnce for AppDivider {
-    fn render(self, window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
+    fn render(self, _window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
         let theme = cx.theme();
         div()
             .h(px(1.0))
@@ -830,21 +824,18 @@ impl gpui::RenderOnce for AppDivider {
 #[derive(IntoElement)]
 pub struct AppSection {
     title: SharedString,
-    #[children]
-    children: Vec<AnyElement>,
 }
 
 impl AppSection {
     pub fn new(title: impl Into<SharedString>) -> Self {
         Self {
             title: title.into(),
-            children: Vec::new(),
         }
     }
 }
 
 impl gpui::RenderOnce for AppSection {
-    fn render(self, window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
+    fn render(self, _window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
         let theme = cx.theme();
         let base = div().flex().flex_col().overflow_hidden();
         
