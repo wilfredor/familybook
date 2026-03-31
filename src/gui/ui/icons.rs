@@ -1,9 +1,9 @@
 use gpui::{IntoElement, ParentElement, Styled};
-use crate::gui::theme::ActiveTheme;
 
 /// Typed icon names for the application.
 /// Each variant maps to an icon resource (emoji, SVG, or symbol).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)]
 pub enum IconName {
     // Navigation & Control
     ArrowLeft,
@@ -91,6 +91,7 @@ impl IconName {
 /// Struct-based icon component.
 /// Renders an icon with optional color and sizing from context.
 #[derive(IntoElement)]
+#[allow(dead_code)]
 pub struct Icon {
     name: IconName,
     /// Optional explicit size (in pixels).

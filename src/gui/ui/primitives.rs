@@ -617,6 +617,7 @@ use crate::gui::theme::ActiveTheme;
 /// Struct-based button component with builder pattern.
 /// Renders as a stylized button with theme access via context.
 #[derive(IntoElement)]
+#[allow(dead_code)]
 pub struct AppButton {
     id: gpui::ElementId,
     label: SharedString,
@@ -712,6 +713,7 @@ impl gpui::RenderOnce for AppButton {
 
 /// Struct-based panel component.
 #[derive(IntoElement)]
+#[allow(dead_code)]
 pub struct AppPanel {
     variant: PanelVariant,
 }
@@ -753,6 +755,7 @@ impl gpui::RenderOnce for AppPanel {
 
 /// Struct-based badge component.
 #[derive(IntoElement)]
+#[allow(dead_code)]
 pub struct AppBadge {
     label: SharedString,
     variant: BadgeVariant,
@@ -808,6 +811,7 @@ impl gpui::RenderOnce for AppBadge {
 
 /// Struct-based divider component.
 #[derive(IntoElement)]
+#[allow(dead_code)]
 pub struct AppDivider;
 
 impl gpui::RenderOnce for AppDivider {
@@ -822,6 +826,7 @@ impl gpui::RenderOnce for AppDivider {
 
 /// Struct-based section component (panel with title and body).
 #[derive(IntoElement)]
+#[allow(dead_code)]
 pub struct AppSection {
     title: SharedString,
 }

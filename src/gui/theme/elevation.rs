@@ -4,6 +4,7 @@ use super::{ActiveTheme, AppTheme, ThemeMode};
 /// Elevation levels for UI components.
 /// Controls background color and shadow depth to create visual hierarchy.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[allow(dead_code)]
 pub enum ElevationIndex {
     /// App background color, typically the root level
     Background,
