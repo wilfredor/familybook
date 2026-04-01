@@ -29,6 +29,7 @@ pub(crate) mod info;
 pub(crate) mod person_form;
 pub(crate) mod person_form_logic;
 pub(crate) mod person_form_sections;
+pub(crate) mod person_form_extra_sections;
 pub(crate) mod person_form_types;
 pub(crate) mod settings;
 pub(crate) mod settings_fs_panel;

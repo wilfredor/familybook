@@ -1,0 +1,199 @@
+use super::*;
+
+use gpui::{Context, Window};
+
+use crate::gui::{GpuiRoot, i18n};
+use super::tree_types::format_zoom_percent;
+
+impl GpuiRoot {
+    pub(crate) fn render_tree_controls(
+        &self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let theme = &self.theme;
+        let t = i18n::t(self.lang);
+        let fullscreen = window.is_fullscreen();
+        let zoom_percent = format_zoom_percent(self.tree.zoom);
+
+        div()
+            .absolute()
+            .top(px(12.0))
+            .right(px(12.0))
+            .p_2()
+            .border_1()
+            .border_color(theme.tokens.colors.border.default)
+            .bg(theme.tokens.colors.bg.app)
+            .shadow_sm()
+            .opacity(0.18)
+            .hover(|h| h.opacity(1.0))
+            .flex()
+            .flex_col()
+            .gap_1()
+            .child(
+                div()
+                    .flex()
+                    .gap_1()
+                    .items_center()
+                    .child(
+                        div()
+                            .id("zoom_out")
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .bg(theme.tokens.colors.bg.panel)
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .text_sm()
+                            .child("-")
+                            .on_click(cx.listener(Self::on_zoom_out)),
+                    )
+                    .child(
+                        div()
+                            .id("zoom_in")
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .bg(theme.tokens.colors.bg.panel)
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .text_sm()
+                            .child("+")
+                            .on_click(cx.listener(Self::on_zoom_in)),
+                    )
+                    .child(
+                        div()
+                            .id("zoom_reset")
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .bg(theme.tokens.colors.bg.panel)
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .text_xs()
+                            .child(zoom_percent)
+                            .on_click(cx.listener(Self::on_zoom_reset)),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap_1()
+                    .items_center()
+                    .child(
+                        div()
+                            .id("toggle_hand")
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .when(self.tree.hand_tool_enabled, |this| {
+                                this.bg(theme.tokens.colors.bg.selected)
+                            })
+                            .when(!self.tree.hand_tool_enabled, |this| {
+                                this.bg(theme.tokens.colors.bg.panel)
+                            })
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .text_xs()
+                            .child("Mano")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.tree.hand_tool_enabled = !this.tree.hand_tool_enabled;
+                                if !this.tree.hand_tool_enabled {
+                                    this.tree.dragging = false;
+                                    this.tree.drag_button = None;
+                                    this.tree.drag_start_cursor = None;
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id("toggle_fullscreen")
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .bg(theme.tokens.colors.bg.panel)
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .text_xs()
+                            .child(if fullscreen {
+                                t.fullscreen_exit
+                            } else {
+                                t.fullscreen_enter
+                            })
+                            .on_click(cx.listener(|_, _, window, cx| {
+                                window.toggle_fullscreen();
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap_1()
+                    .items_center()
+                    .child(
+                        div()
+                            .id("print_tree")
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .bg(theme.tokens.colors.bg.panel)
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .text_xs()
+                            .child(t.print)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if let Err(err) = this.print_tree() {
+                                    this.set_error(format!("print tree: {err:#}"));
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id("save_svg")
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .bg(theme.tokens.colors.bg.panel)
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .text_xs()
+                            .child("Save SVG")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if let Err(err) = this.export_svg() {
+                                    this.set_error(format!("exportar svg: {err:#}"));
+                                }
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id("save_pdf")
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .bg(theme.tokens.colors.bg.panel)
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .text_xs()
+                            .child("Save PDF")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if let Err(err) = this.export_pdf() {
+                                    this.set_error(format!("exportar pdf: {err:#}"));
+                                }
+                                cx.notify();
+                            })),
+                    ),
+        ).into_any_element()
+    }
+}

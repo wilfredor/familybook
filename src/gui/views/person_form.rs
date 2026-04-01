@@ -6,8 +6,10 @@ pub(crate) use crate::gui::views::person_form_types::{
     DateValidity, FormContext, FormSaveState, PersonFormState, validate_date,
 };
 use crate::gui::views::person_form_sections::{
-    render_birth_section, render_death_section, render_dup_section, render_form_footer,
-    render_living_row, render_save_feedback,
+    render_birth_section, render_death_section, render_living_row,
+};
+use crate::gui::views::person_form_extra_sections::{
+    render_dup_section, render_form_footer, render_save_feedback,
 };
 
 // ---------------------------------------------------------------------------

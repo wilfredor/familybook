@@ -268,4 +268,111 @@ impl GpuiRoot {
 
         col
     }
+
+    pub(crate) fn render_dna_summary(&self) -> impl IntoElement {
+        let theme = &self.theme;
+        let t = i18n::t(self.lang);
+        let summary = self.dna.summary.as_ref();
+        let mut col = div()
+            .size_full()
+            .id("dna_summary_scroll")
+            .overflow_scroll()
+            .scrollbar_width(gpui::px(8.0))
+            .p_3()
+            .flex()
+            .flex_col()
+            .gap_2();
+
+        if let Some(s) = summary {
+            let source_str = s
+                .source
+                .clone()
+                .unwrap_or_else(|| "Desconocida".to_string());
+            col = col
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.tokens.colors.text.secondary)
+                        .child(format!("Fuente: {source_str}")),
+                )
+                .child(super::dna::dna_flag_row("DNA Segments", s.has_segments, theme, t))
+                .child(super::dna::dna_flag_row("SNPs raw", s.has_raw_snps, theme, t))
+                .child(super::dna::dna_flag_row("Ethnicity", s.has_ethnicity, theme, t))
+                .child(super::dna::dna_flag_row("Haplogroups", s.has_haplogroups, theme, t))
+                .child(super::dna::dna_flag_row("Matches", s.has_matches, theme, t));
+        } else {
+            col = col.child(
+                div()
+                    .text_sm()
+                    .text_color(theme.tokens.colors.text.disabled)
+                    .child("No summary data."),
+            );
+        }
+
+        col
+    }
+
+    pub(crate) fn render_dna_ethnicity(&self) -> impl IntoElement {
+        let theme = &self.theme;
+        let mut col = div()
+            .size_full()
+            .id("dna_eth_scroll")
+            .overflow_scroll()
+            .scrollbar_width(gpui::px(8.0))
+            .p_3()
+            .flex()
+            .flex_col()
+            .gap_1();
+
+        let Some(eth) = self.dna.ethnicity.as_ref() else {
+            return col.child(
+                div()
+                    .text_sm()
+                    .text_color(theme.tokens.colors.text.disabled)
+                    .child("No ethnicity data."),
+            );
+        };
+
+        if eth.items.is_empty() {
+            col = col.child(
+                div()
+                    .text_sm()
+                    .text_color(theme.tokens.colors.text.disabled)
+                    .child("No ethnicity data."),
+            );
+            return col;
+        }
+
+        for item in &eth.items {
+            let bar_w = (item.percentage * 2.5).clamp(2.0, 250.0) as f32;
+            col = col.child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .items_center()
+                    .py_0p5()
+                    .child(
+                        div()
+                            .w(gpui::px(180.0))
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.secondary)
+                            .child(item.region.clone()),
+                    )
+                    .child(
+                        div()
+                            .h(gpui::px(12.0))
+                            .w(gpui::px(bar_w))
+                            .bg(theme.tokens.colors.accent.default),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .child(format!("{:.1}%", item.percentage)),
+                    ),
+            );
+        }
+
+        col
+    }
 }
