@@ -9,6 +9,8 @@ use crate::gui::{
 use familybook::db;
 use familybook::sync::oauth::{FAMILYSEARCH_AUTHORIZATION_URL, FAMILYSEARCH_TOKEN_URL};
 
+pub(crate) const EMBED_FS_CONFIG: &str = include_str!(concat!(env!("CARGO_MANIFEST_DIR"), "/env.familysearch.beta"));
+
 #[derive(Debug, Clone)]
 pub(crate) struct FsRuntimeConfig {
     pub(crate) config_path: PathBuf,
@@ -28,8 +30,18 @@ pub(crate) struct FsConfigForm {
 }
 
 pub(crate) fn read_fs_runtime_config_blocking(db_path: &Path) -> Result<FsRuntimeConfig> {
-    let config_path = resolve_fs_config_path(db_path);
-    let file_values = parse_env_file_if_exists(&config_path)?;
+    // If an explicit config path is provided via FAMILYSEARCH_CONFIG_PATH, read it.
+    // Otherwise, use the compile-time embedded env.familysearch.beta contents so
+    // the binary does not need to scan the filesystem at runtime.
+    let config_env = std::env::var("FAMILYSEARCH_CONFIG_PATH").ok().filter(|s| !s.trim().is_empty());
+    let (config_path, file_values) = if let Some(path) = config_env {
+        let pb = PathBuf::from(path);
+        let vals = parse_env_file_if_exists(&pb)?;
+        (pb, vals)
+    } else {
+        (PathBuf::from(FS_CONFIG_FILENAME), parse_env_lines(EMBED_FS_CONFIG))
+    };
+
     let (
         metadata_client_id,
         metadata_auth_url,
