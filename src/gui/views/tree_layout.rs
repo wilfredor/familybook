@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use familybook::db::tree::{FamilyTree, PedigreeTree, PersonSummary};
 
-use crate::gui::{H_SPACING, V_SPACING, CARD_W, CARD_TOP_OFFSET, CARD_BOT_OFFSET};
+use crate::gui::{H_SPACING, V_SPACING, CARD_W, CARD_H, CARD_TOP_OFFSET, CARD_BOT_OFFSET};
 use super::tree_helpers::{
     dedupe_edges, display_name, family_level_nodes, person_year_span, pedigree_slot_x,
 };
@@ -367,13 +367,51 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
     }
     let padding_px: f32 = 12.0;
     let needed_gap_world = (CARD_W + padding_px) / zoom;
+    let needed_v_gap_world = (CARD_H + padding_px) / zoom;
 
+    // Group rows by near-equal y to measure row gaps and scale vertically if needed.
+    let y_thresh = V_SPACING * 0.45;
+    let mut rows: Vec<f32> = Vec::new();
+    for n in layout.nodes.iter() {
+        let y = n.center.y;
+        let mut placed = false;
+        for gy in rows.iter_mut() {
+            if (*gy - y).abs() <= y_thresh {
+                // average to stabilize the representative row y
+                *gy = (*gy + y) * 0.5;
+                placed = true;
+                break;
+            }
+        }
+        if !placed {
+            rows.push(y);
+        }
+    }
+
+    if rows.len() > 1 {
+        rows.sort_by(|a, b| a.total_cmp(b));
+        let mut min_row_gap = f32::INFINITY;
+        for i in 0..(rows.len() - 1) {
+            let gap = rows[i + 1] - rows[i];
+            if gap < min_row_gap {
+                min_row_gap = gap;
+            }
+        }
+        if min_row_gap < needed_v_gap_world {
+            // scale rows apart around the vertical center so cards don't overlap vertically
+            let center_y = rows.iter().sum::<f32>() / (rows.len() as f32);
+            let scale = needed_v_gap_world / min_row_gap;
+            for node in layout.nodes.iter_mut() {
+                node.center.y = center_y + (node.center.y - center_y) * scale;
+            }
+        }
+    }
+
+    // Recompute vertical extents after any vertical scaling
     let n = layout.nodes.len();
     if n <= 1 {
         return;
     }
-
-    // Precompute vertical extents (world coordinates) for each node
     let top_off_world = CARD_TOP_OFFSET / zoom;
     let bot_off_world = CARD_BOT_OFFSET / zoom;
     let mut y_top = vec![0.0f32; n];
@@ -383,12 +421,12 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
         y_bot[i] = node.center.y + bot_off_world;
     }
 
+    // For each connected vertically-overlapping component, spread horizontally if needed
     let mut visited = vec![false; n];
     for i in 0..n {
         if visited[i] {
             continue;
         }
-        // collect connected component of nodes that vertically overlap
         let mut stack = vec![i];
         visited[i] = true;
         let mut comp = Vec::new();
@@ -396,7 +434,7 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
             comp.push(cur);
             for j in 0..n {
                 if !visited[j] {
-                    // check vertical overlap
+                    // check vertical overlap using recomputed extents
                     if !(y_bot[cur] < y_top[j] || y_bot[j] < y_top[cur]) {
                         visited[j] = true;
                         stack.push(j);
@@ -407,7 +445,6 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
         if comp.len() <= 1 {
             continue;
         }
-        // sort by x and spread if needed
         comp.sort_by(|&a, &b| layout.nodes[a].center.x.total_cmp(&layout.nodes[b].center.x));
         let mut min_gap = f32::INFINITY;
         for k in 0..(comp.len() - 1) {

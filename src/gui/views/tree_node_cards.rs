@@ -1,6 +1,7 @@
 use gpui::{Context, IntoElement, MouseButton, ObjectFit, div, prelude::*, px};
 
 use crate::gui::{CARD_H, CARD_TOP_OFFSET, CARD_W, GpuiRoot};
+use super::tree_types::NodePoint;
 use super::tree_helpers::{family_level_nodes, node_fill, wrap_name_lines};
 use super::tree_types::{GraphLayout, NodeRole};
 use super::tree_types::initials_from_name;
@@ -76,7 +77,11 @@ impl GpuiRoot {
         let mut open_menu_element: Option<gpui::AnyElement> = None;
 
         for (node_idx, node) in layout.nodes.iter().enumerate() {
-            let center = self.world_to_scene(node.center);
+            let scene_center = self.world_to_scene(node.center);
+            // Round to integer pixel positions to avoid sub-pixel aliasing/deformation
+            let sx = scene_center.x.round();
+            let sy = scene_center.y.round();
+            let center = NodePoint::new(sx, sy);
             let is_selected = selected_id
                 .as_deref()
                 .is_some_and(|selected| selected == node.person_id.as_str());
@@ -304,10 +309,10 @@ impl GpuiRoot {
         // Position near the active spouse node (or first spouse)
         let anchor_node = layout.nodes.iter().find(|n| matches!(n.role, NodeRole::Spouse));
         let menu_x = anchor_node
-            .map(|n| self.world_to_scene(n.center).x - CARD_W / 2.0 + 3.0)
+            .map(|n| self.world_to_scene(n.center).x.round() - CARD_W / 2.0 + 3.0)
             .unwrap_or(80.0);
         let menu_y = anchor_node
-            .map(|n| self.world_to_scene(n.center).y - CARD_TOP_OFFSET + 28.0)
+            .map(|n| self.world_to_scene(n.center).y.round() - CARD_TOP_OFFSET + 28.0)
             .unwrap_or(100.0);
 
         let mut menu = div()

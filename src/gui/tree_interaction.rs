@@ -8,7 +8,12 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) {
         self.apply_zoom(1.12, None);
-        cx.notify();
+        // Animate reflow for layout changes due to zoom
+        if self.tree.layout.is_some() {
+            self.set_layout_animated(self.tree.layout.clone(), cx);
+        } else {
+            cx.notify();
+        }
     }
 
     pub(crate) fn on_zoom_out(
@@ -18,7 +23,12 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) {
         self.apply_zoom(0.89, None);
-        cx.notify();
+        // Animate reflow for layout changes due to zoom
+        if self.tree.layout.is_some() {
+            self.set_layout_animated(self.tree.layout.clone(), cx);
+        } else {
+            cx.notify();
+        }
     }
 
     pub(crate) fn on_zoom_reset(
@@ -120,6 +130,16 @@ impl GpuiRoot {
                 };
                 let factor = (1.0 - dy * 0.012).clamp(0.80, 1.25);
                 self.apply_zoom(factor, Some(scene_focus));
+                if self.tree.layout.is_some() {
+                    self.set_layout_animated(self.tree.layout.clone(), cx);
+                } else {
+                    cx.notify();
+                }
+                if self.tree.layout.is_some() {
+                    self.set_layout_animated(self.tree.layout.clone(), cx);
+                } else {
+                    cx.notify();
+                }
             } else {
                 self.tree.pan_x -= dx;
                 self.tree.pan_y -= dy;

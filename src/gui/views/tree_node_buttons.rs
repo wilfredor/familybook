@@ -21,6 +21,10 @@ impl GpuiRoot {
             return (None, None);
         }
 
+        // Round the provided scene center to integer pixels to avoid sub-pixel placement
+        let sx = center.x.round();
+        let sy = center.y.round();
+
         let node_has_parents = node.has_parents;
         let node_has_children = node.has_children;
         let node_y = node.center.y;
@@ -89,8 +93,8 @@ impl GpuiRoot {
                 div()
                     .id(exp_up_id)
                     .absolute()
-                    .left(px(center.x - 9.0))
-                    .top(px(center.y - CARD_TOP_OFFSET - 9.0))
+                    .left(px(sx - 9.0))
+                    .top(px(sy - CARD_TOP_OFFSET - 9.0))
                     .w(px(18.0))
                     .h(px(18.0))
                     .rounded_full()
@@ -141,8 +145,8 @@ impl GpuiRoot {
                 div()
                     .id(exp_dn_id)
                     .absolute()
-                    .left(px(center.x - 9.0))
-                    .top(px(center.y + CARD_BOT_OFFSET - 9.0))
+                    .left(px(sx - 9.0))
+                    .top(px(sy + CARD_BOT_OFFSET - 9.0))
                     .w(px(18.0))
                     .h(px(18.0))
                     .rounded_full()

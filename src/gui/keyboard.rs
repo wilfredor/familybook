@@ -117,14 +117,22 @@ impl GpuiRoot {
             "=" | "+" => {
                 if self.active_view == View::Tree {
                     self.apply_zoom(1.12, None);
-                    cx.notify();
+                    if self.tree.layout.is_some() {
+                        self.set_layout_animated(self.tree.layout.clone(), cx);
+                    } else {
+                        cx.notify();
+                    }
                     cx.stop_propagation();
                 }
             }
             "-" => {
                 if self.active_view == View::Tree {
                     self.apply_zoom(0.89, None);
-                    cx.notify();
+                    if self.tree.layout.is_some() {
+                        self.set_layout_animated(self.tree.layout.clone(), cx);
+                    } else {
+                        cx.notify();
+                    }
                     cx.stop_propagation();
                 } else {
                     self.on_navigate_to(View::Settings, window, cx);
@@ -136,7 +144,11 @@ impl GpuiRoot {
                     self.tree.zoom = 1.0;
                     self.tree.pan_x = 0.0;
                     self.tree.pan_y = 0.0;
-                    cx.notify();
+                    if self.tree.layout.is_some() {
+                        self.set_layout_animated(self.tree.layout.clone(), cx);
+                    } else {
+                        cx.notify();
+                    }
                     cx.stop_propagation();
                 } else {
                     self.on_navigate_to(View::Info, window, cx);
