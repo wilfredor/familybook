@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 use gpui::{AnyElement, Div, FontWeight, IntoElement, SharedString, Styled, div, prelude::*, px};
 
 use crate::gui::theme::{
@@ -61,6 +62,21 @@ fn control_height(theme: &AppTheme, size: ControlSize) -> gpui::Pixels {
     }
 }
 
+fn control_padding_x(theme: &AppTheme, size: ControlSize) -> gpui::Pixels {
+    match size {
+        ControlSize::Xs => px(theme.tokens.density.space.s1),
+        ControlSize::Sm => px(theme.tokens.density.space.s2),
+        ControlSize::Md => px(theme.tokens.density.space.s3),
+    }
+}
+
+fn control_text_size(theme: &AppTheme, size: ControlSize) -> gpui::Pixels {
+    match size {
+        ControlSize::Xs => theme.text_xs(),
+        ControlSize::Sm | ControlSize::Md => theme.text_sm(),
+    }
+}
+
 pub fn app_panel(theme: &AppTheme, variant: PanelVariant) -> Div {
     let base = div().flex().flex_col().overflow_hidden();
     match variant {
@@ -106,7 +122,7 @@ pub fn toolbar(theme: &AppTheme) -> Div {
         .bg(theme.tokens.colors.bg.panel)
         .border_b_1()
         .border_color(theme.tokens.colors.border.muted);
-    
+
     if theme.mode == ThemeMode::Win95 {
         toolbar = toolbar
             .border_b_2()
@@ -124,14 +140,16 @@ pub fn button(
 ) -> Div {
     let mut base = div()
         .h(control_height(theme, size))
-        .px_2()
+        .px(control_padding_x(theme, size))
         .rounded(px(theme.tokens.density.radius.sm))
         .border_1()
         .flex()
         .items_center()
         .justify_center()
+        .gap_1()
         .cursor_pointer()
-        .text_size(theme.text_sm())
+        .text_size(control_text_size(theme, size))
+        .line_height(theme.line_height_tight())
         .font_weight(FontWeight::MEDIUM);
 
     if theme.mode == ThemeMode::Win95 {
@@ -142,30 +160,16 @@ pub fn button(
     }
 
     base = match variant {
-        ButtonVariant::Primary => {
-            let mut btn = base
-                .bg(theme.tokens.colors.bg.surface)
-                .text_color(theme.tokens.colors.text.primary);
-            
-            if theme.mode == ThemeMode::Win95 {
-                btn = btn
-                    .border_color(theme.tokens.colors.bevel.light_highlight)
-                    .hover(|this| {
-                        this.bg(theme.tokens.colors.bg.hover)
-                            .border_color(theme.tokens.colors.bevel.light_highlight)
-                    });
-            } else {
-                btn = btn
-                    .border_color(theme.tokens.colors.border.muted.opacity(0.0))
-                    .hover(|this| this.bg(theme.tokens.colors.bg.hover));
-            }
-            btn
-        }
+        ButtonVariant::Primary => base
+            .bg(theme.tokens.colors.accent.default.opacity(0.16))
+            .border_color(theme.tokens.colors.accent.default.opacity(0.42))
+            .text_color(theme.tokens.colors.text.primary)
+            .hover(|this| this.bg(theme.tokens.colors.accent.default.opacity(0.24))),
         ButtonVariant::Secondary => {
             let mut btn = base
                 .bg(theme.tokens.colors.bg.surface)
                 .text_color(theme.tokens.colors.text.primary);
-            
+
             if theme.mode == ThemeMode::Win95 {
                 btn = btn
                     .border_color(theme.tokens.colors.bevel.light_highlight)
@@ -200,7 +204,9 @@ pub fn button(
     base = base.focus(|this| apply_control_focus_ring(this, theme));
 
     if disabled {
-        base = base.opacity(theme.tokens.density.opacity.disabled);
+        base = base
+            .opacity(theme.tokens.density.opacity.disabled)
+            .cursor_default();
     }
 
     base.child(label.into())
@@ -214,6 +220,12 @@ pub fn icon_button(
     selected: bool,
     disabled: bool,
 ) -> Div {
+    let icon_size = match size {
+        ControlSize::Xs => px(theme.tokens.density.icon.xs),
+        ControlSize::Sm => px(theme.tokens.density.icon.sm),
+        ControlSize::Md => px(theme.tokens.density.icon.md),
+    };
+
     let mut base = div()
         .h(control_height(theme, size))
         .w(control_height(theme, size))
@@ -224,7 +236,8 @@ pub fn icon_button(
         .justify_center()
         .cursor_pointer()
         .font_family(theme.tokens.typography.family.mono)
-        .text_size(theme.text_xs());
+        .text_size(icon_size)
+        .line_height(theme.line_height_tight());
 
     if theme.mode == ThemeMode::Win95 {
         base = base
@@ -236,7 +249,7 @@ pub fn icon_button(
     base = match variant {
         IconButtonVariant::Toolbar => base
             .bg(theme.tokens.colors.bg.panel)
-            .border_color(theme.tokens.colors.border.muted)
+            .border_color(theme.tokens.colors.border.muted.opacity(0.0))
             .text_color(theme.tokens.colors.text.secondary),
         IconButtonVariant::Ghost => base
             .bg(theme.tokens.colors.bg.surface.opacity(0.0))
@@ -263,7 +276,9 @@ pub fn icon_button(
     base = base.focus(|this| apply_control_focus_ring(this, theme));
 
     if disabled {
-        base = base.opacity(theme.tokens.density.opacity.disabled);
+        base = base
+            .opacity(theme.tokens.density.opacity.disabled)
+            .cursor_default();
     }
 
     base.child(icon.into())
@@ -278,6 +293,7 @@ pub fn text_input_frame(
     let mut base = div()
         .h(theme.control_sm())
         .px_2()
+        .py(px(1.0))
         .rounded(px(theme.tokens.density.radius.sm))
         .border_1()
         .text_size(theme.text_sm())
@@ -313,8 +329,7 @@ pub fn text_input_frame(
                 .bg(theme.tokens.colors.status.error.opacity(0.06))
                 .border_color(theme.tokens.colors.status.error);
             if theme.mode == ThemeMode::Win95 {
-                input = input
-                    .border_color(theme.tokens.colors.status.error);
+                input = input.border_color(theme.tokens.colors.status.error);
             }
             input
         }
@@ -324,8 +339,7 @@ pub fn text_input_frame(
                 .border_color(theme.tokens.colors.border.muted)
                 .text_color(theme.tokens.colors.text.disabled);
             if theme.mode == ThemeMode::Win95 {
-                input = input
-                    .border_color(theme.tokens.colors.bevel.dark_shadow);
+                input = input.border_color(theme.tokens.colors.bevel.dark_shadow);
             }
             input
         }
@@ -379,6 +393,7 @@ pub fn menu_item(theme: &AppTheme, label: impl Into<SharedString>) -> Div {
         .px_2()
         .rounded(px(theme.tokens.density.radius.sm))
         .text_size(theme.text_sm())
+        .line_height(theme.line_height_tight())
         .text_color(theme.tokens.colors.text.secondary)
         .flex()
         .items_center()
@@ -388,11 +403,11 @@ pub fn menu_item(theme: &AppTheme, label: impl Into<SharedString>) -> Div {
             this.bg(theme.tokens.colors.bg.hover)
                 .text_color(theme.tokens.colors.text.primary)
         });
-    
+
     if theme.mode == ThemeMode::Win95 {
         item = item.rounded(px(0.0));
     }
-    
+
     item.child(label.into())
 }
 
@@ -427,7 +442,7 @@ pub fn checkbox(theme: &AppTheme, checked: bool, label: impl Into<SharedString>)
             })
             .child(if checked { "x" } else { "" })
     };
-    
+
     div()
         .h(theme.control_sm())
         .flex()
@@ -473,7 +488,7 @@ pub fn radio(theme: &AppTheme, checked: bool, label: impl Into<SharedString>) ->
             .bg(theme.tokens.colors.bg.surface)
             .child(if checked { "•" } else { "" })
     };
-    
+
     div()
         .h(theme.control_sm())
         .flex()
@@ -514,7 +529,7 @@ pub fn toggle(theme: &AppTheme, enabled: bool, label: impl Into<SharedString>) -
                 theme.tokens.colors.bg.panel_muted
             })
     };
-    
+
     div()
         .h(theme.control_sm())
         .flex()
@@ -563,11 +578,11 @@ pub fn badge(theme: &AppTheme, label: impl Into<SharedString>, variant: BadgeVar
         .text_size(theme.text_xs())
         .text_color(text)
         .font_weight(FontWeight::MEDIUM);
-    
+
     if theme.mode == ThemeMode::Win95 {
         badge = badge.rounded(px(0.0));
     }
-    
+
     badge.child(label.into())
 }
 
@@ -584,13 +599,17 @@ pub fn tab(theme: &AppTheme, label: impl Into<SharedString>, active: bool) -> Di
     let mut base = div()
         .h(theme.control_sm())
         .px_2()
+        .flex()
+        .items_center()
+        .justify_center()
         .rounded(px(theme.tokens.density.radius.sm))
         .border_1()
         .cursor_pointer()
         .text_size(theme.text_sm())
+        .line_height(theme.line_height_tight())
         .font_weight(FontWeight::MEDIUM)
         .child(label.into());
-    
+
     if theme.mode == ThemeMode::Win95 {
         base = base.rounded(px(0.0)).border_2();
     }
@@ -629,7 +648,7 @@ pub fn list_row(theme: &AppTheme, selected: bool, selected_inactive: bool, disab
         .min_h(theme.control_sm())
         .w_full()
         .px_2()
-        .py_1()
+        .py(px(theme.tokens.density.space.s1))
         .flex()
         .items_center()
         .justify_between()
@@ -639,6 +658,7 @@ pub fn list_row(theme: &AppTheme, selected: bool, selected_inactive: bool, disab
         .cursor_pointer()
         .border_color(theme.tokens.colors.border.muted.opacity(0.0))
         .text_size(theme.text_sm())
+        .line_height(theme.line_height_tight())
         .text_color(theme.tokens.colors.text.secondary)
         .hover(|this| {
             this.bg(theme.tokens.colors.tech.list_row_hover)
@@ -779,17 +799,17 @@ impl AppButton {
             disabled: false,
         }
     }
-    
+
     pub fn variant(mut self, v: ButtonVariant) -> Self {
         self.variant = v;
         self
     }
-    
+
     pub fn size(mut self, s: ControlSize) -> Self {
         self.size = s;
         self
     }
-    
+
     pub fn disabled(mut self, d: bool) -> Self {
         self.disabled = d;
         self
@@ -799,58 +819,7 @@ impl AppButton {
 impl gpui::RenderOnce for AppButton {
     fn render(self, _window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
         let theme = cx.theme();
-        let mut base = div()
-            .id(self.id.clone())
-            .h(control_height(theme, self.size))
-            .px_2()
-            .rounded(px(theme.tokens.density.radius.sm))
-            .border_1()
-            .flex()
-            .items_center()
-            .justify_center()
-            .cursor_pointer()
-            .text_size(theme.text_sm())
-            .font_weight(FontWeight::MEDIUM);
-
-        if theme.mode == ThemeMode::Win95 {
-            base = base.rounded(px(0.0));
-        }
-
-        base = match self.variant {
-            ButtonVariant::Primary => base
-                .bg(theme.tokens.colors.bg.surface)
-                .border_color(theme.tokens.colors.border.muted.opacity(0.0))
-                .text_color(theme.tokens.colors.text.primary)
-                .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
-            ButtonVariant::Secondary => base
-                .bg(theme.tokens.colors.bg.surface)
-                .border_color(theme.tokens.colors.border.default)
-                .text_color(theme.tokens.colors.text.primary)
-                .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
-            ButtonVariant::Subtle => base
-                .bg(theme.tokens.colors.bg.surface.opacity(0.0))
-                .border_color(theme.tokens.colors.border.muted.opacity(0.0))
-                .text_color(theme.tokens.colors.text.secondary)
-                .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
-            ButtonVariant::Danger => base
-                .bg(theme.tokens.colors.status.error.opacity(0.15))
-                .border_color(theme.tokens.colors.status.error.opacity(0.6))
-                .text_color(theme.tokens.colors.status.error)
-                .hover(|this| this.bg(theme.tokens.colors.status.error.opacity(0.24))),
-            ButtonVariant::Ghost => base
-                .bg(theme.tokens.colors.bg.panel.opacity(0.0))
-                .border_color(theme.tokens.colors.border.muted.opacity(0.0))
-                .text_color(theme.tokens.colors.text.secondary)
-                .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
-        };
-
-        base = base.focus(|this| apply_control_focus_ring(this, theme));
-
-        if self.disabled {
-            base = base.opacity(theme.tokens.density.opacity.disabled);
-        }
-
-        base.child(self.label)
+        button(theme, self.label, self.variant, self.size, self.disabled).id(self.id.clone())
     }
 }
 
@@ -863,19 +832,17 @@ pub struct AppPanel {
 
 impl AppPanel {
     pub fn new(variant: PanelVariant) -> Self {
-        Self {
-            variant,
-        }
+        Self { variant }
     }
-    
+
     pub fn default() -> Self {
         Self::new(PanelVariant::Default)
     }
-    
+
     pub fn elevated() -> Self {
         Self::new(PanelVariant::Elevated)
     }
-    
+
     pub fn muted() -> Self {
         Self::new(PanelVariant::Muted)
     }
@@ -885,13 +852,13 @@ impl gpui::RenderOnce for AppPanel {
     fn render(self, _window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
         let theme = cx.theme();
         let base = div().flex().flex_col().overflow_hidden();
-        
+
         let styled = match self.variant {
             PanelVariant::Default => apply_panel_default(base, theme),
             PanelVariant::Muted => apply_panel_muted(base, theme),
             PanelVariant::Elevated => apply_panel_elevated(base, theme),
         };
-        
+
         styled
     }
 }
@@ -986,16 +953,13 @@ impl gpui::RenderOnce for AppSection {
     fn render(self, _window: &mut gpui::Window, cx: &mut gpui::App) -> impl IntoElement {
         let theme = cx.theme();
         let base = div().flex().flex_col().overflow_hidden();
-        
-        apply_panel_default(base, theme)
-            .p_2()
-            .gap_2()
-            .child(
-                div()
-                    .text_size(theme.text_sm())
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.tokens.colors.text.secondary)
-                    .child(self.title),
-            )
+
+        apply_panel_default(base, theme).p_2().gap_2().child(
+            div()
+                .text_size(theme.text_sm())
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(theme.tokens.colors.text.secondary)
+                .child(self.title),
+        )
     }
 }

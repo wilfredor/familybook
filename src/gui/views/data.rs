@@ -151,14 +151,16 @@ impl GpuiRoot {
                             ),
                     )
                     .child(
-                        button(theme, t.select_backup, ButtonVariant::Primary, ControlSize::Sm, false)
-                            .id("import_backup_btn")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if let Err(err) = this.import_backup() {
-                                    this.set_error(format!("importar backup: {err:#}"));
-                                }
-                                cx.notify();
-                            })),
+                        div().flex().child(
+                            button(theme, t.select_backup, ButtonVariant::Primary, ControlSize::Sm, false)
+                                .id("import_backup_btn")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if let Err(err) = this.import_backup() {
+                                        this.set_error(format!("importar backup: {err:#}"));
+                                    }
+                                    cx.notify();
+                                })),
+                        ),
                     ),
             )
             .child(
@@ -183,6 +185,7 @@ impl GpuiRoot {
                             .child("Import a .ged file from GEDCOM 5.5.1. Add people and families without overwriting existing data."),
                     )
                     .child(
+                        div().flex().child(
                         button(theme, t.select_gedcom, ButtonVariant::Primary, ControlSize::Sm, false)
                             .id("import_gedcom_btn")
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -232,8 +235,8 @@ impl GpuiRoot {
                                     }
                                 }
                                 cx.notify();
-                            })),
-                    ),
+                            }))),
+                        ),
             )
             ) // close scrollable div
     }

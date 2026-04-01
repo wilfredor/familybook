@@ -390,29 +390,31 @@ impl GpuiRoot {
                             ),
                     )
                     .child(
-                        button(
-                            theme,
-                            t.import_tree_btn,
-                            ButtonVariant::Primary,
-                            ControlSize::Sm,
-                            !fs_connected || sync_running,
-                        )
-                        .id("sync_start_import_btn")
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            if !this.fs_connected || this.sync_running {
-                                return;
-                            }
-                            if let Err(err) = this.start_sync_worker(FsWorkerMode::ImportTree, cx) {
-                                this.set_error(format!("start import: {err:#}"));
-                            }
-                            cx.notify();
-                        })),
+                        div().flex().child(
+                            button(
+                                theme,
+                                t.import_tree_btn,
+                                ButtonVariant::Primary,
+                                ControlSize::Sm,
+                                !fs_connected || sync_running,
+                            )
+                            .id("sync_start_import_btn")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if !this.fs_connected || this.sync_running {
+                                    return;
+                                }
+                                if let Err(err) = this.start_sync_worker(FsWorkerMode::ImportTree, cx) {
+                                    this.set_error(format!("start import: {err:#}"));
+                                }
+                                cx.notify();
+                            })),
+                        ),
                     ),
             );
         } // end if fs_connected || sync_running
 
-        col =
-            col.child(
+        if sync_running || self.sync_progress_total > 0 {
+            col = col.child(
                 div()
                     .p_2()
                     .bg(theme.tokens.colors.bg.panel_muted)
@@ -446,6 +448,7 @@ impl GpuiRoot {
                             .child(progress_detail),
                     ),
             );
+        }
 
         // -- Log panel - Zed pattern (miniprofiler_ui) ------------------------------
         // index 0 = first item = top; newest entries are appended at the bottom.
@@ -495,7 +498,7 @@ impl GpuiRoot {
                             .px_2()
                             .py_0p5()
                             .text_size(theme.text_xs())
-                            .font_family(theme.tokens.typography.family.mono.clone())
+                            .font_family(theme.tokens.typography.family.mono)
                             .text_color(text_color)
                             .child(format!("[{:>4}] {}", entry.id, entry.summary))
                     })

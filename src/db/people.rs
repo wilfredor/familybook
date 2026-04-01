@@ -28,6 +28,8 @@ pub struct PersonLookupRow {
     pub name: Option<String>,
     pub birth_date: Option<String>,
     pub death_date: Option<String>,
+    /// FamilySearch external ID, if linked (`source_system = 'familysearch'`).
+    pub fs_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, Default)]
@@ -156,8 +158,12 @@ pub fn list_people_lookup(conn: &Connection) -> Result<Vec<PersonLookupRow>> {
     let mut stmt = conn
         .prepare(
             "
-            SELECT p.person_id, p.name, p.birth_date, p.death_date
+            SELECT p.person_id, p.name, p.birth_date, p.death_date,
+                   pei.external_id AS fs_id
             FROM persons p
+            LEFT JOIN person_external_ids pei
+                   ON pei.person_id = p.person_id
+                  AND pei.source_system = 'familysearch'
             ORDER BY p.name COLLATE NOCASE, p.person_id
             ",
         )
@@ -170,6 +176,7 @@ pub fn list_people_lookup(conn: &Connection) -> Result<Vec<PersonLookupRow>> {
                 name: row.get(1)?,
                 birth_date: row.get(2)?,
                 death_date: row.get(3)?,
+                fs_id: row.get(4)?,
             })
         })
         .context("query list_people_lookup")?

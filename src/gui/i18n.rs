@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 /// Supported UI languages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Lang {
@@ -238,6 +239,8 @@ pub struct Translations {
     pub gedcom_skipped: &'static str,
     pub gedcom_errors_label: &'static str,
     pub siblings_shown: &'static str,
+    pub parents_shown: &'static str,
+    pub children_shown: &'static str,
 }
 
 pub const ES: Translations = Translations {
@@ -453,6 +456,8 @@ pub const ES: Translations = Translations {
     gedcom_skipped: "omitidos",
     gedcom_errors_label: "errores",
     siblings_shown: "hermano(s) mostrado(s)",
+    parents_shown: "padre(s) mostrado(s)",
+    children_shown: "hijo(s) mostrado(s)",
 };
 
 pub const EN: Translations = Translations {
@@ -668,6 +673,8 @@ pub const EN: Translations = Translations {
     gedcom_skipped: "skipped",
     gedcom_errors_label: "errors",
     siblings_shown: "sibling(s) shown",
+    parents_shown: "parent(s) shown",
+    children_shown: "child(ren) shown",
 };
 
 /// Returns the translations for the given language.

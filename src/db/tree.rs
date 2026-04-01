@@ -3,6 +3,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use anyhow::{Context, Result};
 use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
 use serde::Serialize;
+use serde_json::Value;
 
 #[derive(Debug, Serialize, Clone)]
 pub struct PersonSummary {
@@ -29,6 +30,10 @@ pub struct FamilyTree {
     pub root_person_id: String,
     pub root: PersonSummary,
     pub levels: Vec<TreeLevel>,
+    /// child_id -> co-parent spouse_id for the current root (if inferable)
+    pub child_coparent_by_child_id: HashMap<String, String>,
+    /// Preferred spouse for this root (if inferable); fallback to first spouse.
+    pub preferred_spouse_id: Option<String>,
 }
 
 #[derive(Debug, Serialize, Clone)]
@@ -76,11 +81,19 @@ const PERSON_SUMMARY_SELECT: &str = "
                SELECT 1 FROM relationships r
                WHERE r.person_id = p.person_id
                  AND r.relation_type IN ('father', 'mother', 'parent')
+            ) OR EXISTS(
+               SELECT 1 FROM relationships r
+               WHERE r.related_person_id = p.person_id
+                 AND r.relation_type IN ('child', 'children')
            ) AS has_parents,
            EXISTS(
                SELECT 1 FROM relationships r
                WHERE r.person_id = p.person_id
                  AND r.relation_type IN ('child', 'children')
+            ) OR EXISTS(
+               SELECT 1 FROM relationships r
+               WHERE r.related_person_id = p.person_id
+                 AND r.relation_type IN ('father', 'mother', 'parent')
            ) AS has_children
     FROM persons p
     LEFT JOIN person_sync_state pss ON pss.person_id = p.person_id
@@ -135,6 +148,37 @@ pub fn get_tree_family(conn: &Connection, root_id: &str) -> Result<Option<Family
         }
     }
 
+    // Also read inverse links so one-sided relationship rows still appear in the tree.
+    let mut rev_stmt = conn
+        .prepare(
+            "
+            SELECT relation_type, person_id
+            FROM relationships
+            WHERE related_person_id = ?1
+              AND relation_type IN ('father', 'mother', 'parent', 'child', 'children', 'spouse', 'spouses')
+            ORDER BY relation_type, person_id
+            ",
+        )
+        .context("prepare get_tree_family inverse relationships")?;
+    let rev_rows = rev_stmt
+        .query_map(params![root_id], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+        })
+        .context("query get_tree_family inverse relationships")?;
+
+    for row in rev_rows {
+        let (relation_type, person_id) =
+            row.context("decode get_tree_family inverse relationships row")?;
+        match relation_type.as_str() {
+            // child -> parent rows (child.person_id -> root) mean `person_id` is a child of root
+            "father" | "mother" | "parent" => children.push(person_id),
+            // parent -> child rows (parent.person_id -> root) mean `person_id` is a parent of root
+            "child" | "children" => parents.push(person_id),
+            "spouse" | "spouses" => spouses.push(person_id),
+            _ => {}
+        }
+    }
+
     parents = unique_preserve(parents);
     spouses = unique_preserve(spouses);
     children = unique_preserve(children);
@@ -168,10 +212,28 @@ pub fn get_tree_family(conn: &Connection, root_id: &str) -> Result<Option<Family
         },
     ];
 
+    let spouse_order: HashMap<String, usize> = spouses
+        .iter()
+        .enumerate()
+        .map(|(idx, spouse_id)| (spouse_id.clone(), idx))
+        .collect();
+    let mut child_coparent_by_child_id = HashMap::new();
+    for child_id in &children {
+        if let Some(coparent_id) =
+            infer_child_coparent_for_root(conn, root_id, child_id, &spouse_order)?
+        {
+            child_coparent_by_child_id.insert(child_id.clone(), coparent_id);
+        }
+    }
+    let preferred_spouse_id = infer_preferred_spouse_for_root(conn, root_id, &spouses)?
+        .or_else(|| spouses.first().cloned());
+
     Ok(Some(FamilyTree {
         root_person_id: root.person_id.clone(),
         root,
         levels,
+        child_coparent_by_child_id,
+        preferred_spouse_id,
     }))
 }
 
@@ -532,6 +594,195 @@ pub fn get_person_siblings(conn: &Connection, person_id: &str) -> Result<Vec<Per
     Ok(siblings)
 }
 
+/// Returns the direct parents of `person_id` as PersonSummary rows.
+pub fn get_person_direct_parents(conn: &Connection, person_id: &str) -> Result<Vec<PersonSummary>> {
+    let id_sql = "
+        SELECT DISTINCT related_person_id
+        FROM relationships
+        WHERE person_id = ?1
+          AND relation_type IN ('father', 'mother', 'parent')
+        UNION
+        SELECT DISTINCT person_id
+        FROM relationships
+        WHERE related_person_id = ?1
+          AND relation_type IN ('child', 'children')
+    ";
+    let mut id_stmt = conn
+        .prepare(id_sql)
+        .context("prepare get_person_direct_parents ids")?;
+    let all_ids: Vec<String> = id_stmt
+        .query_map(params![person_id], |row| row.get(0))
+        .context("query parent ids")?
+        .filter_map(|r| r.ok())
+        .collect();
+
+    if all_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    // Insert stubs for any parents not yet in `persons` so they appear in the tree.
+    let now = crate::db::events::utc_now();
+    let mut new_stubs: Vec<String> = Vec::new();
+    for sid in &all_ids {
+        let exists: bool = conn
+            .query_row(
+                "SELECT 1 FROM persons WHERE person_id = ?1",
+                params![sid],
+                |_| Ok(true),
+            )
+            .unwrap_or(false);
+        if !exists {
+            conn.execute(
+                "INSERT OR IGNORE INTO persons(person_id, raw_json, updated_at) VALUES(?1, '{}', ?2)",
+                params![sid, now],
+            )
+            .with_context(|| format!("insert stub parent {sid}"))?;
+            new_stubs.push(sid.clone());
+        }
+    }
+    if !new_stubs.is_empty() {
+        crate::db::sync::enqueue_persons_for_sync(conn, &new_stubs, 50)
+            .context("enqueue stub parents")?;
+    }
+
+    let placeholders = vec!["?"; all_ids.len()].join(", ");
+    let sql = format!(
+        "{} WHERE p.person_id IN ({placeholders}) ORDER BY p.birth_date, p.person_id",
+        PERSON_SUMMARY_SELECT
+    );
+    let mut stmt = conn
+        .prepare(&sql)
+        .context("prepare get_person_direct_parents summary")?;
+    let rows = stmt
+        .query_map(
+            rusqlite::params_from_iter(all_ids.iter()),
+            map_person_summary_row,
+        )
+        .context("query get_person_direct_parents summary")?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.context("decode get_person_direct_parents row")?);
+    }
+
+    // Fallback: return minimal stubs for IDs that still didn't make it into `persons`.
+    let loaded_ids: HashSet<String> = out.iter().map(|s| s.person_id.clone()).collect();
+    let missing: Vec<PersonSummary> = all_ids
+        .iter()
+        .filter(|sid| !loaded_ids.contains(*sid))
+        .map(|sid| PersonSummary {
+            person_id: sid.clone(),
+            name: None,
+            gender: None,
+            lifespan: None,
+            birth_date: None,
+            death_date: None,
+            is_stub: 1,
+            portrait_url: None,
+            has_parents: false,
+            has_children: false,
+        })
+        .collect();
+    out.extend(missing);
+
+    Ok(out)
+}
+
+/// Returns the direct children of `person_id` as PersonSummary rows.
+pub fn get_person_direct_children(
+    conn: &Connection,
+    person_id: &str,
+) -> Result<Vec<PersonSummary>> {
+    let id_sql = "
+        SELECT DISTINCT related_person_id
+        FROM relationships
+        WHERE person_id = ?1
+          AND relation_type IN ('child', 'children')
+        UNION
+        SELECT DISTINCT person_id
+        FROM relationships
+        WHERE related_person_id = ?1
+          AND relation_type IN ('father', 'mother', 'parent')
+    ";
+    let mut id_stmt = conn
+        .prepare(id_sql)
+        .context("prepare get_person_direct_children ids")?;
+    let all_ids: Vec<String> = id_stmt
+        .query_map(params![person_id], |row| row.get(0))
+        .context("query children ids")?
+        .filter_map(|r| r.ok())
+        .collect();
+
+    if all_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    // Insert stubs for any children not yet in `persons` so they appear in the tree.
+    let now = crate::db::events::utc_now();
+    let mut new_stubs: Vec<String> = Vec::new();
+    for sid in &all_ids {
+        let exists: bool = conn
+            .query_row(
+                "SELECT 1 FROM persons WHERE person_id = ?1",
+                params![sid],
+                |_| Ok(true),
+            )
+            .unwrap_or(false);
+        if !exists {
+            conn.execute(
+                "INSERT OR IGNORE INTO persons(person_id, raw_json, updated_at) VALUES(?1, '{}', ?2)",
+                params![sid, now],
+            )
+            .with_context(|| format!("insert stub child {sid}"))?;
+            new_stubs.push(sid.clone());
+        }
+    }
+    if !new_stubs.is_empty() {
+        crate::db::sync::enqueue_persons_for_sync(conn, &new_stubs, 50)
+            .context("enqueue stub children")?;
+    }
+
+    let placeholders = vec!["?"; all_ids.len()].join(", ");
+    let sql = format!(
+        "{} WHERE p.person_id IN ({placeholders}) ORDER BY p.birth_date, p.person_id",
+        PERSON_SUMMARY_SELECT
+    );
+    let mut stmt = conn
+        .prepare(&sql)
+        .context("prepare get_person_direct_children summary")?;
+    let rows = stmt
+        .query_map(
+            rusqlite::params_from_iter(all_ids.iter()),
+            map_person_summary_row,
+        )
+        .context("query get_person_direct_children summary")?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.context("decode get_person_direct_children row")?);
+    }
+
+    // Fallback: return minimal stubs for IDs that still didn't make it into `persons`.
+    let loaded_ids: HashSet<String> = out.iter().map(|s| s.person_id.clone()).collect();
+    let missing: Vec<PersonSummary> = all_ids
+        .iter()
+        .filter(|sid| !loaded_ids.contains(*sid))
+        .map(|sid| PersonSummary {
+            person_id: sid.clone(),
+            name: None,
+            gender: None,
+            lifespan: None,
+            birth_date: None,
+            death_date: None,
+            is_stub: 1,
+            portrait_url: None,
+            has_parents: false,
+            has_children: false,
+        })
+        .collect();
+    out.extend(missing);
+
+    Ok(out)
+}
+
 fn normalize_family_relation(relation_type: &str) -> Option<&'static str> {
     match relation_type {
         "father" => Some("father"),
@@ -553,4 +804,154 @@ fn unique_preserve(ids: impl IntoIterator<Item = String>) -> Vec<String> {
         out.push(person_id);
     }
     out
+}
+
+fn infer_child_coparent_for_root(
+    conn: &Connection,
+    root_id: &str,
+    child_id: &str,
+    spouse_order: &HashMap<String, usize>,
+) -> Result<Option<String>> {
+    let mut parent_ids = HashSet::new();
+
+    // Direct parent rows from child -> parent
+    let mut direct_stmt = conn
+        .prepare(
+            "
+            SELECT DISTINCT related_person_id
+            FROM relationships
+            WHERE person_id = ?1
+              AND relation_type IN ('father', 'mother', 'parent')
+            ",
+        )
+        .context("prepare infer_child_coparent direct parents")?;
+    let direct_rows = direct_stmt
+        .query_map(params![child_id], |row| row.get::<_, String>(0))
+        .context("query infer_child_coparent direct parents")?;
+    for row in direct_rows {
+        let parent_id = row.context("decode infer_child_coparent direct parent row")?;
+        if !parent_id.trim().is_empty() {
+            parent_ids.insert(parent_id);
+        }
+    }
+
+    // Inverse parent rows from parent -> child
+    let mut inverse_stmt = conn
+        .prepare(
+            "
+            SELECT DISTINCT person_id
+            FROM relationships
+            WHERE related_person_id = ?1
+              AND relation_type IN ('child', 'children')
+            ",
+        )
+        .context("prepare infer_child_coparent inverse parents")?;
+    let inverse_rows = inverse_stmt
+        .query_map(params![child_id], |row| row.get::<_, String>(0))
+        .context("query infer_child_coparent inverse parents")?;
+    for row in inverse_rows {
+        let parent_id = row.context("decode infer_child_coparent inverse parent row")?;
+        if !parent_id.trim().is_empty() {
+            parent_ids.insert(parent_id);
+        }
+    }
+
+    let mut candidates: Vec<(usize, String)> = parent_ids
+        .into_iter()
+        .filter(|pid| pid != root_id)
+        .filter_map(|pid| spouse_order.get(&pid).copied().map(|order| (order, pid)))
+        .collect();
+    candidates.sort_by_key(|(order, _)| *order);
+    Ok(candidates.into_iter().next().map(|(_, pid)| pid))
+}
+
+fn infer_preferred_spouse_for_root(
+    conn: &Connection,
+    root_id: &str,
+    spouses: &[String],
+) -> Result<Option<String>> {
+    if spouses.is_empty() {
+        return Ok(None);
+    }
+
+    let mut stmt = conn
+        .prepare(
+            "
+            SELECT value_json
+            FROM relationships
+            WHERE person_id = ?1
+              AND relation_type IN ('spouse', 'spouses')
+            ORDER BY updated_at DESC
+            ",
+        )
+        .context("prepare infer_preferred_spouse_for_root payload")?;
+    let rows = stmt
+        .query_map(params![root_id], |row| row.get::<_, String>(0))
+        .context("query infer_preferred_spouse_for_root payload")?;
+
+    let spouse_set: HashSet<String> = spouses.iter().cloned().collect();
+    for row in rows {
+        let payload = row.context("decode infer_preferred_spouse_for_root payload row")?;
+        let trimmed = payload.trim();
+        if trimmed.is_empty() || trimmed == "{}" {
+            continue;
+        }
+        let Ok(value) = serde_json::from_str::<Value>(trimmed) else {
+            continue;
+        };
+        let mut candidates = Vec::new();
+        for key in ["coupleRelationships", "relationships"] {
+            let Some(items) = value.get(key).and_then(Value::as_array) else {
+                continue;
+            };
+            for item in items {
+                if !relationship_is_preferred(item) {
+                    continue;
+                }
+                let p1 = rel_resource_id(item, "person1");
+                let p2 = rel_resource_id(item, "person2");
+                let spouse = match (p1.as_deref(), p2.as_deref()) {
+                    (Some(pid), Some(other)) if pid == root_id => Some(other.to_string()),
+                    (Some(other), Some(pid)) if pid == root_id => Some(other.to_string()),
+                    _ => None,
+                };
+                if let Some(spouse_id) = spouse
+                    && spouse_set.contains(&spouse_id)
+                {
+                    candidates.push(spouse_id);
+                }
+            }
+        }
+        if let Some(found) = candidates.into_iter().next() {
+            return Ok(Some(found));
+        }
+    }
+
+    Ok(None)
+}
+
+fn relationship_is_preferred(item: &Value) -> bool {
+    if item.get("preferred").and_then(Value::as_bool) == Some(true) {
+        return true;
+    }
+    if item.get("isPreferred").and_then(Value::as_bool) == Some(true) {
+        return true;
+    }
+    item.get("facts")
+        .and_then(Value::as_array)
+        .is_some_and(|facts| {
+            facts.iter().any(|fact| {
+                fact.get("preferred").and_then(Value::as_bool) == Some(true)
+                    || fact.get("isPreferred").and_then(Value::as_bool) == Some(true)
+            })
+        })
+}
+
+fn rel_resource_id(item: &Value, key: &str) -> Option<String> {
+    item.get(key)
+        .and_then(|value| value.get("resourceId"))
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .map(|s| s.to_uppercase())
 }

@@ -69,11 +69,12 @@ impl AppTheme {
 }
 
 pub fn apply_panel_default<T: Styled>(this: T, theme: &AppTheme) -> T {
-    let mut panel = this.bg(theme.tokens.colors.bg.panel)
+    let mut panel = this
+        .bg(theme.tokens.colors.bg.panel)
         .border_1()
         .border_color(theme.tokens.colors.border.default)
         .rounded(px(theme.tokens.density.radius.md));
-    
+
     if theme.mode == ThemeMode::Win95 {
         panel = panel
             .rounded(px(0.0))
@@ -84,11 +85,12 @@ pub fn apply_panel_default<T: Styled>(this: T, theme: &AppTheme) -> T {
 }
 
 pub fn apply_panel_muted<T: Styled>(this: T, theme: &AppTheme) -> T {
-    let mut panel = this.bg(theme.tokens.colors.bg.panel_muted)
+    let mut panel = this
+        .bg(theme.tokens.colors.bg.panel_muted)
         .border_1()
         .border_color(theme.tokens.colors.border.muted)
         .rounded(px(theme.tokens.density.radius.md));
-    
+
     if theme.mode == ThemeMode::Win95 {
         panel = panel
             .rounded(px(0.0))
@@ -99,11 +101,12 @@ pub fn apply_panel_muted<T: Styled>(this: T, theme: &AppTheme) -> T {
 }
 
 pub fn apply_panel_elevated<T: Styled>(this: T, theme: &AppTheme) -> T {
-    let mut panel = this.bg(theme.tokens.colors.bg.elevated)
+    let mut panel = this
+        .bg(theme.tokens.colors.bg.elevated)
         .border_1()
         .border_color(theme.tokens.colors.border.strong)
         .rounded(px(theme.tokens.density.radius.md));
-    
+
     if theme.mode == ThemeMode::Win95 {
         panel = panel
             .rounded(px(0.0))
@@ -131,7 +134,6 @@ pub fn apply_code_text<T: Styled>(this: T, theme: &AppTheme) -> T {
 
 pub fn apply_control_focus_ring<T: Styled>(this: T, theme: &AppTheme) -> T {
     this.border_color(theme.tokens.colors.border.focus)
-        .bg(theme.tokens.colors.bg.selected)
 }
 
 pub fn apply_raised_bevel<T: Styled>(this: T, theme: &AppTheme) -> T {

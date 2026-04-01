@@ -70,8 +70,8 @@ impl DensityTokens {
         Self {
             radius: RadiusTokens {
                 xs: 2.0,
-                sm: 2.0,
-                md: 3.0,
+                sm: 3.0,
+                md: 4.0,
             },
             space: SpaceTokens {
                 s0: 0.0,
@@ -83,14 +83,14 @@ impl DensityTokens {
                 s6: 16.0,
             },
             control_height: ControlHeightTokens {
-                xs: 20.0,
-                sm: 24.0,
+                xs: 18.0,
+                sm: 22.0,
                 md: 28.0,
             },
             icon: IconSizeTokens {
-                xs: 12.0,
-                sm: 14.0,
-                md: 16.0,
+                xs: 10.0,
+                sm: 12.0,
+                md: 14.0,
             },
             border_width: BorderWidthTokens {
                 hairline: 1.0,
