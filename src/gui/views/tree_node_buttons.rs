@@ -110,7 +110,7 @@ impl GpuiRoot {
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
-                            this.expand_parents_from(pid_expand_up.clone(), cx);
+                            this.collapse_ancestors_from(pid_expand_up.clone(), cx);
                         }),
                     )
                     .on_click(cx.listener(|_, _, _, cx| {
@@ -162,7 +162,7 @@ impl GpuiRoot {
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
-                            this.expand_children_from(pid_expand_down.clone(), cx);
+                            this.collapse_children_from(pid_expand_down.clone(), cx);
                         }),
                     )
                     .on_click(cx.listener(|_, _, _, cx| {

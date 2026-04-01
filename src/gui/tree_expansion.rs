@@ -221,6 +221,20 @@ impl GpuiRoot {
         );
     }
 
+    /// Collapse all ancestors connected from the given node (toggleable).
+    pub(crate) fn collapse_ancestors_from(&mut self, person_id: String, cx: &mut Context<Self>) {
+        if self.tree.collapsed_ancestors_nodes.contains(&person_id) {
+            self.tree.collapsed_ancestors_nodes.remove(&person_id);
+            cx.notify();
+            return;
+        }
+        // Clear expanded ancestors cache for anchor so layout recomputes without extra nodes.
+        self.tree.expanded_ancestors.remove(&person_id);
+        self.tree.ancestors_cache.remove(&person_id);
+        self.tree.collapsed_ancestors_nodes.insert(person_id);
+        cx.notify();
+    }
+
     pub(crate) fn expand_children_from(&mut self, person_id: String, cx: &mut Context<Self>) {
         cx.notify();
         if self.tree.collapsed_children_nodes.contains(&person_id) {
@@ -306,5 +320,20 @@ impl GpuiRoot {
                 }
             },
         );
+    }
+
+    /// Collapse all descendants connected from the given node (toggleable).
+    pub(crate) fn collapse_children_from(&mut self, person_id: String, cx: &mut Context<Self>) {
+        if self.tree.collapsed_children_nodes.contains(&person_id) {
+            self.tree.collapsed_children_nodes.remove(&person_id);
+            cx.notify();
+            return;
+        }
+        // Ensure we also clear expanded children cache for the anchor so the layout
+        // recomputes without the extra nodes if present.
+        self.tree.expanded_children_nodes.remove(&person_id);
+        self.tree.children_cache.remove(&person_id);
+        self.tree.collapsed_children_nodes.insert(person_id);
+        cx.notify();
     }
 }
