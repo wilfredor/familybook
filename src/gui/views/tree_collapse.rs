@@ -27,8 +27,8 @@ impl GpuiRoot {
             .or_else(|| layout.nodes.iter().position(|n| n.role == NodeRole::Root))
             .unwrap_or(0);
 
-        // Root always preserved: keep explorer root visible
-        let preserve_root = true;
+        // Root may be hidden when collapsing: allow root to be included in collapse
+        let preserve_root = false;
 
         // Build a working edge list that includes family_brackets as implicit
         // parent/child connections so closure and connectivity calculations
@@ -80,17 +80,6 @@ impl GpuiRoot {
                         continue;
                     };
                     if other_idx >= layout.nodes.len() || visited[other_idx] {
-                        continue;
-                    }
-                    // Root is a visibility barrier: never hide it, but allow traversing
-                    // through it so descendant branches beyond the root are still
-                    // collapsed. Do not mark the root as hidden.
-                    if other_idx == root_idx {
-                        if !visited[other_idx] {
-                            visited[other_idx] = true;
-                            // Enqueue root so BFS continues through it to reach deeper descendants
-                            queue.push_back(other_idx);
-                        }
                         continue;
                     }
                     let Some(other) = layout.nodes.get(other_idx) else {
@@ -154,9 +143,6 @@ impl GpuiRoot {
                 if other_idx >= layout.nodes.len() {
                     continue;
                 }
-                if other_idx == root_idx {
-                    continue;
-                }
                 if anchor_indices.contains(&other_idx) {
                     continue;
                 }
@@ -187,16 +173,20 @@ impl GpuiRoot {
                 continue;
             }
             // Keep the direct root<->collapse-anchor edge so anchor nodes never float detached.
-            let root_anchor_edge = if edge.from == root_idx {
-                layout.nodes.get(edge.to).is_some_and(|n| {
-                    self.tree.collapsed_ancestors_nodes.contains(&n.person_id)
-                        || self.tree.collapsed_children_nodes.contains(&n.person_id)
-                })
-            } else if edge.to == root_idx {
-                layout.nodes.get(edge.from).is_some_and(|n| {
-                    self.tree.collapsed_ancestors_nodes.contains(&n.person_id)
-                        || self.tree.collapsed_children_nodes.contains(&n.person_id)
-                })
+            let root_anchor_edge = if preserve_root {
+                if edge.from == root_idx {
+                    layout.nodes.get(edge.to).is_some_and(|n| {
+                        self.tree.collapsed_ancestors_nodes.contains(&n.person_id)
+                            || self.tree.collapsed_children_nodes.contains(&n.person_id)
+                    })
+                } else if edge.to == root_idx {
+                    layout.nodes.get(edge.from).is_some_and(|n| {
+                        self.tree.collapsed_ancestors_nodes.contains(&n.person_id)
+                            || self.tree.collapsed_children_nodes.contains(&n.person_id)
+                    })
+                } else {
+                    false
+                }
             } else {
                 false
             };
@@ -226,8 +216,10 @@ impl GpuiRoot {
                 queue.push_back(idx);
             }
         };
-        // Keep root component, plus collapse anchors so the clicked node never disappears.
-        seed(root_idx, &mut reachable, &mut queue);
+        // Keep collapse anchors so the clicked node never disappears. If root is hidden allow it to be removed.
+        if root_idx < hidden.len() && !hidden[root_idx] {
+            seed(root_idx, &mut reachable, &mut queue);
+        }
         for (idx, node) in layout.nodes.iter().enumerate() {
             if self.tree.collapsed_ancestors_nodes.contains(&node.person_id)
                 || self.tree.collapsed_children_nodes.contains(&node.person_id)
