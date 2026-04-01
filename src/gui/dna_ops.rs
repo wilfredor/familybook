@@ -9,7 +9,7 @@ impl GpuiRoot {
     }
 
     pub(crate) fn refresh_dna_after_import(&mut self, person_id: String, cx: &mut Context<Self>) {
-        self.dna_loaded = false;
+        self.dna.loaded = false;
         self.load_dna_for_person(person_id, cx);
     }
 

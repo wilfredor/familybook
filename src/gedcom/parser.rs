@@ -95,7 +95,6 @@ pub fn parse_gedcom_records(bytes: &[u8]) -> Result<(Vec<GedcomIndividual>, Vec<
     build_records_from_lines(&lines)
 }
 
-#[allow(clippy::too_many_lines)]
 pub fn build_records_from_lines(
     lines: &[GedcomLine],
 ) -> Result<(Vec<GedcomIndividual>, Vec<GedcomFamily>)> {
@@ -111,97 +110,8 @@ pub fn build_records_from_lines(
                 .xref
                 .clone()
                 .ok_or_else(|| anyhow::anyhow!("INDI record without xref"))?;
-
-            let mut indi = GedcomIndividual {
-                xref,
-                name: None,
-                sex: None,
-                birth_date: None,
-                birth_place: None,
-                death_date: None,
-                death_place: None,
-                famc: Vec::new(),
-                fams: Vec::new(),
-                fsid: None,
-                media: Vec::new(),
-                custom_tags: Vec::new(),
-            };
-
             let record_end = find_record_end(lines, i + 1);
-            let mut j = i + 1;
-            while j < record_end {
-                let entry = &lines[j];
-                if entry.level == 1 {
-                    match entry.tag.as_str() {
-                        "NAME" => {
-                            indi.name = non_empty(entry.value.as_str());
-                        }
-                        "SEX" => {
-                            indi.sex = non_empty(entry.value.as_str());
-                        }
-                        "FAMC" => {
-                            if let Some(value) = non_empty(entry.value.as_str()) {
-                                indi.famc.push(value);
-                            }
-                        }
-                        "FAMS" => {
-                            if let Some(value) = non_empty(entry.value.as_str()) {
-                                indi.fams.push(value);
-                            }
-                        }
-                        "BIRT" => {
-                            let (date, place, consumed) =
-                                parse_event_details(lines, j + 1, record_end);
-                            indi.birth_date = date;
-                            indi.birth_place = place;
-                            j = consumed;
-                            continue;
-                        }
-                        "DEAT" => {
-                            let (date, place, consumed) =
-                                parse_event_details(lines, j + 1, record_end);
-                            indi.death_date = date;
-                            indi.death_place = place;
-                            j = consumed;
-                            continue;
-                        }
-                        "_FSFTID" => {
-                            indi.fsid = non_empty(entry.value.as_str());
-                        }
-                        "OBJE" => {
-                            if let Some(reference) = non_empty(entry.value.as_str())
-                                && reference.starts_with('@')
-                                && reference.ends_with('@')
-                                && let Some(items) = shared_media.get(&reference)
-                            {
-                                indi.media.extend(items.iter().cloned());
-                            }
-
-                            let (inline_media, consumed) =
-                                parse_media_entries(lines, j + 1, record_end, entry.level);
-                            if !inline_media.is_empty() {
-                                for (inline_idx, mut media) in inline_media.into_iter().enumerate()
-                                {
-                                    if media.media_key.is_none() {
-                                        media.media_key =
-                                            Some(format!("{}:inline:{j}:{inline_idx}", indi.xref));
-                                    }
-                                    indi.media.push(media);
-                                }
-                            }
-                            j = consumed;
-                            continue;
-                        }
-                        other if other.starts_with('_') => {
-                            indi.custom_tags
-                                .push((other.to_string(), entry.value.clone()));
-                        }
-                        _ => {}
-                    }
-                }
-                j += 1;
-            }
-
+            let indi = parse_indi_record(lines, xref, i, record_end, &shared_media);
             individuals.push(indi);
             i = record_end;
             continue;
@@ -212,35 +122,8 @@ pub fn build_records_from_lines(
                 .xref
                 .clone()
                 .ok_or_else(|| anyhow::anyhow!("FAM record without xref"))?;
-
-            let mut fam = GedcomFamily {
-                xref,
-                husband: None,
-                wife: None,
-                children: Vec::new(),
-            };
-
             let record_end = find_record_end(lines, i + 1);
-            for entry in lines.iter().take(record_end).skip(i + 1) {
-                if entry.level != 1 {
-                    continue;
-                }
-                match entry.tag.as_str() {
-                    "HUSB" => {
-                        fam.husband = non_empty(entry.value.as_str());
-                    }
-                    "WIFE" => {
-                        fam.wife = non_empty(entry.value.as_str());
-                    }
-                    "CHIL" => {
-                        if let Some(value) = non_empty(entry.value.as_str()) {
-                            fam.children.push(value);
-                        }
-                    }
-                    _ => {}
-                }
-            }
-
+            let fam = parse_fam_record(lines, xref, i, record_end);
             families.push(fam);
             i = record_end;
             continue;
@@ -250,6 +133,140 @@ pub fn build_records_from_lines(
     }
 
     Ok((individuals, families))
+}
+
+fn parse_indi_record(
+    lines: &[GedcomLine],
+    xref: String,
+    start: usize,
+    record_end: usize,
+    shared_media: &HashMap<String, Vec<GedcomMedia>>,
+) -> GedcomIndividual {
+    let mut indi = GedcomIndividual {
+        xref,
+        name: None,
+        sex: None,
+        birth_date: None,
+        birth_place: None,
+        death_date: None,
+        death_place: None,
+        famc: Vec::new(),
+        fams: Vec::new(),
+        fsid: None,
+        media: Vec::new(),
+        custom_tags: Vec::new(),
+    };
+
+    let mut j = start + 1;
+    while j < record_end {
+        let entry = &lines[j];
+        if entry.level == 1 {
+            match entry.tag.as_str() {
+                "NAME" => {
+                    indi.name = non_empty(entry.value.as_str());
+                }
+                "SEX" => {
+                    indi.sex = non_empty(entry.value.as_str());
+                }
+                "FAMC" => {
+                    if let Some(value) = non_empty(entry.value.as_str()) {
+                        indi.famc.push(value);
+                    }
+                }
+                "FAMS" => {
+                    if let Some(value) = non_empty(entry.value.as_str()) {
+                        indi.fams.push(value);
+                    }
+                }
+                "BIRT" => {
+                    let (date, place, consumed) =
+                        parse_event_details(lines, j + 1, record_end);
+                    indi.birth_date = date;
+                    indi.birth_place = place;
+                    j = consumed;
+                    continue;
+                }
+                "DEAT" => {
+                    let (date, place, consumed) =
+                        parse_event_details(lines, j + 1, record_end);
+                    indi.death_date = date;
+                    indi.death_place = place;
+                    j = consumed;
+                    continue;
+                }
+                "_FSFTID" => {
+                    indi.fsid = non_empty(entry.value.as_str());
+                }
+                "OBJE" => {
+                    if let Some(reference) = non_empty(entry.value.as_str())
+                        && reference.starts_with('@')
+                        && reference.ends_with('@')
+                        && let Some(items) = shared_media.get(&reference)
+                    {
+                        indi.media.extend(items.iter().cloned());
+                    }
+
+                    let (inline_media, consumed) =
+                        parse_media_entries(lines, j + 1, record_end, entry.level);
+                    if !inline_media.is_empty() {
+                        for (inline_idx, mut media) in inline_media.into_iter().enumerate() {
+                            if media.media_key.is_none() {
+                                media.media_key =
+                                    Some(format!("{}:inline:{j}:{inline_idx}", indi.xref));
+                            }
+                            indi.media.push(media);
+                        }
+                    }
+                    j = consumed;
+                    continue;
+                }
+                other if other.starts_with('_') => {
+                    indi.custom_tags
+                        .push((other.to_string(), entry.value.clone()));
+                }
+                _ => {}
+            }
+        }
+        j += 1;
+    }
+
+    indi
+}
+
+fn parse_fam_record(
+    lines: &[GedcomLine],
+    xref: String,
+    start: usize,
+    record_end: usize,
+) -> GedcomFamily {
+    let mut fam = GedcomFamily {
+        xref,
+        husband: None,
+        wife: None,
+        children: Vec::new(),
+    };
+
+    for entry in lines.iter().take(record_end).skip(start + 1) {
+        if entry.level != 1 {
+            continue;
+        }
+        match entry.tag.as_str() {
+            "HUSB" => {
+                fam.husband = non_empty(entry.value.as_str());
+            }
+            "WIFE" => {
+                fam.wife = non_empty(entry.value.as_str());
+            }
+            "CHIL" => {
+                if let Some(value) = non_empty(entry.value.as_str()) {
+                    fam.children.push(value);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fam
 }
 
 fn decode_gedcom_text(bytes: &[u8]) -> Result<String> {

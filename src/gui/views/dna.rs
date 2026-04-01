@@ -27,16 +27,16 @@ impl GpuiRoot {
     pub(crate) fn render_dna(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        let loaded = self.dna_loaded;
-        let loading = self.dna_loading;
-        let picker_open = self.dna_person_picker_open;
+        let loaded = self.dna.loaded;
+        let loading = self.dna.loading;
+        let picker_open = self.dna.person_picker_open;
         let can_load = self.person_detail.is_some();
         let person_name = self
-            .dna_person_id
+            .dna.person_id
             .as_ref()
             .and_then(|pid| self.person_lookup.iter().find(|p| &p.person_id == pid))
             .and_then(|p| p.name.clone())
-            .or_else(|| self.dna_person_id.clone())
+            .or_else(|| self.dna.person_id.clone())
             .unwrap_or_else(|| "None".to_string());
 
         // Living-only lookup for picker
@@ -47,13 +47,13 @@ impl GpuiRoot {
             .cloned()
             .collect();
 
-        let search_query = self.dna_person_search.read(cx).content().trim().to_string();
+        let search_query = self.dna.person_search.read(cx).content().trim().to_string();
         let search_matches = if picker_open && !search_query.is_empty() {
             find_person_lookup_matches(&living_people, &search_query, 8)
         } else {
             Vec::new()
         };
-        let dna_search_input = self.dna_person_search.clone();
+        let dna_search_input = self.dna.person_search.clone();
 
         let mut header_col = div()
             .p_3()
@@ -99,9 +99,9 @@ impl GpuiRoot {
                         .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                         .child(if picker_open { "✕" } else { t.dna_change })
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.dna_person_picker_open = !this.dna_person_picker_open;
-                            if !this.dna_person_picker_open {
-                                this.dna_person_search.update(cx, |i, _| i.set_content(""));
+                            this.dna.person_picker_open = !this.dna.person_picker_open;
+                            if !this.dna.person_picker_open {
+                                this.dna.person_search.update(cx, |i, _| i.set_content(""));
                             }
                             cx.notify();
                         })),
@@ -157,8 +157,8 @@ impl GpuiRoot {
                             })
                             .child(cname)
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.dna_person_picker_open = false;
-                                this.dna_person_search.update(cx, |i, _| i.set_content(""));
+                                this.dna.person_picker_open = false;
+                                this.dna.person_search.update(cx, |i, _| i.set_content(""));
                                 this.load_dna_for_person(cpid.clone(), cx);
                             })),
                     );
@@ -204,7 +204,7 @@ impl GpuiRoot {
                     })
                     .child("Segmentos")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna_loading || this.person_detail.is_none() {
+                        if this.dna.loading || this.person_detail.is_none() {
                             return;
                         }
                         if let Err(err) = this.import_dna_segments(cx) {
@@ -232,7 +232,7 @@ impl GpuiRoot {
                     })
                     .child("SNPs raw")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna_loading || this.person_detail.is_none() {
+                        if this.dna.loading || this.person_detail.is_none() {
                             return;
                         }
                         if let Err(err) = this.import_dna_raw_snps(cx) {
@@ -260,7 +260,7 @@ impl GpuiRoot {
                     })
                     .child(t.dna_ethnicity_section)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna_loading || this.person_detail.is_none() {
+                        if this.dna.loading || this.person_detail.is_none() {
                             return;
                         }
                         if let Err(err) = this.import_dna_ethnicity(cx) {
@@ -288,7 +288,7 @@ impl GpuiRoot {
                     })
                     .child("Haplogrupos")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna_loading || this.person_detail.is_none() {
+                        if this.dna.loading || this.person_detail.is_none() {
                             return;
                         }
                         if let Err(err) = this.import_dna_haplogroups(cx) {
@@ -316,7 +316,7 @@ impl GpuiRoot {
                     })
                     .child("Matches")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna_loading || this.person_detail.is_none() {
+                        if this.dna.loading || this.person_detail.is_none() {
                             return;
                         }
                         if let Err(err) = this.import_dna_matches(cx) {
@@ -349,7 +349,7 @@ impl GpuiRoot {
                 .into_any_element();
         }
 
-        let tab = self.dna_tab;
+        let tab = self.dna.tab;
         let tabs: [(u8, &str); 6] = [
             (0u8, t.dna_tab_summary),
             (1u8, t.dna_tab_ethnicity),
@@ -387,13 +387,13 @@ impl GpuiRoot {
                     })
                     .child(label)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.dna_tab = idx;
+                        this.dna.tab = idx;
                         cx.notify();
                     })),
             );
         }
 
-        let content: gpui::AnyElement = match self.dna_tab {
+        let content: gpui::AnyElement = match self.dna.tab {
             0 => self.render_dna_summary().into_any_element(),
             1 => self.render_dna_ethnicity().into_any_element(),
             2 => self.render_dna_matches().into_any_element(),
@@ -418,7 +418,7 @@ impl GpuiRoot {
     pub(crate) fn render_dna_summary(&self) -> impl IntoElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        let summary = self.dna_summary.as_ref();
+        let summary = self.dna.summary.as_ref();
         let mut col = div()
             .size_full()
             .id("dna_summary_scroll")
@@ -470,7 +470,7 @@ impl GpuiRoot {
             .flex_col()
             .gap_1();
 
-        let Some(eth) = self.dna_ethnicity.as_ref() else {
+        let Some(eth) = self.dna.ethnicity.as_ref() else {
             return col.child(
                 div()
                     .text_sm()
@@ -534,7 +534,7 @@ impl GpuiRoot {
             .flex_col()
             .gap_1();
 
-        let Some(matches) = self.dna_matches.as_ref() else {
+        let Some(matches) = self.dna.matches.as_ref() else {
             return col.child(
                 div()
                     .text_sm()
@@ -596,7 +596,7 @@ impl GpuiRoot {
 
     pub(crate) fn render_dna_painter(&self) -> impl IntoElement {
         let theme = &self.theme;
-        let Some(painter) = self.dna_painter.as_ref() else {
+        let Some(painter) = self.dna.painter.as_ref() else {
             return div()
                 .p_3()
                 .child(
@@ -760,7 +760,7 @@ impl GpuiRoot {
             .flex_col()
             .gap_2();
 
-        let Some(haplo) = self.dna_haplogroups.as_ref() else {
+        let Some(haplo) = self.dna.haplogroups.as_ref() else {
             return col.child(
                 div()
                     .text_sm()
@@ -849,7 +849,7 @@ impl GpuiRoot {
             .flex_col()
             .gap_2();
 
-        let Some(traits) = self.dna_traits.as_ref() else {
+        let Some(traits) = self.dna.traits.as_ref() else {
             return col.child(
                 div()
                     .text_sm()

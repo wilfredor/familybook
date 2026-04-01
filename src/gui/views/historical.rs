@@ -6,19 +6,19 @@ impl GpuiRoot {
     pub(crate) fn render_historical(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        let total = self.historical_events.len();
-        let start = self.historical_page * ITEMS_PER_PAGE;
+        let total = self.historical.events.len();
+        let start = self.historical.page * ITEMS_PER_PAGE;
         let end = (start + ITEMS_PER_PAGE).min(total);
         let total_pages = total.div_ceil(ITEMS_PER_PAGE).max(1);
-        let current_page = self.historical_page;
-        let loading = self.historical_loading;
-        let form_show = self.historical_form_show;
-        let scope_is_global = self.historical_form_scope == "global";
-        let sync_loading = self.historical_sync_loading;
-        let sync_progress = self.historical_sync_progress;
-        let sync_year_from_input = self.historical_sync_input_year_from.clone();
-        let sync_year_to_input = self.historical_sync_input_year_to.clone();
-        let sync_country_input = self.historical_sync_input_country.clone();
+        let current_page = self.historical.page;
+        let loading = self.historical.loading;
+        let form_show = self.historical.form_show;
+        let scope_is_global = self.historical.form_scope == "global";
+        let sync_loading = self.historical.sync_loading;
+        let sync_progress = self.historical.sync_progress;
+        let sync_year_from_input = self.historical.sync_input_year_from.clone();
+        let sync_year_to_input = self.historical.sync_input_year_to.clone();
+        let sync_country_input = self.historical.sync_input_country.clone();
 
         let mut col = div()
             .id("historical-scroll")
@@ -65,7 +65,7 @@ impl GpuiRoot {
                                 .text_color(theme.tokens.colors.status.success)
                                 .child(t.new_event)
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    this.historical_form_show = !this.historical_form_show;
+                                    this.historical.form_show = !this.historical.form_show;
                                     cx.notify();
                                 })),
                         )
@@ -83,8 +83,8 @@ impl GpuiRoot {
                                     .text_xs()
                                     .child("\u{2190}")
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        if this.historical_page > 0 {
-                                            this.historical_page -= 1;
+                                        if this.historical.page > 0 {
+                                            this.historical.page -= 1;
                                         }
                                         cx.notify();
                                     })),
@@ -108,8 +108,8 @@ impl GpuiRoot {
                                     .text_xs()
                                     .child("\u{2192}")
                                     .on_click(cx.listener(move |this, _, _, cx| {
-                                        if this.historical_page + 1 < total_pages {
-                                            this.historical_page += 1;
+                                        if this.historical.page + 1 < total_pages {
+                                            this.historical.page += 1;
                                         }
                                         cx.notify();
                                     })),
@@ -200,7 +200,7 @@ impl GpuiRoot {
                                     t.sync_service
                                 })
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    if this.historical_sync_loading {
+                                    if this.historical.sync_loading {
                                         return;
                                     }
                                     this.sync_historical_from_service(cx);
@@ -251,12 +251,12 @@ impl GpuiRoot {
 
         // Form panel
         if form_show {
-            let title_input = self.historical_input_title.clone();
-            let start_year_input = self.historical_input_start_year.clone();
-            let end_year_input = self.historical_input_end_year.clone();
-            let desc_input = self.historical_input_desc.clone();
-            let source_url_input = self.historical_input_source_url.clone();
-            let match_terms_input = self.historical_input_match_terms.clone();
+            let title_input = self.historical.input_title.clone();
+            let start_year_input = self.historical.input_start_year.clone();
+            let end_year_input = self.historical.input_end_year.clone();
+            let desc_input = self.historical.input_desc.clone();
+            let source_url_input = self.historical.input_source_url.clone();
+            let match_terms_input = self.historical.input_match_terms.clone();
 
             let form = div()
                 .p_3()
@@ -356,7 +356,7 @@ impl GpuiRoot {
                                         })
                                         .child("Global")
                                         .on_click(cx.listener(|this, _, _, cx| {
-                                            this.historical_form_scope = "global".to_string();
+                                            this.historical.form_scope = "global".to_string();
                                             cx.notify();
                                         })),
                                 )
@@ -380,7 +380,7 @@ impl GpuiRoot {
                                         })
                                         .child("Local")
                                         .on_click(cx.listener(|this, _, _, cx| {
-                                            this.historical_form_scope = "local".to_string();
+                                            this.historical.form_scope = "local".to_string();
                                             cx.notify();
                                         })),
                                 ),
@@ -463,7 +463,7 @@ impl GpuiRoot {
                                 .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                 .child("\u{2715} Cancel")
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    this.historical_form_show = false;
+                                    this.historical.form_show = false;
                                     cx.notify();
                                 })),
                         ),
@@ -497,7 +497,7 @@ impl GpuiRoot {
                 .scrollbar_width(gpui::px(8.0))
                 .flex_grow();
 
-            for event in &self.historical_events[start..end] {
+            for event in &self.historical.events[start..end] {
                 let years = if event.start_year == event.end_year {
                     format!("{}", event.start_year)
                 } else {

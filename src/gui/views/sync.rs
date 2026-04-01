@@ -15,16 +15,16 @@ impl GpuiRoot {
     pub(crate) fn render_sync(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        let queue_count = self.sync_queue_count;
-        let stub_count = self.sync_stub_count;
-        let runs = self.sync_runs.clone();
+        let queue_count = self.sync.queue_count;
+        let stub_count = self.sync.stub_count;
+        let runs = self.sync.runs.clone();
         let fs_connected = self.fs_connected;
         let fs_auth_in_progress = self.fs_auth_in_progress;
         let fs_auth_pending = self.fs_pending_auth.is_some();
-        let sync_loading = self.sync_loading;
-        let sync_running = self.sync_running;
+        let sync_loading = self.sync.loading;
+        let sync_running = self.sync.running;
         let worker_status = if sync_running {
-            match self.sync_worker_mode {
+            match self.sync.worker_mode {
                 Some(FsWorkerMode::ImportTree) => t.import_tree,
                 Some(FsWorkerMode::StubSync) => t.sync_missing,
                 _ => t.start_sync,
@@ -113,7 +113,7 @@ impl GpuiRoot {
             .on_click(cx.listener(|this, _, _, cx| {
                 if this.fs_auth_in_progress
                     || this.fs_pending_auth.is_some()
-                    || this.sync_running
+                    || this.sync.running
                     || this.fs_connected
                 {
                     return;
@@ -125,25 +125,25 @@ impl GpuiRoot {
             }))
             .into_any_element()
         };
-        let sync_input_root = self.sync_input_root.clone();
-        let sync_input_ancestors = self.sync_input_ancestors.clone();
-        let sync_input_collateral = self.sync_input_collateral.clone();
-        let sync_input_descendants = self.sync_input_descendants.clone();
-        let progress_label = if self.sync_progress_total > 0 {
+        let sync_input_root = self.sync.input_root.clone();
+        let sync_input_ancestors = self.sync.input_ancestors.clone();
+        let sync_input_collateral = self.sync.input_collateral.clone();
+        let sync_input_descendants = self.sync.input_descendants.clone();
+        let progress_label = if self.sync.progress_total > 0 {
             format!(
                 "{} / {}",
-                self.sync_progress_completed, self.sync_progress_total
+                self.sync.progress_completed, self.sync.progress_total
             )
         } else {
             "No active progress".to_string()
         };
-        let progress_detail = if self.sync_progress_detail.trim().is_empty() {
+        let progress_detail = if self.sync.progress_detail.trim().is_empty() {
             t.no_progress_detail.to_string()
         } else {
-            self.sync_progress_detail.clone()
+            self.sync.progress_detail.clone()
         };
-        let progress_ratio = if self.sync_progress_total > 0 {
-            (self.sync_progress_completed as f32 / self.sync_progress_total as f32).clamp(0.0, 1.0)
+        let progress_ratio = if self.sync.progress_total > 0 {
+            (self.sync.progress_completed as f32 / self.sync.progress_total as f32).clamp(0.0, 1.0)
         } else {
             0.0
         };
@@ -185,12 +185,12 @@ impl GpuiRoot {
                     )
                     .id("sync_reload")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.sync_loading {
+                        if this.sync.loading {
                             return;
                         }
-                        this.sync_loaded = false;
-                        this.sync_runs = Vec::new();
-                        this.sync_queue_count = 0;
+                        this.sync.loaded = false;
+                        this.sync.runs = Vec::new();
+                        this.sync.queue_count = 0;
                         this.load_sync_if_needed(cx);
                     })),
                 ),
@@ -273,7 +273,7 @@ impl GpuiRoot {
                                 .id("sync_start_incremental_btn")
                                 .on_click(cx.listener(
                                     |this, _, _, cx| {
-                                        if !this.fs_connected || this.sync_running {
+                                        if !this.fs_connected || this.sync.running {
                                             return;
                                         }
                                         if let Err(err) =
@@ -299,8 +299,8 @@ impl GpuiRoot {
                                 .on_click(cx.listener(
                                     |this, _, _, cx| {
                                         if !this.fs_connected
-                                            || this.sync_running
-                                            || this.sync_stub_count <= 0
+                                            || this.sync.running
+                                            || this.sync.stub_count <= 0
                                         {
                                             return;
                                         }
@@ -326,7 +326,7 @@ impl GpuiRoot {
                                 .id("sync_stop_btn")
                                 .on_click(cx.listener(
                                     |this, _, _, cx| {
-                                        if !this.sync_running {
+                                        if !this.sync.running {
                                             return;
                                         }
                                         this.request_stop_sync_worker();
@@ -400,7 +400,7 @@ impl GpuiRoot {
                             )
                             .id("sync_start_import_btn")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                if !this.fs_connected || this.sync_running {
+                                if !this.fs_connected || this.sync.running {
                                     return;
                                 }
                                 if let Err(err) = this.start_sync_worker(FsWorkerMode::ImportTree, cx) {
@@ -413,7 +413,7 @@ impl GpuiRoot {
             );
         } // end if fs_connected || sync_running
 
-        if sync_running || self.sync_progress_total > 0 {
+        if sync_running || self.sync.progress_total > 0 {
             col = col.child(
                 div()
                     .p_2()
@@ -454,14 +454,14 @@ impl GpuiRoot {
         // index 0 = first item = top; newest entries are appended at the bottom.
         // autoscroll: when enabled, each frame scrolls to the end.
         // on_scroll_wheel desactiva autoscroll para que el usuario pueda revisar.
-        let log_count = self.sync_log.len();
+        let log_count = self.sync.log.len();
         let entries: std::sync::Arc<Vec<crate::gui::SyncLogEntry>> =
-            std::sync::Arc::new(self.sync_log.iter().take(500).cloned().collect());
+            std::sync::Arc::new(self.sync.log.iter().take(500).cloned().collect());
         let entry_count = entries.len();
         let theme_clone = theme.clone();
 
         // Same as Zed: if autoscroll is enabled, go to the end on each render.
-        if self.sync_log_autoscroll {
+        if self.sync.log_autoscroll {
             self.sync_log_scroll_handle
                 .scroll_to_item(usize::MAX, gpui::ScrollStrategy::Bottom);
         }
@@ -486,7 +486,7 @@ impl GpuiRoot {
                             || entry.summary.contains("confirmada")
                         {
                             theme.tokens.colors.status.success
-                        } else if entry.summary.contains("Descubriendo")
+                        } else if entry.summary.contains("Discovering")
                             || entry.summary.contains("Downloading")
                             || entry.summary.contains("Preparando")
                         {
@@ -508,7 +508,7 @@ impl GpuiRoot {
         .track_scroll(self.sync_log_scroll_handle.clone())
         // Igual que Zed: scroll del usuario desactiva autoscroll
         .on_scroll_wheel(cx.listener(|this, _ev, _window, cx| {
-            this.sync_log_autoscroll = false;
+            this.sync.log_autoscroll = false;
             cx.notify();
         }))
         .flex_grow()

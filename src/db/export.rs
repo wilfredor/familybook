@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use anyhow::{Context, Result};
 use rusqlite::Connection;
@@ -7,8 +7,42 @@ use rusqlite::Connection;
 // GEDCOM export
 // ---------------------------------------------------------------------------
 
-#[allow(clippy::too_many_lines)]
+#[derive(Debug)]
+struct PersonRec {
+    person_id: String,
+    name: Option<String>,
+    gender: Option<String>,
+    birth_date: Option<String>,
+    birth_place: Option<String>,
+    death_date: Option<String>,
+    death_place: Option<String>,
+}
+
+#[derive(Debug)]
+struct RelRec {
+    person_id: String,
+    relation_type: String,
+    related_person_id: String,
+}
+
+struct GedcomData {
+    persons: Vec<PersonRec>,
+    structured_names: HashMap<String, (Option<String>, Option<String>)>,
+    fsids: HashMap<String, String>,
+    marriage_facts: HashMap<(String, String), (Option<String>, Option<String>)>,
+    families: BTreeMap<(String, String), HashSet<String>>,
+    person_xref: HashMap<String, String>,
+    fam_xref: HashMap<(String, String), String>,
+}
+
 pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
+    let data = load_gedcom_data(conn)?;
+    let lines = build_gedcom_lines(&data);
+    let content = lines.join("\r\n") + "\r\n";
+    Ok(content.into_bytes())
+}
+
+fn load_gedcom_data(conn: &Connection) -> Result<GedcomData> {
     // Load all persons
     let mut person_stmt = conn
         .prepare(
@@ -17,18 +51,6 @@ pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
              ORDER BY person_id",
         )
         .context("prepare export_gedcom persons")?;
-
-    #[allow(clippy::items_after_statements)]
-    #[derive(Debug)]
-    struct PersonRec {
-        person_id: String,
-        name: Option<String>,
-        gender: Option<String>,
-        birth_date: Option<String>,
-        birth_place: Option<String>,
-        death_date: Option<String>,
-        death_place: Option<String>,
-    }
 
     let persons: Vec<PersonRec> = person_stmt
         .query_map([], |row| {
@@ -98,7 +120,6 @@ pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
              WHERE fact_type = 'Marriage'",
         )
         .context("prepare export_gedcom relationship_facts")?;
-    // Build map: (smaller_id, larger_id) -> (date, place)
     let mut marriage_facts: HashMap<(String, String), (Option<String>, Option<String>)> =
         HashMap::new();
     {
@@ -134,13 +155,6 @@ pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
         )
         .context("prepare export_gedcom relationships")?;
 
-    #[derive(Debug)]
-    struct RelRec {
-        person_id: String,
-        relation_type: String,
-        related_person_id: String,
-    }
-
     let rels: Vec<RelRec> = rel_stmt
         .query_map([], |row| {
             Ok(RelRec {
@@ -154,19 +168,9 @@ pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
         .context("collect relationships for gedcom")?;
 
     // Build family structures
-    // A "family" is identified by a (husband_id, wife_id) pair or a single-parent.
-    // Strategy: For each person who has father/mother listed, find or create a family unit.
-    // Also spouses create a family if not already linked via children.
-
-    use std::collections::{BTreeMap, HashSet};
-
-    // person -> set of children
     let mut parent_to_children: HashMap<String, HashSet<String>> = HashMap::new();
-    // person -> father
     let mut child_to_father: HashMap<String, String> = HashMap::new();
-    // person -> mother
     let mut child_to_mother: HashMap<String, String> = HashMap::new();
-    // spouse pairs (canonical: smaller_id, larger_id)
     let mut spouse_pairs: HashSet<(String, String)> = HashSet::new();
 
     for rel in &rels {
@@ -201,8 +205,7 @@ pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
         }
     }
 
-    // Build families: (father_opt, mother_opt) -> children set
-    // Key: (father_id_or_empty, mother_id_or_empty)
+    // Build families: (father_id_or_empty, mother_id_or_empty) -> children set
     let mut families: BTreeMap<(String, String), HashSet<String>> = BTreeMap::new();
 
     // From children perspective
@@ -225,7 +228,6 @@ pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
 
     // Add spouse-only families (no children yet)
     for (a, b) in &spouse_pairs {
-        // Determine gender to assign husband/wife
         let a_gender = persons
             .iter()
             .find(|p| &p.person_id == a)
@@ -242,12 +244,14 @@ pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
         };
 
         let key = (husband.clone(), wife.clone());
-        // Check for reverse key too
         let rev_key = (wife.clone(), husband.clone());
         if !families.contains_key(&key) && !families.contains_key(&rev_key) {
             families.entry(key).or_default();
         }
     }
+
+    // Suppress unused warning: parent_to_children is used implicitly through the build loop
+    drop(parent_to_children);
 
     // Assign GEDCOM IDs
     let person_xref: HashMap<String, String> = persons
@@ -263,9 +267,18 @@ pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
         .map(|(i, k)| (k.clone(), format!("@F{:04}@", i + 1)))
         .collect();
 
-    // (all_person_ids was used during family building, not needed below)
+    Ok(GedcomData {
+        persons,
+        structured_names,
+        fsids,
+        marriage_facts,
+        families,
+        person_xref,
+        fam_xref,
+    })
+}
 
-    // Build GEDCOM text
+fn build_gedcom_lines(data: &GedcomData) -> Vec<String> {
     let mut lines: Vec<String> = vec![
         "0 HEAD".to_string(),
         "1 SOUR FamilyBook".to_string(),
@@ -276,32 +289,27 @@ pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
     ];
 
     // INDI records
-    for p in &persons {
-        let xref = match person_xref.get(&p.person_id) {
-            Some(x) => x.clone(),
-            None => continue,
+    for p in &data.persons {
+        let Some(xref) = data.person_xref.get(&p.person_id) else {
+            continue;
         };
         lines.push(format!("0 {xref} INDI"));
 
-        // Use structured name from person_names table if available
-        let ged_name = if let Some((given, surname)) = structured_names.get(&p.person_id) {
+        let ged_name = if let Some((given, surname)) = data.structured_names.get(&p.person_id) {
             gedcom_name_structured(given.as_deref(), surname.as_deref())
         } else {
             gedcom_name(p.name.as_deref())
         };
         lines.push(format!("1 NAME {ged_name}"));
 
-        // Emit _FSFTID if available
-        if let Some(fsid) = fsids.get(&p.person_id) {
+        if let Some(fsid) = data.fsids.get(&p.person_id) {
             lines.push(format!("1 _FSFTID {}", gedcom_clean(fsid)));
         }
 
         let gender_code = gender_to_gedcom(p.gender.as_deref());
         lines.push(format!("1 SEX {gender_code}"));
 
-        // Birth
-        let has_birth = p.birth_date.is_some() || p.birth_place.is_some();
-        if has_birth {
+        if p.birth_date.is_some() || p.birth_place.is_some() {
             lines.push("1 BIRT".to_string());
             if let Some(bd) = &p.birth_date {
                 lines.push(format!("2 DATE {}", gedcom_clean(bd)));
@@ -311,9 +319,7 @@ pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
             }
         }
 
-        // Death
-        let has_death = p.death_date.is_some() || p.death_place.is_some();
-        if has_death {
+        if p.death_date.is_some() || p.death_place.is_some() {
             lines.push("1 DEAT".to_string());
             if let Some(dd) = &p.death_date {
                 lines.push(format!("2 DATE {}", gedcom_clean(dd)));
@@ -324,18 +330,18 @@ pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
         }
 
         // FAMS (families where this person is a spouse)
-        for (father, mother) in families.keys() {
+        for (father, mother) in data.families.keys() {
             if (father == &p.person_id || mother == &p.person_id)
-                && let Some(fxref) = fam_xref.get(&(father.clone(), mother.clone()))
+                && let Some(fxref) = data.fam_xref.get(&(father.clone(), mother.clone()))
             {
                 lines.push(format!("1 FAMS {fxref}"));
             }
         }
 
         // FAMC (families where this person is a child)
-        for ((father, mother), children) in &families {
+        for ((father, mother), children) in &data.families {
             if children.contains(&p.person_id)
-                && let Some(fxref) = fam_xref.get(&(father.clone(), mother.clone()))
+                && let Some(fxref) = data.fam_xref.get(&(father.clone(), mother.clone()))
             {
                 lines.push(format!("1 FAMC {fxref}"));
             }
@@ -343,25 +349,23 @@ pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
     }
 
     // FAM records
-    for ((father_id, mother_id), children) in &families {
-        let fxref = match fam_xref.get(&(father_id.clone(), mother_id.clone())) {
-            Some(x) => x.clone(),
-            None => continue,
+    for ((father_id, mother_id), children) in &data.families {
+        let Some(fxref) = data.fam_xref.get(&(father_id.clone(), mother_id.clone())) else {
+            continue;
         };
         lines.push(format!("0 {fxref} FAM"));
 
         if !father_id.is_empty()
-            && let Some(hxref) = person_xref.get(father_id)
+            && let Some(hxref) = data.person_xref.get(father_id)
         {
             lines.push(format!("1 HUSB {hxref}"));
         }
         if !mother_id.is_empty()
-            && let Some(wxref) = person_xref.get(mother_id)
+            && let Some(wxref) = data.person_xref.get(mother_id)
         {
             lines.push(format!("1 WIFE {wxref}"));
         }
 
-        // Marriage date/place from relationship_facts
         let marr_key = {
             let a = father_id.as_str();
             let b = mother_id.as_str();
@@ -371,7 +375,7 @@ pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
                 (b.to_string(), a.to_string())
             }
         };
-        if let Some((marr_date, marr_place)) = marriage_facts.get(&marr_key) {
+        if let Some((marr_date, marr_place)) = data.marriage_facts.get(&marr_key) {
             if marr_date.is_some() || marr_place.is_some() {
                 lines.push("1 MARR".to_string());
                 if let Some(md) = marr_date {
@@ -386,16 +390,14 @@ pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
         let mut sorted_children: Vec<&String> = children.iter().collect();
         sorted_children.sort();
         for child_id in sorted_children {
-            if let Some(cxref) = person_xref.get(child_id) {
+            if let Some(cxref) = data.person_xref.get(child_id) {
                 lines.push(format!("1 CHIL {cxref}"));
             }
         }
     }
 
     lines.push("0 TRLR".to_string());
-
-    let content = lines.join("\r\n") + "\r\n";
-    Ok(content.into_bytes())
+    lines
 }
 
 /// Build GEDCOM NAME tag from structured given_name + surname fields.

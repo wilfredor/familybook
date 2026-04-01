@@ -28,7 +28,7 @@ impl Render for GpuiRoot {
             }
         };
         let has_modal = self.person_form.is_some();
-        let sync_running = self.sync_running;
+        let sync_running = self.sync.running;
 
         let t = &self.theme;
         let content_row = div()
@@ -182,19 +182,19 @@ impl GpuiRoot {
                 .child(self.status_segment("Loading...", true));
         }
 
-        if self.sync_running {
-            let sync_label = if self.sync_queue_count > 0 {
-                format!("Active sync - {} in queue", self.sync_queue_count)
+        if self.sync.running {
+            let sync_label = if self.sync.queue_count > 0 {
+                format!("Active sync - {} in queue", self.sync.queue_count)
             } else {
                 "Active sync".to_string()
             };
             left = left
                 .child(self.status_divider())
                 .child(self.status_segment(sync_label, true));
-        } else if self.sync_queue_count > 0 {
+        } else if self.sync.queue_count > 0 {
             left = left
                 .child(self.status_divider())
-                .child(self.status_segment(format!("{} in queue", self.sync_queue_count), false));
+                .child(self.status_segment(format!("{} in queue", self.sync.queue_count), false));
         }
 
         if self.active_view == View::Tree {
@@ -250,12 +250,12 @@ impl GpuiRoot {
 
     fn render_sync_status_strip(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = &self.theme;
-        let completed = self.sync_progress_completed;
-        let total = self.sync_progress_total;
-        let detail = self.sync_progress_detail.clone();
-        let queue_count = self.sync_queue_count;
+        let completed = self.sync.progress_completed;
+        let total = self.sync.progress_total;
+        let detail = self.sync.progress_detail.clone();
+        let queue_count = self.sync.queue_count;
 
-        let mode_label = match self.sync_worker_mode {
+        let mode_label = match self.sync.worker_mode {
             Some(FsWorkerMode::ImportTree) => "Importing tree",
             Some(FsWorkerMode::StubSync) => "Syncing profiles",
             _ => "Syncing",

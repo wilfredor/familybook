@@ -9,3 +9,5 @@ pub mod tree_import;
 pub mod tree_import_media;
 pub mod tree_import_persist;
 pub(crate) mod tree_import_helpers;
+pub(crate) mod tree_import_db;
+pub(crate) mod tree_import_utils;

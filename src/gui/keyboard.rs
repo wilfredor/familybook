@@ -1,0 +1,149 @@
+use gpui::{Context, Window};
+
+use super::{GpuiRoot, NAV_VIEWS, View};
+
+impl GpuiRoot {
+    pub(crate) fn on_navigate_to(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
+        self.active_view = view;
+        match view {
+            View::Historical => self.load_historical_if_needed(cx),
+            View::Dedupe => self.load_dedupe_if_needed(cx),
+            View::Info => self.load_db_status_if_needed(cx),
+            View::Sync => self.load_sync_if_needed(cx),
+            View::Book => self.load_book_if_needed(cx),
+            View::Settings => self.load_fs_settings_if_needed(cx),
+            View::Dna => {
+                if let Some(pid) = self
+                    .person_detail
+                    .as_ref()
+                    .map(|d| d.person.person_id.clone())
+                {
+                    self.load_dna_for_person(pid, cx);
+                }
+            }
+            _ => {}
+        }
+        let _ = window;
+        cx.notify();
+    }
+
+    pub(crate) fn on_global_key_down(
+        &mut self,
+        event: &gpui::KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if event.is_held {
+            return;
+        }
+
+        let key = event.keystroke.key.to_ascii_lowercase();
+        let mods = event.keystroke.modifiers;
+
+        if key == "escape" || key == "esc" {
+            let mut handled = false;
+            if self.notice.is_some() {
+                self.notice = None;
+                handled = true;
+            }
+            if self.rel_link.mode.is_some() {
+                self.rel_link.mode = None;
+                self.rel_link.input.update(cx, |i, _| i.clear());
+                handled = true;
+            }
+            if self.rel_delete_confirm.is_some() {
+                self.rel_delete_confirm = None;
+                handled = true;
+            }
+            if self.person_delete_confirm.is_some() {
+                self.person_delete_confirm = None;
+                handled = true;
+            }
+            if self.person_id_tooltip.take().is_some() {
+                self.person_id_tooltip_copied = None;
+                handled = true;
+            }
+            if self.theme_combo_open {
+                self.theme_combo_open = false;
+                handled = true;
+            }
+            if self.auto_backup_restore_confirm.is_some() {
+                self.auto_backup_restore_confirm = None;
+                handled = true;
+            }
+            if self.person_edit.mode {
+                self.cancel_person_edit(cx);
+                handled = true;
+            }
+            if self.historical.form_show {
+                self.historical.form_show = false;
+                handled = true;
+            }
+            if handled {
+                cx.notify();
+                cx.stop_propagation();
+            }
+            return;
+        }
+
+        if !mods.secondary() || mods.alt || mods.function {
+            return;
+        }
+
+        if let Ok(idx_1_based) = key.parse::<usize>()
+            && (1..=9).contains(&idx_1_based)
+        {
+            let idx = idx_1_based - 1;
+            if let Some(view) = NAV_VIEWS.get(idx).copied() {
+                self.on_navigate_to(view, window, cx);
+                cx.stop_propagation();
+            }
+            return;
+        }
+
+        match key.as_str() {
+            "l" if mods.shift => {
+                self.cycle_theme_mode(cx);
+                cx.notify();
+                cx.stop_propagation();
+                return;
+            }
+            "f" => {
+                self.on_navigate_to(View::Explorer, window, cx);
+                let handle = self.search_input.read(cx).focus_handle.clone();
+                window.focus(&handle);
+                cx.stop_propagation();
+            }
+            "=" | "+" => {
+                if self.active_view == View::Tree {
+                    self.apply_zoom(1.12, None);
+                    cx.notify();
+                    cx.stop_propagation();
+                }
+            }
+            "-" => {
+                if self.active_view == View::Tree {
+                    self.apply_zoom(0.89, None);
+                    cx.notify();
+                    cx.stop_propagation();
+                } else {
+                    self.on_navigate_to(View::Settings, window, cx);
+                    cx.stop_propagation();
+                }
+            }
+            "0" => {
+                if self.active_view == View::Tree {
+                    self.zoom = 1.0;
+                    self.pan_x = 0.0;
+                    self.pan_y = 0.0;
+                    cx.notify();
+                    cx.stop_propagation();
+                } else {
+                    self.on_navigate_to(View::Info, window, cx);
+                    cx.stop_propagation();
+                }
+            }
+            _ => {}
+        }
+    }
+}

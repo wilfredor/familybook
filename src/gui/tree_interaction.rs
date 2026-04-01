@@ -267,19 +267,8 @@ impl GpuiRoot {
         cx.notify();
     }
 
-    #[allow(dead_code)]
-    pub(crate) fn expand_ancestors_from(&mut self, person_id: String, cx: &mut Context<Self>) {
-        self.selected_person_id = Some(person_id.clone());
-        self.root_person_id = person_id.clone();
-        self.last_auto_enriched_root = None; // allow re-enrich with deeper pedigree
-        // Increase pedigree depth to show more ancestors (up to max 8)
-        let new_depth = (self.pedigree_depth + 2).min(8);
-        self.pedigree_depth = new_depth;
-        self.load_tree_for_root_async(person_id, true, cx);
-    }
-
     pub(crate) fn enqueue_and_auto_sync_layout_stubs(&mut self, root: &str, cx: &mut Context<Self>) {
-        if !self.fs_connected || self.sync_running {
+        if !self.fs_connected || self.sync.running {
             return;
         }
         if self.last_auto_enriched_root.as_deref() == Some(root) {

@@ -45,19 +45,19 @@ impl GpuiRoot {
     }
 
     pub(crate) fn load_dna_for_person(&mut self, person_id: String, cx: &mut Context<Self>) {
-        if self.dna_person_id.as_deref() == Some(&person_id)
-            && (self.dna_loaded || self.dna_loading)
+        if self.dna.person_id.as_deref() == Some(&person_id)
+            && (self.dna.loaded || self.dna.loading)
         {
             return;
         }
-        self.dna_loading = true;
-        self.dna_loaded = false;
-        self.dna_person_id = Some(person_id.clone());
-        self.dna_summary = None;
-        self.dna_ethnicity = None;
-        self.dna_matches = None;
-        self.dna_painter = None;
-        self.dna_haplogroups = None;
+        self.dna.loading = true;
+        self.dna.loaded = false;
+        self.dna.person_id = Some(person_id.clone());
+        self.dna.summary = None;
+        self.dna.ethnicity = None;
+        self.dna.matches = None;
+        self.dna.painter = None;
+        self.dna.haplogroups = None;
         cx.notify();
 
         let db_path = self.db_path.clone();
@@ -72,19 +72,19 @@ impl GpuiRoot {
                         .await;
 
                     this.update(&mut cx, |this, cx| {
-                        this.dna_loading = false;
+                        this.dna.loading = false;
                         match result {
                             Ok((summary, ethnicity, matches, painter, haplogroups, traits)) => {
-                                this.dna_summary = Some(summary);
-                                this.dna_ethnicity = Some(ethnicity);
-                                this.dna_matches = Some(matches);
-                                this.dna_painter = Some(painter);
-                                this.dna_haplogroups = Some(haplogroups);
-                                this.dna_traits = Some(traits);
-                                this.dna_loaded = true;
+                                this.dna.summary = Some(summary);
+                                this.dna.ethnicity = Some(ethnicity);
+                                this.dna.matches = Some(matches);
+                                this.dna.painter = Some(painter);
+                                this.dna.haplogroups = Some(haplogroups);
+                                this.dna.traits = Some(traits);
+                                this.dna.loaded = true;
                             }
                             Err(err) => {
-                                this.dna_loaded = false;
+                                this.dna.loaded = false;
                                 this.set_error(format!("load DNA {person_id}: {err:#}"));
                             }
                         }

@@ -2,7 +2,7 @@ use super::*;
 
 impl GpuiRoot {
     pub(crate) fn load_sync_if_needed(&mut self, cx: &mut Context<Self>) {
-        if self.sync_loading {
+        if self.sync.loading {
             return;
         }
         self.load_sync_snapshot_async(cx);
@@ -53,7 +53,7 @@ impl GpuiRoot {
     }
 
     pub(crate) fn load_sync_snapshot_async(&mut self, cx: &mut Context<Self>) {
-        self.sync_loading = true;
+        self.sync.loading = true;
         cx.notify();
         let db_path = self.db_path.clone();
         cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
@@ -65,15 +65,15 @@ impl GpuiRoot {
                     .await;
 
                 this.update(&mut cx, |this, cx| {
-                    this.sync_loading = false;
+                    this.sync.loading = false;
                     match result {
                         Ok(snapshot) => {
-                            this.sync_runs = snapshot.runs;
-                            this.sync_queue_count = snapshot.queue_count;
-                            this.sync_stub_count = snapshot.stub_count;
+                            this.sync.runs = snapshot.runs;
+                            this.sync.queue_count = snapshot.queue_count;
+                            this.sync.stub_count = snapshot.stub_count;
                             this.fs_connected = snapshot.fs_connected;
                             this.fs_username = snapshot.fs_username;
-                            this.sync_loaded = true;
+                            this.sync.loaded = true;
                         }
                         Err(err) => this.set_error(format!("sync: {err:#}")),
                     }
@@ -140,32 +140,32 @@ impl GpuiRoot {
             }
         }
 
-        self.syncing_person_ids.insert(person_id.clone());
+        self.sync.syncing_person_ids.insert(person_id.clone());
 
-        if self.sync_running {
+        if self.sync.running {
             cx.notify();
         } else {
             if let Err(e) = self.start_sync_worker(FsWorkerMode::Sync, cx) {
-                self.syncing_person_ids.remove(&person_id);
+                self.sync.syncing_person_ids.remove(&person_id);
                 self.set_error(format!("Could not start sync: {e:#}"));
             }
         }
     }
 
     pub(crate) fn push_sync_log(&mut self, summary: impl Into<String>) {
-        let id = self.sync_log_next_id;
-        self.sync_log_next_id = self.sync_log_next_id.saturating_add(1);
-        self.sync_log.push(SyncLogEntry {
+        let id = self.sync.log_next_id;
+        self.sync.log_next_id = self.sync.log_next_id.saturating_add(1);
+        self.sync.log.push(SyncLogEntry {
             id,
             summary: summary.into(),
         });
     }
 
     pub(crate) fn reset_sync_runtime_state(&mut self) {
-        self.sync_running = false;
-        self.sync_worker_mode = None;
-        self.sync_cancel_token = None;
-        self.sync_progress_rx = None;
+        self.sync.running = false;
+        self.sync.worker_mode = None;
+        self.sync.cancel_token = None;
+        self.sync.progress_rx = None;
     }
 
     pub(crate) fn handle_sync_worker_done(
@@ -175,8 +175,8 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) {
         self.reset_sync_runtime_state();
-        if self.sync_progress_total > 0 {
-            self.sync_progress_completed = self.sync_progress_total;
+        if self.sync.progress_total > 0 {
+            self.sync.progress_completed = self.sync.progress_total;
         }
         self.push_sync_log(match mode {
             Some(FsWorkerMode::ImportTree) => {
@@ -189,11 +189,11 @@ impl GpuiRoot {
         });
 
         // If we were syncing specific persons from the detail view, reload the detail.
-        let had_person_syncs = !self.syncing_person_ids.is_empty();
-        self.syncing_person_ids.clear();
+        let had_person_syncs = !self.sync.syncing_person_ids.is_empty();
+        self.sync.syncing_person_ids.clear();
 
-        self.sync_loading = false;
-        self.sync_loaded = false;
+        self.sync.loading = false;
+        self.sync.loaded = false;
         self.load_sync_snapshot_async(cx);
         self.load_people_lookup_async(true, cx);
 
@@ -223,7 +223,7 @@ impl GpuiRoot {
 
         if matches!(mode, Some(FsWorkerMode::ImportTree)) {
             let import_root = self
-                .sync_input_root
+                .sync.input_root
                 .read(cx)
                 .content()
                 .trim()
@@ -237,16 +237,16 @@ impl GpuiRoot {
 
     pub(crate) fn handle_sync_worker_failed(&mut self, error: String, cx: &mut Context<Self>) {
         self.reset_sync_runtime_state();
-        self.syncing_person_ids.clear();
+        self.sync.syncing_person_ids.clear();
         self.push_sync_log(format!("Error in sync process: {error}"));
         self.set_error(error);
-        self.sync_loading = false;
-        self.sync_loaded = false;
+        self.sync.loading = false;
+        self.sync.loaded = false;
         self.load_sync_snapshot_async(cx);
     }
 
     pub(crate) fn start_sync_worker(&mut self, mode: FsWorkerMode, cx: &mut Context<Self>) -> Result<()> {
-        if self.sync_running {
+        if self.sync.running {
             return Ok(());
         }
 
@@ -285,7 +285,7 @@ impl GpuiRoot {
         let request = if mode == FsWorkerMode::ImportTree {
             let fallback_root = self.root_person_id.trim().to_uppercase();
             let root = self
-                .sync_input_root
+                .sync.input_root
                 .read(cx)
                 .content()
                 .trim()
@@ -297,15 +297,15 @@ impl GpuiRoot {
             Some(TreeImportRequest {
                 root_person_id: root_person_id.clone(),
                 ancestors_generations: parse_generation_input(
-                    self.sync_input_ancestors.read(cx).content(),
+                    self.sync.input_ancestors.read(cx).content(),
                     4,
                 ),
                 collateral_generations: parse_generation_input(
-                    self.sync_input_collateral.read(cx).content(),
+                    self.sync.input_collateral.read(cx).content(),
                     2,
                 ),
                 descendants_generations: parse_generation_input(
-                    self.sync_input_descendants.read(cx).content(),
+                    self.sync.input_descendants.read(cx).content(),
                     3,
                 ),
             })
@@ -318,25 +318,25 @@ impl GpuiRoot {
         let cancel_token = CancellationToken::new();
         let cancel_for_worker = cancel_token.clone();
         let (progress_tx, progress_rx) = mpsc::channel::<SyncProgressEvent>();
-        self.sync_progress_rx = Some(progress_rx);
-        self.sync_cancel_token = Some(cancel_token);
-        self.sync_running = true;
-        self.sync_worker_mode = Some(mode);
-        self.sync_progress_completed = 0;
-        self.sync_progress_total = 0;
-        self.sync_progress_detail = match mode {
+        self.sync.progress_rx = Some(progress_rx);
+        self.sync.cancel_token = Some(cancel_token);
+        self.sync.running = true;
+        self.sync.worker_mode = Some(mode);
+        self.sync.progress_completed = 0;
+        self.sync.progress_total = 0;
+        self.sync.progress_detail = match mode {
             FsWorkerMode::ImportTree => "Preparing import...".to_string(),
             FsWorkerMode::StubSync => "Preparing missing profile sync...".to_string(),
             FsWorkerMode::Sync => "Preparing sync...".to_string(),
         };
-        self.push_sync_log(self.sync_progress_detail.clone());
+        self.push_sync_log(self.sync.progress_detail.clone());
         self.start_sync_poller(cx);
 
         let runtime = match shared_worker_runtime() {
             Ok(runtime) => runtime,
             Err(err) => {
                 self.reset_sync_runtime_state();
-                self.sync_poller_running = false;
+                self.sync.poller_running = false;
                 return Err(anyhow!("get worker runtime for sync: {err:#}"));
             }
         };
@@ -384,7 +384,7 @@ impl GpuiRoot {
     }
 
     pub(crate) fn request_stop_sync_worker(&mut self) {
-        if let Some(token) = self.sync_cancel_token.as_ref() {
+        if let Some(token) = self.sync.cancel_token.as_ref() {
             token.cancel();
             self.push_sync_log("Stop request sent to the active process.");
         }
@@ -392,15 +392,15 @@ impl GpuiRoot {
 
     pub(crate) fn drain_sync_progress_events(&mut self, cx: &mut Context<Self>) {
         let mut received_done = false;
-        while let Some(rx) = self.sync_progress_rx.as_ref() {
+        while let Some(rx) = self.sync.progress_rx.as_ref() {
             let event = match rx.try_recv() {
                 Ok(event) => event,
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
-                    self.sync_progress_rx = None;
+                    self.sync.progress_rx = None;
                     // Worker exited without sending Done/Failed (panic or early drop).
                     // Treat it as a completion so syncing_person_ids is cleared and UI resets.
-                    let mode = self.sync_worker_mode;
+                    let mode = self.sync.worker_mode;
                     self.handle_sync_worker_done(mode, 0, cx);
                     received_done = true;
                     break;
@@ -416,12 +416,12 @@ impl GpuiRoot {
                     total,
                     detail,
                 } => {
-                    self.sync_progress_completed = completed;
-                    self.sync_progress_total = total;
-                    self.sync_progress_detail = detail;
+                    self.sync.progress_completed = completed;
+                    self.sync.progress_total = total;
+                    self.sync.progress_detail = detail;
                 }
                 SyncProgressEvent::Done(count) => {
-                    let mode = self.sync_worker_mode;
+                    let mode = self.sync.worker_mode;
                     self.handle_sync_worker_done(mode, count, cx);
                     received_done = true;
                 }
@@ -433,15 +433,15 @@ impl GpuiRoot {
         }
 
         if received_done {
-            self.sync_poller_running = false;
+            self.sync.poller_running = false;
         }
     }
 
     pub(crate) fn start_sync_poller(&mut self, cx: &mut Context<Self>) {
-        if self.sync_poller_running {
+        if self.sync.poller_running {
             return;
         }
-        self.sync_poller_running = true;
+        self.sync.poller_running = true;
         cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
             let mut cx = cx.clone();
             async move {
@@ -450,13 +450,13 @@ impl GpuiRoot {
                         .update(&mut cx, |this, cx| {
                             this.drain_sync_progress_events(cx);
                             cx.notify();
-                            !this.sync_running && this.sync_progress_rx.is_none()
+                            !this.sync.running && this.sync.progress_rx.is_none()
                         })
                         .unwrap_or(true);
 
                     if should_stop {
                         let _ = this.update(&mut cx, |this, _| {
-                            this.sync_poller_running = false;
+                            this.sync.poller_running = false;
                         });
                         break;
                     }

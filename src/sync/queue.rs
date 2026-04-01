@@ -46,7 +46,7 @@ trait SyncRepository: Send + Sync {
         run_id: i64,
         person_id: &str,
         bundle: SyncFetchBundle,
-    ) -> Result<crate::sync::tree_import::PersistBundleStats>;
+    ) -> Result<crate::sync::tree_import::PersistCounts>;
     fn finalize_sync_run(&self, run_id: i64, status: &str, synced_count: u32) -> Result<()>;
 }
 
@@ -93,7 +93,7 @@ impl SyncRepository for SqliteSyncRepository {
         run_id: i64,
         person_id: &str,
         bundle: SyncFetchBundle,
-    ) -> Result<crate::sync::tree_import::PersistBundleStats> {
+    ) -> Result<crate::sync::tree_import::PersistCounts> {
         let stats = crate::sync::tree_import::persist_person_bundle_for_incremental_sync(
             &self.db_path,
             run_id,
@@ -171,7 +171,6 @@ async fn fetch_sync_bundle(
     })
 }
 
-#[allow(clippy::too_many_lines)]
 pub async fn run_sync_worker(
     db_path: PathBuf,
     provider: Arc<dyn PersonDataProvider>,
@@ -242,46 +241,24 @@ pub async fn run_sync_worker(
             break;
         }
 
-        let person_id_for_claim = person_id.clone();
-        run_repository_op(repository.clone(), "mark queue in_progress", move |repo| {
-            repo.mark_queue_in_progress(run_id, &person_id_for_claim)
-        })
+        let outcome = process_sync_person(
+            &repository,
+            provider.as_ref(),
+            run_id,
+            &person_id,
+            processed_count,
+            total_people,
+            &progress_tx,
+            &cancellation,
+        )
         .await?;
 
-        send_progress(&progress_tx, format!("Downloading person {person_id}..."));
-        let _ = progress_tx.send(SyncProgressEvent::Progress {
-            completed: processed_count,
-            total: total_people,
-            detail: format!("Downloading {person_id}..."),
-        });
-        let fetch_result = fetch_sync_bundle(provider.as_ref(), &person_id).await;
-
-        match fetch_result {
-            Ok(bundle) => {
-                if cancellation.is_cancelled() {
-                    cancelled = true;
-                    send_progress(
-                        &progress_tx,
-                        format!(
-                            "Cancelacion solicitada durante descarga de {person_id}; reintentable en proxima ejecucion."
-                        ),
-                    );
-
-                    let person_id_for_cancel = person_id.clone();
-                    run_repository_op(repository.clone(), "mark queue cancelled", move |repo| {
-                        repo.mark_queue_cancelled_in_progress(run_id, &person_id_for_cancel)
-                    })
-                    .await?;
-                    break;
-                }
-
-                let person_id_for_persist = person_id.clone();
-                let persist_stats =
-                    run_repository_op(repository.clone(), "persist bundle", move |repo| {
-                        repo.persist_bundle_and_snapshot(run_id, &person_id_for_persist, bundle)
-                    })
-                    .await?;
-
+        match outcome {
+            PersonSyncOutcome::Cancelled => {
+                cancelled = true;
+                break;
+            }
+            PersonSyncOutcome::Synced(stats) => {
                 synced_count = synced_count.saturating_add(1);
                 processed_count = processed_count.saturating_add(1);
                 synced_person_ids.push(person_id.clone());
@@ -294,23 +271,11 @@ pub async fn run_sync_worker(
                     &progress_tx,
                     format!(
                         "Person {person_id} synced ({synced_count} completed) · rel={} notes={} sources={} memories={} media={}",
-                        persist_stats.relationships,
-                        persist_stats.notes,
-                        persist_stats.sources,
-                        persist_stats.memories,
-                        persist_stats.media
+                        stats.relationships, stats.notes, stats.sources, stats.memories, stats.media
                     ),
                 );
             }
-            Err(err) => {
-                let error_text = err.to_string();
-                let person_id_for_failure = person_id.clone();
-                let error_for_failure = error_text.clone();
-                run_repository_op(repository.clone(), "mark queue failed", move |repo| {
-                    repo.mark_queue_failed(run_id, &person_id_for_failure, &error_for_failure)
-                })
-                .await?;
-
+            PersonSyncOutcome::Failed(error_text) => {
                 processed_count = processed_count.saturating_add(1);
                 let _ = progress_tx.send(SyncProgressEvent::Progress {
                     completed: processed_count,
@@ -355,6 +320,77 @@ pub async fn run_sync_worker(
 
     let _ = progress_tx.send(SyncProgressEvent::Done(synced_count));
     Ok(synced_count)
+}
+
+enum PersonSyncOutcome {
+    Cancelled,
+    Synced(crate::sync::tree_import::PersistCounts),
+    Failed(String),
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn process_sync_person(
+    repository: &Arc<dyn SyncRepository>,
+    provider: &dyn PersonDataProvider,
+    run_id: i64,
+    person_id: &str,
+    processed_count: u32,
+    total_people: u32,
+    progress_tx: &mpsc::UnboundedSender<SyncProgressEvent>,
+    cancellation: &CancellationToken,
+) -> Result<PersonSyncOutcome> {
+    let person_id_for_claim = person_id.to_string();
+    run_repository_op(repository.clone(), "mark queue in_progress", move |repo| {
+        repo.mark_queue_in_progress(run_id, &person_id_for_claim)
+    })
+    .await?;
+
+    send_progress(progress_tx, format!("Downloading person {person_id}..."));
+    let _ = progress_tx.send(SyncProgressEvent::Progress {
+        completed: processed_count,
+        total: total_people,
+        detail: format!("Downloading {person_id}..."),
+    });
+
+    let fetch_result = fetch_sync_bundle(provider, person_id).await;
+
+    match fetch_result {
+        Ok(bundle) => {
+            if cancellation.is_cancelled() {
+                send_progress(
+                    progress_tx,
+                    format!(
+                        "Cancelacion solicitada durante descarga de {person_id}; reintentable en proxima ejecucion."
+                    ),
+                );
+                let person_id_for_cancel = person_id.to_string();
+                run_repository_op(repository.clone(), "mark queue cancelled", move |repo| {
+                    repo.mark_queue_cancelled_in_progress(run_id, &person_id_for_cancel)
+                })
+                .await?;
+                return Ok(PersonSyncOutcome::Cancelled);
+            }
+
+            let person_id_for_persist = person_id.to_string();
+            let persist_stats =
+                run_repository_op(repository.clone(), "persist bundle", move |repo| {
+                    repo.persist_bundle_and_snapshot(run_id, &person_id_for_persist, bundle)
+                })
+                .await?;
+
+            Ok(PersonSyncOutcome::Synced(persist_stats))
+        }
+        Err(err) => {
+            let error_text = err.to_string();
+            let person_id_for_failure = person_id.to_string();
+            let error_for_failure = error_text.clone();
+            run_repository_op(repository.clone(), "mark queue failed", move |repo| {
+                repo.mark_queue_failed(run_id, &person_id_for_failure, &error_for_failure)
+            })
+            .await?;
+            Ok(PersonSyncOutcome::Failed(error_text))
+        }
+    }
 }
 
 fn send_progress(progress_tx: &mpsc::UnboundedSender<SyncProgressEvent>, line: impl Into<String>) {

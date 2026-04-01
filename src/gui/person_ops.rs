@@ -97,7 +97,7 @@ impl GpuiRoot {
 
     pub(crate) fn load_person_detail_internal(&mut self, person_id: String, cx: &mut Context<Self>) {
         // Clear stale data and show loading indicator immediately
-        self.person_edit_mode = false;
+        self.person_edit.mode = false;
         self.person_detail = None;
         self.person_detail_loading = true;
         self.person_media.clear();
@@ -109,11 +109,11 @@ impl GpuiRoot {
         self.person_memories.clear();
         self.person_timeline.clear();
         // Dismiss any open relationship link panel and its state
-        self.rel_link_mode = None;
+        self.rel_link.mode = None;
         self.rel_delete_confirm = None;
         self.person_delete_confirm = None;
-        self.person_edit_validation = PersonEditValidation::default();
-        self.rel_link_input.update(cx, |i, _| i.clear());
+        self.person_edit.validation = PersonEditValidation::default();
+        self.rel_link.input.update(cx, |i, _| i.clear());
         cx.notify();
 
         let db_path = self.db_path.clone();
@@ -140,8 +140,8 @@ impl GpuiRoot {
                     match result {
                         Ok(snapshot) => {
                             this.apply_person_detail_snapshot(snapshot);
-                            if this.auto_edit_after_load {
-                                this.auto_edit_after_load = false;
+                            if this.person_edit.auto_edit_after_load {
+                                this.person_edit.auto_edit_after_load = false;
                                 this.begin_person_edit(cx);
                             }
                         }
@@ -199,7 +199,7 @@ impl GpuiRoot {
     }
 
     pub(crate) fn do_load_person_detail(&mut self, person_id: &str) -> Result<()> {
-        self.person_edit_mode = false;
+        self.person_edit.mode = false;
         let snapshot = Self::load_person_detail_snapshot(&self.db_path, person_id)?;
         self.apply_person_detail_snapshot(snapshot);
         Ok(())
@@ -209,42 +209,42 @@ impl GpuiRoot {
         let Some(detail) = self.person_detail.as_ref() else {
             return;
         };
-        self.person_edit_input_name.update(cx, |input, _| {
+        self.person_edit.input_name.update(cx, |input, _| {
             input.set_content(detail.person.name.clone().unwrap_or_default());
         });
-        self.person_edit_gender = detail
+        self.person_edit.gender = detail
             .person
             .gender
             .clone()
             .unwrap_or_else(|| "U".to_string());
-        self.person_edit_input_birth_date.update(cx, |input, _| {
+        self.person_edit.input_birth_date.update(cx, |input, _| {
             input.set_content(detail.person.birth_date.clone().unwrap_or_default());
         });
-        self.person_edit_input_birth_place.update(cx, |input, _| {
+        self.person_edit.input_birth_place.update(cx, |input, _| {
             input.set_content(detail.person.birth_place.clone().unwrap_or_default());
         });
-        self.person_edit_input_death_date.update(cx, |input, _| {
+        self.person_edit.input_death_date.update(cx, |input, _| {
             input.set_content(detail.person.death_date.clone().unwrap_or_default());
         });
-        self.person_edit_input_death_place.update(cx, |input, _| {
+        self.person_edit.input_death_place.update(cx, |input, _| {
             input.set_content(detail.person.death_place.clone().unwrap_or_default());
         });
-        self.person_edit_mode = true;
+        self.person_edit.mode = true;
         // Clear previous validation when entering edit mode
-        self.person_edit_validation = PersonEditValidation::default();
+        self.person_edit.validation = PersonEditValidation::default();
         cx.notify();
     }
 
     pub(crate) fn cancel_person_edit(&mut self, cx: &mut Context<Self>) {
-        self.person_edit_mode = false;
-        self.person_edit_validation = PersonEditValidation::default();
+        self.person_edit.mode = false;
+        self.person_edit.validation = PersonEditValidation::default();
         cx.notify();
     }
 
     pub(crate) fn save_person_edits(&mut self, cx: &mut Context<Self>) {
         // Validate first; abort if there are blocking errors
         self.validate_person_edit_form(cx);
-        if !self.person_edit_validation.blocking.is_empty() {
+        if !self.person_edit.validation.blocking.is_empty() {
             return;
         }
 
@@ -262,9 +262,9 @@ impl GpuiRoot {
             }
         };
 
-        let name = normalize(self.person_edit_input_name.read(cx).content().to_string());
+        let name = normalize(self.person_edit.input_name.read(cx).content().to_string());
         let gender = {
-            let g = self.person_edit_gender.trim().to_string();
+            let g = self.person_edit.gender.trim().to_string();
             if g.is_empty() || g == "U" {
                 None
             } else {
@@ -272,25 +272,25 @@ impl GpuiRoot {
             }
         };
         let birth_date = normalize(
-            self.person_edit_input_birth_date
+            self.person_edit.input_birth_date
                 .read(cx)
                 .content()
                 .to_string(),
         );
         let birth_place = normalize(
-            self.person_edit_input_birth_place
+            self.person_edit.input_birth_place
                 .read(cx)
                 .content()
                 .to_string(),
         );
         let death_date = normalize(
-            self.person_edit_input_death_date
+            self.person_edit.input_death_date
                 .read(cx)
                 .content()
                 .to_string(),
         );
         let death_place = normalize(
-            self.person_edit_input_death_place
+            self.person_edit.input_death_place
                 .read(cx)
                 .content()
                 .to_string(),
@@ -321,7 +321,7 @@ impl GpuiRoot {
             return;
         }
 
-        self.person_edit_mode = false;
+        self.person_edit.mode = false;
         self.load_people_lookup_async(false, cx);
         self.set_info(format!("Person updated: {person_id}"));
         self.load_person_detail_for_id(person_id, cx);
@@ -350,7 +350,7 @@ impl GpuiRoot {
                     .is_some_and(|d| d.person.person_id == person_id)
                 {
                     self.person_detail = None;
-                    self.person_edit_mode = false;
+                    self.person_edit.mode = false;
                 }
                 // Clear tree if it was the root
                 if self.root_person_id == person_id {
@@ -394,7 +394,7 @@ impl GpuiRoot {
     }
 
     pub(crate) fn do_link_existing_person(&mut self, related_pid: String, cx: &mut Context<Self>) {
-        let Some(mode) = self.rel_link_mode.take() else {
+        let Some(mode) = self.rel_link.mode.take() else {
             return;
         };
 
@@ -434,7 +434,7 @@ impl GpuiRoot {
             db::relationships::create_relationship_typed(&conn, &draft)
         })();
 
-        self.rel_link_input.update(cx, |i, _| i.clear());
+        self.rel_link.input.update(cx, |i, _| i.clear());
 
         match result {
             Ok(()) => {
@@ -453,19 +453,19 @@ impl GpuiRoot {
 
     pub(crate) fn validate_person_edit_form(&mut self, cx: &mut Context<Self>) {
         let name = self
-            .person_edit_input_name
+            .person_edit.input_name
             .read(cx)
             .content()
             .trim()
             .to_string();
         let birth_date = self
-            .person_edit_input_birth_date
+            .person_edit.input_birth_date
             .read(cx)
             .content()
             .trim()
             .to_string();
         let death_date = self
-            .person_edit_input_death_date
+            .person_edit.input_death_date
             .read(cx)
             .content()
             .trim()
@@ -500,8 +500,60 @@ impl GpuiRoot {
             warnings.push("Sin fecha de nacimiento registrada".to_string());
         }
 
-        self.person_edit_validation = PersonEditValidation { blocking, warnings };
+        self.person_edit.validation = PersonEditValidation { blocking, warnings };
         cx.notify();
+    }
+
+    pub(crate) fn open_rel_link_mode(
+        &mut self,
+        current_pid: String,
+        link_type: &'static str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.rel_link.mode = Some(crate::gui::RelLinkMode {
+            current_pid,
+            link_type: link_type.to_string(),
+            link_type_label: link_type.to_string(),
+        });
+        let fh = self.rel_link.input.read(cx).focus_handle.clone();
+        window.focus(&fh);
+        cx.notify();
+    }
+
+    /// Returns the filtered list of link candidates for relationship linking.
+    ///
+    /// Excludes the current person, already-linked relatives, and applies a
+    /// case-insensitive text search over name and person_id.
+    pub(crate) fn link_candidates_for(
+        &self,
+        current_pid: &str,
+        detail: &familybook::db::person_detail::PersonDetail,
+        search: &str,
+    ) -> Vec<familybook::db::people::PersonLookupRow> {
+        if search.is_empty() {
+            return vec![];
+        }
+        let already_linked_ids: std::collections::HashSet<String> = detail
+            .grouped_relationships
+            .values()
+            .flat_map(|v| v.iter().map(|r| r.related_person_id.clone()))
+            .collect();
+        self.person_lookup
+            .iter()
+            .filter(|p| p.person_id != current_pid)
+            .filter(|p| !already_linked_ids.contains(&p.person_id))
+            .filter(|p| {
+                p.name
+                    .as_deref()
+                    .unwrap_or("")
+                    .to_lowercase()
+                    .contains(search)
+                    || p.person_id.to_lowercase().contains(search)
+            })
+            .take(8)
+            .cloned()
+            .collect()
     }
 
 }

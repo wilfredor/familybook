@@ -43,7 +43,6 @@ fn run_row_to_value(row: &rusqlite::Row<'_>) -> rusqlite::Result<Value> {
 
 /// Build the status payload from an open connection.
 /// Mirrors `familybook_mirror.get_status`.
-#[allow(clippy::too_many_lines)]
 pub fn get_status(conn: &Connection, db_path: &str) -> Result<StatusPayload> {
     // --- row counts per table ---
     let mut counts = HashMap::new();
@@ -76,78 +75,7 @@ pub fn get_status(conn: &Connection, db_path: &str) -> Result<StatusPayload> {
         .context("query latest_run")?;
 
     // --- active sync run (with queue breakdown) ---
-    let active_run = {
-        let mut stmt = conn
-            .prepare(&format!(
-                "SELECT {SYNC_RUN_COLUMNS}
-                 FROM sync_runs WHERE status='running'
-                 ORDER BY id DESC LIMIT 1"
-            ))
-            .context("prepare active_run")?;
-
-        let result = stmt
-            .query_row([], |row| {
-                let run_id: Option<i64> = row.get(0)?;
-                let val = run_row_to_value(row)?;
-                Ok((val, run_id))
-            })
-            .optional()
-            .context("query active_run")?;
-
-        if let Some((mut run_val, Some(run_id))) = result {
-            let mut run_queue: HashMap<String, i64> = [
-                ("pending", 0i64),
-                ("in_progress", 0),
-                ("done", 0),
-                ("failed", 0),
-            ]
-            .iter()
-            .map(|(k, v)| (k.to_string(), *v))
-            .collect();
-
-            {
-                let mut stmt = conn
-                    .prepare(
-                        "SELECT status, COUNT(*) AS qty
-                         FROM sync_queue WHERE run_id=?1
-                         GROUP BY status ORDER BY status",
-                    )
-                    .context("prepare run_queue")?;
-                let rows = stmt
-                    .query_map([run_id], |row| {
-                        Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
-                    })
-                    .context("query run_queue")?;
-                for row in rows {
-                    let (status, qty) = row.context("run_queue row")?;
-                    run_queue.insert(status, qty);
-                }
-            }
-
-            let total_jobs: i64 = run_queue.values().sum();
-            let completed_jobs = run_queue.get("done").copied().unwrap_or(0)
-                + run_queue.get("failed").copied().unwrap_or(0);
-            #[allow(clippy::cast_precision_loss)]
-            let progress_percent = if total_jobs > 0 {
-                (completed_jobs as f64 * 100.0 / total_jobs as f64 * 10.0).round() / 10.0
-            } else {
-                0.0
-            };
-
-            if let Value::Object(ref mut map) = run_val {
-                map.insert(
-                    "queue".into(),
-                    serde_json::to_value(&run_queue).context("serialize run_queue")?,
-                );
-                map.insert("total_jobs".into(), total_jobs.into());
-                map.insert("completed_jobs".into(), completed_jobs.into());
-                map.insert("progress_percent".into(), progress_percent.into());
-            }
-            Some(run_val)
-        } else {
-            None
-        }
-    };
+    let active_run = load_active_run_with_queue(conn)?;
 
     // --- queue counts by status (all runs) ---
     let queue_by_status = {
@@ -206,4 +134,75 @@ pub fn get_status(conn: &Connection, db_path: &str) -> Result<StatusPayload> {
         queue_by_status,
         metadata,
     })
+}
+
+fn load_active_run_with_queue(conn: &Connection) -> Result<Option<Value>> {
+    let mut stmt = conn
+        .prepare(&format!(
+            "SELECT {SYNC_RUN_COLUMNS}
+             FROM sync_runs WHERE status='running'
+             ORDER BY id DESC LIMIT 1"
+        ))
+        .context("prepare active_run")?;
+
+    let result = stmt
+        .query_row([], |row| {
+            let run_id: Option<i64> = row.get(0)?;
+            let val = run_row_to_value(row)?;
+            Ok((val, run_id))
+        })
+        .optional()
+        .context("query active_run")?;
+
+    let Some((mut run_val, Some(run_id))) = result else {
+        return Ok(None);
+    };
+
+    let mut run_queue: HashMap<String, i64> = [
+        ("pending", 0i64),
+        ("in_progress", 0),
+        ("done", 0),
+        ("failed", 0),
+    ]
+    .iter()
+    .map(|(k, v)| (k.to_string(), *v))
+    .collect();
+
+    let mut queue_stmt = conn
+        .prepare(
+            "SELECT status, COUNT(*) AS qty
+             FROM sync_queue WHERE run_id=?1
+             GROUP BY status ORDER BY status",
+        )
+        .context("prepare run_queue")?;
+    let rows = queue_stmt
+        .query_map([run_id], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?))
+        })
+        .context("query run_queue")?;
+    for row in rows {
+        let (status, qty) = row.context("run_queue row")?;
+        run_queue.insert(status, qty);
+    }
+
+    let total_jobs: i64 = run_queue.values().sum();
+    let completed_jobs = run_queue.get("done").copied().unwrap_or(0)
+        + run_queue.get("failed").copied().unwrap_or(0);
+    #[allow(clippy::cast_precision_loss)]
+    let progress_percent = if total_jobs > 0 {
+        (completed_jobs as f64 * 100.0 / total_jobs as f64 * 10.0).round() / 10.0
+    } else {
+        0.0
+    };
+
+    if let Value::Object(ref mut map) = run_val {
+        map.insert(
+            "queue".into(),
+            serde_json::to_value(&run_queue).context("serialize run_queue")?,
+        );
+        map.insert("total_jobs".into(), total_jobs.into());
+        map.insert("completed_jobs".into(), completed_jobs.into());
+        map.insert("progress_percent".into(), progress_percent.into());
+    }
+    Ok(Some(run_val))
 }

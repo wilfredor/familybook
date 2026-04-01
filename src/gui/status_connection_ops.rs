@@ -38,12 +38,12 @@ impl GpuiRoot {
     }
 
     pub(crate) fn find_connection(&mut self, cx: &mut Context<Self>) {
-        let (Some(src), Some(tgt)) = (self.conn_source_id.clone(), self.conn_target_id.clone())
+        let (Some(src), Some(tgt)) = (self.conn.source_id.clone(), self.conn.target_id.clone())
         else {
             return;
         };
-        self.conn_loading = true;
-        self.conn_result = None;
+        self.conn.loading = true;
+        self.conn.result = None;
         cx.notify();
         let db_path = self.db_path.clone();
         cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
@@ -64,10 +64,10 @@ impl GpuiRoot {
                     .await;
 
                 this.update(&mut cx, |this, cx| {
-                    this.conn_loading = false;
+                    this.conn.loading = false;
                     match result {
                         Ok(conn_result) => {
-                            this.conn_result = conn_result;
+                            this.conn.result = conn_result;
                         }
                         Err(err) => this.set_error(format!("relationship: {err:#}")),
                     }
@@ -80,17 +80,17 @@ impl GpuiRoot {
     }
 
     pub(crate) fn find_hub_connections(&mut self, cx: &mut Context<Self>) {
-        let Some(hub_id) = self.conn_hub_id.clone() else {
+        let Some(hub_id) = self.conn.hub_id.clone() else {
             return;
         };
-        if self.conn_hub_people.is_empty() {
+        if self.conn.hub_people.is_empty() {
             return;
         }
-        self.conn_hub_loading = true;
-        self.conn_hub_result = None;
+        self.conn.hub_loading = true;
+        self.conn.hub_result = None;
         cx.notify();
         let db_path = self.db_path.clone();
-        let target_ids = self.conn_hub_people.clone();
+        let target_ids = self.conn.hub_people.clone();
         cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
             let mut cx = cx.clone();
             async move {
@@ -111,10 +111,10 @@ impl GpuiRoot {
                     .await;
 
                 this.update(&mut cx, |this, cx| {
-                    this.conn_hub_loading = false;
+                    this.conn.hub_loading = false;
                     match result {
                         Ok(hub_result) => {
-                            this.conn_hub_result = Some(hub_result);
+                            this.conn.hub_result = Some(hub_result);
                         }
                         Err(err) => this.set_error(format!("hub relationship: {err:#}")),
                     }

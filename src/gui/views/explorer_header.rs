@@ -1,0 +1,320 @@
+use gpui::{ClipboardItem, CursorStyle, MouseButton, div, img, prelude::*, px};
+
+use crate::gui::{GpuiRoot, i18n};
+
+impl GpuiRoot {
+    pub(crate) fn render_person_header(&self, detail: &familybook::db::person_detail::PersonDetail, cx: &mut gpui::Context<Self>) -> gpui::Div {
+        let theme = &self.theme;
+        let t = i18n::t(self.lang);
+        let fs_person_id = detail.person.person_id.clone();
+        let is_local_person = crate::gui::is_local_person(&fs_person_id);
+        let fs_connected = self.fs_connected;
+        let is_stub = !is_local_person && (detail.person.is_stub == 1 || detail.person.last_fetched_at.is_none());
+        let edit_mode = self.person_edit.mode;
+        let name = detail.person.name.clone().unwrap_or_else(|| fs_person_id.clone());
+        let gender_raw = detail.person.gender.clone().unwrap_or_default();
+        let gender = match gender_raw.to_uppercase().as_str() { "M" => "♂ Male".to_string(), "F" => "♀ Female".to_string(), other if !other.is_empty() => other.to_string(), _ => String::new() };
+        let lifespan = detail.person.lifespan.clone().unwrap_or_default();
+        let fs_url = format!("https://familysearch.org/tree/person/{}/details", fs_person_id);
+        let _spinner_frame = crate::gui::SPINNER_FRAMES[(self.sync.progress_completed as usize) % crate::gui::SPINNER_FRAMES.len()];
+        let _syncing_ids = &self.sync.syncing_person_ids;
+    let has_nav_history = !self.person_nav_history.is_empty();
+
+    // Portrait: try to render local image if path exists
+    let portrait_element: gpui::AnyElement = detail
+        .person
+        .portrait_local_path
+        .as_deref()
+        .map(str::trim)
+        .filter(|p| !p.is_empty() && std::path::Path::new(p).exists())
+        .map(|path| {
+            let arc_path: std::sync::Arc<std::path::Path> =
+                std::sync::Arc::from(std::path::Path::new(path));
+            img(arc_path)
+                .w(px(80.0))
+                .h(px(80.0))
+                .object_fit(gpui::ObjectFit::Cover)
+                .into_any_element()
+        })
+        .unwrap_or_else(|| {
+            div()
+                .w(px(80.0))
+                .h(px(80.0))
+                .bg(theme.tokens.colors.border.default)
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_xs()
+                .text_color(theme.tokens.colors.text.disabled)
+                .child(t.no_photo)
+                .into_any_element()
+        });
+
+    let header = div()
+        .p_3()
+        .bg(theme.tokens.colors.bg.panel)
+        .border_color(theme.tokens.colors.border.default)
+        .mb_2()
+        .flex()
+        .flex_col()
+        .gap_2()
+        // Back-navigation bar (shown only when there's history)
+        .when(has_nav_history, |d| {
+            d.child(
+                div()
+                    .id("nav_back_btn")
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .cursor_pointer()
+                    .text_xs()
+                    .text_color(theme.tokens.colors.text.disabled)
+                    .hover(|h| h.text_color(theme.tokens.colors.accent.default))
+                    .child(t.back)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.navigate_back(cx);
+                    })),
+            )
+        })
+        .child(
+            div()
+                .flex()
+                .flex_row()
+                .gap_3()
+                .items_start()
+                .child(portrait_element)
+                .child(
+                    div()
+                        .relative()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .flex_1()
+                        .child({
+                            let name_copy = name.clone();
+                            div()
+                                .id("detail-name-hover-trigger")
+                                .on_hover(cx.listener(|this, hovered, _, cx| {
+                                    if *hovered
+                                        && this.person_id_tooltip.as_deref()
+                                            != Some("detail-id")
+                                    {
+                                        this.person_id_tooltip =
+                                            Some("detail-id".to_string());
+                                        this.person_id_tooltip_copied = None;
+                                        cx.notify();
+                                    }
+                                }))
+                                .text_lg()
+                                .text_color(theme.tokens.colors.text.primary)
+                                .cursor(CursorStyle::PointingHand)
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(move |_, _, _, cx| {
+                                        cx.write_to_clipboard(ClipboardItem::new_string(
+                                            name_copy.clone(),
+                                        ));
+                                    }),
+                                )
+                                .child(name)
+                        })
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(theme.tokens.colors.text.muted)
+                                .child(lifespan),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .gap_2()
+                                .mt_1()
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.disabled)
+                                .when(!gender.is_empty(), |d| d.child(format!(" · {gender}")))
+                                .when(is_local_person, |d| {
+                                    d.child(
+                                        div()
+                                            .px_1()
+                                            .rounded(px(3.0))
+                                            .bg(theme.tokens.colors.status.success.opacity(0.1))
+                                            .text_color(theme.tokens.colors.status.success)
+                                            .child(t.local_label),
+                                    )
+                                })
+                                .when(!is_local_person && !is_stub, |d| {
+                                    d.child(
+                                        div()
+                                            .px_1()
+                                            .rounded(px(3.0))
+                                            .bg(theme.tokens.colors.bg.selected)
+                                            .text_color(theme.tokens.colors.accent.default)
+                                            .child("FamilySearch"),
+                                    )
+                                })
+                                .when(is_stub, |d| {
+                                    d.child(
+                                        div()
+                                            .px_1()
+                                            .rounded(px(3.0))
+                                            .bg(theme.tokens.colors.status.warning.opacity(0.1))
+                                            .text_color(theme.tokens.colors.status.warning)
+                                            .child(t.not_synced),
+                                    )
+                                }),
+                        )
+                        .when(!is_local_person, |d| {
+                            d.child(
+                                div()
+                                    .id("fs_open_btn")
+                                    .mt_1()
+                                    .px_2()
+                                    .py_0p5()
+                                    .border_1()
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .bg(theme.tokens.colors.bg.app)
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.accent.default)
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                    .child(t.open_in_fs)
+                                    .on_click(cx.listener(move |_, _, _, _| {
+                                        let _ = open::that_detached(&fs_url);
+                                    })),
+                            )
+                        })
+                        .child(
+                            div()
+                                .mt_1()
+                                .flex()
+                                .gap_1()
+                                .child(
+                                    div()
+                                        .id("person_edit_btn")
+                                        .px_2()
+                                        .py_0p5()
+                                        .border_1()
+                                        .border_color(theme.tokens.colors.border.default)
+                                        .bg(theme.tokens.colors.bg.panel)
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.text.secondary)
+                                        .cursor_pointer()
+                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                        .child(t.edit)
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.begin_person_edit(cx);
+                                        })),
+                                )
+                                .when(edit_mode, |d| {
+                                    d.child(
+                                        div()
+                                            .id("person_edit_save_btn")
+                                            .px_2()
+                                            .py_0p5()
+                                            .bg(theme.tokens.colors.accent.default)
+                                            .text_xs()
+                                            .text_color(theme.tokens.colors.text.inverse)
+                                            .cursor_pointer()
+                                            .hover(|h| h.bg(theme.tokens.colors.accent.hover))
+                                            .child(t.save)
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.save_person_edits(cx);
+                                            })),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("person_edit_cancel_btn")
+                                            .px_2()
+                                            .py_0p5()
+                                            .border_1()
+                                            .border_color(theme.tokens.colors.border.default)
+                                            .bg(theme.tokens.colors.bg.panel)
+                                            .text_xs()
+                                            .text_color(theme.tokens.colors.text.secondary)
+                                            .cursor_pointer()
+                                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                            .child(t.cancel)
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.cancel_person_edit(cx);
+                                            })),
+                                    )
+                                })
+                                // Delete Person button (local people only)
+                                .when(is_local_person, |d| {
+                                    let pid_for_del = fs_person_id.clone();
+                                    d.child(
+                                        div()
+                                            .id("person_delete_btn")
+                                            .px_2()
+                                            .py_0p5()
+                                            .border_1()
+                                            .border_color(
+                                                theme.tokens.colors.status.error.opacity(0.4),
+                                            )
+                                            .bg(theme.tokens.colors.bg.panel)
+                                            .text_xs()
+                                            .text_color(theme.tokens.colors.status.error)
+                                            .cursor_pointer()
+                                            .hover(|h| {
+                                                h.bg(theme
+                                                    .tokens
+                                                    .colors
+                                                    .status
+                                                    .error
+                                                    .opacity(0.15))
+                                            })
+                                            .child(t.delete)
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                this.person_delete_confirm =
+                                                    Some(pid_for_del.clone());
+                                                cx.notify();
+                                            })),
+                                    )
+                                }),
+                        )
+                        .when(is_stub && fs_connected, |d| {
+                            let pid_for_sync = fs_person_id.clone();
+                            d.child(
+                                div()
+                                    .id("fetch_from_fs_btn")
+                                    .mt_1()
+                                    .px_2()
+                                    .py_0p5()
+                                    .border_1()
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .bg(theme.tokens.colors.status.warning.opacity(0.1))
+                                    .rounded(px(4.0))
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.status.warning)
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                    .child(t.download_from_fs)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.sync_single_person(pid_for_sync.clone(), cx);
+                                    })),
+                            )
+                        })
+                        .when(is_stub && !fs_connected, |d| {
+                            d.child(
+                                div()
+                                    .mt_1()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.disabled)
+                                    .child(t.connect_fs_to_download),
+                            )
+                        })
+                        .child(
+                            self.person_id_hover_chip(
+                                detail.person.person_id.clone(),
+                                "detail-id",
+                                cx,
+                            )
+                            .absolute()
+                            .left(px(0.0))
+                            .top(px(18.0)),
+                        ),
+                ), // close inner portrait+info div
+        ); // close outer header div
+    header
+    }
+}

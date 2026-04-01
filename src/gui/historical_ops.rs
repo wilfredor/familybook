@@ -3,37 +3,37 @@ use super::*;
 impl GpuiRoot {
     pub(crate) fn save_historical_form(&mut self, cx: &mut Context<Self>) {
         let title = self
-            .historical_input_title
+            .historical.input_title
             .read(cx)
             .content()
             .trim()
             .to_string();
         let start_str = self
-            .historical_input_start_year
+            .historical.input_start_year
             .read(cx)
             .content()
             .trim()
             .to_string();
         let end_str = self
-            .historical_input_end_year
+            .historical.input_end_year
             .read(cx)
             .content()
             .trim()
             .to_string();
         let desc = self
-            .historical_input_desc
+            .historical.input_desc
             .read(cx)
             .content()
             .trim()
             .to_string();
         let source_url = self
-            .historical_input_source_url
+            .historical.input_source_url
             .read(cx)
             .content()
             .trim()
             .to_string();
         let match_terms_raw = self
-            .historical_input_match_terms
+            .historical.input_match_terms
             .read(cx)
             .content()
             .trim()
@@ -85,7 +85,7 @@ impl GpuiRoot {
                 .take(40)
                 .collect::<String>()
         );
-        let scope = self.historical_form_scope.clone();
+        let scope = self.historical.form_scope.clone();
         let description = if desc.is_empty() { None } else { Some(desc) };
         let source_url_opt = if source_url.is_empty() {
             None
@@ -109,31 +109,31 @@ impl GpuiRoot {
         {
             Ok(_) => {
                 self.set_info("Evento guardado correctamente.");
-                self.historical_form_show = false;
-                self.historical_loaded = false;
+                self.historical.form_show = false;
+                self.historical.loaded = false;
                 self.load_historical_if_needed(cx);
                 // Clear inputs
-                self.historical_input_title.update(cx, |inp, cx| {
+                self.historical.input_title.update(cx, |inp, cx| {
                     inp.clear();
                     cx.notify();
                 });
-                self.historical_input_start_year.update(cx, |inp, cx| {
+                self.historical.input_start_year.update(cx, |inp, cx| {
                     inp.clear();
                     cx.notify();
                 });
-                self.historical_input_end_year.update(cx, |inp, cx| {
+                self.historical.input_end_year.update(cx, |inp, cx| {
                     inp.clear();
                     cx.notify();
                 });
-                self.historical_input_desc.update(cx, |inp, cx| {
+                self.historical.input_desc.update(cx, |inp, cx| {
                     inp.clear();
                     cx.notify();
                 });
-                self.historical_input_source_url.update(cx, |inp, cx| {
+                self.historical.input_source_url.update(cx, |inp, cx| {
                     inp.clear();
                     cx.notify();
                 });
-                self.historical_input_match_terms.update(cx, |inp, cx| {
+                self.historical.input_match_terms.update(cx, |inp, cx| {
                     inp.clear();
                     cx.notify();
                 });
@@ -146,24 +146,24 @@ impl GpuiRoot {
     }
 
     pub(crate) fn sync_historical_from_service(&mut self, cx: &mut Context<Self>) {
-        if self.historical_sync_loading {
+        if self.historical.sync_loading {
             return;
         }
 
         let year_from_raw = self
-            .historical_sync_input_year_from
+            .historical.sync_input_year_from
             .read(cx)
             .content()
             .trim()
             .to_string();
         let year_to_raw = self
-            .historical_sync_input_year_to
+            .historical.sync_input_year_to
             .read(cx)
             .content()
             .trim()
             .to_string();
         let country_raw = self
-            .historical_sync_input_country
+            .historical.sync_input_country
             .read(cx)
             .content()
             .trim()
@@ -197,7 +197,7 @@ impl GpuiRoot {
             country_raw
         };
 
-        self.historical_sync_loading = true;
+        self.historical.sync_loading = true;
         self.set_info(format!(
             "Syncing history {}-{} ({country})...",
             year_from.min(year_to),
@@ -209,7 +209,7 @@ impl GpuiRoot {
         let runtime = match shared_worker_runtime() {
             Ok(rt) => rt,
             Err(err) => {
-                self.historical_sync_loading = false;
+                self.historical.sync_loading = false;
                 self.set_error(format!("historical runtime: {err:#}"));
                 cx.notify();
                 return;
@@ -245,9 +245,9 @@ impl GpuiRoot {
                         let processed = progress_for_poll.load(Ordering::Relaxed);
                         let still_loading = this
                             .update(&mut cx, |this, cx| {
-                                this.historical_sync_progress = Some((processed, total));
+                                this.historical.sync_progress = Some((processed, total));
                                 cx.notify();
-                                this.historical_sync_loading
+                                this.historical.sync_loading
                             })
                             .unwrap_or(false);
                         if !still_loading {
@@ -275,12 +275,12 @@ impl GpuiRoot {
                         .await;
 
                     this.update(&mut cx, |this, cx| {
-                        this.historical_sync_loading = false;
-                        this.historical_sync_progress = None;
+                        this.historical.sync_loading = false;
+                        this.historical.sync_progress = None;
                         match result {
                             Ok(report) => {
-                                this.historical_loaded = false;
-                                this.historical_page = 0;
+                                this.historical.loaded = false;
+                                this.historical.page = 0;
                                 this.load_historical_if_needed(cx);
                                 this.set_info(format!(
                                     "History synced: {} years · global {} · local {} ({})",
@@ -304,10 +304,10 @@ impl GpuiRoot {
     }
 
     pub(crate) fn load_historical_if_needed(&mut self, cx: &mut Context<Self>) {
-        if self.historical_loaded || self.historical_loading {
+        if self.historical.loaded || self.historical.loading {
             return;
         }
-        self.historical_loading = true;
+        self.historical.loading = true;
         cx.notify();
         let db_path = self.db_path.clone();
         cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
@@ -326,11 +326,11 @@ impl GpuiRoot {
                     .await;
 
                 this.update(&mut cx, |this, cx| {
-                    this.historical_loading = false;
+                    this.historical.loading = false;
                     match result {
                         Ok(events) => {
-                            this.historical_events = events;
-                            this.historical_loaded = true;
+                            this.historical.events = events;
+                            this.historical.loaded = true;
                         }
                         Err(err) => this.set_error(format!("load history: {err:#}")),
                     }

@@ -295,8 +295,8 @@ impl GpuiRoot {
                     self.fs_username = username.clone();
                     self.push_sync_log("FamilySearch authentication completed.".to_string());
                     self.set_info("FamilySearch authentication completed.".to_string());
-                    self.sync_loading = false;
-                    self.sync_loaded = false;
+                    self.sync.loading = false;
+                    self.sync.loaded = false;
                     self.load_sync_snapshot_async(cx);
                 }
                 FsAuthEvent::Failed(err) => {
@@ -569,7 +569,7 @@ impl GpuiRoot {
     }
 
     pub(crate) fn disconnect_familysearch(&mut self, cx: &mut Context<Self>) -> Result<()> {
-        if let Some(token) = self.sync_cancel_token.as_ref() {
+        if let Some(token) = self.sync.cancel_token.as_ref() {
             token.cancel();
         }
         let conn = db::open_connection(&self.db_path)
@@ -581,7 +581,7 @@ impl GpuiRoot {
         self.fs_connected = false;
         self.fs_username = None;
         self.reset_sync_runtime_state();
-        self.sync_poller_running = false;
+        self.sync.poller_running = false;
         self.fs_pending_auth = None;
         self.fs_auth_in_progress = false;
         self.fs_auth_rx = None;

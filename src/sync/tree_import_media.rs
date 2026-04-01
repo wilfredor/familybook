@@ -7,7 +7,8 @@ use tokio_util::sync::CancellationToken;
 use crate::sync::familysearch::{MemoryData, SourceData};
 use crate::sync::provider::PersonDataProvider;
 use crate::sync::queue::SyncProgressEvent;
-use crate::sync::tree_import::{PersistMediaItem, extract_title, send_line};
+use crate::sync::tree_import::PersistMediaItem;
+use crate::sync::tree_import_utils::{extract_title, send_line};
 
 // ---------------------------------------------------------------------------
 // Collected media link (internal to media collection)
@@ -23,7 +24,6 @@ pub(crate) struct CollectedMediaLink {
 // Media item collection from FamilySearch person data
 // ---------------------------------------------------------------------------
 
-#[allow(clippy::too_many_lines)]
 pub(crate) fn collect_familysearch_media_items(
     person_id: &str,
     person_raw: &Value,
@@ -59,6 +59,17 @@ pub(crate) fn collect_familysearch_media_items(
         });
     }
 
+    collect_source_media_items(person_id, sources, &mut items)?;
+    collect_memory_media_items(person_id, memories, &mut items)?;
+
+    Ok(items)
+}
+
+fn collect_source_media_items(
+    person_id: &str,
+    sources: &[SourceData],
+    items: &mut Vec<PersistMediaItem>,
+) -> Result<()> {
     for (idx, source) in sources.iter().enumerate() {
         let source_key = source
             .source_key
@@ -125,7 +136,14 @@ pub(crate) fn collect_familysearch_media_items(
             });
         }
     }
+    Ok(())
+}
 
+fn collect_memory_media_items(
+    person_id: &str,
+    memories: &[MemoryData],
+    items: &mut Vec<PersistMediaItem>,
+) -> Result<()> {
     for (idx, memory) in memories.iter().enumerate() {
         let memory_key = memory
             .memory_key
@@ -186,8 +204,7 @@ pub(crate) fn collect_familysearch_media_items(
             });
         }
     }
-
-    Ok(items)
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
