@@ -326,6 +326,8 @@ impl GpuiRoot {
     pub(crate) fn collapse_children_from(&mut self, person_id: String, cx: &mut Context<Self>) {
         if self.tree.collapsed_children_nodes.contains(&person_id) {
             self.tree.collapsed_children_nodes.remove(&person_id);
+            // Informational feedback so it's obvious the toggle succeeded
+            self.set_info(format!("Mostrando descendientes de {person_id}"));
             cx.notify();
             return;
         }
@@ -333,7 +335,9 @@ impl GpuiRoot {
         // recomputes without the extra nodes if present.
         self.tree.expanded_children_nodes.remove(&person_id);
         self.tree.children_cache.remove(&person_id);
-        self.tree.collapsed_children_nodes.insert(person_id);
+        self.tree.collapsed_children_nodes.insert(person_id.clone());
+        // Debug/info message to surface the collapse action in the UI
+        self.set_info(format!("Colapsando descendientes desde {person_id}"));
         cx.notify();
     }
 }

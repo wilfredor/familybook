@@ -10,6 +10,12 @@ impl GpuiRoot {
         if self.tree.collapsed_ancestors_nodes.is_empty() && self.tree.collapsed_children_nodes.is_empty() {
             return Some(layout);
         }
+        if !self.tree.collapsed_ancestors_nodes.is_empty() || !self.tree.collapsed_children_nodes.is_empty() {
+            eprintln!(
+                "visible_layout: collapsed_ancestors={:?}, collapsed_children={:?}",
+                self.tree.collapsed_ancestors_nodes, self.tree.collapsed_children_nodes
+            );
+        }
         if layout.nodes.is_empty() {
             return Some(layout);
         }
@@ -20,6 +26,26 @@ impl GpuiRoot {
             .position(|n| n.person_id == self.explorer.root_person_id)
             .or_else(|| layout.nodes.iter().position(|n| n.role == NodeRole::Root))
             .unwrap_or(0);
+
+        // Build a working edge list that includes family_brackets as implicit
+        // parent/child connections so closure and connectivity calculations
+        // consider those relationships as well.
+        let mut all_edges = layout.edges.clone();
+        for (ri, si, children) in &layout.family_brackets {
+            for &ci in children {
+                // Connect root -> child and spouse -> child as parent/child edges
+                all_edges.push(VisualEdge {
+                    from: *ri,
+                    to: ci,
+                    role: EdgeRole::Child,
+                });
+                all_edges.push(VisualEdge {
+                    from: *si,
+                    to: ci,
+                    role: EdgeRole::Child,
+                });
+            }
+        }
 
         let mut hidden = vec![false; layout.nodes.len()];
         let traverse_direction = |start_idx: usize, go_up: bool, hidden: &mut [bool]| {
@@ -36,7 +62,7 @@ impl GpuiRoot {
                     continue;
                 };
                 let current_y = current.center.y;
-                for edge in &layout.edges {
+                for edge in &all_edges {
                     if !matches!(edge.role, EdgeRole::Parent | EdgeRole::Child) {
                         continue;
                     }
@@ -105,7 +131,7 @@ impl GpuiRoot {
         }
 
         while let Some(idx) = queue.pop_front() {
-            for edge in &layout.edges {
+            for edge in &all_edges {
                 let other_idx = if edge.from == idx {
                     Some(edge.to)
                 } else if edge.to == idx {
@@ -131,6 +157,9 @@ impl GpuiRoot {
                 }
             }
         }
+        let hidden_count = hidden.iter().filter(|h| **h).count();
+        eprintln!("visible_layout: hidden_count after descendant closure = {}", hidden_count);        let hidden_count = hidden.iter().filter(|h| **h).count();
+        eprintln!("visible_layout: hidden_count after descendant closure = {}", hidden_count);
 
         if root_idx < hidden.len() {
             hidden[root_idx] = false;
@@ -143,8 +172,8 @@ impl GpuiRoot {
             }
         }
 
-        let mut kept_edges = Vec::with_capacity(layout.edges.len());
-        for edge in &layout.edges {
+        let mut kept_edges = Vec::with_capacity(all_edges.len());
+        for edge in &all_edges {
             if edge.from >= hidden.len() || edge.to >= hidden.len() {
                 continue;
             }
