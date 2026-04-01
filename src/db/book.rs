@@ -34,26 +34,26 @@ struct BookI18n {
 
 const ES_I18N: BookI18n = BookI18n {
     lang: "es",
-    book_title: "Genealogical Book of {name}",
-    generated_by: "Generated with FamilyBook · {date} · {count} people",
+    book_title: "Libro Genealógico de {name}",
+    generated_by: "Generado con FamilyBook · {date} · {count} personas",
     toc: "Tabla de Contenidos",
-    personal_info: "Personal information",
-    events_facts: "Events y hechos",
+    personal_info: "Información personal",
+    events_facts: "Eventos y hechos",
     family: "Familia",
     notes: "Notas",
     sources: "Fuentes",
-    birth_date: "Birth",
-    birth_place: "Birth place",
+    birth_date: "Nacimiento",
+    birth_place: "Lugar de nacimiento",
     death_date: "Fallecimiento",
-    death_place: "Death place",
-    gender: "Gender",
+    death_place: "Lugar de fallecimiento",
+    gender: "Género",
     father: "Padre",
     mother: "Madre",
-    spouses: "Spouse(s)",
+    spouses: "Cónyuge(s)",
     children: "Hijos",
-    unknown: "Unknown",
-    root_marker: "Root person",
-    generation_label: "Generation {roman} — {name}",
+    unknown: "Desconocido",
+    root_marker: "Persona raíz",
+    generation_label: "Generación {roman} — {name}",
     gen_name_default_anc: "Antecesores (gen. {n})",
     gen_name_default_desc: "Descendientes (gen. {n})",
 };
@@ -116,7 +116,6 @@ struct SourceRow {
     url: Option<String>,
 }
 
-#[allow(clippy::too_many_lines)]
 #[allow(clippy::literal_string_with_formatting_args)]
 pub fn generate_book_markdown(
     conn: &Connection,
@@ -124,7 +123,76 @@ pub fn generate_book_markdown(
     lang: &str,
 ) -> Result<String> {
     let lx = i18n_for(lang);
+    let indexes = load_book_indexes(conn)?;
 
+    let mut root_pid = root_person_id
+        .filter(|candidate| !candidate.trim().is_empty())
+        .map(str::to_string);
+    if root_pid
+        .as_ref()
+        .is_none_or(|candidate| !indexes.persons.contains_key(candidate))
+    {
+        root_pid = default_root_person_id(conn).context("query default root person id for book")?;
+        if root_pid.is_none() {
+            root_pid = indexes.first_person_id.clone();
+        }
+    }
+
+    let (ordered_pids, generation_map) =
+        build_ordered_pids(&root_pid, &indexes.persons, &indexes.rel_index);
+
+    let total_count = indexes.persons.len();
+    let root_name = root_pid
+        .as_ref()
+        .and_then(|pid| indexes.persons.get(pid))
+        .and_then(|person| person.name.clone())
+        .unwrap_or_else(|| lx.unknown.to_string());
+
+    let today = today_string(conn).context("query current date for book")?;
+
+    let mut lines = Vec::new();
+
+    lines.push(format!(
+        "# {}",
+        lx.book_title.replace("{name}", root_name.as_str())
+    ));
+    lines.push(String::new());
+    lines.push(format!(
+        "*{}*",
+        lx.generated_by
+            .replace("{date}", &today)
+            .replace("{count}", &total_count.to_string())
+    ));
+    lines.push(String::new());
+
+    render_toc_lines(lx, &ordered_pids, &indexes.persons, &generation_map, &root_pid, &mut lines);
+
+    lines.push(String::new());
+
+    for pid in &ordered_pids {
+        render_person_entry_lines(
+            lx,
+            pid,
+            &indexes,
+            &generation_map,
+            &root_pid,
+            &mut lines,
+        );
+    }
+
+    Ok(lines.join("\n"))
+}
+
+struct BookIndexes {
+    persons: HashMap<String, PersonRow>,
+    first_person_id: Option<String>,
+    rel_index: HashMap<String, Relationships>,
+    notes_index: HashMap<String, Vec<String>>,
+    sources_index: HashMap<String, Vec<SourceRow>>,
+    facts_index: HashMap<String, Vec<FactRow>>,
+}
+
+fn load_book_indexes(conn: &Connection) -> Result<BookIndexes> {
     let mut persons_stmt = conn
         .prepare(
             "
@@ -160,19 +228,6 @@ pub fn generate_book_markdown(
             first_person_id = Some(person.person_id.clone());
         }
         persons.insert(person.person_id.clone(), person);
-    }
-
-    let mut root_pid = root_person_id
-        .filter(|candidate| !candidate.trim().is_empty())
-        .map(str::to_string);
-    if root_pid
-        .as_ref()
-        .is_none_or(|candidate| !persons.contains_key(candidate))
-    {
-        root_pid = default_root_person_id(conn).context("query default root person id for book")?;
-        if root_pid.is_none() {
-            root_pid = first_person_id;
-        }
     }
 
     let mut rel_stmt = conn
@@ -287,10 +342,24 @@ pub fn generate_book_markdown(
         facts_index.insert(person_id.clone(), mapped);
     }
 
-    let ordered_pids: Vec<String>;
+    Ok(BookIndexes {
+        persons,
+        first_person_id,
+        rel_index,
+        notes_index,
+        sources_index,
+        facts_index,
+    })
+}
+
+fn build_ordered_pids(
+    root_pid: &Option<String>,
+    persons: &HashMap<String, PersonRow>,
+    rel_index: &HashMap<String, Relationships>,
+) -> (Vec<String>, HashMap<String, i32>) {
     let mut generation_map: HashMap<String, i32> = HashMap::new();
 
-    if let Some(ref root) = root_pid {
+    if let Some(root) = root_pid {
         let mut queue_up: VecDeque<(String, i32)> = VecDeque::from([(root.clone(), 0)]);
         let mut visited = HashSet::new();
 
@@ -318,9 +387,7 @@ pub fn generate_book_markdown(
                 for child_id in &rels.children {
                     if !visited_down.contains(child_id) {
                         visited_down.insert(child_id.clone());
-                        generation_map
-                            .entry(child_id.clone())
-                            .or_insert(generation + 1);
+                        generation_map.entry(child_id.clone()).or_insert(generation + 1);
                         queue_down.push_back((child_id.clone(), generation + 1));
                     }
                 }
@@ -352,7 +419,7 @@ pub fn generate_book_markdown(
                 .then_with(|| left_name.cmp(right_name))
                 .then_with(|| left.cmp(right))
         });
-        ordered_pids = ids;
+        (ids, generation_map)
     } else {
         let mut ids: Vec<String> = persons.keys().cloned().collect();
         ids.sort_by(|left, right| {
@@ -366,41 +433,26 @@ pub fn generate_book_markdown(
                 .unwrap_or("");
             left_name.cmp(right_name).then_with(|| left.cmp(right))
         });
-        ordered_pids = ids;
 
-        for pid in &ordered_pids {
+        for pid in &ids {
             generation_map.insert(pid.clone(), 0);
         }
+        (ids, generation_map)
     }
+}
 
-    let total_count = persons.len();
-    let root_name = root_pid
-        .as_ref()
-        .and_then(|pid| persons.get(pid))
-        .and_then(|person| person.name.clone())
-        .unwrap_or_else(|| lx.unknown.to_string());
-
-    let today = today_string(conn).context("query current date for book")?;
-
-    let mut lines = Vec::new();
-
-    lines.push(format!(
-        "# {}",
-        lx.book_title.replace("{name}", root_name.as_str())
-    ));
-    lines.push(String::new());
-    lines.push(format!(
-        "*{}*",
-        lx.generated_by
-            .replace("{date}", &today)
-            .replace("{count}", &total_count.to_string())
-    ));
-    lines.push(String::new());
-
+fn render_toc_lines(
+    lx: &BookI18n,
+    ordered_pids: &[String],
+    persons: &HashMap<String, PersonRow>,
+    generation_map: &HashMap<String, i32>,
+    root_pid: &Option<String>,
+    lines: &mut Vec<String>,
+) {
     lines.push(format!("## {}", lx.toc));
     lines.push(String::new());
 
-    for pid in &ordered_pids {
+    for pid in ordered_pids {
         let Some(person) = persons.get(pid) else {
             continue;
         };
@@ -418,221 +470,229 @@ pub fn generate_book_markdown(
             anchor = pid.to_lowercase()
         ));
     }
+}
 
+#[allow(clippy::literal_string_with_formatting_args)]
+fn render_person_entry_lines(
+    lx: &BookI18n,
+    pid: &str,
+    indexes: &BookIndexes,
+    generation_map: &HashMap<String, i32>,
+    root_pid: &Option<String>,
+    lines: &mut Vec<String>,
+) {
+    let Some(person) = indexes.persons.get(pid) else {
+        return;
+    };
+    let name = person.name.as_deref().unwrap_or(lx.unknown);
+    let generation = generation_map.get(pid).copied().unwrap_or(0);
+    let gen_label = generation_name(lx, generation);
+
+    lines.push("---".to_string());
+    lines.push(String::new());
+    lines.push(format!(
+        "## {name} {{#{anchor}}}",
+        anchor = pid.to_lowercase()
+    ));
     lines.push(String::new());
 
-    for pid in &ordered_pids {
-        let Some(person) = persons.get(pid) else {
-            continue;
-        };
-        let name = person.name.as_deref().unwrap_or(lx.unknown);
-        let generation = generation_map.get(pid).copied().unwrap_or(0);
-        let gen_label = generation_name(lx, generation);
-
-        lines.push("---".to_string());
+    if root_pid.as_deref() == Some(pid) {
+        lines.push(format!("⭐ *{}*", lx.root_marker));
         lines.push(String::new());
-        lines.push(format!(
-            "## {name} {{#{anchor}}}",
-            anchor = pid.to_lowercase()
-        ));
+    }
+
+    lines.push(format!(
+        "**{}**",
+        lx.generation_label
+            .replace("{roman}", &to_roman(generation.abs()))
+            .replace("{name}", &gen_label)
+    ));
+    lines.push(String::new());
+
+    if let Some(lifespan) = person.lifespan.as_deref() {
+        lines.push(format!("*{lifespan}*"));
         lines.push(String::new());
+    }
 
-        if root_pid.as_deref() == Some(pid.as_str()) {
-            lines.push(format!("⭐ *{}*", lx.root_marker));
-            lines.push(String::new());
-        }
+    lines.push(format!("### {}", lx.personal_info));
+    lines.push(String::new());
 
-        lines.push(format!(
-            "**{}**",
-            lx.generation_label
-                .replace("{roman}", &to_roman(generation.abs()))
-                .replace("{name}", &gen_label)
-        ));
-        lines.push(String::new());
+    let gender_raw = person.gender.as_deref().unwrap_or("");
+    let gender_label = gender_label(lx, gender_raw);
+    if !gender_label.is_empty() {
+        lines.push(format!("- **{}:** {}", lx.gender, gender_label));
+    }
+    if let Some(birth_date) = person.birth_date.as_deref() {
+        lines.push(format!("- **{}:** {birth_date}", lx.birth_date));
+    }
+    if let Some(birth_place) = person.birth_place.as_deref() {
+        lines.push(format!("- **{}:** {birth_place}", lx.birth_place));
+    }
+    if let Some(death_date) = person.death_date.as_deref() {
+        lines.push(format!("- **{}:** {death_date}", lx.death_date));
+    }
+    if let Some(death_place) = person.death_place.as_deref() {
+        lines.push(format!("- **{}:** {death_place}", lx.death_place));
+    }
+    lines.push(String::new());
 
-        if let Some(lifespan) = person.lifespan.as_deref() {
-            lines.push(format!("*{lifespan}*"));
-            lines.push(String::new());
-        }
-
-        lines.push(format!("### {}", lx.personal_info));
-        lines.push(String::new());
-
-        let gender_raw = person.gender.as_deref().unwrap_or("");
-        let gender_label = gender_label(lx, gender_raw);
-        if !gender_label.is_empty() {
-            lines.push(format!("- **{}:** {}", lx.gender, gender_label));
-        }
-        if let Some(birth_date) = person.birth_date.as_deref() {
-            lines.push(format!("- **{}:** {birth_date}", lx.birth_date));
-        }
-        if let Some(birth_place) = person.birth_place.as_deref() {
-            lines.push(format!("- **{}:** {birth_place}", lx.birth_place));
-        }
-        if let Some(death_date) = person.death_date.as_deref() {
-            lines.push(format!("- **{}:** {death_date}", lx.death_date));
-        }
-        if let Some(death_place) = person.death_place.as_deref() {
-            lines.push(format!("- **{}:** {death_place}", lx.death_place));
-        }
+    if let Some(person_facts) = indexes.facts_index.get(pid)
+        && !person_facts.is_empty()
+    {
+        lines.push(format!("### {}", lx.events_facts));
         lines.push(String::new());
 
-        if let Some(person_facts) = facts_index.get(pid)
-            && !person_facts.is_empty()
-        {
-            lines.push(format!("### {}", lx.events_facts));
-            lines.push(String::new());
+        for fact in person_facts {
+            let label = fact_label(lx, &fact.fact_type);
+            let mut parts = Vec::new();
 
-            for fact in person_facts {
-                let label = fact_label(lx, &fact.fact_type);
-                let mut parts = Vec::new();
-
-                if let Some(date_original) = fact.date_original.as_deref()
-                    && !date_original.is_empty()
-                {
-                    parts.push(date_original.to_string());
-                }
-                if let Some(place_original) = fact.place_original.as_deref()
-                    && !place_original.is_empty()
-                {
-                    parts.push(place_original.to_string());
-                }
-                if let Some(fact_value) = fact.fact_value.as_deref() {
-                    let trimmed = fact_value.trim();
-                    if !trimmed.is_empty() {
-                        parts.push(trimmed.to_string());
-                    }
-                }
-
-                if parts.is_empty() {
-                    lines.push(format!("- **{label}**"));
-                } else {
-                    lines.push(format!("- **{label}:** {}", parts.join(" · ")));
+            if let Some(date_original) = fact.date_original.as_deref()
+                && !date_original.is_empty()
+            {
+                parts.push(date_original.to_string());
+            }
+            if let Some(place_original) = fact.place_original.as_deref()
+                && !place_original.is_empty()
+            {
+                parts.push(place_original.to_string());
+            }
+            if let Some(fact_value) = fact.fact_value.as_deref() {
+                let trimmed = fact_value.trim();
+                if !trimmed.is_empty() {
+                    parts.push(trimmed.to_string());
                 }
             }
 
-            lines.push(String::new());
-        }
-
-        let rels = rel_index.get(pid);
-        let has_family = rels.is_some_and(|rel| {
-            !rel.father.is_empty()
-                || !rel.mother.is_empty()
-                || !rel.spouses.is_empty()
-                || !rel.children.is_empty()
-        });
-
-        if has_family {
-            lines.push(format!("### {}", lx.family));
-            lines.push(String::new());
-
-            if let Some(rel) = rels {
-                for parent_pid in &rel.father {
-                    let parent_name = persons
-                        .get(parent_pid)
-                        .and_then(|person| person.name.as_deref())
-                        .unwrap_or(lx.unknown);
-                    lines.push(format!(
-                        "- **{}:** [{parent_name}](#{anchor})",
-                        lx.father,
-                        anchor = parent_pid.to_lowercase()
-                    ));
-                }
-
-                for parent_pid in &rel.mother {
-                    let parent_name = persons
-                        .get(parent_pid)
-                        .and_then(|person| person.name.as_deref())
-                        .unwrap_or(lx.unknown);
-                    lines.push(format!(
-                        "- **{}:** [{parent_name}](#{anchor})",
-                        lx.mother,
-                        anchor = parent_pid.to_lowercase()
-                    ));
-                }
-
-                if !rel.spouses.is_empty() {
-                    let spouse_names = rel
-                        .spouses
-                        .iter()
-                        .map(|spouse_pid| {
-                            let spouse_name = persons
-                                .get(spouse_pid)
-                                .and_then(|person| person.name.as_deref())
-                                .unwrap_or(lx.unknown);
-                            format!(
-                                "[{spouse_name}](#{anchor})",
-                                anchor = spouse_pid.to_lowercase()
-                            )
-                        })
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    lines.push(format!("- **{}:** {spouse_names}", lx.spouses));
-                }
-
-                if !rel.children.is_empty() {
-                    let child_names = rel
-                        .children
-                        .iter()
-                        .map(|child_pid| {
-                            let child_name = persons
-                                .get(child_pid)
-                                .and_then(|person| person.name.as_deref())
-                                .unwrap_or(lx.unknown);
-                            format!(
-                                "[{child_name}](#{anchor})",
-                                anchor = child_pid.to_lowercase()
-                            )
-                        })
-                        .collect::<Vec<_>>()
-                        .join(", ");
-                    lines.push(format!("- **{}:** {child_names}", lx.children));
-                }
+            if parts.is_empty() {
+                lines.push(format!("- **{label}**"));
+            } else {
+                lines.push(format!("- **{label}:** {}", parts.join(" · ")));
             }
-
-            lines.push(String::new());
-        }
-
-        if let Some(person_notes) = notes_index.get(pid)
-            && !person_notes.is_empty()
-        {
-            lines.push(format!("### {}", lx.notes));
-            lines.push(String::new());
-
-            for note in person_notes {
-                let trimmed = note.trim();
-                if trimmed.is_empty() {
-                    continue;
-                }
-                lines.push(format!("> {trimmed}"));
-                lines.push(String::new());
-            }
-        }
-
-        if let Some(person_sources) = sources_index.get(pid)
-            && !person_sources.is_empty()
-        {
-            lines.push(format!("### {}", lx.sources));
-            lines.push(String::new());
-
-            for src in person_sources {
-                let title = src.title.as_deref().unwrap_or("").trim();
-                let title = if title.is_empty() { "Source" } else { title };
-                let url = src.url.as_deref().unwrap_or("").trim();
-                if url.is_empty() {
-                    lines.push(format!("- {title}"));
-                } else {
-                    lines.push(format!("- [{title}]({url})"));
-                }
-            }
-
-            lines.push(String::new());
         }
 
         lines.push(String::new());
     }
 
-    Ok(lines.join("\n"))
+    let rels = indexes.rel_index.get(pid);
+    let has_family = rels.is_some_and(|rel| {
+        !rel.father.is_empty()
+            || !rel.mother.is_empty()
+            || !rel.spouses.is_empty()
+            || !rel.children.is_empty()
+    });
+
+    if has_family {
+        lines.push(format!("### {}", lx.family));
+        lines.push(String::new());
+
+        if let Some(rel) = rels {
+            for parent_pid in &rel.father {
+                let parent_name = indexes
+                    .persons
+                    .get(parent_pid)
+                    .and_then(|person| person.name.as_deref())
+                    .unwrap_or(lx.unknown);
+                lines.push(format!(
+                    "- **{}:** [{parent_name}](#{anchor})",
+                    lx.father,
+                    anchor = parent_pid.to_lowercase()
+                ));
+            }
+
+            for parent_pid in &rel.mother {
+                let parent_name = indexes
+                    .persons
+                    .get(parent_pid)
+                    .and_then(|person| person.name.as_deref())
+                    .unwrap_or(lx.unknown);
+                lines.push(format!(
+                    "- **{}:** [{parent_name}](#{anchor})",
+                    lx.mother,
+                    anchor = parent_pid.to_lowercase()
+                ));
+            }
+
+            if !rel.spouses.is_empty() {
+                let spouse_names = rel
+                    .spouses
+                    .iter()
+                    .map(|spouse_pid| {
+                        let spouse_name = indexes
+                            .persons
+                            .get(spouse_pid)
+                            .and_then(|person| person.name.as_deref())
+                            .unwrap_or(lx.unknown);
+                        format!(
+                            "[{spouse_name}](#{anchor})",
+                            anchor = spouse_pid.to_lowercase()
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                lines.push(format!("- **{}:** {spouse_names}", lx.spouses));
+            }
+
+            if !rel.children.is_empty() {
+                let child_names = rel
+                    .children
+                    .iter()
+                    .map(|child_pid| {
+                        let child_name = indexes
+                            .persons
+                            .get(child_pid)
+                            .and_then(|person| person.name.as_deref())
+                            .unwrap_or(lx.unknown);
+                        format!(
+                            "[{child_name}](#{anchor})",
+                            anchor = child_pid.to_lowercase()
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                lines.push(format!("- **{}:** {child_names}", lx.children));
+            }
+        }
+
+        lines.push(String::new());
+    }
+
+    if let Some(person_notes) = indexes.notes_index.get(pid)
+        && !person_notes.is_empty()
+    {
+        lines.push(format!("### {}", lx.notes));
+        lines.push(String::new());
+
+        for note in person_notes {
+            let trimmed = note.trim();
+            if trimmed.is_empty() {
+                continue;
+            }
+            lines.push(format!("> {trimmed}"));
+            lines.push(String::new());
+        }
+    }
+
+    if let Some(person_sources) = indexes.sources_index.get(pid)
+        && !person_sources.is_empty()
+    {
+        lines.push(format!("### {}", lx.sources));
+        lines.push(String::new());
+
+        for src in person_sources {
+            let title = src.title.as_deref().unwrap_or("").trim();
+            let title = if title.is_empty() { "Source" } else { title };
+            let url = src.url.as_deref().unwrap_or("").trim();
+            if url.is_empty() {
+                lines.push(format!("- {title}"));
+            } else {
+                lines.push(format!("- [{title}]({url})"));
+            }
+        }
+
+        lines.push(String::new());
+    }
+
+    lines.push(String::new());
 }
 
 fn i18n_for(lang: &str) -> &'static BookI18n {
@@ -682,37 +742,37 @@ fn generation_name(lx: &BookI18n, generation: i32) -> String {
 fn fact_label(lx: &BookI18n, raw: &str) -> String {
     match lx.lang {
         "es" => match raw {
-            "birth" => "Birth".to_string(),
-            "Birth" => "Birth".to_string(),
+            "birth" => "Nacimiento".to_string(),
+            "Birth" => "Nacimiento".to_string(),
             "death" => "Fallecimiento".to_string(),
             "Death" => "Fallecimiento".to_string(),
-            "burial" => "Burial".to_string(),
-            "Burial" => "Burial".to_string(),
+            "burial" => "Entierro".to_string(),
+            "Burial" => "Entierro".to_string(),
             "christening" => "Bautismo".to_string(),
             "Christening" => "Bautismo".to_string(),
-            "occupation" => "Occupation".to_string(),
-            "Occupation" => "Occupation".to_string(),
-            "residence" => "Residence".to_string(),
-            "Residence" => "Residence".to_string(),
-            "immigration" => "Immigration".to_string(),
-            "Immigration" => "Immigration".to_string(),
-            "emigration" => "Emigration".to_string(),
-            "Emigration" => "Emigration".to_string(),
-            "religion" => "Religion".to_string(),
+            "occupation" => "Ocupación".to_string(),
+            "Occupation" => "Ocupación".to_string(),
+            "residence" => "Residencia".to_string(),
+            "Residence" => "Residencia".to_string(),
+            "immigration" => "Inmigración".to_string(),
+            "Immigration" => "Inmigración".to_string(),
+            "emigration" => "Emigración".to_string(),
+            "Emigration" => "Emigración".to_string(),
+            "religion" => "Religión".to_string(),
             "Ethnicity" => "Etnia".to_string(),
-            "Religion" => "Religion".to_string(),
+            "Religion" => "Religión".to_string(),
             "NationalId" => "ID nacional".to_string(),
             "LifeSketch" => "Boceto de vida".to_string(),
-            "Affiliation" => "Affiliation".to_string(),
-            "marriage" => "Marriage".to_string(),
-            "Marriage" => "Marriage".to_string(),
-            "divorce" => "Divorce".to_string(),
-            "Divorce" => "Divorce".to_string(),
+            "Affiliation" => "Afiliación".to_string(),
+            "marriage" => "Matrimonio".to_string(),
+            "Marriage" => "Matrimonio".to_string(),
+            "divorce" => "Divorcio".to_string(),
+            "Divorce" => "Divorcio".to_string(),
             "military" => "Servicio militar".to_string(),
             "Military" => "Servicio militar".to_string(),
-            "education" => "Education".to_string(),
-            "Education" => "Education".to_string(),
-            "Graduation" => "Graduation".to_string(),
+            "education" => "Educación".to_string(),
+            "Education" => "Educación".to_string(),
+            "Graduation" => "Graduación".to_string(),
             "Event" => "Evento".to_string(),
             _ => raw.to_string(),
         },

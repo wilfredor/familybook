@@ -17,7 +17,6 @@ pub struct TimelineEntry {
     pub historical_scope: Option<String>,
 }
 
-#[allow(clippy::too_many_lines)]
 pub fn get_person_timeline(
     conn: &Connection,
     person_id: &str,
@@ -58,7 +57,7 @@ pub fn get_person_timeline(
             entry_type: "person_life".to_string(),
             year,
             year_label: year.to_string(),
-            title: "Birth".to_string(),
+            title: "Nacimiento".to_string(),
             description: trim_to_option(birth_date.as_deref()),
             place: trim_to_option(birth_place.as_deref()),
             source_url: None,
@@ -103,6 +102,30 @@ pub fn get_person_timeline(
         });
     }
 
+    add_family_timeline_events(conn, person_id, &mut timeline)?;
+
+    if let Some(birth_year) = birth_year {
+        let current_year =
+            query_current_year(conn).context("query current year for get_person_timeline")?;
+        let end_year = death_year.unwrap_or(current_year);
+        add_historical_timeline_events(conn, birth_year, end_year, &mut timeline)?;
+    }
+
+    timeline.sort_by(|left, right| {
+        left.year
+            .cmp(&right.year)
+            .then_with(|| left.entry_type.cmp(&right.entry_type))
+    });
+    timeline.truncate(500);
+
+    Ok(Some(timeline))
+}
+
+fn add_family_timeline_events(
+    conn: &Connection,
+    person_id: &str,
+    timeline: &mut Vec<TimelineEntry>,
+) -> Result<()> {
     let mut family_stmt = conn
         .prepare(
             "
@@ -162,7 +185,7 @@ pub fn get_person_timeline(
                 entry_type: "family_event".to_string(),
                 year,
                 year_label: year.to_string(),
-                title: format!("Birth of {relation_label}: {display_name}"),
+                title: format!("Nacimiento de {relation_label}: {display_name}"),
                 description: trim_to_option(rel_birth_date.as_deref()),
                 place: trim_to_option(rel_birth_place.as_deref()),
                 source_url: None,
@@ -184,62 +207,58 @@ pub fn get_person_timeline(
         }
     }
 
-    if let Some(birth_year) = birth_year {
-        let current_year =
-            query_current_year(conn).context("query current year for get_person_timeline")?;
-        let end_year = death_year.unwrap_or(current_year);
+    Ok(())
+}
 
-        let mut historical_stmt = conn
-            .prepare(
-                "
-                SELECT title, description, start_year, source_url, scope
-                FROM historical_events
-                WHERE start_year >= ?1 AND start_year <= ?2
-                ORDER BY start_year
-                LIMIT 100
-                ",
-            )
-            .context("prepare get_person_timeline historical events")?;
+fn add_historical_timeline_events(
+    conn: &Connection,
+    birth_year: i64,
+    end_year: i64,
+    timeline: &mut Vec<TimelineEntry>,
+) -> Result<()> {
+    let mut historical_stmt = conn
+        .prepare(
+            "
+            SELECT title, description, start_year, source_url, scope
+            FROM historical_events
+            WHERE start_year >= ?1 AND start_year <= ?2
+            ORDER BY start_year
+            LIMIT 100
+            ",
+        )
+        .context("prepare get_person_timeline historical events")?;
 
-        let historical_rows = historical_stmt
-            .query_map(
-                params![birth_year.saturating_sub(5), end_year.saturating_add(5)],
-                |row| {
-                    Ok((
-                        row.get::<_, String>(0)?,
-                        row.get::<_, Option<String>>(1)?,
-                        row.get::<_, i64>(2)?,
-                        row.get::<_, Option<String>>(3)?,
-                        row.get::<_, String>(4)?,
-                    ))
-                },
-            )
-            .context("query get_person_timeline historical events")?;
+    let historical_rows = historical_stmt
+        .query_map(
+            params![birth_year.saturating_sub(5), end_year.saturating_add(5)],
+            |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    row.get::<_, Option<String>>(1)?,
+                    row.get::<_, i64>(2)?,
+                    row.get::<_, Option<String>>(3)?,
+                    row.get::<_, String>(4)?,
+                ))
+            },
+        )
+        .context("query get_person_timeline historical events")?;
 
-        for row in historical_rows {
-            let (title, description, year, source_url, scope) =
-                row.context("decode get_person_timeline historical row")?;
-            timeline.push(TimelineEntry {
-                entry_type: "historical_event".to_string(),
-                year,
-                year_label: year.to_string(),
-                title,
-                description: trim_to_option(description.as_deref()),
-                place: None,
-                source_url: trim_to_option(source_url.as_deref()),
-                historical_scope: Some(scope),
-            });
-        }
+    for row in historical_rows {
+        let (title, description, year, source_url, scope) =
+            row.context("decode get_person_timeline historical row")?;
+        timeline.push(TimelineEntry {
+            entry_type: "historical_event".to_string(),
+            year,
+            year_label: year.to_string(),
+            title,
+            description: trim_to_option(description.as_deref()),
+            place: None,
+            source_url: trim_to_option(source_url.as_deref()),
+            historical_scope: Some(scope),
+        });
     }
 
-    timeline.sort_by(|left, right| {
-        left.year
-            .cmp(&right.year)
-            .then_with(|| left.entry_type.cmp(&right.entry_type))
-    });
-    timeline.truncate(500);
-
-    Ok(Some(timeline))
+    Ok(())
 }
 
 fn query_current_year(conn: &Connection) -> Result<i64> {
@@ -251,10 +270,10 @@ fn query_current_year(conn: &Connection) -> Result<i64> {
 
 fn family_relation_label(relation_type: &str) -> Option<&'static str> {
     match relation_type {
-        "father" => Some("father"),
-        "mother" => Some("mother"),
-        "spouse" | "spouses" => Some("spouse"),
-        "child" | "children" => Some("child"),
+        "father" => Some("padre"),
+        "mother" => Some("madre"),
+        "spouse" | "spouses" => Some("cónyuge"),
+        "child" | "children" => Some("hijo/a"),
         _ => None,
     }
 }

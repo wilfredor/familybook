@@ -241,6 +241,12 @@ pub struct Translations {
     pub siblings_shown: &'static str,
     pub parents_shown: &'static str,
     pub children_shown: &'static str,
+
+    // ── Tree view toolbar ─────────────────────────────────────────────────────
+    pub all_spouses: &'static str,
+    pub fullscreen_enter: &'static str,
+    pub fullscreen_exit: &'static str,
+    pub print: &'static str,
 }
 
 pub const ES: Translations = Translations {
@@ -458,6 +464,11 @@ pub const ES: Translations = Translations {
     siblings_shown: "hermano(s) mostrado(s)",
     parents_shown: "padre(s) mostrado(s)",
     children_shown: "hijo(s) mostrado(s)",
+
+    all_spouses: "Todas las parejas",
+    fullscreen_enter: "Pantalla completa",
+    fullscreen_exit: "Salir pantalla completa",
+    print: "Imprimir",
 };
 
 pub const EN: Translations = Translations {
@@ -675,6 +686,11 @@ pub const EN: Translations = Translations {
     siblings_shown: "sibling(s) shown",
     parents_shown: "parent(s) shown",
     children_shown: "child(ren) shown",
+
+    all_spouses: "All spouses",
+    fullscreen_enter: "Full screen",
+    fullscreen_exit: "Exit full screen",
+    print: "Print",
 };
 
 /// Returns the translations for the given language.
