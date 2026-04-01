@@ -199,7 +199,7 @@ fn create_person_with_no_names_fails() {
         result
             .unwrap_err()
             .to_string()
-            .contains("validación fallida")
+            .contains("validation failed")
     );
 }
 
@@ -233,7 +233,7 @@ fn create_person_blocked_on_probable_duplicate() -> Result<()> {
     let result = create_person::create_person_in_tree(&conn, req);
 
     assert!(result.is_err(), "debería bloquearse por duplicado probable");
-    assert!(result.unwrap_err().to_string().contains("duplicado"));
+    assert!(result.unwrap_err().to_string().contains("probable duplicate"));
     Ok(())
 }
 
@@ -347,7 +347,7 @@ fn create_relationship_fails_with_clear_error_for_missing_person() {
     let err = create_relationship::create_relationship(&conn, &rel)
         .expect_err("missing person should fail");
 
-    assert!(err.to_string().contains("person2 no existe"));
+    assert!(format!("{err:#}").contains("does not exist"));
 }
 
 // ---------------------------------------------------------------------------
