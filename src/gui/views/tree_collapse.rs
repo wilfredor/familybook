@@ -27,6 +27,28 @@ impl GpuiRoot {
             .or_else(|| layout.nodes.iter().position(|n| n.role == NodeRole::Root))
             .unwrap_or(0);
 
+        // Determine whether to preserve the root node as always-visible. If the
+        // user collapsed a branch above the root (i.e., an ancestor's ↓), the
+        // root should be allowed to be hidden along with the rest of that branch.
+        let root_y = layout.nodes.get(root_idx).map(|n| n.center.y).unwrap_or(0.0);
+        let mut preserve_root = true;
+        for (idx, node) in layout.nodes.iter().enumerate() {
+            if self.tree.collapsed_children_nodes.contains(&node.person_id) {
+                // collapsing children from an anchor above the root should hide root
+                if node.center.y < root_y - 0.1 {
+                    preserve_root = false;
+                    break;
+                }
+            }
+            if self.tree.collapsed_ancestors_nodes.contains(&node.person_id) {
+                // collapsing ancestors from an anchor below the root should hide root
+                if node.center.y > root_y + 0.1 {
+                    preserve_root = false;
+                    break;
+                }
+            }
+        }
+
         // Build a working edge list that includes family_brackets as implicit
         // parent/child connections so closure and connectivity calculations
         // consider those relationships as well.
@@ -79,8 +101,8 @@ impl GpuiRoot {
                     if other_idx >= layout.nodes.len() || visited[other_idx] {
                         continue;
                     }
-                    // Root is a visibility barrier: never hide it and never traverse through it.
-                    if other_idx == root_idx {
+                    // Root may be a visibility barrier depending on the collapse anchor.
+                    if other_idx == root_idx && preserve_root {
                         visited[other_idx] = true;
                         continue;
                     }
@@ -158,10 +180,10 @@ impl GpuiRoot {
             }
         }
         let hidden_count = hidden.iter().filter(|h| **h).count();
-        eprintln!("visible_layout: hidden_count after descendant closure = {}", hidden_count);        let hidden_count = hidden.iter().filter(|h| **h).count();
         eprintln!("visible_layout: hidden_count after descendant closure = {}", hidden_count);
 
-        if root_idx < hidden.len() {
+        // Only force the root to remain visible when preserve_root is true.
+        if preserve_root && root_idx < hidden.len() {
             hidden[root_idx] = false;
         }
         for (idx, node) in layout.nodes.iter().enumerate() {
@@ -178,12 +200,15 @@ impl GpuiRoot {
                 continue;
             }
             // Keep the direct root<->collapse-anchor edge so anchor nodes never float detached.
-            let root_anchor_edge = if edge.from == root_idx {
+            // When preserving the root, keep direct root<->anchor edges so
+            // the anchor nodes don't float detached. When root is allowed to be
+            // hidden, no special treatment is necessary.
+            let root_anchor_edge = if preserve_root && edge.from == root_idx {
                 layout.nodes.get(edge.to).is_some_and(|n| {
                     self.tree.collapsed_ancestors_nodes.contains(&n.person_id)
                         || self.tree.collapsed_children_nodes.contains(&n.person_id)
                 })
-            } else if edge.to == root_idx {
+            } else if preserve_root && edge.to == root_idx {
                 layout.nodes.get(edge.from).is_some_and(|n| {
                     self.tree.collapsed_ancestors_nodes.contains(&n.person_id)
                         || self.tree.collapsed_children_nodes.contains(&n.person_id)
