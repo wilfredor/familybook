@@ -4,7 +4,8 @@ use anyhow::{Context, Result};
 use rusqlite::Connection;
 
 use super::queries::{PersonRow, Relationships};
-use super::renderer::{i18n_for, render_person_entry_lines, render_toc_lines};
+use super::book_i18n::i18n_for;
+use super::renderer::{render_person_entry_lines, render_toc_lines};
 
 // ---------------------------------------------------------------------------
 // Book assembly

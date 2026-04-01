@@ -1,0 +1,85 @@
+// ---------------------------------------------------------------------------
+// i18n
+// ---------------------------------------------------------------------------
+
+pub(super) struct BookI18n {
+    pub lang: &'static str,
+    pub book_title: &'static str,
+    pub generated_by: &'static str,
+    pub toc: &'static str,
+    pub personal_info: &'static str,
+    pub events_facts: &'static str,
+    pub family: &'static str,
+    pub notes: &'static str,
+    pub sources: &'static str,
+    pub birth_date: &'static str,
+    pub birth_place: &'static str,
+    pub death_date: &'static str,
+    pub death_place: &'static str,
+    pub gender: &'static str,
+    pub father: &'static str,
+    pub mother: &'static str,
+    pub spouses: &'static str,
+    pub children: &'static str,
+    pub unknown: &'static str,
+    pub root_marker: &'static str,
+    pub generation_label: &'static str,
+    pub gen_name_default_anc: &'static str,
+    pub gen_name_default_desc: &'static str,
+}
+
+pub(super) const ES_I18N: BookI18n = BookI18n {
+    lang: "es",
+    book_title: "Libro Genealógico de {name}",
+    generated_by: "Generado con FamilyBook · {date} · {count} personas",
+    toc: "Tabla de Contenidos",
+    personal_info: "Información personal",
+    events_facts: "Eventos y hechos",
+    family: "Familia",
+    notes: "Notas",
+    sources: "Fuentes",
+    birth_date: "Nacimiento",
+    birth_place: "Lugar de nacimiento",
+    death_date: "Fallecimiento",
+    death_place: "Lugar de fallecimiento",
+    gender: "Género",
+    father: "Padre",
+    mother: "Madre",
+    spouses: "Cónyuge(s)",
+    children: "Hijos",
+    unknown: "Desconocido",
+    root_marker: "Persona raíz",
+    generation_label: "Generación {roman} — {name}",
+    gen_name_default_anc: "Antecesores (gen. {n})",
+    gen_name_default_desc: "Descendientes (gen. {n})",
+};
+
+pub(super) const EN_I18N: BookI18n = BookI18n {
+    lang: "en",
+    book_title: "Genealogical Book of {name}",
+    generated_by: "Generated with FamilyBook · {date} · {count} people",
+    toc: "Table of Contents",
+    personal_info: "Personal information",
+    events_facts: "Events & facts",
+    family: "Family",
+    notes: "Notes",
+    sources: "Sources",
+    birth_date: "Birth date",
+    birth_place: "Birth place",
+    death_date: "Death date",
+    death_place: "Death place",
+    gender: "Gender",
+    father: "Father",
+    mother: "Mother",
+    spouses: "Spouse(s)",
+    children: "Children",
+    unknown: "Unknown",
+    root_marker: "Root person",
+    generation_label: "Generation {roman} — {name}",
+    gen_name_default_anc: "Ancestors (gen. {n})",
+    gen_name_default_desc: "Descendants (gen. {n})",
+};
+
+pub(super) fn i18n_for(lang: &str) -> &'static BookI18n {
+    if lang == "en" { &EN_I18N } else { &ES_I18N }
+}
