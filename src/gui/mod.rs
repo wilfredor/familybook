@@ -2,17 +2,14 @@ pub mod theme;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::mpsc::{self, Receiver as StdReceiver, TryRecvError};
+use std::sync::mpsc::{self, TryRecvError};
 use std::time::Duration;
 
 use anyhow::{Context as AnyhowContext, Result, anyhow};
 use familybook::db;
 use familybook::db::dedupe::DupeCandidate;
-use familybook::db::events::HistoricalEvent;
-use familybook::db::people::PersonLookupRow;
-use familybook::db::person_detail::PersonDetail;
 use familybook::db::status::StatusPayload;
-use familybook::db::tree::{FamilyTree, PedigreeTree};
+use familybook::db::tree::FamilyTree;
 use familybook::domain::relationship::{RelationshipDraft, RelationshipType};
 use familybook::sync::familysearch::FamilySearchClient;
 use familybook::sync::oauth::{OAuthCallback, PkceChallenge, parse_oauth_callback_input};
@@ -196,71 +193,21 @@ pub(crate) const NAV_VIEWS: [View; 11] = [
     View::Settings,
 ];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum FsWorkerMode {
-    Sync,
-    ImportTree,
-    StubSync,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct SyncLogEntry {
-    pub(crate) id: u64,
-    pub(crate) summary: String,
-}
-
 #[derive(Debug, Clone)]
 pub(crate) enum FsAuthEvent {
     Success { username: Option<String> },
     Failed(String),
 }
 
-#[derive(Debug, Clone)]
-pub(crate) struct PeopleLookupSnapshot {
-    people: Vec<PersonLookupRow>,
-    root_person_id: Option<String>,
-}
-
-#[derive(Debug)]
-pub(crate) struct TreeLoadSnapshot {
-    root_person_id: String,
-    family_tree: Option<Arc<FamilyTree>>,
-    pedigree: Option<Arc<PedigreeTree>>,
-}
-
-#[derive(Debug)]
-pub(crate) struct SyncSnapshot {
-    runs: Vec<familybook::db::sync::SyncRun>,
-    queue_count: usize,
-    stub_count: i64,
-    fs_connected: bool,
-    fs_username: Option<String>,
-}
-
-#[derive(Debug)]
-pub(crate) struct PersonDetailSnapshot {
-    detail: Option<Arc<PersonDetail>>,
-    media: Vec<familybook::db::media::MediaItemRow>,
-    notes: Vec<familybook::db::media::PersonNoteRow>,
-    sources: Vec<familybook::db::media::PersonSourceRow>,
-    memories: Vec<familybook::db::media::PersonMemoryRow>,
-    timeline: Vec<familybook::db::timeline::TimelineEntry>,
-}
-
-#[derive(Debug)]
-pub(crate) struct FsSessionSnapshot {
-    token: Option<String>,
-    username: Option<String>,
-}
-
-impl FsSessionSnapshot {
-    pub(crate) fn is_connected(&self) -> bool {
-        self.token
-            .as_deref()
-            .map(str::trim)
-            .is_some_and(|value| !value.is_empty())
-    }
-}
+// Re-export state types so sibling modules (which use `use super::*`) can
+// continue to access them without changes.
+pub(crate) use state::sync_state::{FsWorkerMode, SyncLogEntry, SyncViewState};
+pub(crate) use state::dna_state::DnaViewState;
+pub(crate) use state::historical_state::HistoricalViewState;
+pub(crate) use state::connection_state::ConnectionViewState;
+pub(crate) use state::snapshots::{
+    FsSessionSnapshot, PeopleLookupSnapshot, PersonDetailSnapshot, SyncSnapshot, TreeLoadSnapshot,
+};
 
 #[derive(Debug, Clone)]
 pub(crate) struct PendingFsAuth {
@@ -300,219 +247,6 @@ pub(crate) struct PersonEditState {
     pub(crate) auto_edit_after_load: bool,
 }
 
-/// Sub-struct holding sync-view state.
-#[derive(Debug)]
-pub(crate) struct SyncViewState {
-    pub(crate) runs: Vec<familybook::db::sync::SyncRun>,
-    pub(crate) queue_count: usize,
-    pub(crate) stub_count: i64,
-    pub(crate) loaded: bool,
-    pub(crate) loading: bool,
-    pub(crate) running: bool,
-    pub(crate) syncing_person_ids: std::collections::HashSet<String>,
-    pub(crate) worker_mode: Option<FsWorkerMode>,
-    pub(crate) progress_completed: u32,
-    pub(crate) progress_total: u32,
-    pub(crate) progress_detail: String,
-    pub(crate) log: Vec<SyncLogEntry>,
-    pub(crate) log_next_id: u64,
-    pub(crate) log_autoscroll: bool,
-    pub(crate) progress_rx: Option<StdReceiver<SyncProgressEvent>>,
-    pub(crate) cancel_token: Option<CancellationToken>,
-    pub(crate) poller_running: bool,
-    pub(crate) input_root: Entity<GpuiTextInput>,
-    pub(crate) input_ancestors: Entity<GpuiTextInput>,
-    pub(crate) input_collateral: Entity<GpuiTextInput>,
-    pub(crate) input_descendants: Entity<GpuiTextInput>,
-}
-
-impl SyncViewState {
-    pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
-        let input_root =
-            cx.new(|cx| GpuiTextInput::new(cx, "Root Person ID (FamilySearch)"));
-        let input_ancestors = cx.new(|cx| GpuiTextInput::new(cx, "4"));
-        let input_collateral = cx.new(|cx| GpuiTextInput::new(cx, "2"));
-        let input_descendants = cx.new(|cx| GpuiTextInput::new(cx, "3"));
-
-        // Pre-fill the default numeric inputs so they render the right placeholder content.
-        input_ancestors.update(cx, |input, _| input.set_content("4"));
-        input_collateral.update(cx, |input, _| input.set_content("2"));
-        input_descendants.update(cx, |input, _| input.set_content("3"));
-
-        Self {
-            runs: Vec::new(),
-            queue_count: 0,
-            stub_count: 0,
-            loaded: false,
-            loading: false,
-            running: false,
-            syncing_person_ids: std::collections::HashSet::new(),
-            worker_mode: None,
-            progress_completed: 0,
-            progress_total: 0,
-            progress_detail: String::new(),
-            log: Vec::new(),
-            log_next_id: 1,
-            log_autoscroll: true,
-            progress_rx: None,
-            cancel_token: None,
-            poller_running: false,
-            input_root,
-            input_ancestors,
-            input_collateral,
-            input_descendants,
-        }
-    }
-}
-
-/// Sub-struct holding DNA-view state.
-#[derive(Debug)]
-pub(crate) struct DnaViewState {
-    pub(crate) person_id: Option<String>,
-    pub(crate) person_picker_open: bool,
-    pub(crate) person_search: Entity<GpuiTextInput>,
-    pub(crate) summary: Option<familybook::db::dna::DnaSummary>,
-    pub(crate) ethnicity: Option<familybook::db::dna::DnaEthnicityResponse>,
-    pub(crate) matches: Option<familybook::db::dna::DnaMatchesResponse>,
-    pub(crate) painter: Option<familybook::db::dna::DnaPainterResponse>,
-    pub(crate) haplogroups: Option<familybook::db::dna::DnaHaplogroupsResponse>,
-    pub(crate) traits: Option<familybook::db::dna::DnaTraitsResponse>,
-    pub(crate) tab: u8,
-    pub(crate) loaded: bool,
-    pub(crate) loading: bool,
-}
-
-impl DnaViewState {
-    pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
-        let person_search =
-            cx.new(|cx| GpuiTextInput::new(cx, "Search living person..."));
-        Self {
-            person_id: None,
-            person_picker_open: false,
-            person_search,
-            summary: None,
-            ethnicity: None,
-            matches: None,
-            painter: None,
-            haplogroups: None,
-            traits: None,
-            tab: 0,
-            loaded: false,
-            loading: false,
-        }
-    }
-}
-
-/// Sub-struct holding historical-view state.
-#[derive(Debug)]
-pub(crate) struct HistoricalViewState {
-    pub(crate) events: Vec<HistoricalEvent>,
-    pub(crate) page: usize,
-    pub(crate) loaded: bool,
-    pub(crate) loading: bool,
-    pub(crate) form_show: bool,
-    pub(crate) form_scope: String,
-    pub(crate) input_title: Entity<GpuiTextInput>,
-    pub(crate) input_start_year: Entity<GpuiTextInput>,
-    pub(crate) input_end_year: Entity<GpuiTextInput>,
-    pub(crate) input_desc: Entity<GpuiTextInput>,
-    pub(crate) input_source_url: Entity<GpuiTextInput>,
-    pub(crate) input_match_terms: Entity<GpuiTextInput>,
-    pub(crate) sync_loading: bool,
-    pub(crate) sync_progress: Option<(usize, usize)>,
-    pub(crate) sync_input_year_from: Entity<GpuiTextInput>,
-    pub(crate) sync_input_year_to: Entity<GpuiTextInput>,
-    pub(crate) sync_input_country: Entity<GpuiTextInput>,
-}
-
-impl HistoricalViewState {
-    pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
-        let input_title = cx.new(|cx| GpuiTextInput::new(cx, "Event title..."));
-        let input_start_year = cx.new(|cx| GpuiTextInput::new(cx, "Start year..."));
-        let input_end_year = cx.new(|cx| GpuiTextInput::new(cx, "End year..."));
-        let input_desc = cx.new(|cx| GpuiTextInput::new(cx, "Description..."));
-        let input_source_url = cx.new(|cx| GpuiTextInput::new(cx, "Source URL..."));
-        let input_match_terms =
-            cx.new(|cx| GpuiTextInput::new(cx, "Terms (comma-separated)..."));
-        let sync_input_year_from = cx.new(|cx| GpuiTextInput::new(cx, "1900"));
-        let sync_input_year_to =
-            cx.new(|cx| GpuiTextInput::new(cx, &db::events::utc_now()[0..4]));
-        let sync_input_country = cx.new(|cx| GpuiTextInput::new(cx, "Venezuela"));
-
-        Self {
-            events: Vec::new(),
-            page: 0,
-            loaded: false,
-            loading: false,
-            form_show: false,
-            form_scope: "global".to_string(),
-            input_title,
-            input_start_year,
-            input_end_year,
-            input_desc,
-            input_source_url,
-            input_match_terms,
-            sync_loading: false,
-            sync_progress: None,
-            sync_input_year_from,
-            sync_input_year_to,
-            sync_input_country,
-        }
-    }
-}
-
-/// Sub-struct holding connections-view state.
-#[derive(Debug)]
-pub(crate) struct ConnectionViewState {
-    pub(crate) source_id: Option<String>,
-    pub(crate) target_id: Option<String>,
-    pub(crate) source_page: usize,
-    pub(crate) target_page: usize,
-    pub(crate) result: Option<Arc<familybook::db::connection::ConnectionView>>,
-    pub(crate) loading: bool,
-    pub(crate) source_input: Entity<GpuiTextInput>,
-    pub(crate) target_input: Entity<GpuiTextInput>,
-    pub(crate) hub_mode: bool,
-    pub(crate) hub_id: Option<String>,
-    pub(crate) hub_people: Vec<String>,
-    pub(crate) hub_result: Option<Arc<Vec<familybook::db::connection::MultiConnectionEntry>>>,
-    pub(crate) hub_loading: bool,
-    pub(crate) hub_person_page: usize,
-    pub(crate) hub_add_page: usize,
-    pub(crate) hub_person_input: Entity<GpuiTextInput>,
-    pub(crate) hub_add_input: Entity<GpuiTextInput>,
-}
-
-impl ConnectionViewState {
-    pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
-        let source_input = cx.new(|cx| GpuiTextInput::new(cx, "Filtrar..."));
-        let target_input = cx.new(|cx| GpuiTextInput::new(cx, "Filtrar..."));
-        let hub_person_input =
-            cx.new(|cx| GpuiTextInput::new(cx, "Search hub person..."));
-        let hub_add_input =
-            cx.new(|cx| GpuiTextInput::new(cx, "Search person to add..."));
-
-        Self {
-            source_id: None,
-            target_id: None,
-            source_page: 0,
-            target_page: 0,
-            result: None,
-            loading: false,
-            source_input,
-            target_input,
-            hub_mode: false,
-            hub_id: None,
-            hub_people: Vec::new(),
-            hub_result: None,
-            hub_loading: false,
-            hub_person_page: 0,
-            hub_add_page: 0,
-            hub_person_input,
-            hub_add_input,
-        }
-    }
-}
 
 /// Sub-struct holding rel-link (link existing person) state.
 #[derive(Debug)]

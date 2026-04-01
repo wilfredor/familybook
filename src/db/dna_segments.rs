@@ -243,7 +243,7 @@ pub fn upsert_dna_haplogroups(
     y_timeline: Option<&Value>,
     mt_timeline: Option<&Value>,
     notes: Option<&Value>,
-) -> Result<super::dna_analysis::DnaHaplogroupsResponse> {
+) -> Result<crate::dna::analysis::DnaHaplogroupsResponse> {
     let now = crate::db::events::utc_now();
     let y_timeline_value = y_timeline
         .cloned()
@@ -288,7 +288,7 @@ pub fn upsert_dna_haplogroups(
     )
     .context("upsert dna_haplogroups")?;
 
-    super::dna_analysis::get_dna_haplogroups(conn, person_id)
+    crate::dna::analysis::get_dna_haplogroups(conn, person_id)
 }
 
 pub fn replace_dna_matches(

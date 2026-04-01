@@ -1,7 +1,7 @@
 // Re-export everything from the focused sub-modules so that existing call
 // sites continue to work without changes.
 
-pub use crate::db::dna_analysis::{
+pub use crate::dna::analysis::{
     DnaEthnicityItem, DnaEthnicityResponse, DnaHaplogroupsResponse, DnaMatchItem,
     DnaMatchSegment, DnaMatchesResponse, DnaPainterLegendEntry, DnaPainterResponse,
     DnaPainterSegment, DnaPainterSummary, DnaSummary, DnaTraitCategories, DnaTraitDisclaimers,
