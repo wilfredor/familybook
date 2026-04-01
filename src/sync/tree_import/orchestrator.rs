@@ -1,7 +1,7 @@
-use std::collections::{HashMap, HashSet, VecDeque};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result};
 use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
@@ -10,127 +10,14 @@ use crate::db;
 use crate::sync::provider::PersonDataProvider;
 use crate::sync::queue::SyncProgressEvent;
 use crate::sync::tree_import_media::download_pending_portraits;
-use crate::sync::tree_import_helpers::{
-    add_discovered_person, get_or_fetch_relations,
-    relation_neighbors,
-};
-use crate::sync::tree_import_db::{insert_import_run, finalize_import_run, persist_person_bundle};
+use crate::sync::tree_import_helpers::{add_discovered_person, get_or_fetch_relations};
+use crate::sync::tree_import_db::{finalize_import_run, persist_person_bundle};
 use crate::sync::tree_import_utils::{read_string, send_line, send_progress};
 
-// Re-export for callers outside this module.
-pub use crate::sync::tree_import_db::persist_person_bundle_for_incremental_sync;
+use super::{CachedRelations, ImportSummary, PersistCounts, RelationIndex, TreeImportRequest};
+use super::bfs::{DiscoveryMode, discover_persons_bfs};
 
-#[derive(Debug, Clone)]
-pub struct TreeImportRequest {
-    pub root_person_id: String,
-    pub ancestors_generations: u32,
-    pub collateral_generations: u32,
-    pub descendants_generations: u32,
-}
-
-#[derive(Debug, Default, Clone, Copy)]
-pub(crate) struct ImportSummary {
-    pub(crate) imported: u32,
-    pub(crate) failed: u32,
-    pub(crate) relationships: i64,
-    pub(crate) notes: i64,
-    pub(crate) sources: i64,
-    pub(crate) memories: i64,
-    pub(crate) media: i64,
-    pub(crate) cancelled: bool,
-}
-
-#[derive(Debug, Default, Clone, Copy)]
-pub struct PersistCounts {
-    pub relationships: i64,
-    pub notes: i64,
-    pub sources: i64,
-    pub memories: i64,
-    pub media: i64,
-}
-
-
-#[derive(Debug, Clone)]
-pub(crate) struct PersistMediaItem {
-    pub(crate) media_key: String,
-    pub(crate) media_role: String,
-    pub(crate) title: Option<String>,
-    pub(crate) remote_url: Option<String>,
-    pub(crate) mime_type: Option<String>,
-    pub(crate) status: String,
-    pub(crate) raw_json: String,
-    pub(crate) memory_key: Option<String>,
-    pub(crate) source_key: Option<String>,
-}
-
-#[derive(Debug, Clone)]
-pub(crate) struct CachedRelations {
-    pub(crate) payload: Value,
-    pub(crate) index: RelationIndex,
-}
-
-#[derive(Debug, Clone, Default)]
-pub(crate) struct RelationIndex {
-    pub(crate) father: Option<String>,
-    pub(crate) mother: Option<String>,
-    pub(crate) spouses: Vec<String>,
-    pub(crate) children: Vec<String>,
-}
-
-pub async fn run_tree_import_worker(
-    db_path: PathBuf,
-    provider: std::sync::Arc<dyn PersonDataProvider>,
-    assets_path: PathBuf,
-    request: TreeImportRequest,
-    progress_tx: mpsc::UnboundedSender<SyncProgressEvent>,
-    cancellation: CancellationToken,
-) -> Result<u32> {
-    let normalized_request = TreeImportRequest {
-        root_person_id: request.root_person_id.trim().to_uppercase(),
-        ancestors_generations: request.ancestors_generations.clamp(0, 12),
-        collateral_generations: request.collateral_generations.clamp(0, 12),
-        descendants_generations: request.descendants_generations.clamp(0, 12),
-    };
-
-    if normalized_request.root_person_id.is_empty() {
-        return Err(anyhow!("Root Person ID is required for import"));
-    }
-
-    let started_at = db::events::utc_now();
-    let db_path_for_run = db_path.clone();
-    let request_for_run = normalized_request.clone();
-    let run_id = tokio::task::spawn_blocking(move || -> Result<i64> {
-        insert_import_run(&db_path_for_run, &started_at, &request_for_run, "")
-    })
-    .await
-    .context("join insert_import_run")??;
-
-    send_line(
-        &progress_tx,
-        format!(
-            "FamilySearch import started (run #{run_id}) · root={} · ancestors={} · collateral={} · descendants={}",
-            normalized_request.root_person_id,
-            normalized_request.ancestors_generations,
-            normalized_request.collateral_generations,
-            normalized_request.descendants_generations
-        ),
-    );
-
-    let result = run_tree_import_inner(
-        provider.as_ref(),
-        db_path.clone(),
-        &assets_path,
-        run_id,
-        &normalized_request,
-        &progress_tx,
-        cancellation,
-    )
-    .await;
-
-    report_import_run_result(&db_path, run_id, &normalized_request, result, &progress_tx).await
-}
-
-async fn report_import_run_result(
+pub(super) async fn report_import_run_result(
     db_path: &PathBuf,
     run_id: i64,
     request: &TreeImportRequest,
@@ -197,7 +84,7 @@ async fn report_import_run_result(
     }
 }
 
-async fn run_tree_import_inner(
+pub(super) async fn run_tree_import_inner(
     client: &dyn PersonDataProvider,
     db_path: PathBuf,
     assets_path: &Path,
@@ -209,7 +96,7 @@ async fn run_tree_import_inner(
     let root_id = request.root_person_id.clone();
     let mut relation_cache: HashMap<String, CachedRelations> = HashMap::new();
     let mut target_ids: Vec<String> = Vec::new();
-    let mut target_set: HashSet<String> = HashSet::new();
+    let mut target_set: std::collections::HashSet<String> = std::collections::HashSet::new();
     add_discovered_person(&mut target_ids, &mut target_set, root_id.clone());
 
     // ── Step 0: Validate root person ────────────────────────────────────
@@ -534,95 +421,15 @@ async fn run_tree_import_inner(
     Ok(summary)
 }
 
-// ---------------------------------------------------------------------------
-// BFS-based person discovery helper
-// ---------------------------------------------------------------------------
-
-enum DiscoveryMode {
-    Ancestors,
-    Descendants,
-    Collateral,
-}
-
-#[allow(clippy::too_many_arguments)]
-async fn discover_persons_bfs(
-    client: &dyn PersonDataProvider,
-    root_id: &str,
-    max_depth: u32,
-    label: &str,
-    mode: DiscoveryMode,
-    relation_cache: &mut HashMap<String, CachedRelations>,
-    target_ids: &mut Vec<String>,
-    target_set: &mut HashSet<String>,
-    cancelled: &mut bool,
-    progress_tx: &mpsc::UnboundedSender<SyncProgressEvent>,
-    cancellation: &CancellationToken,
-) {
-    let mut queue = VecDeque::from([(root_id.to_string(), 0_u32)]);
-    let mut visited = HashSet::from([root_id.to_string()]);
-
-    while let Some((person_id, depth)) = queue.pop_front() {
-        if cancellation.is_cancelled() {
-            *cancelled = true;
-            break;
-        }
-        if depth >= max_depth {
-            continue;
-        }
-
-        let relations = match get_or_fetch_relations(client, &person_id, relation_cache).await {
-            Ok(value) => value,
-            Err(err) => {
-                send_line(
-                    progress_tx,
-                    format!("Could not read relationships ({label}) for {person_id}: {err}"),
-                );
-                continue;
-            }
-        };
-
-        send_line(
-            progress_tx,
-            format!(
-                "  [{}/{}] {} → father={}, mother={}, children={}, spouses={}",
-                depth + 1,
-                label,
-                person_id,
-                relations.index.father.as_deref().unwrap_or("-"),
-                relations.index.mother.as_deref().unwrap_or("-"),
-                relations.index.children.len(),
-                relations.index.spouses.len(),
-            ),
-        );
-
-        let neighbors: Vec<String> = match mode {
-            DiscoveryMode::Ancestors => [
-                relations.index.father.clone(),
-                relations.index.mother.clone(),
-            ]
-            .into_iter()
-            .flatten()
-            .collect(),
-            DiscoveryMode::Descendants => relations.index.children.clone(),
-            DiscoveryMode::Collateral => relation_neighbors(&relations.index),
-        };
-
-        for neighbor in neighbors {
-            if visited.insert(neighbor.clone()) {
-                add_discovered_person(target_ids, target_set, neighbor.clone());
-                queue.push_back((neighbor, depth + 1));
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use anyhow::{Context, Result};
     use rusqlite::params;
+    use crate::db;
     use crate::sync::familysearch::{MemoryData, PersonData, SourceData};
     use crate::sync::tree_import_media::collect_familysearch_media_items;
     use crate::sync::tree_import_db::persist_person_bundle;
+    use super::super::{CachedRelations, RelationIndex};
 
     #[test]
     fn collect_familysearch_media_items_extracts_portrait_sources_and_memories() -> Result<()> {
@@ -909,4 +716,3 @@ mod tests {
         Ok(())
     }
 }
-

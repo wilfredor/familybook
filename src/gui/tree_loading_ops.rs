@@ -65,18 +65,14 @@ impl GpuiRoot {
     pub(crate) fn load_tree_snapshot(db_path: &Path, root_id: &str, depth: u32) -> Result<TreeLoadSnapshot> {
         let conn = db::open_connection(db_path)
             .with_context(|| format!("open db {}", db_path.display()))?;
-        let family_tree = db::tree::get_tree_family(&conn, root_id)
-            .context("query family tree")?
-            .map(Arc::new);
-        let pedigree = db::tree::get_pedigree(&conn, root_id, depth)
-            .context("query pedigree")?
-            .map(Arc::new);
+        let snapshot = familybook::use_cases::load_tree::load(&conn, root_id, depth)
+            .context("load tree snapshot")?;
 
         Self::persist_default_root_person_id_value(db_path, root_id)?;
         Ok(TreeLoadSnapshot {
             root_person_id: root_id.to_string(),
-            family_tree,
-            pedigree,
+            family_tree: snapshot.family_tree,
+            pedigree: snapshot.pedigree,
         })
     }
 

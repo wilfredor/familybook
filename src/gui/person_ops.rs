@@ -8,52 +8,15 @@ impl GpuiRoot {
     ) -> Result<PersonDetailSnapshot> {
         let conn = db::open_connection(db_path)
             .with_context(|| format!("open db {}", db_path.display()))?;
-        let detail = db::person_detail::get_person_detail(&conn, person_id)
-            .context("get person detail")?
-            .map(Arc::new);
-        let media = match familybook::db::media::list_person_media(&conn, person_id) {
-            Ok(items) => items,
-            Err(err) => {
-                eprintln!("list_person_media failed for {person_id}: {err:#}");
-                Vec::new()
-            }
-        };
-        let notes = match familybook::db::media::list_person_notes(&conn, person_id) {
-            Ok(items) => items,
-            Err(err) => {
-                eprintln!("list_person_notes failed for {person_id}: {err:#}");
-                Vec::new()
-            }
-        };
-        let sources = match familybook::db::media::list_person_sources(&conn, person_id) {
-            Ok(items) => items,
-            Err(err) => {
-                eprintln!("list_person_sources failed for {person_id}: {err:#}");
-                Vec::new()
-            }
-        };
-        let memories = match familybook::db::media::list_person_memories(&conn, person_id) {
-            Ok(items) => items,
-            Err(err) => {
-                eprintln!("list_person_memories failed for {person_id}: {err:#}");
-                Vec::new()
-            }
-        };
-        let timeline = match familybook::db::timeline::get_person_timeline(&conn, person_id) {
-            Ok(Some(items)) => items,
-            Ok(None) => Vec::new(),
-            Err(err) => {
-                eprintln!("get_person_timeline failed for {person_id}: {err:#}");
-                Vec::new()
-            }
-        };
+        let snapshot = familybook::use_cases::load_person::load(&conn, person_id)
+            .with_context(|| format!("load person snapshot for {person_id}"))?;
         Ok(PersonDetailSnapshot {
-            detail,
-            media,
-            notes,
-            sources,
-            memories,
-            timeline,
+            detail: snapshot.detail,
+            media: snapshot.media,
+            notes: snapshot.notes,
+            sources: snapshot.sources,
+            memories: snapshot.memories,
+            timeline: snapshot.timeline,
         })
     }
 
