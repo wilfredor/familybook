@@ -30,6 +30,7 @@ pub(crate) mod settings_panels;
 pub(crate) mod sync;
 pub(crate) mod tree;
 pub(crate) mod tree_helpers;
+pub(crate) mod tree_layout;
 pub(crate) mod tree_types;
 pub(crate) mod tree_collapse;
 pub(crate) mod tree_canvas;
