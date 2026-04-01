@@ -85,6 +85,53 @@ impl GpuiRoot {
             }
         }
 
+        // Expand the hidden set to include any nodes connected to the hidden
+        // descendants via any edge role (spouse, siblings, etc.). Do not hide
+        // the root or the collapse-anchor nodes themselves.
+        let mut anchor_indices = std::collections::HashSet::new();
+        for (idx, node) in layout.nodes.iter().enumerate() {
+            if self.tree.collapsed_ancestors_nodes.contains(&node.person_id)
+                || self.tree.collapsed_children_nodes.contains(&node.person_id)
+            {
+                anchor_indices.insert(idx);
+            }
+        }
+
+        let mut queue = std::collections::VecDeque::new();
+        for idx in 0..hidden.len() {
+            if hidden[idx] {
+                queue.push_back(idx);
+            }
+        }
+
+        while let Some(idx) = queue.pop_front() {
+            for edge in &layout.edges {
+                let other_idx = if edge.from == idx {
+                    Some(edge.to)
+                } else if edge.to == idx {
+                    Some(edge.from)
+                } else {
+                    None
+                };
+                let Some(other_idx) = other_idx else {
+                    continue;
+                };
+                if other_idx >= layout.nodes.len() {
+                    continue;
+                }
+                if other_idx == root_idx {
+                    continue;
+                }
+                if anchor_indices.contains(&other_idx) {
+                    continue;
+                }
+                if !hidden[other_idx] {
+                    hidden[other_idx] = true;
+                    queue.push_back(other_idx);
+                }
+            }
+        }
+
         if root_idx < hidden.len() {
             hidden[root_idx] = false;
         }
