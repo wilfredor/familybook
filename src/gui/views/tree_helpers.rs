@@ -1,16 +1,14 @@
-use std::collections::{HashMap, HashSet, VecDeque};
-use std::fmt::Write as _;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use familybook::db::people::PersonLookupRow;
 use familybook::db::tree::{FamilyTree, PedigreeTree, PersonSummary};
-use gpui::{PathBuilder, canvas, point, prelude::*, px, rgb};
+use gpui::rgb;
 
 use crate::gui::{
-    CARD_BOT_OFFSET, CARD_H, CARD_TOP_OFFSET, CARD_W, H_SPACING, NAME_LINE_CHARS,
-    NAME_MAX_CHARS, NODE_RADIUS, SIDEBAR_WIDTH, V_SPACING, i18n,
+    H_SPACING, NAME_LINE_CHARS, NAME_MAX_CHARS, V_SPACING,
 };
-use super::tree::{EdgeRole, GenderTone, GraphLayout, NodePoint, NodeRole, VisualEdge, VisualNode};
+use super::tree_types::{EdgeRole, GenderTone, GraphLayout, NodePoint, NodeRole, VisualEdge, VisualNode};
 
 pub(crate) fn layout_from_sources(
     pedigree: Option<&Arc<PedigreeTree>>,
@@ -675,17 +673,5 @@ pub(crate) fn edge_points(
             ]
         }
     }
-}
-
-#[allow(dead_code)]
-pub(crate) fn debug_layout(layout: &GraphLayout) -> String {
-    let mut out = String::new();
-    let _ = writeln!(
-        out,
-        "nodes={} edges={}",
-        layout.nodes.len(),
-        layout.edges.len()
-    );
-    out
 }
 

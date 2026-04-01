@@ -1,6 +1,5 @@
 use gpui::{IntoElement, SharedString, div, img, prelude::*, px};
 
-use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
@@ -12,9 +11,9 @@ impl GpuiRoot {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let fs_person_id = detail.person.person_id.clone();
-        let is_local_person = fs_person_id.starts_with("GED-");
+        let is_local_person = crate::gui::is_local_person(&fs_person_id);
         let fs_connected = self.fs_connected;
-        let syncing_ids = &self.syncing_person_ids;
+        let syncing_ids = &self.sync.syncing_person_ids;
         if !self.person_media.is_empty() {
             fn is_img(m: &familybook::db::media::MediaItemRow) -> bool {
                 // Primary: role is the most reliable signal — set during sync from media type
@@ -235,7 +234,7 @@ impl GpuiRoot {
                                     .text_color(theme.tokens.colors.status.warning)
                                     .cursor_pointer()
                                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                    .when(self.sync_running || is_syncing_this_person, |d| {
+                                    .when(self.sync.running || is_syncing_this_person, |d| {
                                         d.bg(theme.tokens.colors.bg.app)
                                             .border_color(theme.tokens.colors.border.default)
                                             .text_color(theme.tokens.colors.text.disabled)
@@ -246,7 +245,7 @@ impl GpuiRoot {
                                         "Check missing items in FamilySearch"
                                     })
                                     .on_click(cx.listener(move |this, _, _, cx| {
-                                        if this.sync_running {
+                                        if this.sync.running {
                                             return;
                                         }
                                         this.sync_single_person(pid_for_media_refresh.clone(), cx);

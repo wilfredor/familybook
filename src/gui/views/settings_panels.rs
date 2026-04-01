@@ -1,11 +1,7 @@
-use gpui::{Context, IntoElement, div, prelude::*, px};
+use gpui::{IntoElement, div, prelude::*, px};
 
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
-use crate::gui::{
-    FS_CONFIG_FILENAME, FS_CONFIG_LEGACY_FILENAME, FS_DEFAULT_REDIRECT_URI, GpuiRoot, i18n,
-};
-use familybook::db;
-use familybook::sync::oauth::{FAMILYSEARCH_AUTHORIZATION_URL, FAMILYSEARCH_TOKEN_URL};
+use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
     pub(crate) fn render_settings_db_panel(&self) -> gpui::AnyElement {
@@ -60,7 +56,7 @@ impl GpuiRoot {
     pub(crate) fn render_settings_tree_panel(&self, cx: &mut gpui::Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        let settings_field_w = gpui::px(320.0);
+        let _settings_field_w = gpui::px(320.0);
         let settings_root_input = self.settings_root_input.clone();
         let tree_loading = self.tree_loading;
         let people_lookup_loading = self.people_lookup_loading;
@@ -415,7 +411,7 @@ impl GpuiRoot {
     pub(crate) fn render_settings_fs_panel(&self, cx: &mut gpui::Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        let settings_field_w = gpui::px(320.0);
+        let _settings_field_w = gpui::px(320.0);
         let fs_config_path = self.fs_config_path.display().to_string();
         let fs_connected = self.fs_connected;
         let fs_auth_in_progress = self.fs_auth_in_progress;

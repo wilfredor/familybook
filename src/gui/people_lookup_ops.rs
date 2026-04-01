@@ -84,7 +84,7 @@ impl GpuiRoot {
                                     if this.selected_person_id.is_none() {
                                         this.selected_person_id = Some(root.clone());
                                     }
-                                    this.sync_input_root.update(cx, |input, _| {
+                                    this.sync.input_root.update(cx, |input, _| {
                                         input.set_content(root.clone());
                                     });
                                     this.settings_root_input.update(cx, |input, _| {

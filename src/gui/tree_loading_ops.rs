@@ -144,7 +144,7 @@ impl GpuiRoot {
                                 // them from FamilySearch in the background.
                                 let root_for_enrich = root.clone();
                                 this.enqueue_and_auto_sync_layout_stubs(&root_for_enrich, cx);
-                                this.sync_input_root.update(cx, |input, _| {
+                                this.sync.input_root.update(cx, |input, _| {
                                     input.set_content(root.clone());
                                 });
                                 this.settings_root_input.update(cx, |input, _| {

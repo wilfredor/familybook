@@ -11,7 +11,7 @@ impl GpuiRoot {
         cx: &mut gpui::Context<Self>,
     ) -> gpui::AnyElement {
         let theme = &self.theme;
-        let t = i18n::t(self.lang);
+        let _t = i18n::t(self.lang);
         let current_pid = detail.person.person_id.clone();
         let g_fathers = detail
             .grouped_relationships
@@ -312,41 +312,16 @@ impl GpuiRoot {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let current_pid = detail.person.person_id.clone();
-        let is_local_person = current_pid.starts_with("GED-");
+        let is_local_person = crate::gui::is_local_person(&current_pid);
         let fs_connected = self.fs_connected;
-        let is_stub = !is_local_person && (detail.person.is_stub == 1 || detail.person.last_fetched_at.is_none());
-        let name = detail.person.name.clone().unwrap_or_else(|| current_pid.clone());
-        let spinner_frames = ["\u{27F3}", "\u{21BB}", "\u{27F2}", "\u{21BA}"];
-        let spinner_frame = spinner_frames[(self.sync_progress_completed as usize) % spinner_frames.len()];
-        let syncing_ids = &self.syncing_person_ids;
-        let rel_link_mode_clone = self.rel_link_mode.clone();
-        let link_search = self.rel_link_input.read(cx).content().to_lowercase();
-        let rel_link_input_entity = self.rel_link_input.clone();
-        let already_linked_ids: std::collections::HashSet<String> = detail
-            .grouped_relationships
-            .values()
-            .flat_map(|v| v.iter().map(|r| r.related_person_id.clone()))
-            .collect();
-        let link_candidates: Vec<familybook::db::people::PersonLookupRow> =
-            if link_search.is_empty() {
-                vec![]
-            } else {
-                self.person_lookup
-                    .iter()
-                    .filter(|p| p.person_id != current_pid)
-                    .filter(|p| !already_linked_ids.contains(&p.person_id))
-                    .filter(|p| {
-                        p.name
-                            .as_deref()
-                            .unwrap_or("")
-                            .to_lowercase()
-                            .contains(&link_search)
-                            || p.person_id.to_lowercase().contains(&link_search)
-                    })
-                    .take(8)
-                    .cloned()
-                    .collect()
-            };
+        let _is_stub = !is_local_person && (detail.person.is_stub == 1 || detail.person.last_fetched_at.is_none());
+        let _name = detail.person.name.clone().unwrap_or_else(|| current_pid.clone());
+        let spinner_frame = crate::gui::SPINNER_FRAMES[(self.sync.progress_completed as usize) % crate::gui::SPINNER_FRAMES.len()];
+        let syncing_ids = &self.sync.syncing_person_ids;
+        let rel_link_mode_clone = self.rel_link.mode.clone();
+        let link_search = self.rel_link.input.read(cx).content().to_lowercase();
+        let rel_link_input_entity = self.rel_link.input.clone();
+        let link_candidates = self.link_candidates_for(&current_pid, detail, &link_search);
         let pid_add = current_pid.clone();
         let pid_link = current_pid.clone();
         let spouses = detail
@@ -386,14 +361,7 @@ impl GpuiRoot {
                             .id("link_spouse_btn")
                             .on_click(cx.listener(
                                 move |this, _, window, cx| {
-                                    this.rel_link_mode = Some(crate::gui::RelLinkMode {
-                                        current_pid: pid_link.clone(),
-                                        link_type: "spouse".to_string(),
-                                        link_type_label: "spouse".to_string(),
-                                    });
-                                    let fh = this.rel_link_input.read(cx).focus_handle.clone();
-                                    window.focus(&fh);
-                                    cx.notify();
+                                    this.open_rel_link_mode(pid_link.clone(), "spouse", window, cx);
                                 },
                             )),
                         )
@@ -515,8 +483,8 @@ impl GpuiRoot {
                     .hover(|h| h.text_color(theme.tokens.colors.status.error))
                     .child("Cancel")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.rel_link_mode = None;
-                        this.rel_link_input.update(cx, |i, _| i.clear());
+                        this.rel_link.mode = None;
+                        this.rel_link.input.update(cx, |i, _| i.clear());
                         cx.notify();
                     })),
             );
@@ -548,7 +516,7 @@ impl GpuiRoot {
             let btn_id = format!("spouse_unlink_{}", r.related_person_id);
             let sync_btn_id = format!("spouse_sync_{}", r.related_person_id);
             let is_fs_stub = maybe_name.is_none()
-                && !r.related_person_id.starts_with("GED-")
+                && !crate::gui::is_local_person(&r.related_person_id)
                 && rel_summary.map_or(true, |p| p.is_stub != 0);
             let is_syncing = syncing_ids.contains(&r.related_person_id);
             let name_el: gpui::AnyElement = if let Some(pname) = maybe_name {

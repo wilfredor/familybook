@@ -1,6 +1,6 @@
 use gpui::{
-    ClipboardItem, Context, CursorStyle, IntoElement, MouseButton, SharedString, div, img,
-    prelude::*, px, rgb,
+    ClipboardItem, Context, IntoElement, MouseButton, SharedString, div,
+    prelude::*, px,
 };
 
 use crate::gui::ui::primitives::{
@@ -68,7 +68,7 @@ impl GpuiRoot {
         // ── FamilySearch row (shown when FS ID exists) ──────────────────────
         let show_fs_row = fs_id.is_some();
         let fs_display = fs_id.clone().unwrap_or_else(|| pid.clone());
-        let fs_label = if fs_id_differs { "FS" } else { "FS" };
+        let fs_label = "FS";
         if show_fs_row {
             let fs_val = fs_display.clone();
             let key_fs = key.clone();
@@ -501,59 +501,58 @@ impl GpuiRoot {
     }
 
     pub(crate) fn render_person_detail(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let theme = &self.theme;
+        let _theme = &self.theme;
         let t = i18n::t(self.lang);
         let Some(detail) = self.person_detail.as_ref() else {
             return div().child(t.no_data).into_any_element();
         };
 
         // Spinner frame cycles through 4 states driven by the sync poller notify ticks.
-        let spinner_frames = ["⟳", "↻", "⟲", "↺"];
-        let spinner_frame =
-            spinner_frames[(self.sync_progress_completed as usize) % spinner_frames.len()];
-        let syncing_ids = &self.syncing_person_ids;
+        let _spinner_frame =
+            crate::gui::SPINNER_FRAMES[(self.sync.progress_completed as usize) % crate::gui::SPINNER_FRAMES.len()];
+        let _syncing_ids = &self.sync.syncing_person_ids;
 
-        let name = detail
+        let _name = detail
             .person
             .name
             .clone()
             .unwrap_or_else(|| detail.person.person_id.clone());
-        let lifespan = detail.person.lifespan.clone().unwrap_or_default();
+        let _lifespan = detail.person.lifespan.clone().unwrap_or_default();
         let gender_raw = detail.person.gender.clone().unwrap_or_default();
-        let gender = match gender_raw.to_uppercase().as_str() {
+        let _gender = match gender_raw.to_uppercase().as_str() {
             "M" => "♂ Male".to_string(),
             "F" => "♀ Female".to_string(),
             other if !other.is_empty() => other.to_string(),
             _ => String::new(),
         };
-        let birth = detail.person.birth_date.clone().unwrap_or_default();
-        let birth_place = detail.person.birth_place.clone().unwrap_or_default();
-        let death = detail.person.death_date.clone().unwrap_or_default();
-        let death_place = detail.person.death_place.clone().unwrap_or_default();
+        let _birth = detail.person.birth_date.clone().unwrap_or_default();
+        let _birth_place = detail.person.birth_place.clone().unwrap_or_default();
+        let _death = detail.person.death_date.clone().unwrap_or_default();
+        let _death_place = detail.person.death_place.clone().unwrap_or_default();
         let fs_person_id = detail.person.person_id.clone();
-        let is_local_person = fs_person_id.starts_with("GED-");
-        let fs_connected = self.fs_connected;
-        let is_stub = !is_local_person
+        let is_local_person = crate::gui::is_local_person(&fs_person_id);
+        let _fs_connected = self.fs_connected;
+        let _is_stub = !is_local_person
             && (detail.person.is_stub == 1 || detail.person.last_fetched_at.is_none());
-        let fs_url = format!(
+        let _fs_url = format!(
             "https://familysearch.org/tree/person/{}/details",
             fs_person_id
         );
-        let edit_mode = self.person_edit_mode;
-        let edit_name_input = self.person_edit_input_name.clone();
-        let edit_gender = self.person_edit_gender.clone();
-        let edit_birth_date_input = self.person_edit_input_birth_date.clone();
-        let edit_birth_place_input = self.person_edit_input_birth_place.clone();
-        let edit_death_date_input = self.person_edit_input_death_date.clone();
-        let edit_death_place_input = self.person_edit_input_death_place.clone();
-        let edit_birth_date_validity = crate::gui::views::person_form::validate_date(
-            &self.person_edit_input_birth_date.read(cx).content(),
+        let _edit_mode = self.person_edit.mode;
+        let _edit_name_input = self.person_edit.input_name.clone();
+        let _edit_gender = self.person_edit.gender.clone();
+        let _edit_birth_date_input = self.person_edit.input_birth_date.clone();
+        let _edit_birth_place_input = self.person_edit.input_birth_place.clone();
+        let _edit_death_date_input = self.person_edit.input_death_date.clone();
+        let _edit_death_place_input = self.person_edit.input_death_place.clone();
+        let _edit_birth_date_validity = crate::gui::views::person_form::validate_date(
+            &self.person_edit.input_birth_date.read(cx).content(),
         );
-        let edit_death_date_validity = crate::gui::views::person_form::validate_date(
-            &self.person_edit_input_death_date.read(cx).content(),
+        let _edit_death_date_validity = crate::gui::views::person_form::validate_date(
+            &self.person_edit.input_death_date.read(cx).content(),
         );
-        let edit_blocking = self.person_edit_validation.blocking.clone();
-        let edit_warnings = self.person_edit_validation.warnings.clone();
+        let _edit_blocking = self.person_edit.validation.blocking.clone();
+        let _edit_warnings = self.person_edit.validation.warnings.clone();
         let header = self.render_person_header(detail, cx);
 
         let edit_section = self.render_person_edit_section(cx);
@@ -603,20 +602,19 @@ impl GpuiRoot {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let fs_person_id = detail.person.person_id.clone();
-        let is_local_person = fs_person_id.starts_with("GED-");
-        let fs_connected = self.fs_connected;
-        let is_stub = !is_local_person && (detail.person.is_stub == 1 || detail.person.last_fetched_at.is_none());
-        let name = detail.person.name.clone().unwrap_or_else(|| fs_person_id.clone());
-        let spinner_frames = ["⟳", "↻", "⟲", "↺"];
-        let spinner_frame = spinner_frames[(self.sync_progress_completed as usize) % spinner_frames.len()];
-        let syncing_ids = &self.syncing_person_ids;
+        let is_local_person = crate::gui::is_local_person(&fs_person_id);
+        let _fs_connected = self.fs_connected;
+        let _is_stub = !is_local_person && (detail.person.is_stub == 1 || detail.person.last_fetched_at.is_none());
+        let _name = detail.person.name.clone().unwrap_or_else(|| fs_person_id.clone());
+        let _spinner_frame = crate::gui::SPINNER_FRAMES[(self.sync.progress_completed as usize) % crate::gui::SPINNER_FRAMES.len()];
+        let _syncing_ids = &self.sync.syncing_person_ids;
     // ── Relationship ──────────────────────────────────────────────────────
     let current_pid = fs_person_id.clone();
-    
+
     // Estado de autocomplete "Vincular existente"
-    let rel_link_mode_clone = self.rel_link_mode.clone();
-    let link_search = self.rel_link_input.read(cx).content().to_lowercase();
-    let rel_link_input_entity = self.rel_link_input.clone();
+    let _rel_link_mode_clone = self.rel_link.mode.clone();
+    let link_search = self.rel_link.input.read(cx).content().to_lowercase();
+    let _rel_link_input_entity = self.rel_link.input.clone();
     // IDs ya vinculados (excluidos de candidatos)
     let already_linked_ids: std::collections::HashSet<String> = detail
         .grouped_relationships
@@ -624,7 +622,7 @@ impl GpuiRoot {
         .flat_map(|v| v.iter().map(|r| r.related_person_id.clone()))
         .collect();
     // Candidatos filtrados del lookup (solo si hay texto buscado)
-    let link_candidates: Vec<familybook::db::people::PersonLookupRow> =
+    let _link_candidates: Vec<familybook::db::people::PersonLookupRow> =
         if link_search.is_empty() {
             vec![]
         } else {

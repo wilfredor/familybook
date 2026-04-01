@@ -1,13 +1,12 @@
 use std::collections::HashSet;
 
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result};
 use rusqlite::params;
 use serde_json::Value;
 
 use crate::sync::familysearch::{MemoryData, NoteData, SourceData};
-use crate::sync::tree_import::{
-    CachedRelations, RelationIndex, extract_citation, extract_title, relation_entries, send_line,
-};
+use crate::sync::tree_import::CachedRelations;
+use crate::sync::tree_import_utils::{extract_citation, extract_title, relation_entries};
 use crate::sync::tree_import_helpers::build_fs_rel_id_lookup;
 use crate::sync::tree_import_media::collect_familysearch_media_items;
 

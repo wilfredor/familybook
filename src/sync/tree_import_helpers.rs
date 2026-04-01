@@ -1,13 +1,9 @@
 use std::collections::{HashMap, HashSet};
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use serde_json::Value;
-use tokio::sync::mpsc;
-
-use crate::sync::familysearch::{PersonData, SourceData};
 use crate::sync::provider::PersonDataProvider;
-use crate::sync::queue::SyncProgressEvent;
-use crate::sync::tree_import::{CachedRelations, RelationIndex, send_line};
+use crate::sync::tree_import::{CachedRelations, RelationIndex};
 
 // ---------------------------------------------------------------------------
 // Person discovery and relation helpers
