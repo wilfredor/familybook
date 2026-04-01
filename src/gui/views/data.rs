@@ -4,6 +4,7 @@ use std::time::UNIX_EPOCH;
 use anyhow::{Context as AnyhowContext, Result, anyhow};
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
+use crate::gui::messages::AppMessage;
 use crate::gui::{GpuiRoot, i18n};
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use familybook::db;
@@ -83,20 +84,14 @@ impl GpuiRoot {
                                 button(theme, t.export_gedcom, ButtonVariant::Secondary, ControlSize::Sm, false)
                                     .id("export_gedcom_data")
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        if let Err(err) = this.export_gedcom() {
-                                            this.set_error(format!("exportar gedcom: {err:#}"));
-                                        }
-                                        cx.notify();
+                                        this.handle_message(AppMessage::ExportGedcom, cx);
                                     })),
                             )
                             .child(
                                 button(theme, t.backup_db, ButtonVariant::Secondary, ControlSize::Sm, false)
                                     .id("backup_sqlite_data")
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        if let Err(err) = this.backup_db_sqlite() {
-                                            this.set_error(format!("backup sqlite: {err:#}"));
-                                        }
-                                        cx.notify();
+                                        this.handle_message(AppMessage::BackupSqlite, cx);
                                     })),
                             ),
                     )
@@ -108,20 +103,14 @@ impl GpuiRoot {
                                 button(theme, t.backup_zip, ButtonVariant::Secondary, ControlSize::Sm, false)
                                     .id("backup_zip_data")
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        if let Err(err) = this.backup_full_zip() {
-                                            this.set_error(format!("backup zip: {err:#}"));
-                                        }
-                                        cx.notify();
+                                        this.handle_message(AppMessage::BackupZip, cx);
                                     })),
                             )
                             .child(
                                 button(theme, t.backup_7z, ButtonVariant::Secondary, ControlSize::Sm, false)
                                     .id("backup_7z_data")
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        if let Err(err) = this.backup_full_7z() {
-                                            this.set_error(format!("backup 7z: {err:#}"));
-                                        }
-                                        cx.notify();
+                                        this.handle_message(AppMessage::BackupFull7z, cx);
                                     })),
                             ),
                     ),
@@ -155,10 +144,7 @@ impl GpuiRoot {
                             button(theme, t.select_backup, ButtonVariant::Primary, ControlSize::Sm, false)
                                 .id("import_backup_btn")
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    if let Err(err) = this.import_backup() {
-                                        this.set_error(format!("importar backup: {err:#}"));
-                                    }
-                                    cx.notify();
+                                    this.handle_message(AppMessage::ImportBackup, cx);
                                 })),
                         ),
                     ),
@@ -607,10 +593,8 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
                             backup.file_name
                         )))
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            if let Err(err) = this.restore_auto_backup(confirm_path.clone()) {
-                                this.set_error(format!("restore automatic backup: {err:#}"));
-                            }
-                            cx.notify();
+                            this.auto_backup_restore_confirm = Some(confirm_path.clone());
+                            this.handle_message(AppMessage::ConfirmAutoBackupRestore, cx);
                         })),
                     )
                     .child(
@@ -626,8 +610,7 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
                             backup.file_name
                         )))
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.auto_backup_restore_confirm = None;
-                            cx.notify();
+                            this.handle_message(AppMessage::DismissAutoBackupRestore, cx);
                         })),
                     )
                     .into_any_element()
@@ -645,9 +628,8 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
                     backup.file_name
                 )))
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    this.auto_backup_restore_confirm = Some(pick_path.clone());
+                    this.handle_message(AppMessage::RestoreAutoBackup(pick_path.clone()), cx);
                     this.set_info("Confirm restoration of the selected automatic backup.");
-                    cx.notify();
                 }))
                 .into_any_element()
             };

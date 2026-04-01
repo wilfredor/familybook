@@ -1,5 +1,6 @@
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
+use crate::gui::messages::AppMessage;
 use crate::gui::{GpuiRoot, View};
 use familybook::db;
 
@@ -109,7 +110,7 @@ impl GpuiRoot {
                                             Ok(report) => {
                                                 let t = crate::gui::i18n::t(this.lang);
                                                 this.load_people_lookup_async(false, cx);
-                                                this.active_view = View::Explorer;
+                                                this.handle_message(AppMessage::NavigateTo(View::Explorer), cx);
                                                 this.set_info(format!(
                                                     "{}: {} {}, {} {}, {} {}, {} {}",
                                                     t.gedcom_imported_label,
@@ -163,8 +164,7 @@ impl GpuiRoot {
                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                     .child("Go to Sync →")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.active_view = View::Sync;
-                        cx.notify();
+                        this.handle_message(AppMessage::NavigateTo(View::Sync), cx);
                     })),
             )
     }
@@ -206,8 +206,7 @@ impl GpuiRoot {
                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                     .child("Go to People →")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.active_view = View::Explorer;
-                        cx.notify();
+                        this.handle_message(AppMessage::NavigateTo(View::Explorer), cx);
                     })),
             )
     }

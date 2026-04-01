@@ -1,5 +1,6 @@
 use gpui::{Context, IntoElement, SharedString, canvas, div, prelude::*, px, rgb};
 
+use crate::gui::messages::AppMessage;
 use crate::gui::{GpuiRoot, i18n};
 use crate::gui::theme::AppTheme;
 use crate::gui::views::tree::find_person_lookup_matches;
@@ -99,11 +100,10 @@ impl GpuiRoot {
                         .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                         .child(if picker_open { "✕" } else { t.dna_change })
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.dna.person_picker_open = !this.dna.person_picker_open;
+                            this.handle_message(AppMessage::ToggleDnaPersonPicker, cx);
                             if !this.dna.person_picker_open {
                                 this.dna.person_search.update(cx, |i, _| i.set_content(""));
                             }
-                            cx.notify();
                         })),
                 ),
         );
@@ -387,8 +387,7 @@ impl GpuiRoot {
                     })
                     .child(label)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.dna.tab = idx;
-                        cx.notify();
+                        this.handle_message(AppMessage::SetDnaTab(idx), cx);
                     })),
             );
         }

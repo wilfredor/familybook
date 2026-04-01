@@ -1,5 +1,6 @@
 use gpui::{Context, IntoElement, div, prelude::*, px, uniform_list};
 
+use crate::gui::messages::AppMessage;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{FsWorkerMode, GpuiRoot, i18n};
 
@@ -89,10 +90,7 @@ impl GpuiRoot {
                 if this.fs.fs_auth_in_progress {
                     return;
                 }
-                if let Err(err) = this.disconnect_familysearch(cx) {
-                    this.set_error(format!("desconectar familysearch: {err:#}"));
-                }
-                cx.notify();
+                this.handle_message(AppMessage::FsLogout, cx);
             }))
             .into_any_element()
         } else {
@@ -118,10 +116,7 @@ impl GpuiRoot {
                 {
                     return;
                 }
-                if let Err(err) = this.start_fs_auth(cx) {
-                    this.set_error(format!("iniciar oauth familysearch: {err:#}"));
-                }
-                cx.notify();
+                this.handle_message(AppMessage::FsStartAuth, cx);
             }))
             .into_any_element()
         };
@@ -188,10 +183,9 @@ impl GpuiRoot {
                         if this.sync.loading {
                             return;
                         }
-                        this.sync.loaded = false;
                         this.sync.runs = Vec::new();
                         this.sync.queue_count = 0;
-                        this.load_sync_if_needed(cx);
+                        this.handle_message(AppMessage::ReloadSyncView, cx);
                     })),
                 ),
         );
@@ -276,14 +270,7 @@ impl GpuiRoot {
                                         if !this.fs.fs_connected || this.sync.running {
                                             return;
                                         }
-                                        if let Err(err) =
-                                            this.start_sync_worker(FsWorkerMode::Sync, cx)
-                                        {
-                                            this.set_error(format!(
-                                                "iniciar sync incremental: {err:#}"
-                                            ));
-                                        }
-                                        cx.notify();
+                                        this.handle_message(AppMessage::StartSync, cx);
                                     },
                                 )),
                             )
@@ -304,14 +291,7 @@ impl GpuiRoot {
                                         {
                                             return;
                                         }
-                                        if let Err(err) =
-                                            this.start_sync_worker(FsWorkerMode::StubSync, cx)
-                                        {
-                                            this.set_error(format!(
-                                                "start missing profile sync: {err:#}"
-                                            ));
-                                        }
-                                        cx.notify();
+                                        this.handle_message(AppMessage::StartStubSync, cx);
                                     },
                                 )),
                             )
@@ -329,8 +309,7 @@ impl GpuiRoot {
                                         if !this.sync.running {
                                             return;
                                         }
-                                        this.request_stop_sync_worker();
-                                        cx.notify();
+                                        this.handle_message(AppMessage::CancelSync, cx);
                                     },
                                 )),
                             ),
@@ -403,10 +382,7 @@ impl GpuiRoot {
                                 if !this.fs.fs_connected || this.sync.running {
                                     return;
                                 }
-                                if let Err(err) = this.start_sync_worker(FsWorkerMode::ImportTree, cx) {
-                                    this.set_error(format!("start import: {err:#}"));
-                                }
-                                cx.notify();
+                                this.handle_message(AppMessage::StartTreeImport, cx);
                             })),
                         ),
                     ),

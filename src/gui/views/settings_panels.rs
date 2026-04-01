@@ -1,7 +1,8 @@
 use gpui::{IntoElement, div, prelude::*, px};
 
+use crate::gui::messages::AppMessage;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
-use crate::gui::{GpuiRoot, i18n};
+use crate::gui::{GpuiRoot, View, i18n};
 
 impl GpuiRoot {
     pub(crate) fn render_settings_db_panel(&self) -> gpui::AnyElement {
@@ -727,8 +728,7 @@ impl GpuiRoot {
                 )
                 .id("go_tree_btn")
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.active_view = crate::gui::View::Tree;
-                    cx.notify();
+                    this.handle_message(AppMessage::NavigateTo(View::Tree), cx);
                 })),
             )
 

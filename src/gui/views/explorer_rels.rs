@@ -1,5 +1,6 @@
 use gpui::{IntoElement, MouseButton, SharedString, div, prelude::*, px};
 
+use crate::gui::messages::AppMessage;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::views::person_form::FormContext;
 use crate::gui::{GpuiRoot, i18n};
@@ -467,7 +468,10 @@ impl GpuiRoot {
                             .id(SharedString::from(cand_btn_id))
                             .on_click(cx.listener(
                                 move |this, _, _, cx| {
-                                    this.do_link_existing_person(cand_pid.clone(), cx);
+                                    this.handle_message(
+                                        AppMessage::DoLinkExistingPerson(cand_pid.clone()),
+                                        cx,
+                                    );
                                 },
                             )),
                         ),
@@ -483,9 +487,7 @@ impl GpuiRoot {
                     .hover(|h| h.text_color(theme.tokens.colors.status.error))
                     .child("Cancel")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.rel_link.mode = None;
-                        this.rel_link.input.update(cx, |i, _| i.clear());
-                        cx.notify();
+                        this.handle_message(AppMessage::CloseRelLinkMode, cx);
                     })),
             );
             group_col = group_col.child(cand_col);
@@ -634,9 +636,14 @@ impl GpuiRoot {
                 button(theme, "✕", ButtonVariant::Danger, ControlSize::Xs, false)
                     .id(SharedString::from(btn_id))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.explorer.rel_delete_confirm =
-                            Some((unlink_pid.clone(), unlink_rt.clone(), unlink_rid.clone()));
-                        cx.notify();
+                        this.handle_message(
+                            AppMessage::ConfirmDeleteRel {
+                                person_id: unlink_pid.clone(),
+                                relation_type: unlink_rt.clone(),
+                                related_person_id: unlink_rid.clone(),
+                            },
+                            cx,
+                        );
                     })),
             );
             group_col = group_col.child(row);
@@ -799,7 +806,7 @@ impl GpuiRoot {
                         .id(SharedString::from(sync_btn_id))
                         .text_color(theme.tokens.colors.status.warning)
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.sync_single_person(sync_pid.clone(), cx);
+                            this.handle_message(AppMessage::SyncSinglePerson(sync_pid.clone()), cx);
                         })),
                 );
             } else {
@@ -817,9 +824,14 @@ impl GpuiRoot {
             button(theme, "✕", ButtonVariant::Danger, ControlSize::Xs, false)
                 .id(SharedString::from(btn_id))
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    this.explorer.rel_delete_confirm =
-                        Some((unlink_pid.clone(), unlink_rt.clone(), unlink_rid.clone()));
-                    cx.notify();
+                    this.handle_message(
+                        AppMessage::ConfirmDeleteRel {
+                            person_id: unlink_pid.clone(),
+                            relation_type: unlink_rt.clone(),
+                            related_person_id: unlink_rid.clone(),
+                        },
+                        cx,
+                    );
                 })),
         );
         row.into_any_element()
@@ -932,7 +944,10 @@ impl GpuiRoot {
                         .id(SharedString::from(cand_btn_id))
                         .on_click(cx.listener(
                             move |this, _, _, cx| {
-                                this.do_link_existing_person(cand_pid.clone(), cx);
+                                this.handle_message(
+                                    AppMessage::DoLinkExistingPerson(cand_pid.clone()),
+                                    cx,
+                                );
                             },
                         )),
                     ),
@@ -949,9 +964,7 @@ impl GpuiRoot {
                 .hover(|h| h.text_color(theme.tokens.colors.status.error))
                 .child("Cancel")
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.rel_link.mode = None;
-                    this.rel_link.input.update(cx, |i, _| i.clear());
-                    cx.notify();
+                    this.handle_message(AppMessage::CloseRelLinkMode, cx);
                 })),
         );
         cand_col.into_any_element()

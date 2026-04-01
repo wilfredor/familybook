@@ -3,6 +3,7 @@ use gpui::{
     prelude::*, px,
 };
 
+use crate::gui::messages::AppMessage;
 use crate::gui::ui::primitives::{
     ButtonVariant, ControlSize, PanelVariant, app_panel, button, list_row,
 };
@@ -356,7 +357,7 @@ impl GpuiRoot {
                         }),
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    this.select_person_from_list(pid.clone(), cx);
+                    this.handle_message(AppMessage::SelectPerson(pid.clone()), cx);
                 }));
             rows = rows.child(row);
         }
@@ -388,9 +389,9 @@ impl GpuiRoot {
                             .id("people_prev")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if this.explorer.people_page > 0 {
-                                    this.explorer.people_page -= 1;
+                                    let prev = this.explorer.people_page - 1;
+                                    this.handle_message(AppMessage::SetPeoplePage(prev), cx);
                                 }
-                                cx.notify();
                             })),
                     )
                     .child(
@@ -404,9 +405,9 @@ impl GpuiRoot {
                             .id("people_next")
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if this.explorer.people_page + 1 < total_pages {
-                                    this.explorer.people_page += 1;
+                                    let next = this.explorer.people_page + 1;
+                                    this.handle_message(AppMessage::SetPeoplePage(next), cx);
                                 }
-                                cx.notify();
                             })),
                     ),
             );

@@ -1,5 +1,6 @@
 use gpui::{div, prelude::*, px};
 
+use crate::gui::messages::AppMessage;
 use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
@@ -41,7 +42,8 @@ impl GpuiRoot {
                             .hover(|h| h.bg(theme.tokens.colors.status.error.opacity(0.8)))
                             .child(t.yes_delete)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.do_delete_person(cx);
+                                let pid = this.explorer.person_delete_confirm.clone().unwrap_or_default();
+                                this.handle_message(AppMessage::DeletePerson(pid), cx);
                             })),
                     )
                     .child(
@@ -59,8 +61,7 @@ impl GpuiRoot {
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child(t.cancel)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.explorer.person_delete_confirm = None;
-                                cx.notify();
+                                this.handle_message(AppMessage::DismissDeletePersonConfirm, cx);
                             })),
                     ),
             )
@@ -122,7 +123,16 @@ impl GpuiRoot {
                             .hover(|h| h.bg(theme.tokens.colors.status.warning.opacity(0.8)))
                             .child(t.yes_unlink)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.do_delete_relationship(cx);
+                                if let Some((pid, rt, rid)) = this.explorer.rel_delete_confirm.clone() {
+                                    this.handle_message(
+                                        AppMessage::DeleteRel {
+                                            person_id: pid,
+                                            relation_type: rt,
+                                            related_person_id: rid,
+                                        },
+                                        cx,
+                                    );
+                                }
                             })),
                     )
                     .child(
@@ -140,8 +150,7 @@ impl GpuiRoot {
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child(t.cancel)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.explorer.rel_delete_confirm = None;
-                                cx.notify();
+                                this.handle_message(AppMessage::DismissDeleteRelConfirm, cx);
                             })),
                     ),
             )

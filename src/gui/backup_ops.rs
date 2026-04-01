@@ -190,6 +190,102 @@ impl GpuiRoot {
         Ok(())
     }
 
+    /// Open a file picker, read the GEDCOM file, parse and import it.
+    pub(crate) fn import_gedcom_file(&mut self, cx: &mut Context<GpuiRoot>) {
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("GEDCOM", &["ged", "gedcom"])
+            .pick_file()
+        else {
+            return;
+        };
+
+        let bytes = match std::fs::read(&path) {
+            Ok(b) => b,
+            Err(err) => {
+                self.set_error(format!("leer gedcom: {err:#}"));
+                cx.notify();
+                return;
+            }
+        };
+
+        let (individuals, families) =
+            match familybook::gedcom::parser::parse_gedcom_records(&bytes) {
+                Ok(pair) => pair,
+                Err(err) => {
+                    self.set_error(format!("parsear gedcom: {err:#}"));
+                    cx.notify();
+                    return;
+                }
+            };
+
+        match db::open_connection(&self.db_path).and_then(|conn| {
+            familybook::gedcom::importer::import_gedcom(&conn, &individuals, &families)
+        }) {
+            Err(err) => {
+                self.set_error(format!("importar gedcom: {err:#}"));
+            }
+            Ok(report) => {
+                self.load_people_lookup_async(false, cx);
+                let t = i18n::t(self.lang);
+                self.set_info(format!(
+                    "{}: {} {}, {} {}, {} {}, {} {}",
+                    t.gedcom_imported_label,
+                    report.created,
+                    t.gedcom_created,
+                    report.updated,
+                    t.gedcom_updated,
+                    report.skipped,
+                    t.gedcom_skipped,
+                    report.errors.len(),
+                    t.gedcom_errors_label,
+                ));
+            }
+        }
+
+        cx.notify();
+    }
+
+    /// Export the book markdown as PDF via pandoc, presenting a save-file dialog.
+    pub(crate) fn export_book_pdf(&mut self) -> Result<()> {
+        let Some(md) = self.book_markdown.clone() else {
+            anyhow::bail!("book not yet generated — reload it first");
+        };
+
+        let Some(path) = pick_save_path("familybook.pdf") else {
+            return Ok(());
+        };
+
+        let pandoc = "/opt/homebrew/bin/pandoc";
+        if !std::path::Path::new(pandoc).exists() {
+            anyhow::bail!("pandoc not available at {pandoc}");
+        }
+
+        use std::io::Write;
+        let mut child = std::process::Command::new(pandoc)
+            .args([
+                "-f",
+                "markdown",
+                "-o",
+                path.to_str().unwrap_or("familybook.pdf"),
+            ])
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .context("start pandoc")?;
+
+        if let Some(stdin) = child.stdin.as_mut() {
+            stdin.write_all(md.as_bytes()).context("write markdown to pandoc stdin")?;
+        }
+
+        let status = child.wait().context("wait for pandoc")?;
+        if !status.success() {
+            anyhow::bail!("pandoc exited with status: {status}");
+        }
+
+        let _ = open::that_detached(&path);
+        self.set_info(format!("PDF guardado: {}", path.display()));
+        Ok(())
+    }
+
     pub(crate) fn restore_auto_backup(&mut self, backup_path: PathBuf) -> Result<()> {
         self.auto_backup_restore_confirm = None;
         restore_full_zip_archive(&backup_path, &self.db_path, &self.assets_path)?;

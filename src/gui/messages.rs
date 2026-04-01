@@ -36,11 +36,10 @@ pub(crate) enum AppMessage {
     DismissDeletePersonConfirm,
 
     // ─── Relationship management ────────────────────────────────────────────────
-    /// Open the "link existing person" panel for a given person and link type.
-    OpenRelLinkMode {
-        person_id: String,
-        link_type: String,
-    },
+    // NOTE: OpenRelLinkMode was removed from this enum because `open_rel_link_mode`
+    // requires a `&mut Window` argument that is not available inside
+    // `handle_message`. Call `this.open_rel_link_mode(...)` directly from
+    // view listeners (see explorer_rels.rs for examples).
     /// Close the rel-link panel without saving.
     CloseRelLinkMode,
     /// Confirm linking an existing person (after searching).

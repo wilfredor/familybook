@@ -22,11 +22,7 @@ impl GpuiRoot {
         cx.background_executor()
             .spawn(async move {
                 if let Ok(conn) = db::open_connection(&db_path) {
-                    let _ = conn.execute(
-                        "INSERT INTO metadata(key, value) VALUES('ui_lang', ?1)
-                         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-                        [lang.code()],
-                    );
+                    let _ = familybook::db::metadata::set(&conn, "ui_lang", lang.code());
                 }
             })
             .detach();

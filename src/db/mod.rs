@@ -1,6 +1,7 @@
 pub mod book;
 pub mod connection;
 pub mod dedupe;
+pub mod metadata;
 pub mod dna;
 pub mod dna_analysis;
 pub mod dna_segments;

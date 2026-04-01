@@ -53,11 +53,9 @@ impl GpuiRoot {
             }
 
             // ─── Relationship management ────────────────────────────────────────
-            AppMessage::OpenRelLinkMode { person_id: _, link_type: _ } => {
-                // open_rel_link_mode expects a Window reference; use todo! as placeholder
-                // since this variant requires the window argument from the call site.
-                todo!("OpenRelLinkMode requires &mut Window — call open_rel_link_mode directly from listeners");
-            }
+            // NOTE: OpenRelLinkMode was removed from AppMessage because
+            // open_rel_link_mode requires a &mut Window arg that is not available
+            // here. Call this.open_rel_link_mode(...) directly from view listeners.
             AppMessage::CloseRelLinkMode => {
                 self.rel_link.mode = None;
                 self.rel_link.input.update(cx, |i, _| i.clear());
@@ -113,17 +111,17 @@ impl GpuiRoot {
                 self.load_tree_for_root_async(root, false, cx);
             }
             AppMessage::ExpandSiblings(pid) => {
-                todo!("ExpandSiblings({pid}) — route to sibling expansion method");
+                self.toggle_siblings_for_node(pid, cx);
             }
             AppMessage::CollapseSiblings(pid) => {
                 self.tree.expanded_siblings.remove(&pid);
                 cx.notify();
             }
             AppMessage::ToggleAncestors(pid) => {
-                todo!("ToggleAncestors({pid}) — route to ancestor toggle method");
+                self.expand_parents_from(pid, cx);
             }
             AppMessage::ToggleChildren(pid) => {
-                todo!("ToggleChildren({pid}) — route to children toggle method");
+                self.expand_children_from(pid, cx);
             }
             AppMessage::SetActiveSpouse(spouse_id) => {
                 self.set_active_spouse(spouse_id, cx);
@@ -214,7 +212,7 @@ impl GpuiRoot {
                 }
             }
             AppMessage::ImportGedcom => {
-                todo!("ImportGedcom — route to GEDCOM import method");
+                self.import_gedcom_file(cx);
             }
             AppMessage::RestoreAutoBackup(path) => {
                 self.auto_backup_restore_confirm = Some(path);
@@ -260,7 +258,7 @@ impl GpuiRoot {
 
             // ─── Dedupe ──────────────────────────────────────────────────────────
             AppMessage::MergeDuplicates { keep_id, drop_id } => {
-                todo!("MergeDuplicates({keep_id}, {drop_id}) — route to merge method");
+                self.do_merge_duplicates(keep_id, drop_id, cx);
             }
             AppMessage::SkipDuplicate { keep_id, drop_id } => {
                 self.ignore_dedupe_pair(keep_id, drop_id, cx);
@@ -286,8 +284,8 @@ impl GpuiRoot {
             AppMessage::SaveHistoricalForm => {
                 self.save_historical_form(cx);
             }
-            AppMessage::DeleteHistoricalEvent(_id) => {
-                todo!("DeleteHistoricalEvent — route to historical event delete method");
+            AppMessage::DeleteHistoricalEvent(id) => {
+                self.delete_historical_event(id, cx);
             }
             AppMessage::SyncHistoricalEvents => {
                 self.sync_historical_from_service(cx);
@@ -303,7 +301,10 @@ impl GpuiRoot {
                 self.load_book_if_needed(cx);
             }
             AppMessage::ExportBookPdf => {
-                todo!("ExportBookPdf — route to book PDF export method");
+                if let Err(e) = self.export_book_pdf() {
+                    self.set_error(format!("export book PDF: {e:#}"));
+                    cx.notify();
+                }
             }
 
             // ─── Sync / FamilySearch ──────────────────────────────────────────────
@@ -365,7 +366,7 @@ impl GpuiRoot {
                 }
             }
             AppMessage::SaveSettingsRootPerson => {
-                todo!("SaveSettingsRootPerson — route to settings root person save method");
+                self.apply_root_from_settings(cx);
             }
 
             // ─── Connections view ──────────────────────────────────────────────────

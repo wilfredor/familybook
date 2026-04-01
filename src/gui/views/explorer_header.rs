@@ -1,5 +1,6 @@
 use gpui::{ClipboardItem, CursorStyle, MouseButton, div, img, prelude::*, px};
 
+use crate::gui::messages::AppMessage;
 use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
@@ -72,7 +73,7 @@ impl GpuiRoot {
                     .hover(|h| h.text_color(theme.tokens.colors.accent.default))
                     .child(t.back)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.navigate_back(cx);
+                        this.handle_message(AppMessage::NavigateBack, cx);
                     })),
             )
         })
@@ -202,7 +203,7 @@ impl GpuiRoot {
                                         .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                         .child(t.edit)
                                         .on_click(cx.listener(|this, _, _, cx| {
-                                            this.begin_person_edit(cx);
+                                            this.handle_message(AppMessage::BeginPersonEdit, cx);
                                         })),
                                 )
                                 .when(edit_mode, |d| {
@@ -218,7 +219,7 @@ impl GpuiRoot {
                                             .hover(|h| h.bg(theme.tokens.colors.accent.hover))
                                             .child(t.save)
                                             .on_click(cx.listener(|this, _, _, cx| {
-                                                this.save_person_edits(cx);
+                                                this.handle_message(AppMessage::SavePersonEdit, cx);
                                             })),
                                     )
                                     .child(
@@ -235,7 +236,7 @@ impl GpuiRoot {
                                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                             .child(t.cancel)
                                             .on_click(cx.listener(|this, _, _, cx| {
-                                                this.cancel_person_edit(cx);
+                                                this.handle_message(AppMessage::CancelPersonEdit, cx);
                                             })),
                                     )
                                 })
@@ -265,9 +266,10 @@ impl GpuiRoot {
                                             })
                                             .child(t.delete)
                                             .on_click(cx.listener(move |this, _, _, cx| {
-                                                this.explorer.person_delete_confirm =
-                                                    Some(pid_for_del.clone());
-                                                cx.notify();
+                                                this.handle_message(
+                                                    AppMessage::ConfirmDeletePerson(pid_for_del.clone()),
+                                                    cx,
+                                                );
                                             })),
                                     )
                                 }),
@@ -290,7 +292,10 @@ impl GpuiRoot {
                                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .child(t.download_from_fs)
                                     .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.sync_single_person(pid_for_sync.clone(), cx);
+                                        this.handle_message(
+                                            AppMessage::SyncSinglePerson(pid_for_sync.clone()),
+                                            cx,
+                                        );
                                     })),
                             )
                         })

@@ -1,4 +1,5 @@
 use super::*;
+use crate::gui::messages::AppMessage;
 
 impl Render for GpuiRoot {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -110,8 +111,7 @@ impl Render for GpuiRoot {
                             .hover(|h| h.bg(rgb(0x2C313C)))
                             .child("Close")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.notice = None;
-                                cx.notify();
+                                this.handle_message(AppMessage::DismissNotice, cx);
                             })),
                     ),
             );
@@ -355,8 +355,7 @@ impl GpuiRoot {
                     .hover(|h| h.bg(t.tokens.colors.status.error.opacity(0.20)))
                     .child("■ Detener")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.request_stop_sync_worker();
-                        cx.notify();
+                        this.handle_message(AppMessage::CancelSync, cx);
                     })),
             )
     }

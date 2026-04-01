@@ -326,6 +326,45 @@ pub(crate) struct SyncViewState {
     pub(crate) input_descendants: Entity<GpuiTextInput>,
 }
 
+impl SyncViewState {
+    pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
+        let input_root =
+            cx.new(|cx| GpuiTextInput::new(cx, "Root Person ID (FamilySearch)"));
+        let input_ancestors = cx.new(|cx| GpuiTextInput::new(cx, "4"));
+        let input_collateral = cx.new(|cx| GpuiTextInput::new(cx, "2"));
+        let input_descendants = cx.new(|cx| GpuiTextInput::new(cx, "3"));
+
+        // Pre-fill the default numeric inputs so they render the right placeholder content.
+        input_ancestors.update(cx, |input, _| input.set_content("4"));
+        input_collateral.update(cx, |input, _| input.set_content("2"));
+        input_descendants.update(cx, |input, _| input.set_content("3"));
+
+        Self {
+            runs: Vec::new(),
+            queue_count: 0,
+            stub_count: 0,
+            loaded: false,
+            loading: false,
+            running: false,
+            syncing_person_ids: std::collections::HashSet::new(),
+            worker_mode: None,
+            progress_completed: 0,
+            progress_total: 0,
+            progress_detail: String::new(),
+            log: Vec::new(),
+            log_next_id: 1,
+            log_autoscroll: true,
+            progress_rx: None,
+            cancel_token: None,
+            poller_running: false,
+            input_root,
+            input_ancestors,
+            input_collateral,
+            input_descendants,
+        }
+    }
+}
+
 /// Sub-struct holding DNA-view state.
 #[derive(Debug)]
 pub(crate) struct DnaViewState {
@@ -341,6 +380,27 @@ pub(crate) struct DnaViewState {
     pub(crate) tab: u8,
     pub(crate) loaded: bool,
     pub(crate) loading: bool,
+}
+
+impl DnaViewState {
+    pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
+        let person_search =
+            cx.new(|cx| GpuiTextInput::new(cx, "Search living person..."));
+        Self {
+            person_id: None,
+            person_picker_open: false,
+            person_search,
+            summary: None,
+            ethnicity: None,
+            matches: None,
+            painter: None,
+            haplogroups: None,
+            traits: None,
+            tab: 0,
+            loaded: false,
+            loading: false,
+        }
+    }
 }
 
 /// Sub-struct holding historical-view state.
@@ -365,6 +425,42 @@ pub(crate) struct HistoricalViewState {
     pub(crate) sync_input_country: Entity<GpuiTextInput>,
 }
 
+impl HistoricalViewState {
+    pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
+        let input_title = cx.new(|cx| GpuiTextInput::new(cx, "Event title..."));
+        let input_start_year = cx.new(|cx| GpuiTextInput::new(cx, "Start year..."));
+        let input_end_year = cx.new(|cx| GpuiTextInput::new(cx, "End year..."));
+        let input_desc = cx.new(|cx| GpuiTextInput::new(cx, "Description..."));
+        let input_source_url = cx.new(|cx| GpuiTextInput::new(cx, "Source URL..."));
+        let input_match_terms =
+            cx.new(|cx| GpuiTextInput::new(cx, "Terms (comma-separated)..."));
+        let sync_input_year_from = cx.new(|cx| GpuiTextInput::new(cx, "1900"));
+        let sync_input_year_to =
+            cx.new(|cx| GpuiTextInput::new(cx, &db::events::utc_now()[0..4]));
+        let sync_input_country = cx.new(|cx| GpuiTextInput::new(cx, "Venezuela"));
+
+        Self {
+            events: Vec::new(),
+            page: 0,
+            loaded: false,
+            loading: false,
+            form_show: false,
+            form_scope: "global".to_string(),
+            input_title,
+            input_start_year,
+            input_end_year,
+            input_desc,
+            input_source_url,
+            input_match_terms,
+            sync_loading: false,
+            sync_progress: None,
+            sync_input_year_from,
+            sync_input_year_to,
+            sync_input_country,
+        }
+    }
+}
+
 /// Sub-struct holding connections-view state.
 #[derive(Debug)]
 pub(crate) struct ConnectionViewState {
@@ -385,6 +481,37 @@ pub(crate) struct ConnectionViewState {
     pub(crate) hub_add_page: usize,
     pub(crate) hub_person_input: Entity<GpuiTextInput>,
     pub(crate) hub_add_input: Entity<GpuiTextInput>,
+}
+
+impl ConnectionViewState {
+    pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
+        let source_input = cx.new(|cx| GpuiTextInput::new(cx, "Filtrar..."));
+        let target_input = cx.new(|cx| GpuiTextInput::new(cx, "Filtrar..."));
+        let hub_person_input =
+            cx.new(|cx| GpuiTextInput::new(cx, "Search hub person..."));
+        let hub_add_input =
+            cx.new(|cx| GpuiTextInput::new(cx, "Search person to add..."));
+
+        Self {
+            source_id: None,
+            target_id: None,
+            source_page: 0,
+            target_page: 0,
+            result: None,
+            loading: false,
+            source_input,
+            target_input,
+            hub_mode: false,
+            hub_id: None,
+            hub_people: Vec::new(),
+            hub_result: None,
+            hub_loading: false,
+            hub_person_page: 0,
+            hub_add_page: 0,
+            hub_person_input,
+            hub_add_input,
+        }
+    }
 }
 
 /// Sub-struct holding rel-link (link existing person) state.
@@ -459,42 +586,19 @@ impl GpuiRoot {
         // Load persisted language preference from DB metadata.
         let initial_lang = db::open_connection(&db_path)
             .ok()
-            .and_then(|conn| {
-                conn.query_row(
-                    "SELECT value FROM metadata WHERE key = 'ui_lang' LIMIT 1",
-                    [],
-                    |row| row.get::<_, String>(0),
-                )
-                .ok()
-            })
+            .and_then(|conn| db::metadata::get(&conn, "ui_lang").ok().flatten())
             .map(|code| i18n::Lang::from_code(&code))
             .unwrap_or_default();
 
         let search_input = cx.new(|cx| GpuiTextInput::new(cx, "Search person..."));
-        let dna_person_search = cx.new(|cx| GpuiTextInput::new(cx, "Search living person..."));
         let tree_search_input = cx.new(|cx| GpuiTextInput::new(cx, "Search root by name or ID"));
-        let conn_source_input = cx.new(|cx| GpuiTextInput::new(cx, "Filtrar..."));
-        let conn_target_input = cx.new(|cx| GpuiTextInput::new(cx, "Filtrar..."));
-        let conn_hub_person_input = cx.new(|cx| GpuiTextInput::new(cx, "Search hub person..."));
-        let conn_hub_add_input = cx.new(|cx| GpuiTextInput::new(cx, "Search person to add..."));
-        let historical_input_title = cx.new(|cx| GpuiTextInput::new(cx, "Event title..."));
-        let historical_input_start_year = cx.new(|cx| GpuiTextInput::new(cx, "Start year..."));
-        let historical_input_end_year = cx.new(|cx| GpuiTextInput::new(cx, "End year..."));
-        let historical_input_desc = cx.new(|cx| GpuiTextInput::new(cx, "Description..."));
-        let historical_input_source_url = cx.new(|cx| GpuiTextInput::new(cx, "Source URL..."));
-        let historical_input_match_terms =
-            cx.new(|cx| GpuiTextInput::new(cx, "Terms (comma-separated)..."));
-        let historical_sync_input_year_from = cx.new(|cx| GpuiTextInput::new(cx, "1900"));
-        let historical_sync_input_year_to =
-            cx.new(|cx| GpuiTextInput::new(cx, &db::events::utc_now()[0..4]));
-        let historical_sync_input_country = cx.new(|cx| GpuiTextInput::new(cx, "Venezuela"));
-        let sync_input_root = cx.new(|cx| GpuiTextInput::new(cx, "Root Person ID (FamilySearch)"));
-        let sync_input_ancestors = cx.new(|cx| GpuiTextInput::new(cx, "4"));
-        let sync_input_collateral = cx.new(|cx| GpuiTextInput::new(cx, "2"));
-        let sync_input_descendants = cx.new(|cx| GpuiTextInput::new(cx, "3"));
 
         let explorer = state::explorer_state::ExplorerState::new(cx);
         let fs = state::fs_state::FsState::new(cx);
+        let sync = SyncViewState::new(cx);
+        let dna = DnaViewState::new(cx);
+        let historical = HistoricalViewState::new(cx);
+        let conn = ConnectionViewState::new(cx);
 
         let mut this = Self {
             db_path,
@@ -509,81 +613,10 @@ impl GpuiRoot {
             tree: state::tree_state::TreeState::new(),
             explorer,
             fs,
-            historical: HistoricalViewState {
-                events: Vec::new(),
-                page: 0,
-                loaded: false,
-                loading: false,
-                form_show: false,
-                form_scope: "global".to_string(),
-                input_title: historical_input_title,
-                input_start_year: historical_input_start_year,
-                input_end_year: historical_input_end_year,
-                input_desc: historical_input_desc,
-                input_source_url: historical_input_source_url,
-                input_match_terms: historical_input_match_terms,
-                sync_loading: false,
-                sync_progress: None,
-                sync_input_year_from: historical_sync_input_year_from,
-                sync_input_year_to: historical_sync_input_year_to,
-                sync_input_country: historical_sync_input_country,
-            },
-            sync: SyncViewState {
-                runs: Vec::new(),
-                queue_count: 0,
-                stub_count: 0,
-                loaded: false,
-                loading: false,
-                running: false,
-                syncing_person_ids: std::collections::HashSet::new(),
-                worker_mode: None,
-                progress_completed: 0,
-                progress_total: 0,
-                progress_detail: String::new(),
-                log: Vec::new(),
-                log_next_id: 1,
-                log_autoscroll: true,
-                progress_rx: None,
-                cancel_token: None,
-                poller_running: false,
-                input_root: sync_input_root,
-                input_ancestors: sync_input_ancestors,
-                input_collateral: sync_input_collateral,
-                input_descendants: sync_input_descendants,
-            },
-            dna: DnaViewState {
-                person_id: None,
-                person_picker_open: false,
-                person_search: dna_person_search,
-                summary: None,
-                ethnicity: None,
-                matches: None,
-                painter: None,
-                haplogroups: None,
-                traits: None,
-                tab: 0,
-                loaded: false,
-                loading: false,
-            },
-            conn: ConnectionViewState {
-                source_id: None,
-                target_id: None,
-                source_page: 0,
-                target_page: 0,
-                result: None,
-                loading: false,
-                source_input: conn_source_input,
-                target_input: conn_target_input,
-                hub_mode: false,
-                hub_id: None,
-                hub_people: Vec::new(),
-                hub_result: None,
-                hub_loading: false,
-                hub_person_page: 0,
-                hub_add_page: 0,
-                hub_person_input: conn_hub_person_input,
-                hub_add_input: conn_hub_add_input,
-            },
+            historical,
+            sync,
+            dna,
+            conn,
             rel_link: RelLinkState {
                 mode: None,
                 input: cx.new(|cx| GpuiTextInput::new(cx, "Search by name...")),
@@ -612,15 +645,6 @@ impl GpuiRoot {
             this.notice = Some(Notice::error(format!("prepare assets: {err:#}")));
         }
 
-        this.sync.input_ancestors.update(cx, |input, _| {
-            input.set_content("4");
-        });
-        this.sync.input_collateral.update(cx, |input, _| {
-            input.set_content("2");
-        });
-        this.sync.input_descendants.update(cx, |input, _| {
-            input.set_content("3");
-        });
         if !this.explorer.root_person_id.trim().is_empty() {
             let root = this.explorer.root_person_id.clone();
             this.sync.input_root.update(cx, |input, _| {
