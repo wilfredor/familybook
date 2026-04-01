@@ -41,6 +41,7 @@ pub(crate) mod tree_interaction;
 pub(crate) mod ui;
 pub(crate) mod views;
 pub(crate) mod render;
+pub(crate) mod fs_config;
 pub(crate) mod backup_ops;
 pub(crate) mod dna_ops;
 pub(crate) mod people_lookup_ops;
@@ -59,7 +60,7 @@ use views::data::{
     backup_full_7z_archive, backup_full_zip_archive, ensure_assets_path, import_sqlite_from_7z,
     import_sqlite_from_zip, restore_full_zip_archive,
 };
-use views::settings::{
+use fs_config::{
     FsConfigForm, FsRuntimeConfig, infer_fs_api_base_url_from_identity_urls,
     read_fs_runtime_config_blocking, write_fs_config_file,
 };
