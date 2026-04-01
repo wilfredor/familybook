@@ -34,6 +34,7 @@ pub(crate) mod tree_layout;
 pub(crate) mod tree_types;
 pub(crate) mod tree_collapse;
 pub(crate) mod tree_canvas;
+pub(crate) mod tree_node_buttons;
 pub(crate) mod tree_node_cards;
 pub(crate) mod tree_ui;
 pub(crate) mod wizard;

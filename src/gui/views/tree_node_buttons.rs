@@ -1,0 +1,396 @@
+use gpui::{Context, IntoElement, MouseButton, div, prelude::*, px};
+
+use crate::gui::{CARD_BOT_OFFSET, CARD_TOP_OFFSET, GpuiRoot};
+use crate::gui::views::person_form::FormContext;
+use super::tree_types::{EdgeRole, GraphLayout, NodePoint, VisualNode};
+
+impl GpuiRoot {
+    /// Builds the ↑ (expand parents) and ↓ (expand children) overlay buttons for a node.
+    /// Returns `(expand_up_element, expand_down_element)`.
+    pub(crate) fn render_tree_node_expand_buttons(
+        &self,
+        node_idx: usize,
+        node: &VisualNode,
+        layout: &GraphLayout,
+        center: NodePoint,
+        pid: &str,
+        cx: &mut Context<Self>,
+    ) -> (Option<gpui::AnyElement>, Option<gpui::AnyElement>) {
+        let theme = &self.theme;
+        if self.tree.zoom < 0.52 {
+            return (None, None);
+        }
+
+        let node_has_parents = node.has_parents;
+        let node_has_children = node.has_children;
+        let node_y = node.center.y;
+        let mut parents_in_layout = false;
+        let mut children_in_layout = false;
+        let mut non_root_parent_in_layout = false;
+        for edge in &layout.edges {
+            if !matches!(edge.role, EdgeRole::Parent | EdgeRole::Child) {
+                continue;
+            }
+            let other_idx = if edge.from == node_idx {
+                Some(edge.to)
+            } else if edge.to == node_idx {
+                Some(edge.from)
+            } else {
+                None
+            };
+            let Some(other_idx) = other_idx else {
+                continue;
+            };
+            let Some(other_node) = layout.nodes.get(other_idx) else {
+                continue;
+            };
+            if other_node.center.y < node_y - 0.1 {
+                parents_in_layout = true;
+                if other_node.person_id != self.explorer.root_person_id {
+                    non_root_parent_in_layout = true;
+                }
+            } else if other_node.center.y > node_y + 0.1 {
+                children_in_layout = true;
+            }
+        }
+
+        let ancestors_expanded = self.tree.expanded_ancestors.contains(pid);
+        let children_node_expanded = self.tree.expanded_children_nodes.contains(pid);
+        let parents_collapsed = self.tree.collapsed_ancestors_nodes.contains(pid);
+        let children_collapsed = self.tree.collapsed_children_nodes.contains(pid);
+        let ancestors_active = ancestors_expanded || (parents_in_layout && !parents_collapsed);
+        let children_active = children_node_expanded || (children_in_layout && !children_collapsed);
+
+        // Hide ↑ when the only visible parent is the current root and there
+        // is no expanded/collapsed ancestor branch to toggle.
+        let show_expand_up = node_has_parents
+            && (ancestors_expanded
+                || parents_collapsed
+                || !parents_in_layout
+                || non_root_parent_in_layout);
+        let show_expand_down = node_has_children;
+
+        let expand_up_el = if show_expand_up {
+            let pid_expand_up = pid.to_string();
+            let exp_up_id = gpui::SharedString::from(format!("node-eu-{node_idx}"));
+            let (up_bg, up_fg) = if ancestors_active {
+                (
+                    theme.tokens.colors.status.warning,
+                    theme.tokens.colors.bg.app,
+                )
+            } else {
+                (
+                    theme.tokens.colors.bg.panel,
+                    theme.tokens.colors.status.warning,
+                )
+            };
+            // ↑ button centered on the card's top edge.
+            Some(
+                div()
+                    .id(exp_up_id)
+                    .absolute()
+                    .left(px(center.x - 9.0))
+                    .top(px(center.y - CARD_TOP_OFFSET - 9.0))
+                    .w(px(18.0))
+                    .h(px(18.0))
+                    .rounded_full()
+                    .bg(up_bg)
+                    .border_1()
+                    .border_color(theme.tokens.colors.status.warning)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(px(10.0))
+                    .font_weight(gpui::FontWeight::BOLD)
+                    .text_color(up_fg)
+                    .cursor_pointer()
+                    .hover(|h| h.opacity(0.8))
+                    .child("↑")
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.expand_parents_from(pid_expand_up.clone(), cx);
+                        }),
+                    )
+                    .on_click(cx.listener(|_, _, _, cx| {
+                        cx.stop_propagation();
+                    }))
+                    .into_any_element(),
+            )
+        } else {
+            None
+        };
+
+        let expand_dn_el = if show_expand_down {
+            let pid_expand_down = pid.to_string();
+            let exp_dn_id = gpui::SharedString::from(format!("node-ed-{node_idx}"));
+            let (dn_bg, dn_fg) = if children_active {
+                (
+                    theme.tokens.colors.status.success,
+                    theme.tokens.colors.bg.app,
+                )
+            } else {
+                (
+                    theme.tokens.colors.bg.panel,
+                    theme.tokens.colors.status.success,
+                )
+            };
+            // ↓ button centered on the card's bottom edge.
+            Some(
+                div()
+                    .id(exp_dn_id)
+                    .absolute()
+                    .left(px(center.x - 9.0))
+                    .top(px(center.y + CARD_BOT_OFFSET - 9.0))
+                    .w(px(18.0))
+                    .h(px(18.0))
+                    .rounded_full()
+                    .bg(dn_bg)
+                    .border_1()
+                    .border_color(theme.tokens.colors.status.success)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(px(10.0))
+                    .font_weight(gpui::FontWeight::BOLD)
+                    .text_color(dn_fg)
+                    .cursor_pointer()
+                    .hover(|h| h.opacity(0.8))
+                    .child("↓")
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.expand_children_from(pid_expand_down.clone(), cx);
+                        }),
+                    )
+                    .on_click(cx.listener(|_, _, _, cx| {
+                        cx.stop_propagation();
+                    }))
+                    .into_any_element(),
+            )
+        } else {
+            None
+        };
+
+        (expand_up_el, expand_dn_el)
+    }
+
+    /// Builds the bottom action row ("+" toggle, "↔" siblings) and the inline add-member
+    /// dropdown menu for a node card. Returns `(btn_row, Some(menu_div))` when the menu
+    /// is open, or `(btn_row, None)` otherwise.
+    pub(crate) fn render_tree_node_action_row(
+        &self,
+        node_idx: usize,
+        node: &VisualNode,
+        pid: &str,
+        is_menu_open: bool,
+        cx: &mut Context<Self>,
+    ) -> (gpui::AnyElement, Option<gpui::AnyElement>) {
+        let theme = &self.theme;
+        let node_has_parents = node.has_parents;
+        let siblings_expanded = self.tree.expanded_siblings.contains(pid);
+        let pid_add_toggle = pid.to_string();
+        let pid_siblings = pid.to_string();
+
+        let add_toggle_id = gpui::SharedString::from(format!("node-add-{node_idx}"));
+        let exp_sib_id = gpui::SharedString::from(format!("node-sib-{node_idx}"));
+
+        // Bottom action row: "+" menu toggle and "↔" siblings
+        let btn_row = div()
+            .mt_1()
+            .flex()
+            .gap_1()
+            .justify_center()
+            .child({
+                let d = div()
+                    .id(add_toggle_id)
+                    .px_1()
+                    .py_0p5()
+                    .rounded(px(3.0))
+                    .text_xs()
+                    .cursor_pointer()
+                    .hover(|h| {
+                        h.bg(theme.tokens.colors.bg.selected)
+                            .text_color(theme.tokens.colors.text.primary)
+                    });
+                let d = if is_menu_open {
+                    d.bg(theme.tokens.colors.bg.selected)
+                        .text_color(theme.tokens.colors.text.primary)
+                } else {
+                    d.text_color(theme.tokens.colors.text.muted)
+                };
+                d.child(if is_menu_open { "✕" } else { "+" })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        cx.stop_propagation();
+                        if this.tree.node_add_menu_open.as_deref() == Some(pid_add_toggle.as_str()) {
+                            this.tree.node_add_menu_open = None;
+                        } else {
+                            this.tree.node_add_menu_open = Some(pid_add_toggle.clone());
+                        }
+                        cx.notify();
+                    }))
+            })
+            .when(node_has_parents, |row| {
+                let d = div()
+                    .id(exp_sib_id)
+                    .px_1()
+                    .py_0p5()
+                    .rounded(px(3.0))
+                    .text_xs()
+                    .cursor_pointer();
+                let d = if siblings_expanded {
+                    d.bg(theme.tokens.colors.bg.selected)
+                        .text_color(theme.tokens.colors.tech.code_inline)
+                        .hover(|h| {
+                            h.bg(theme.tokens.colors.bg.hover)
+                                .text_color(theme.tokens.colors.tech.code_inline)
+                        })
+                } else {
+                    d.text_color(theme.tokens.colors.tech.code_inline)
+                        .hover(|h| {
+                            h.bg(theme.tokens.colors.bg.selected)
+                                .text_color(theme.tokens.colors.tech.code_inline)
+                        })
+                };
+                row.child(d.child("↔").on_click(cx.listener(move |this, _, _, cx| {
+                    cx.stop_propagation();
+                    this.toggle_siblings_for_node(pid_siblings.clone(), cx);
+                })))
+            })
+            .into_any_element();
+
+        // Inline dropdown menu — only rendered when open for this node
+        let menu_el = if is_menu_open {
+            let pid_son = pid.to_string();
+            let pid_dau = pid.to_string();
+            let pid_fat = pid.to_string();
+            let pid_mot = pid.to_string();
+            let pid_spouse = pid.to_string();
+
+            Some(
+                div()
+                    .mt_0p5()
+                    .flex()
+                    .flex_col()
+                    .gap_0p5()
+                    .bg(theme.tokens.colors.bg.panel)
+                    .border_1()
+                    .border_color(theme.tokens.colors.border.default)
+                    .rounded(px(4.0))
+                    .p_1()
+                    // + Hijo
+                    .child(
+                        div()
+                            .id(("node-son", node_idx))
+                            .px_1()
+                            .py_0p5()
+                            .rounded(px(3.0))
+                            .text_xs()
+                            .text_color(theme.tokens.colors.status.success)
+                            .cursor_pointer()
+                            .hover(|h| {
+                                h.bg(theme.tokens.colors.bg.hover)
+                                    .text_color(theme.tokens.colors.status.success)
+                            })
+                            .child("↓ Add son")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.tree.node_add_menu_open = None;
+                                this.open_person_form(FormContext::AsSonOf(pid_son.clone()), cx);
+                            })),
+                    )
+                    // + Hija
+                    .child(
+                        div()
+                            .id(("node-dau", node_idx))
+                            .px_1()
+                            .py_0p5()
+                            .rounded(px(3.0))
+                            .text_xs()
+                            .text_color(theme.tokens.colors.status.success)
+                            .cursor_pointer()
+                            .hover(|h| {
+                                h.bg(theme.tokens.colors.bg.hover)
+                                    .text_color(theme.tokens.colors.status.success)
+                            })
+                            .child("↓ Add daughter")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.tree.node_add_menu_open = None;
+                                this.open_person_form(FormContext::AsDaughterOf(pid_dau.clone()), cx);
+                            })),
+                    )
+                    // + Padre
+                    .child(
+                        div()
+                            .id(("node-fat", node_idx))
+                            .px_1()
+                            .py_0p5()
+                            .rounded(px(3.0))
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .cursor_pointer()
+                            .hover(|h| {
+                                h.bg(theme.tokens.colors.bg.selected)
+                                    .text_color(theme.tokens.colors.text.primary)
+                            })
+                            .child("↑ Add father")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.tree.node_add_menu_open = None;
+                                this.open_person_form(FormContext::AsFatherOf(pid_fat.clone()), cx);
+                            })),
+                    )
+                    // + Madre
+                    .child(
+                        div()
+                            .id(("node-mot", node_idx))
+                            .px_1()
+                            .py_0p5()
+                            .rounded(px(3.0))
+                            .text_xs()
+                            .text_color(theme.tokens.colors.tech.code_inline)
+                            .cursor_pointer()
+                            .hover(|h| {
+                                h.bg(theme.tokens.colors.bg.selected)
+                                    .text_color(theme.tokens.colors.text.primary)
+                            })
+                            .child("↑ Add mother")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.tree.node_add_menu_open = None;
+                                this.open_person_form(FormContext::AsMotherOf(pid_mot.clone()), cx);
+                            })),
+                    )
+                    // + Spouse
+                    .child(
+                        div()
+                            .id(("node-sp", node_idx))
+                            .px_1()
+                            .py_0p5()
+                            .rounded(px(3.0))
+                            .text_xs()
+                            .text_color(theme.tokens.colors.accent.default)
+                            .cursor_pointer()
+                            .hover(|h| {
+                                h.bg(theme.tokens.colors.bg.selected)
+                                    .text_color(theme.tokens.colors.accent.hover)
+                            })
+                            .child("+ Add spouse")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.tree.node_add_menu_open = None;
+                                this.open_person_form(FormContext::AsSpouseOf(pid_spouse.clone()), cx);
+                            })),
+                    )
+                    .into_any_element(),
+            )
+        } else {
+            None
+        };
+
+        (btn_row, menu_el)
+    }
+}
