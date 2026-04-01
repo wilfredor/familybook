@@ -148,13 +148,13 @@ jobs:
           - name: macos-x86_64
             runner: macos-14
             target: x86_64-apple-darwin
-            format: dmg
+            format: osx
             extension: dmg
             artifact_name: familybook-installer-macos-x86_64
           - name: macos-arm64
             runner: macos-14
             target: aarch64-apple-darwin
-            format: dmg
+            format: osx
             extension: dmg
             artifact_name: familybook-installer-macos-arm64
           - name: linux-x86_64
@@ -193,17 +193,33 @@ jobs:
       - name: Build installer bundle
         run: cargo bundle --release --target ${{ matrix.target }} --format ${{ matrix.format }}
 
-      - name: Collect installer artifacts (Linux/macOS)
-        if: runner.os != 'Windows'
+      - name: Collect installer artifacts (Linux)
+        if: runner.os == 'Linux'
         run: |
           set -euo pipefail
           mkdir -p dist
-          found="$(find target/${{ matrix.target }}/release/bundle -type f -name "*.${{ matrix.extension }}" | head -n 1 || true)"
+          found="$(find target/${{ matrix.target }}/release/bundle -type f -name "*.deb" | head -n 1 || true)"
           if [ -z "$found" ]; then
-            echo "No installer artifact .${{ matrix.extension }} found"
+            echo "No .deb artifact found"
             exit 1
           fi
-          cp "$found" "dist/${{ matrix.artifact_name }}.${{ matrix.extension }}"
+          cp "$found" "dist/${{ matrix.artifact_name }}.deb"
+
+      - name: Collect installer artifacts (macOS → DMG)
+        if: runner.os == 'macOS'
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          app="$(find target/${{ matrix.target }}/release/bundle/osx -maxdepth 1 -type d -name "*.app" | head -n 1 || true)"
+          if [ -z "$app" ]; then
+            echo "No .app bundle found under release/bundle/osx"
+            exit 1
+          fi
+          hdiutil create \
+            -volname "FamilyBook" \
+            -srcfolder "$app" \
+            -ov -format UDZO \
+            "dist/${{ matrix.artifact_name }}.dmg"
 
       - name: Collect installer artifacts (Windows)
         if: runner.os == 'Windows'
