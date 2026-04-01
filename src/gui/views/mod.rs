@@ -33,6 +33,7 @@ pub(crate) mod person_form_types;
 pub(crate) mod settings;
 pub(crate) mod settings_fs_panel;
 pub(crate) mod settings_panels;
+pub(crate) mod settings_appearance_panel;
 pub(crate) mod sync;
 pub(crate) mod tree;
 pub(crate) mod tree_helpers;
