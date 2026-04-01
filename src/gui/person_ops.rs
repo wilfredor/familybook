@@ -1,7 +1,8 @@
 use super::*;
+use crate::gui::views::tree::extract_year_from_text;
 
 impl GpuiRoot {
-    pub(super) fn load_person_detail_snapshot(
+    pub(crate) fn load_person_detail_snapshot(
         db_path: &Path,
         person_id: &str,
     ) -> Result<PersonDetailSnapshot> {
@@ -56,7 +57,7 @@ impl GpuiRoot {
         })
     }
 
-    pub(super) fn apply_person_detail_snapshot(&mut self, snapshot: PersonDetailSnapshot) {
+    pub(crate) fn apply_person_detail_snapshot(&mut self, snapshot: PersonDetailSnapshot) {
         self.person_detail = snapshot.detail;
         self.person_media = snapshot.media;
         self.person_notes = snapshot.notes;
@@ -65,8 +66,7 @@ impl GpuiRoot {
         self.person_timeline = snapshot.timeline;
     }
 
-    /// Navigate to a person detail, pushing the current person onto the back-stack.
-    pub(super) fn load_person_detail_for_id(&mut self, person_id: String, cx: &mut Context<Self>) {
+    pub(crate) fn load_person_detail_for_id(&mut self, person_id: String, cx: &mut Context<Self>) {
         // Push the currently viewed person onto the back-navigation stack
         if let Some(current) = self
             .person_detail
@@ -84,20 +84,18 @@ impl GpuiRoot {
         self.load_person_detail_internal(person_id, cx);
     }
 
-    /// Navigate to a person from the list panel — clears the back-stack.
     pub(crate) fn select_person_from_list(&mut self, person_id: String, cx: &mut Context<Self>) {
         self.person_nav_history.clear();
         self.load_person_detail_internal(person_id, cx);
     }
 
-    /// Navigate back to the previous person in history.
     pub(crate) fn navigate_back(&mut self, cx: &mut Context<Self>) {
         if let Some(prev_id) = self.person_nav_history.pop() {
             self.load_person_detail_internal(prev_id, cx);
         }
     }
 
-    pub(super) fn load_person_detail_internal(&mut self, person_id: String, cx: &mut Context<Self>) {
+    pub(crate) fn load_person_detail_internal(&mut self, person_id: String, cx: &mut Context<Self>) {
         // Clear stale data and show loading indicator immediately
         self.person_edit_mode = false;
         self.person_detail = None;
@@ -173,7 +171,7 @@ impl GpuiRoot {
                                     tokio::sync::mpsc::unbounded_channel::<familybook::sync::queue::SyncProgressEvent>();
                                 tx
                             };
-                            familybook::sync::tree_import::download_pending_portraits(
+                            familybook::sync::tree_import_media::download_pending_portraits(
                                 &client,
                                 &db_path3,
                                 &assets3,
@@ -200,14 +198,14 @@ impl GpuiRoot {
         .detach();
     }
 
-    pub(super) fn do_load_person_detail(&mut self, person_id: &str) -> Result<()> {
+    pub(crate) fn do_load_person_detail(&mut self, person_id: &str) -> Result<()> {
         self.person_edit_mode = false;
         let snapshot = Self::load_person_detail_snapshot(&self.db_path, person_id)?;
         self.apply_person_detail_snapshot(snapshot);
         Ok(())
     }
 
-    pub(super) fn begin_person_edit(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn begin_person_edit(&mut self, cx: &mut Context<Self>) {
         let Some(detail) = self.person_detail.as_ref() else {
             return;
         };
@@ -237,13 +235,13 @@ impl GpuiRoot {
         cx.notify();
     }
 
-    pub(super) fn cancel_person_edit(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn cancel_person_edit(&mut self, cx: &mut Context<Self>) {
         self.person_edit_mode = false;
         self.person_edit_validation = PersonEditValidation::default();
         cx.notify();
     }
 
-    pub(super) fn save_person_edits(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn save_person_edits(&mut self, cx: &mut Context<Self>) {
         // Validate first; abort if there are blocking errors
         self.validate_person_edit_form(cx);
         if !self.person_edit_validation.blocking.is_empty() {
@@ -330,62 +328,6 @@ impl GpuiRoot {
         cx.notify();
     }
 
-    /// Runs quick validation for the person edit form
-    /// (sin persistir) y actualiza `person_edit_validation`.
-    pub(crate) fn validate_person_edit_form(&mut self, cx: &mut Context<Self>) {
-        let name = self
-            .person_edit_input_name
-            .read(cx)
-            .content()
-            .trim()
-            .to_string();
-        let birth_date = self
-            .person_edit_input_birth_date
-            .read(cx)
-            .content()
-            .trim()
-            .to_string();
-        let death_date = self
-            .person_edit_input_death_date
-            .read(cx)
-            .content()
-            .trim()
-            .to_string();
-
-        let mut blocking = vec![];
-        let mut warnings = vec![];
-
-        if name.is_empty() {
-            blocking.push("Name cannot be empty".to_string());
-        }
-
-        // Detect living/deceased inconsistency: if the person is marked
-        // as living (without death date) but a death date was entered,
-        // o si la fecha de nacimiento es posterior a la de muerte
-        if !birth_date.is_empty() && !death_date.is_empty() {
-            let birth_yr = extract_year_from_text(&birth_date);
-            let death_yr = extract_year_from_text(&death_date);
-            if let (Some(b), Some(d)) = (birth_yr, death_yr) {
-                if b > d {
-                    blocking.push(format!(
-                        "Birth date ({b}) cannot be later than death date ({d})"
-                    ));
-                }
-                if d - b > 130 {
-                    warnings.push(format!("Unusually high age at death: {} years", d - b));
-                }
-            }
-        }
-
-        if birth_date.is_empty() {
-            warnings.push("Sin fecha de nacimiento registrada".to_string());
-        }
-
-        self.person_edit_validation = PersonEditValidation { blocking, warnings };
-        cx.notify();
-    }
-
-    /// Permanently deletes the person whose ID is in `person_delete_confirm`.
     pub(crate) fn do_delete_person(&mut self, cx: &mut Context<Self>) {
         let Some(person_id) = self.person_delete_confirm.take() else {
             return;
@@ -428,7 +370,6 @@ impl GpuiRoot {
         cx.notify();
     }
 
-    /// Deletes the link stored in `rel_delete_confirm` and reloads details.
     pub(crate) fn do_delete_relationship(&mut self, cx: &mut Context<Self>) {
         let Some((person_id, rel_type, related_id)) = self.rel_delete_confirm.take() else {
             return;
@@ -452,8 +393,6 @@ impl GpuiRoot {
         }
     }
 
-    /// Links an existing person (`related_pid`) to the current person
-    /// with the relation type specified in `rel_link_mode`.
     pub(crate) fn do_link_existing_person(&mut self, related_pid: String, cx: &mut Context<Self>) {
         let Some(mode) = self.rel_link_mode.take() else {
             return;
@@ -511,4 +450,58 @@ impl GpuiRoot {
             }
         }
     }
+
+    pub(crate) fn validate_person_edit_form(&mut self, cx: &mut Context<Self>) {
+        let name = self
+            .person_edit_input_name
+            .read(cx)
+            .content()
+            .trim()
+            .to_string();
+        let birth_date = self
+            .person_edit_input_birth_date
+            .read(cx)
+            .content()
+            .trim()
+            .to_string();
+        let death_date = self
+            .person_edit_input_death_date
+            .read(cx)
+            .content()
+            .trim()
+            .to_string();
+
+        let mut blocking = vec![];
+        let mut warnings = vec![];
+
+        if name.is_empty() {
+            blocking.push("Name cannot be empty".to_string());
+        }
+
+        // Detect living/deceased inconsistency: if the person is marked
+        // as living (without death date) but a death date was entered,
+        // o si la fecha de nacimiento es posterior a la de muerte
+        if !birth_date.is_empty() && !death_date.is_empty() {
+            let birth_yr = extract_year_from_text(&birth_date);
+            let death_yr = extract_year_from_text(&death_date);
+            if let (Some(b), Some(d)) = (birth_yr, death_yr) {
+                if b > d {
+                    blocking.push(format!(
+                        "Birth date ({b}) cannot be later than death date ({d})"
+                    ));
+                }
+                if d - b > 130 {
+                    warnings.push(format!("Unusually high age at death: {} years", d - b));
+                }
+            }
+        }
+
+        if birth_date.is_empty() {
+            warnings.push("Sin fecha de nacimiento registrada".to_string());
+        }
+
+        self.person_edit_validation = PersonEditValidation { blocking, warnings };
+        cx.notify();
+    }
+
 }

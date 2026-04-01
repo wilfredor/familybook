@@ -1,7 +1,7 @@
 use super::*;
 
 impl GpuiRoot {
-    pub(super) fn start_fs_auth(&mut self, cx: &mut Context<Self>) -> Result<()> {
+    pub(crate) fn start_fs_auth(&mut self, cx: &mut Context<Self>) -> Result<()> {
         if self.fs_auth_in_progress || self.fs_pending_auth.is_some() {
             return Ok(());
         }
@@ -46,7 +46,7 @@ impl GpuiRoot {
                 }
                 Err(e) => {
                     log::warn!("Failed to start OAuth callback server: {}", e);
-                    eprintln!("DEBUG: Failed to start OAuth callback server: {}", e);
+                    log::debug!("Failed to start OAuth callback server: {}", e);
                     None
                 }
             };
@@ -76,9 +76,7 @@ impl GpuiRoot {
 
         // Start polling for OAuth callback even before user manually completes it
         self.start_fs_auth_poller(cx);
-        self.push_sync_log(
-            "FamilySearch authentication started. Opening browser...".to_string(),
-        );
+        self.push_sync_log("FamilySearch authentication started. Opening browser...".to_string());
         self.set_info(
             "Complete login in your browser. If it opens successfully, authentication will happen automatically."
                 .to_string(),
@@ -87,7 +85,7 @@ impl GpuiRoot {
         Ok(())
     }
 
-    pub(super) fn complete_fs_auth_from_callback(&mut self, cx: &mut Context<Self>) -> Result<()> {
+    pub(crate) fn complete_fs_auth_from_callback(&mut self, cx: &mut Context<Self>) -> Result<()> {
         if self.fs_auth_in_progress {
             return Ok(());
         }
@@ -161,7 +159,7 @@ impl GpuiRoot {
         self.execute_fs_token_exchange(cx, pending, callback)
     }
 
-    pub(super) fn execute_fs_token_exchange(
+    pub(crate) fn execute_fs_token_exchange(
         &mut self,
         cx: &mut Context<Self>,
         pending: PendingFsAuth,
@@ -260,7 +258,7 @@ impl GpuiRoot {
         Ok(())
     }
 
-    pub(super) fn cancel_fs_auth(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn cancel_fs_auth(&mut self, cx: &mut Context<Self>) {
         self.fs_pending_auth = None;
         self.fs_pending_auth_started = None;
         self.fs_auth_in_progress = false;
@@ -271,7 +269,7 @@ impl GpuiRoot {
         self.set_info("FamilySearch authentication canceled.".to_string());
     }
 
-    pub(super) fn drain_fs_auth_events(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn drain_fs_auth_events(&mut self, cx: &mut Context<Self>) {
         while let Some(rx) = self.fs_auth_rx.as_ref() {
             let event = match rx.try_recv() {
                 Ok(event) => event,
@@ -313,7 +311,7 @@ impl GpuiRoot {
         }
     }
 
-    pub(super) fn start_fs_auth_poller(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn start_fs_auth_poller(&mut self, cx: &mut Context<Self>) {
         if self.fs_auth_poller_running {
             return;
         }
@@ -353,7 +351,7 @@ impl GpuiRoot {
         .detach();
     }
 
-    pub(super) fn check_auto_oauth_callback(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn check_auto_oauth_callback(&mut self, cx: &mut Context<Self>) {
         eprintln!(
             "DEBUG: check_auto_oauth_callback called: fs_auth_in_progress={}, fs_pending_auth_some={}, fs_auto_callback_received={}, fs_callback_rx_some={}",
             self.fs_auth_in_progress,
@@ -407,9 +405,7 @@ impl GpuiRoot {
             match rx.try_recv() {
                 Ok(result) => {
                     log::info!("Auto-received OAuth callback from server");
-                    self.push_sync_log(
-                        "Callback received automatically from browser.".to_string(),
-                    );
+                    self.push_sync_log("Callback received automatically from browser.".to_string());
 
                     // Mark that we received callback automatically to prevent double-processing
                     self.fs_auto_callback_received = true;
@@ -450,8 +446,7 @@ impl GpuiRoot {
                         "OAuth callback receiver disconnected - falling back to manual input"
                     );
                     self.push_sync_log(
-                        "The callback server disconnected. Use manual input or retry."
-                            .to_string(),
+                        "The callback server disconnected. Use manual input or retry.".to_string(),
                     );
                     self.fs_callback_rx = None;
                     self.fs_pending_auth = None;
@@ -462,4 +457,141 @@ impl GpuiRoot {
             }
         }
     }
+
+    pub(crate) fn load_fs_settings_if_needed(&mut self, cx: &mut Context<Self>) {
+        if self.fs_config_loaded {
+            return;
+        }
+        match self.do_load_fs_settings(cx) {
+            Ok(()) => self.fs_config_loaded = true,
+            Err(err) => self.set_error(format!("familysearch settings: {err:#}")),
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn do_load_fs_settings(&mut self, cx: &mut Context<Self>) -> Result<()> {
+        let config = read_fs_runtime_config_blocking(&self.db_path)?;
+        self.fs_config_path = config.config_path.clone();
+
+        self.fs_input_client_id.update(cx, |input, _| {
+            input.set_content(config.client_id.clone());
+        });
+        self.fs_input_authorization_url.update(cx, |input, _| {
+            input.set_content(config.authorization_url.clone());
+        });
+        self.fs_input_token_url.update(cx, |input, _| {
+            input.set_content(config.token_url.clone());
+        });
+        self.fs_input_redirect_uri.update(cx, |input, _| {
+            input.set_content(config.redirect_uri.clone());
+        });
+        self.refresh_fs_session_state()?;
+        Ok(())
+    }
+
+    pub(crate) fn save_fs_settings(&mut self, cx: &mut Context<Self>) -> Result<()> {
+        let path = self.fs_config_path.clone();
+        let client_id = self
+            .fs_input_client_id
+            .read(cx)
+            .content()
+            .trim()
+            .to_string();
+        let authorization_url = self
+            .fs_input_authorization_url
+            .read(cx)
+            .content()
+            .trim()
+            .to_string();
+        let token_url = self
+            .fs_input_token_url
+            .read(cx)
+            .content()
+            .trim()
+            .to_string();
+        let redirect_uri = self
+            .fs_input_redirect_uri
+            .read(cx)
+            .content()
+            .trim()
+            .to_string();
+
+        let form = FsConfigForm {
+            client_id: client_id.clone(),
+            authorization_url: authorization_url.clone(),
+            token_url: token_url.clone(),
+            redirect_uri: redirect_uri.clone(),
+        };
+        write_fs_config_file(&path, &form)?;
+
+        let inferred_api_base_url =
+            infer_fs_api_base_url_from_identity_urls(&authorization_url, &token_url)
+                .unwrap_or_else(|| "https://api.familysearch.org".to_string());
+
+        let conn = db::open_connection(&self.db_path)
+            .with_context(|| format!("open db {}", self.db_path.display()))?;
+        conn.execute(
+            "INSERT INTO metadata(key, value) VALUES('fs_client_id', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [client_id.as_str()],
+        )
+        .context("upsert metadata.fs_client_id")?;
+        conn.execute(
+            "INSERT INTO metadata(key, value) VALUES('fs_authorization_url', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [authorization_url.as_str()],
+        )
+        .context("upsert metadata.fs_authorization_url")?;
+        conn.execute(
+            "INSERT INTO metadata(key, value) VALUES('fs_token_url', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [token_url.as_str()],
+        )
+        .context("upsert metadata.fs_token_url")?;
+        conn.execute(
+            "INSERT INTO metadata(key, value) VALUES('fs_redirect_uri', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [redirect_uri.as_str()],
+        )
+        .context("upsert metadata.fs_redirect_uri")?;
+        conn.execute(
+            "INSERT INTO metadata(key, value) VALUES('fs_api_base_url', ?1)
+             ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+            [inferred_api_base_url.as_str()],
+        )
+        .context("upsert metadata.fs_api_base_url")?;
+
+        self.set_info(format!(
+            "Configuracion FamilySearch guardada en {}",
+            path.display()
+        ));
+        Ok(())
+    }
+
+    pub(crate) fn disconnect_familysearch(&mut self, cx: &mut Context<Self>) -> Result<()> {
+        if let Some(token) = self.sync_cancel_token.as_ref() {
+            token.cancel();
+        }
+        let conn = db::open_connection(&self.db_path)
+            .with_context(|| format!("open db {}", self.db_path.display()))?;
+        conn.execute("DELETE FROM metadata WHERE key = 'fs_access_token'", [])
+            .context("delete metadata.fs_access_token")?;
+        conn.execute("DELETE FROM metadata WHERE key = 'fs_username'", [])
+            .context("delete metadata.fs_username")?;
+        self.fs_connected = false;
+        self.fs_username = None;
+        self.reset_sync_runtime_state();
+        self.sync_poller_running = false;
+        self.fs_pending_auth = None;
+        self.fs_auth_in_progress = false;
+        self.fs_auth_rx = None;
+        self.fs_auth_poller_running = false;
+        self.fs_auto_callback_received = false;
+        self.fs_input_callback_url.update(cx, |input, _| {
+            input.clear();
+        });
+        self.set_info("Sesion FamilySearch desconectada.".to_string());
+        Ok(())
+    }
+
 }

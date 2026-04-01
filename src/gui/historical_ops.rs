@@ -1,7 +1,7 @@
 use super::*;
 
 impl GpuiRoot {
-    pub(super) fn save_historical_form(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn save_historical_form(&mut self, cx: &mut Context<Self>) {
         let title = self
             .historical_input_title
             .read(cx)
@@ -145,7 +145,7 @@ impl GpuiRoot {
         cx.notify();
     }
 
-    pub(super) fn sync_historical_from_service(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn sync_historical_from_service(&mut self, cx: &mut Context<Self>) {
         if self.historical_sync_loading {
             return;
         }
@@ -303,7 +303,7 @@ impl GpuiRoot {
         .detach();
     }
 
-    pub(super) fn load_historical_if_needed(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn load_historical_if_needed(&mut self, cx: &mut Context<Self>) {
         if self.historical_loaded || self.historical_loading {
             return;
         }
@@ -341,4 +341,5 @@ impl GpuiRoot {
         })
         .detach();
     }
+
 }

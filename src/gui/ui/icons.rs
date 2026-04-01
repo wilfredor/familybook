@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 use gpui::{IntoElement, ParentElement, Styled};
 
 /// Typed icon names for the application.

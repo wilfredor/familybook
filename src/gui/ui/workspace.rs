@@ -1,3 +1,4 @@
+#![allow(dead_code)]
 use gpui::{AnyElement, IntoElement, div, prelude::*, px};
 
 use crate::gui::theme::AppTheme;
