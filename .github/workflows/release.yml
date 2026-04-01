@@ -198,7 +198,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
-          found="$(find target/${{ matrix.target }}/bundle -type f -name "*.${{ matrix.extension }}" | head -n 1 || true)"
+          found="$(find target/${{ matrix.target }}/release/bundle -type f -name "*.${{ matrix.extension }}" | head -n 1 || true)"
           if [ -z "$found" ]; then
             echo "No installer artifact .${{ matrix.extension }} found"
             exit 1
@@ -210,7 +210,7 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path dist -Force | Out-Null
-          $artifact = Get-ChildItem -Path "target\${{ matrix.target }}\bundle" -Recurse -Filter "*.${{ matrix.extension }}" | Select-Object -First 1
+          $artifact = Get-ChildItem -Path "target\${{ matrix.target }}\release\bundle" -Recurse -Filter "*.${{ matrix.extension }}" | Select-Object -First 1
           if (-not $artifact) {
             throw "No installer artifact .${{ matrix.extension }} found"
           }
