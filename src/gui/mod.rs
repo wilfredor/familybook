@@ -33,6 +33,7 @@ pub(crate) mod i18n;
 pub(crate) mod input;
 pub(crate) mod input_element;
 pub(crate) mod sync_worker;
+pub(crate) mod sync_snapshot_ops;
 pub(crate) mod person_ops;
 pub(crate) mod person_edit_ops;
 pub(crate) mod person_link_ops;
