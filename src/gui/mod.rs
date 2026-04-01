@@ -34,6 +34,8 @@ pub(crate) mod input;
 pub(crate) mod input_element;
 pub(crate) mod sync_worker;
 pub(crate) mod person_ops;
+pub(crate) mod person_edit_ops;
+pub(crate) mod person_link_ops;
 pub(crate) mod historical_ops;
 pub(crate) mod fs_auth;
 pub(crate) mod fs_settings;
