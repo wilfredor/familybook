@@ -25,7 +25,7 @@ impl GpuiRoot {
 
         // Look up the FamilySearch external ID for this person, if any.
         let fs_id: Option<String> = self
-            .person_lookup
+            .explorer.person_lookup
             .iter()
             .find(|p| p.person_id == pid)
             .and_then(|p| p.fs_id.clone());
@@ -152,14 +152,14 @@ impl GpuiRoot {
         let t = i18n::t(self.lang);
         let filter = self.search_input.read(cx).content().to_lowercase();
         // Reset page to 0 whenever the search filter changes
-        if filter != self.people_last_filter {
-            self.people_last_filter = filter.clone();
-            self.people_page = 0;
+        if filter != self.explorer.people_last_filter {
+            self.explorer.people_last_filter = filter.clone();
+            self.explorer.people_page = 0;
         }
         let filtered: Vec<_> = if filter.is_empty() {
-            self.person_lookup.iter().collect()
+            self.explorer.person_lookup.iter().collect()
         } else {
-            self.person_lookup
+            self.explorer.person_lookup
                 .iter()
                 .filter(|p| {
                     p.name
@@ -172,7 +172,7 @@ impl GpuiRoot {
                 .collect()
         };
         let total = filtered.len();
-        let start = self.people_page * ITEMS_PER_PAGE;
+        let start = self.explorer.people_page * ITEMS_PER_PAGE;
         // Clamp to valid range in case the current page is beyond the filtered total
         let page_items: Vec<_> = if start < total {
             let end = (start + ITEMS_PER_PAGE).min(total);
@@ -184,10 +184,10 @@ impl GpuiRoot {
                 .collect()
         };
         let total_pages = total.div_ceil(ITEMS_PER_PAGE).max(1);
-        let current_page = self.people_page.min(total_pages.saturating_sub(1));
-        let has_detail = self.person_detail.is_some();
+        let current_page = self.explorer.people_page.min(total_pages.saturating_sub(1));
+        let has_detail = self.explorer.person_detail.is_some();
         let search_entity = self.search_input.clone();
-        let people_loading = self.people_lookup_loading;
+        let people_loading = self.explorer.people_lookup_loading;
 
         let mut list_col = app_panel(theme, PanelVariant::Muted)
             .w(px(260.0))
@@ -257,7 +257,7 @@ impl GpuiRoot {
                 .clone()
                 .unwrap_or_else(|| person.person_id.clone());
             let is_selected = self
-                .person_detail
+                .explorer.person_detail
                 .as_ref()
                 .is_some_and(|d| d.person.person_id == pid);
             // Extract birth year for disambiguation
@@ -387,8 +387,8 @@ impl GpuiRoot {
                         button(theme, "<", ButtonVariant::Subtle, ControlSize::Xs, false)
                             .id("people_prev")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                if this.people_page > 0 {
-                                    this.people_page -= 1;
+                                if this.explorer.people_page > 0 {
+                                    this.explorer.people_page -= 1;
                                 }
                                 cx.notify();
                             })),
@@ -403,8 +403,8 @@ impl GpuiRoot {
                         button(theme, ">", ButtonVariant::Subtle, ControlSize::Xs, false)
                             .id("people_next")
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                if this.people_page + 1 < total_pages {
-                                    this.people_page += 1;
+                                if this.explorer.people_page + 1 < total_pages {
+                                    this.explorer.people_page += 1;
                                 }
                                 cx.notify();
                             })),
@@ -412,7 +412,7 @@ impl GpuiRoot {
             );
         }
 
-        let detail_panel = if self.person_detail_loading {
+        let detail_panel = if self.explorer.person_detail_loading {
             div()
                 .flex_grow()
                 .h_full()
@@ -429,7 +429,7 @@ impl GpuiRoot {
                 )
                 .into_any_element()
         } else if !has_detail {
-            let is_empty_list = self.person_lookup.is_empty() && !self.people_lookup_loading;
+            let is_empty_list = self.explorer.person_lookup.is_empty() && !self.explorer.people_lookup_loading;
             div()
                 .flex_grow()
                 .h_full()
@@ -503,7 +503,7 @@ impl GpuiRoot {
     pub(crate) fn render_person_detail(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let _theme = &self.theme;
         let t = i18n::t(self.lang);
-        let Some(detail) = self.person_detail.as_ref() else {
+        let Some(detail) = self.explorer.person_detail.as_ref() else {
             return div().child(t.no_data).into_any_element();
         };
 
@@ -531,28 +531,28 @@ impl GpuiRoot {
         let _death_place = detail.person.death_place.clone().unwrap_or_default();
         let fs_person_id = detail.person.person_id.clone();
         let is_local_person = crate::gui::is_local_person(&fs_person_id);
-        let _fs_connected = self.fs_connected;
+        let _fs_connected = self.fs.fs_connected;
         let _is_stub = !is_local_person
             && (detail.person.is_stub == 1 || detail.person.last_fetched_at.is_none());
         let _fs_url = format!(
             "https://familysearch.org/tree/person/{}/details",
             fs_person_id
         );
-        let _edit_mode = self.person_edit.mode;
-        let _edit_name_input = self.person_edit.input_name.clone();
-        let _edit_gender = self.person_edit.gender.clone();
-        let _edit_birth_date_input = self.person_edit.input_birth_date.clone();
-        let _edit_birth_place_input = self.person_edit.input_birth_place.clone();
-        let _edit_death_date_input = self.person_edit.input_death_date.clone();
-        let _edit_death_place_input = self.person_edit.input_death_place.clone();
+        let _edit_mode = self.explorer.person_edit.mode;
+        let _edit_name_input = self.explorer.person_edit.input_name.clone();
+        let _edit_gender = self.explorer.person_edit.gender.clone();
+        let _edit_birth_date_input = self.explorer.person_edit.input_birth_date.clone();
+        let _edit_birth_place_input = self.explorer.person_edit.input_birth_place.clone();
+        let _edit_death_date_input = self.explorer.person_edit.input_death_date.clone();
+        let _edit_death_place_input = self.explorer.person_edit.input_death_place.clone();
         let _edit_birth_date_validity = crate::gui::views::person_form::validate_date(
-            &self.person_edit.input_birth_date.read(cx).content(),
+            &self.explorer.person_edit.input_birth_date.read(cx).content(),
         );
         let _edit_death_date_validity = crate::gui::views::person_form::validate_date(
-            &self.person_edit.input_death_date.read(cx).content(),
+            &self.explorer.person_edit.input_death_date.read(cx).content(),
         );
-        let _edit_blocking = self.person_edit.validation.blocking.clone();
-        let _edit_warnings = self.person_edit.validation.warnings.clone();
+        let _edit_blocking = self.explorer.person_edit.validation.blocking.clone();
+        let _edit_warnings = self.explorer.person_edit.validation.warnings.clone();
         let header = self.render_person_header(detail, cx);
 
         let edit_section = self.render_person_edit_section(cx);
@@ -603,7 +603,7 @@ impl GpuiRoot {
         let t = i18n::t(self.lang);
         let fs_person_id = detail.person.person_id.clone();
         let is_local_person = crate::gui::is_local_person(&fs_person_id);
-        let _fs_connected = self.fs_connected;
+        let _fs_connected = self.fs.fs_connected;
         let _is_stub = !is_local_person && (detail.person.is_stub == 1 || detail.person.last_fetched_at.is_none());
         let _name = detail.person.name.clone().unwrap_or_else(|| fs_person_id.clone());
         let _spinner_frame = crate::gui::SPINNER_FRAMES[(self.sync.progress_completed as usize) % crate::gui::SPINNER_FRAMES.len()];
@@ -626,7 +626,7 @@ impl GpuiRoot {
         if link_search.is_empty() {
             vec![]
         } else {
-            self.person_lookup
+            self.explorer.person_lookup
                 .iter()
                 .filter(|p| p.person_id != current_pid)
                 .filter(|p| !already_linked_ids.contains(&p.person_id))

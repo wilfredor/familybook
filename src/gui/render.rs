@@ -2,9 +2,9 @@ use super::*;
 
 impl Render for GpuiRoot {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let tree_empty = self.person_lookup.is_empty()
-            && !self.people_lookup_loading
-            && self.root_person_id.is_empty();
+        let tree_empty = self.explorer.person_lookup.is_empty()
+            && !self.explorer.people_lookup_loading
+            && self.explorer.root_person_id.is_empty();
         let show_wizard = tree_empty
             && matches!(
                 self.active_view,
@@ -27,7 +27,7 @@ impl Render for GpuiRoot {
                 View::Settings => self.render_settings(cx).into_any_element(),
             }
         };
-        let has_modal = self.person_form.is_some();
+        let has_modal = self.explorer.person_form.is_some();
         let sync_running = self.sync.running;
 
         let t = &self.theme;
@@ -163,8 +163,8 @@ impl GpuiRoot {
 
     fn render_bottom_status_bar(&self) -> impl IntoElement {
         let t = &self.theme;
-        let person_count = self.person_lookup.len();
-        let is_loading = self.tree_loading || self.people_lookup_loading;
+        let person_count = self.explorer.person_lookup.len();
+        let is_loading = self.tree.tree_loading || self.explorer.people_lookup_loading;
 
         // LEFT: person count, loading indicator, sync status, tree zoom
         let mut left = div()
@@ -198,14 +198,14 @@ impl GpuiRoot {
         }
 
         if self.active_view == View::Tree {
-            let zoom_pct = (self.zoom * 100.0).round() as i32;
+            let zoom_pct = (self.tree.zoom * 100.0).round() as i32;
             left = left
                 .child(self.status_divider())
                 .child(self.status_segment(format!("Zoom {zoom_pct}%"), false));
         }
 
         // RIGHT: FamilySearch connection dot
-        let (fs_dot_color, fs_label) = if self.fs_connected {
+        let (fs_dot_color, fs_label) = if self.fs.fs_connected {
             (t.tokens.colors.status.success, "FamilySearch")
         } else {
             (t.tokens.colors.text.disabled, "FamilySearch")
@@ -225,7 +225,7 @@ impl GpuiRoot {
                 div()
                     .text_size(t.text_xs())
                     .line_height(t.line_height_tight())
-                    .text_color(if self.fs_connected {
+                    .text_color(if self.fs.fs_connected {
                         t.tokens.colors.text.secondary
                     } else {
                         t.tokens.colors.text.disabled

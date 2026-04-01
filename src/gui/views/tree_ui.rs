@@ -13,15 +13,15 @@ impl GpuiRoot {
         let theme = &self.theme;
         let _t = i18n::t(self.lang);
         let vp = window.viewport_size();
-        self.tree_w = (f32::from(vp.width) - SIDEBAR_WIDTH).max(100.0);
-        self.tree_h = f32::from(vp.height).max(100.0);
+        self.tree.tree_w = (f32::from(vp.width) - SIDEBAR_WIDTH).max(100.0);
+        self.tree.tree_h = f32::from(vp.height).max(100.0);
 
-        let radius = (NODE_RADIUS * self.zoom).clamp(16.0, 72.0);
-        let selected_id = self.selected_person_id.clone();
+        let radius = (NODE_RADIUS * self.tree.zoom).clamp(16.0, 72.0);
+        let selected_id = self.explorer.selected_person_id.clone();
         let node_stub_color: gpui::Rgba = theme.tokens.colors.bg.hover.into();
         let layout = self.visible_layout();
-        let tree_w = self.tree_w;
-        let tree_h = self.tree_h;
+        let tree_w = self.tree.tree_w;
+        let tree_h = self.tree.tree_h;
 
         // ── Canvas layer (edge lines and bracket connectors) ────────────────
         let canvas_layer = self.render_tree_canvas_layer(&layout);
@@ -45,7 +45,7 @@ impl GpuiRoot {
             .on_mouse_up(MouseButton::Middle, cx.listener(Self::on_tree_mouse_up))
             .on_mouse_up(MouseButton::Right, cx.listener(Self::on_tree_mouse_up));
 
-        if self.hand_tool_enabled {
+        if self.tree.hand_tool_enabled {
             scene = scene.cursor_move();
         }
 
@@ -102,7 +102,7 @@ impl GpuiRoot {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let fullscreen = window.is_fullscreen();
-        let zoom_percent = format_zoom_percent(self.zoom);
+        let zoom_percent = format_zoom_percent(self.tree.zoom);
 
         div()
             .absolute()
@@ -178,10 +178,10 @@ impl GpuiRoot {
                             .py_1()
                             .border_1()
                             .border_color(theme.tokens.colors.border.default)
-                            .when(self.hand_tool_enabled, |this| {
+                            .when(self.tree.hand_tool_enabled, |this| {
                                 this.bg(theme.tokens.colors.bg.selected)
                             })
-                            .when(!self.hand_tool_enabled, |this| {
+                            .when(!self.tree.hand_tool_enabled, |this| {
                                 this.bg(theme.tokens.colors.bg.panel)
                             })
                             .cursor_pointer()
@@ -189,11 +189,11 @@ impl GpuiRoot {
                             .text_xs()
                             .child("Mano")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.hand_tool_enabled = !this.hand_tool_enabled;
-                                if !this.hand_tool_enabled {
-                                    this.dragging = false;
-                                    this.drag_button = None;
-                                    this.drag_start_cursor = None;
+                                this.tree.hand_tool_enabled = !this.tree.hand_tool_enabled;
+                                if !this.tree.hand_tool_enabled {
+                                    this.tree.dragging = false;
+                                    this.tree.drag_button = None;
+                                    this.tree.drag_start_cursor = None;
                                 }
                                 cx.notify();
                             })),
@@ -293,7 +293,7 @@ impl GpuiRoot {
         let t = i18n::t(self.lang);
         let tree_search_query = self.tree_search_input.read(cx).content().trim().to_string();
         let tree_search_matches =
-            find_person_lookup_matches(&self.person_lookup, &tree_search_query, 6);
+            find_person_lookup_matches(&self.explorer.person_lookup, &tree_search_query, 6);
         let tree_search_input = self.tree_search_input.clone();
         // Minimal search panel — just the input and autocomplete results.
         // The container is nearly transparent; fully opaque when hovered or
@@ -313,7 +313,7 @@ impl GpuiRoot {
             .hover(|h| h.opacity(1.0))
             .child(tree_search_input.clone());
 
-        if self.tree_loading {
+        if self.tree.tree_loading {
             header = header.child(
                 div()
                     .px_1()
@@ -365,21 +365,21 @@ impl GpuiRoot {
     ) -> gpui::AnyElement {
         let theme = &self.theme;
         // Selected person info panel (bottom left)
-        if let Some(pid) = &self.selected_person_id {
+        if let Some(pid) = &self.explorer.selected_person_id {
             let person_name = self
-                .person_detail
+                .explorer.person_detail
                 .as_ref()
                 .filter(|d| &d.person.person_id == pid)
                 .and_then(|d| d.person.name.clone())
                 .or_else(|| {
-                    self.person_lookup
+                    self.explorer.person_lookup
                         .iter()
                         .find(|p| &p.person_id == pid)
                         .and_then(|p| p.name.clone())
                 })
                 .unwrap_or_else(|| pid.clone());
             let lifespan = self
-                .person_detail
+                .explorer.person_detail
                 .as_ref()
                 .filter(|d| &d.person.person_id == pid)
                 .and_then(|d| d.person.lifespan.clone())

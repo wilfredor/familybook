@@ -205,7 +205,7 @@ fn load_person_detail_person(
 
 fn list_person_detail_facts(conn: &Connection, person_id: &str) -> Result<Vec<PersonFact>> {
     let mut out = Vec::new();
-    let rows = person_facts::list_person_facts_compat(conn, person_id)
+    let rows = person_facts::list_person_facts(conn, person_id)
         .with_context(|| format!("list compatible facts for {person_id}"))?;
 
     for row in rows {

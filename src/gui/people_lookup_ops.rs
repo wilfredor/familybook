@@ -3,11 +3,11 @@ use super::*;
 impl GpuiRoot {
     pub(crate) fn load_people_lookup(&mut self) -> Result<()> {
         let snapshot =
-            Self::load_people_lookup_snapshot(&self.db_path, Some(self.root_person_id.as_str()))?;
-        self.person_lookup = snapshot.people;
+            Self::load_people_lookup_snapshot(&self.db_path, Some(self.explorer.root_person_id.as_str()))?;
+        self.explorer.person_lookup = snapshot.people;
         if let Some(root) = snapshot.root_person_id {
-            self.root_person_id = root.clone();
-            self.selected_person_id = Some(root);
+            self.explorer.root_person_id = root.clone();
+            self.explorer.selected_person_id = Some(root);
         }
         Ok(())
     }
@@ -49,14 +49,14 @@ impl GpuiRoot {
     }
 
     pub(crate) fn load_people_lookup_async(&mut self, reload_tree_after: bool, cx: &mut Context<Self>) {
-        if self.people_lookup_loading {
+        if self.explorer.people_lookup_loading {
             return;
         }
-        self.people_lookup_loading = true;
+        self.explorer.people_lookup_loading = true;
         cx.notify();
 
         let db_path = self.db_path.clone();
-        let current_root = self.root_person_id.clone();
+        let current_root = self.explorer.root_person_id.clone();
         cx.spawn(
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
                 let mut cx = cx.clone();
@@ -69,30 +69,30 @@ impl GpuiRoot {
                         .await;
 
                     this.update(&mut cx, |this, cx| {
-                        this.people_lookup_loading = false;
+                        this.explorer.people_lookup_loading = false;
                         match result {
                             Ok(snapshot) => {
-                                let previous_root = this.root_person_id.clone();
-                                this.person_lookup = snapshot.people;
+                                let previous_root = this.explorer.root_person_id.clone();
+                                this.explorer.person_lookup = snapshot.people;
                                 if let Some(root) = snapshot.root_person_id {
                                     // Track whether this is the very first load (no selection yet
                                     // and nobody being viewed) so we can navigate to root once.
-                                    let is_initial = this.selected_person_id.is_none()
-                                        && this.person_detail.is_none()
-                                        && !this.person_detail_loading;
-                                    this.root_person_id = root.clone();
-                                    if this.selected_person_id.is_none() {
-                                        this.selected_person_id = Some(root.clone());
+                                    let is_initial = this.explorer.selected_person_id.is_none()
+                                        && this.explorer.person_detail.is_none()
+                                        && !this.explorer.person_detail_loading;
+                                    this.explorer.root_person_id = root.clone();
+                                    if this.explorer.selected_person_id.is_none() {
+                                        this.explorer.selected_person_id = Some(root.clone());
                                     }
                                     this.sync.input_root.update(cx, |input, _| {
                                         input.set_content(root.clone());
                                     });
-                                    this.settings_root_input.update(cx, |input, _| {
+                                    this.fs.settings_root_input.update(cx, |input, _| {
                                         input.set_content(root.clone());
                                     });
                                     if reload_tree_after
-                                        || this.layout.is_none()
-                                        || previous_root != this.root_person_id
+                                        || this.tree.layout.is_none()
+                                        || previous_root != this.explorer.root_person_id
                                     {
                                         // Never navigate from within a background tree reload —
                                         // pass false so load_tree_for_root_async only updates the

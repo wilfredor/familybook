@@ -6,7 +6,7 @@ impl GpuiRoot {
     pub(crate) fn render_info(&self, _cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        let person_count = self.person_lookup.len();
+        let person_count = self.explorer.person_lookup.len();
         let counts_section: gpui::AnyElement = if let Some(status) = &self.db_status {
             fn table_label(table: &str) -> String {
                 match table {

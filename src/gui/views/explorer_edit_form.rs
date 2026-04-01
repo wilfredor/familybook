@@ -6,17 +6,17 @@ impl GpuiRoot {
     pub(crate) fn render_person_edit_section(&self, cx: &mut gpui::Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        let edit_mode = self.person_edit.mode;
-        let edit_name_input = self.person_edit.input_name.clone();
-        let edit_gender = self.person_edit.gender.clone();
-        let edit_birth_date_input = self.person_edit.input_birth_date.clone();
-        let edit_birth_place_input = self.person_edit.input_birth_place.clone();
-        let edit_death_date_input = self.person_edit.input_death_date.clone();
-        let edit_death_place_input = self.person_edit.input_death_place.clone();
-        let edit_birth_date_validity = crate::gui::views::person_form::validate_date(self.person_edit.input_birth_date.read(cx).content());
-        let edit_death_date_validity = crate::gui::views::person_form::validate_date(self.person_edit.input_death_date.read(cx).content());
-        let edit_blocking = self.person_edit.validation.blocking.clone();
-        let edit_warnings = self.person_edit.validation.warnings.clone();
+        let edit_mode = self.explorer.person_edit.mode;
+        let edit_name_input = self.explorer.person_edit.input_name.clone();
+        let edit_gender = self.explorer.person_edit.gender.clone();
+        let edit_birth_date_input = self.explorer.person_edit.input_birth_date.clone();
+        let edit_birth_place_input = self.explorer.person_edit.input_birth_place.clone();
+        let edit_death_date_input = self.explorer.person_edit.input_death_date.clone();
+        let edit_death_place_input = self.explorer.person_edit.input_death_place.clone();
+        let edit_birth_date_validity = crate::gui::views::person_form::validate_date(self.explorer.person_edit.input_birth_date.read(cx).content());
+        let edit_death_date_validity = crate::gui::views::person_form::validate_date(self.explorer.person_edit.input_death_date.read(cx).content());
+        let edit_blocking = self.explorer.person_edit.validation.blocking.clone();
+        let edit_warnings = self.explorer.person_edit.validation.warnings.clone();
     if edit_mode {        div()
             .p_3()
             .bg(theme.tokens.colors.bg.panel)
@@ -86,7 +86,7 @@ impl GpuiRoot {
                                     })
                                     .child(t.male)
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.person_edit.gender = "M".to_string();
+                                        this.explorer.person_edit.gender = "M".to_string();
                                         cx.notify();
                                     })),
                             )
@@ -116,7 +116,7 @@ impl GpuiRoot {
                                     })
                                     .child(t.female)
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.person_edit.gender = "F".to_string();
+                                        this.explorer.person_edit.gender = "F".to_string();
                                         cx.notify();
                                     })),
                             )
@@ -150,7 +150,7 @@ impl GpuiRoot {
                                     )
                                     .child(t.desc_label)
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.person_edit.gender = "U".to_string();
+                                        this.explorer.person_edit.gender = "U".to_string();
                                         cx.notify();
                                     })),
                             ),

@@ -31,8 +31,8 @@ impl GpuiRoot {
     }
 
     pub(crate) fn apply_fs_session_snapshot(&mut self, snapshot: FsSessionSnapshot) {
-        self.fs_connected = snapshot.is_connected();
-        self.fs_username = snapshot.username;
+        self.fs.fs_connected = snapshot.is_connected();
+        self.fs.fs_username = snapshot.username;
     }
 
     pub(crate) fn load_sync_snapshot(db_path: &Path) -> Result<SyncSnapshot> {
@@ -71,8 +71,8 @@ impl GpuiRoot {
                             this.sync.runs = snapshot.runs;
                             this.sync.queue_count = snapshot.queue_count;
                             this.sync.stub_count = snapshot.stub_count;
-                            this.fs_connected = snapshot.fs_connected;
-                            this.fs_username = snapshot.fs_username;
+                            this.fs.fs_connected = snapshot.fs_connected;
+                            this.fs.fs_username = snapshot.fs_username;
                             this.sync.loaded = true;
                         }
                         Err(err) => this.set_error(format!("sync: {err:#}")),
@@ -208,7 +208,7 @@ impl GpuiRoot {
             }
             // Reload the currently open person detail so names appear immediately.
             if let Some(pid) = self
-                .person_detail
+                .explorer.person_detail
                 .as_ref()
                 .map(|d| d.person.person_id.clone())
             {
@@ -229,7 +229,7 @@ impl GpuiRoot {
                 .trim()
                 .to_uppercase();
             if !import_root.is_empty() {
-                self.selected_person_id = Some(import_root.clone());
+                self.explorer.selected_person_id = Some(import_root.clone());
                 self.load_tree_for_root_async(import_root, true, cx);
             }
         }
@@ -283,7 +283,7 @@ impl GpuiRoot {
             );
 
         let request = if mode == FsWorkerMode::ImportTree {
-            let fallback_root = self.root_person_id.trim().to_uppercase();
+            let fallback_root = self.explorer.root_person_id.trim().to_uppercase();
             let root = self
                 .sync.input_root
                 .read(cx)

@@ -11,8 +11,6 @@ pub(crate) mod explorer_edit_form;
 pub(crate) mod explorer_header;
 pub(crate) mod explorer_panels;
 pub(crate) mod explorer_rels;
-pub(crate) mod explorer_rels_parents;
-pub(crate) mod explorer_rels_children;
 pub(crate) mod explorer_media;
 pub(crate) mod historical;
 pub(crate) mod info;

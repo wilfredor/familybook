@@ -1,5 +1,5 @@
 use crate::domain::dto::{DuplicateConfidence, FindDuplicatesRequest};
-use crate::domain::repository::CandidateRow;
+use crate::domain::repositories::CandidateRow;
 
 // ---------------------------------------------------------------------------
 // Thresholds

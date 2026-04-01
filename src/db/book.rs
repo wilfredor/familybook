@@ -322,7 +322,7 @@ fn load_book_indexes(conn: &Connection) -> Result<BookIndexes> {
 
     let mut facts_index: HashMap<String, Vec<FactRow>> = HashMap::new();
     for person_id in persons.keys() {
-        let facts = person_facts::list_person_facts_compat(conn, person_id)
+        let facts = person_facts::list_person_facts(conn, person_id)
             .with_context(|| format!("list book facts for {person_id}"))?;
 
         if facts.is_empty() {

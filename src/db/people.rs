@@ -456,8 +456,8 @@ pub fn create_person_full(
 // ---------------------------------------------------------------------------
 
 /// Backward-compatible re-export. The canonical definition now lives in
-/// `domain::repository::CandidateRow` (Dependency Inversion Principle).
-pub type CandidateRow = crate::domain::repository::CandidateRow;
+/// `domain::repositories::CandidateRow` (Dependency Inversion Principle).
+pub type CandidateRow = crate::domain::repositories::CandidateRow;
 
 /// Returns up to `limit` people whose name (in `persons.name`) contains
 /// any of the search terms. Base for duplicate scoring.

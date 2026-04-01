@@ -8,9 +8,9 @@ impl GpuiRoot {
         let t = i18n::t(self.lang);
         let fs_person_id = detail.person.person_id.clone();
         let is_local_person = crate::gui::is_local_person(&fs_person_id);
-        let fs_connected = self.fs_connected;
+        let fs_connected = self.fs.fs_connected;
         let is_stub = !is_local_person && (detail.person.is_stub == 1 || detail.person.last_fetched_at.is_none());
-        let edit_mode = self.person_edit.mode;
+        let edit_mode = self.explorer.person_edit.mode;
         let name = detail.person.name.clone().unwrap_or_else(|| fs_person_id.clone());
         let gender_raw = detail.person.gender.clone().unwrap_or_default();
         let gender = match gender_raw.to_uppercase().as_str() { "M" => "♂ Male".to_string(), "F" => "♀ Female".to_string(), other if !other.is_empty() => other.to_string(), _ => String::new() };
@@ -18,7 +18,7 @@ impl GpuiRoot {
         let fs_url = format!("https://familysearch.org/tree/person/{}/details", fs_person_id);
         let _spinner_frame = crate::gui::SPINNER_FRAMES[(self.sync.progress_completed as usize) % crate::gui::SPINNER_FRAMES.len()];
         let _syncing_ids = &self.sync.syncing_person_ids;
-    let has_nav_history = !self.person_nav_history.is_empty();
+    let has_nav_history = !self.explorer.person_nav_history.is_empty();
 
     // Portrait: try to render local image if path exists
     let portrait_element: gpui::AnyElement = detail
@@ -265,7 +265,7 @@ impl GpuiRoot {
                                             })
                                             .child(t.delete)
                                             .on_click(cx.listener(move |this, _, _, cx| {
-                                                this.person_delete_confirm =
+                                                this.explorer.person_delete_confirm =
                                                     Some(pid_for_del.clone());
                                                 cx.notify();
                                             })),

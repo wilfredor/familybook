@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 
 use crate::domain::relationship::RelationshipDraft;
-use crate::domain::repository::RelationshipRepository;
+use crate::domain::repositories::RelationshipRepository;
 
 /// Creates a typed relationship between two existing people in the DB.
 ///

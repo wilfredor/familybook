@@ -58,26 +58,26 @@ impl GpuiRoot {
     }
 
     pub(crate) fn apply_person_detail_snapshot(&mut self, snapshot: PersonDetailSnapshot) {
-        self.person_detail = snapshot.detail;
-        self.person_media = snapshot.media;
-        self.person_notes = snapshot.notes;
-        self.person_sources = snapshot.sources;
-        self.person_memories = snapshot.memories;
-        self.person_timeline = snapshot.timeline;
+        self.explorer.person_detail = snapshot.detail;
+        self.explorer.person_media = snapshot.media;
+        self.explorer.person_notes = snapshot.notes;
+        self.explorer.person_sources = snapshot.sources;
+        self.explorer.person_memories = snapshot.memories;
+        self.explorer.person_timeline = snapshot.timeline;
     }
 
     pub(crate) fn load_person_detail_for_id(&mut self, person_id: String, cx: &mut Context<Self>) {
         // Push the currently viewed person onto the back-navigation stack
         if let Some(current) = self
-            .person_detail
+            .explorer.person_detail
             .as_ref()
             .map(|d| d.person.person_id.clone())
         {
             if current != person_id {
-                self.person_nav_history.push(current);
+                self.explorer.person_nav_history.push(current);
                 // Cap history depth at 20 to avoid unbounded growth
-                if self.person_nav_history.len() > 20 {
-                    self.person_nav_history.remove(0);
+                if self.explorer.person_nav_history.len() > 20 {
+                    self.explorer.person_nav_history.remove(0);
                 }
             }
         }
@@ -85,34 +85,34 @@ impl GpuiRoot {
     }
 
     pub(crate) fn select_person_from_list(&mut self, person_id: String, cx: &mut Context<Self>) {
-        self.person_nav_history.clear();
+        self.explorer.person_nav_history.clear();
         self.load_person_detail_internal(person_id, cx);
     }
 
     pub(crate) fn navigate_back(&mut self, cx: &mut Context<Self>) {
-        if let Some(prev_id) = self.person_nav_history.pop() {
+        if let Some(prev_id) = self.explorer.person_nav_history.pop() {
             self.load_person_detail_internal(prev_id, cx);
         }
     }
 
     pub(crate) fn load_person_detail_internal(&mut self, person_id: String, cx: &mut Context<Self>) {
         // Clear stale data and show loading indicator immediately
-        self.person_edit.mode = false;
-        self.person_detail = None;
-        self.person_detail_loading = true;
-        self.person_media.clear();
-        self.person_media_page = 0;
-        self.person_media_filter = 0;
-        self.person_media_selected_key = None;
-        self.person_notes.clear();
-        self.person_sources.clear();
-        self.person_memories.clear();
-        self.person_timeline.clear();
+        self.explorer.person_edit.mode = false;
+        self.explorer.person_detail = None;
+        self.explorer.person_detail_loading = true;
+        self.explorer.person_media.clear();
+        self.explorer.person_media_page = 0;
+        self.explorer.person_media_filter = 0;
+        self.explorer.person_media_selected_key = None;
+        self.explorer.person_notes.clear();
+        self.explorer.person_sources.clear();
+        self.explorer.person_memories.clear();
+        self.explorer.person_timeline.clear();
         // Dismiss any open relationship link panel and its state
         self.rel_link.mode = None;
-        self.rel_delete_confirm = None;
-        self.person_delete_confirm = None;
-        self.person_edit.validation = PersonEditValidation::default();
+        self.explorer.rel_delete_confirm = None;
+        self.explorer.person_delete_confirm = None;
+        self.explorer.person_edit.validation = PersonEditValidation::default();
         self.rel_link.input.update(cx, |i, _| i.clear());
         cx.notify();
 
@@ -136,12 +136,12 @@ impl GpuiRoot {
                     .await;
 
                 this.update(&mut cx, |this, cx| {
-                    this.person_detail_loading = false;
+                    this.explorer.person_detail_loading = false;
                     match result {
                         Ok(snapshot) => {
                             this.apply_person_detail_snapshot(snapshot);
-                            if this.person_edit.auto_edit_after_load {
-                                this.person_edit.auto_edit_after_load = false;
+                            if this.explorer.person_edit.auto_edit_after_load {
+                                this.explorer.person_edit.auto_edit_after_load = false;
                                 this.begin_person_edit(cx);
                             }
                         }
@@ -199,56 +199,56 @@ impl GpuiRoot {
     }
 
     pub(crate) fn do_load_person_detail(&mut self, person_id: &str) -> Result<()> {
-        self.person_edit.mode = false;
+        self.explorer.person_edit.mode = false;
         let snapshot = Self::load_person_detail_snapshot(&self.db_path, person_id)?;
         self.apply_person_detail_snapshot(snapshot);
         Ok(())
     }
 
     pub(crate) fn begin_person_edit(&mut self, cx: &mut Context<Self>) {
-        let Some(detail) = self.person_detail.as_ref() else {
+        let Some(detail) = self.explorer.person_detail.as_ref() else {
             return;
         };
-        self.person_edit.input_name.update(cx, |input, _| {
+        self.explorer.person_edit.input_name.update(cx, |input, _| {
             input.set_content(detail.person.name.clone().unwrap_or_default());
         });
-        self.person_edit.gender = detail
+        self.explorer.person_edit.gender = detail
             .person
             .gender
             .clone()
             .unwrap_or_else(|| "U".to_string());
-        self.person_edit.input_birth_date.update(cx, |input, _| {
+        self.explorer.person_edit.input_birth_date.update(cx, |input, _| {
             input.set_content(detail.person.birth_date.clone().unwrap_or_default());
         });
-        self.person_edit.input_birth_place.update(cx, |input, _| {
+        self.explorer.person_edit.input_birth_place.update(cx, |input, _| {
             input.set_content(detail.person.birth_place.clone().unwrap_or_default());
         });
-        self.person_edit.input_death_date.update(cx, |input, _| {
+        self.explorer.person_edit.input_death_date.update(cx, |input, _| {
             input.set_content(detail.person.death_date.clone().unwrap_or_default());
         });
-        self.person_edit.input_death_place.update(cx, |input, _| {
+        self.explorer.person_edit.input_death_place.update(cx, |input, _| {
             input.set_content(detail.person.death_place.clone().unwrap_or_default());
         });
-        self.person_edit.mode = true;
+        self.explorer.person_edit.mode = true;
         // Clear previous validation when entering edit mode
-        self.person_edit.validation = PersonEditValidation::default();
+        self.explorer.person_edit.validation = PersonEditValidation::default();
         cx.notify();
     }
 
     pub(crate) fn cancel_person_edit(&mut self, cx: &mut Context<Self>) {
-        self.person_edit.mode = false;
-        self.person_edit.validation = PersonEditValidation::default();
+        self.explorer.person_edit.mode = false;
+        self.explorer.person_edit.validation = PersonEditValidation::default();
         cx.notify();
     }
 
     pub(crate) fn save_person_edits(&mut self, cx: &mut Context<Self>) {
         // Validate first; abort if there are blocking errors
         self.validate_person_edit_form(cx);
-        if !self.person_edit.validation.blocking.is_empty() {
+        if !self.explorer.person_edit.validation.blocking.is_empty() {
             return;
         }
 
-        let Some(detail) = self.person_detail.as_ref() else {
+        let Some(detail) = self.explorer.person_detail.as_ref() else {
             return;
         };
         let person_id = detail.person.person_id.clone();
@@ -262,9 +262,9 @@ impl GpuiRoot {
             }
         };
 
-        let name = normalize(self.person_edit.input_name.read(cx).content().to_string());
+        let name = normalize(self.explorer.person_edit.input_name.read(cx).content().to_string());
         let gender = {
-            let g = self.person_edit.gender.trim().to_string();
+            let g = self.explorer.person_edit.gender.trim().to_string();
             if g.is_empty() || g == "U" {
                 None
             } else {
@@ -272,25 +272,25 @@ impl GpuiRoot {
             }
         };
         let birth_date = normalize(
-            self.person_edit.input_birth_date
+            self.explorer.person_edit.input_birth_date
                 .read(cx)
                 .content()
                 .to_string(),
         );
         let birth_place = normalize(
-            self.person_edit.input_birth_place
+            self.explorer.person_edit.input_birth_place
                 .read(cx)
                 .content()
                 .to_string(),
         );
         let death_date = normalize(
-            self.person_edit.input_death_date
+            self.explorer.person_edit.input_death_date
                 .read(cx)
                 .content()
                 .to_string(),
         );
         let death_place = normalize(
-            self.person_edit.input_death_place
+            self.explorer.person_edit.input_death_place
                 .read(cx)
                 .content()
                 .to_string(),
@@ -321,7 +321,7 @@ impl GpuiRoot {
             return;
         }
 
-        self.person_edit.mode = false;
+        self.explorer.person_edit.mode = false;
         self.load_people_lookup_async(false, cx);
         self.set_info(format!("Person updated: {person_id}"));
         self.load_person_detail_for_id(person_id, cx);
@@ -329,7 +329,7 @@ impl GpuiRoot {
     }
 
     pub(crate) fn do_delete_person(&mut self, cx: &mut Context<Self>) {
-        let Some(person_id) = self.person_delete_confirm.take() else {
+        let Some(person_id) = self.explorer.person_delete_confirm.take() else {
             return;
         };
 
@@ -345,21 +345,21 @@ impl GpuiRoot {
             Ok(_) => {
                 // Clear details if it was the active person
                 if self
-                    .person_detail
+                    .explorer.person_detail
                     .as_ref()
                     .is_some_and(|d| d.person.person_id == person_id)
                 {
-                    self.person_detail = None;
-                    self.person_edit.mode = false;
+                    self.explorer.person_detail = None;
+                    self.explorer.person_edit.mode = false;
                 }
                 // Clear tree if it was the root
-                if self.root_person_id == person_id {
-                    self.root_person_id = String::new();
-                    self.pedigree = None;
-                    self.layout = None;
+                if self.explorer.root_person_id == person_id {
+                    self.explorer.root_person_id = String::new();
+                    self.tree.pedigree = None;
+                    self.tree.layout = None;
                 }
-                self.selected_person_id =
-                    self.selected_person_id.take().filter(|id| id != &person_id);
+                self.explorer.selected_person_id =
+                    self.explorer.selected_person_id.take().filter(|id| id != &person_id);
                 self.load_people_lookup_async(true, cx);
                 self.set_info(format!("Person {person_id} deleted"));
             }
@@ -371,7 +371,7 @@ impl GpuiRoot {
     }
 
     pub(crate) fn do_delete_relationship(&mut self, cx: &mut Context<Self>) {
-        let Some((person_id, rel_type, related_id)) = self.rel_delete_confirm.take() else {
+        let Some((person_id, rel_type, related_id)) = self.explorer.rel_delete_confirm.take() else {
             return;
         };
 
@@ -453,19 +453,19 @@ impl GpuiRoot {
 
     pub(crate) fn validate_person_edit_form(&mut self, cx: &mut Context<Self>) {
         let name = self
-            .person_edit.input_name
+            .explorer.person_edit.input_name
             .read(cx)
             .content()
             .trim()
             .to_string();
         let birth_date = self
-            .person_edit.input_birth_date
+            .explorer.person_edit.input_birth_date
             .read(cx)
             .content()
             .trim()
             .to_string();
         let death_date = self
-            .person_edit.input_death_date
+            .explorer.person_edit.input_death_date
             .read(cx)
             .content()
             .trim()
@@ -500,7 +500,7 @@ impl GpuiRoot {
             warnings.push("Sin fecha de nacimiento registrada".to_string());
         }
 
-        self.person_edit.validation = PersonEditValidation { blocking, warnings };
+        self.explorer.person_edit.validation = PersonEditValidation { blocking, warnings };
         cx.notify();
     }
 
@@ -539,7 +539,7 @@ impl GpuiRoot {
             .values()
             .flat_map(|v| v.iter().map(|r| r.related_person_id.clone()))
             .collect();
-        self.person_lookup
+        self.explorer.person_lookup
             .iter()
             .filter(|p| p.person_id != current_pid)
             .filter(|p| !already_linked_ids.contains(&p.person_id))

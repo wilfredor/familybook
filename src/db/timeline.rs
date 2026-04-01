@@ -78,7 +78,7 @@ pub fn get_person_timeline(
         });
     }
 
-    let fact_rows = person_facts::list_person_facts_compat(conn, person_id)
+    let fact_rows = person_facts::list_person_facts(conn, person_id)
         .with_context(|| format!("list compatible timeline facts for {person_id}"))?;
 
     for row in fact_rows {

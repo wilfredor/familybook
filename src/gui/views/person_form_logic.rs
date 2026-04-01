@@ -21,12 +21,12 @@ impl GpuiRoot {
         // If a new person was successfully saved in a relational context,
         // refresh the currently viewed person detail so the new link appears.
         let was_success = self
-            .person_form
+            .explorer.person_form
             .as_ref()
             .map(|s| matches!(s.save_state, FormSaveState::Success { .. }))
             .unwrap_or(false);
         let context_pid: Option<String> =
-            self.person_form.as_ref().and_then(|s| match &s.context {
+            self.explorer.person_form.as_ref().and_then(|s| match &s.context {
                 FormContext::AsParentOf(pid)
                 | FormContext::AsFatherOf(pid)
                 | FormContext::AsMotherOf(pid)
@@ -37,13 +37,13 @@ impl GpuiRoot {
                 FormContext::Standalone => None,
             });
 
-        self.person_form = None;
-        self.pf_given_name.update(cx, |i, _| i.clear());
-        self.pf_surname.update(cx, |i, _| i.clear());
-        self.pf_birth_date.update(cx, |i, _| i.clear());
-        self.pf_birth_place.update(cx, |i, _| i.clear());
-        self.pf_death_date.update(cx, |i, _| i.clear());
-        self.pf_death_place.update(cx, |i, _| i.clear());
+        self.explorer.person_form = None;
+        self.explorer.pf_given_name.update(cx, |i, _| i.clear());
+        self.explorer.pf_surname.update(cx, |i, _| i.clear());
+        self.explorer.pf_birth_date.update(cx, |i, _| i.clear());
+        self.explorer.pf_birth_place.update(cx, |i, _| i.clear());
+        self.explorer.pf_death_date.update(cx, |i, _| i.clear());
+        self.explorer.pf_death_place.update(cx, |i, _| i.clear());
 
         // Reload the related person's detail to reflect the new relationship
         if was_success {
@@ -62,29 +62,29 @@ impl GpuiRoot {
             FormContext::AsMotherOf(_) | FormContext::AsDaughterOf(_) => Some("F"),
             _ => None,
         };
-        self.person_form = Some(PersonFormState::new(context));
-        if let (Some(g), Some(state)) = (gender_hint, &mut self.person_form) {
+        self.explorer.person_form = Some(PersonFormState::new(context));
+        if let (Some(g), Some(state)) = (gender_hint, &mut self.explorer.person_form) {
             state.gender = g.to_string();
         }
-        self.pf_given_name.update(cx, |i, _| i.clear());
-        self.pf_surname.update(cx, |i, _| i.clear());
-        self.pf_birth_date.update(cx, |i, _| i.clear());
-        self.pf_birth_place.update(cx, |i, _| i.clear());
-        self.pf_death_date.update(cx, |i, _| i.clear());
-        self.pf_death_place.update(cx, |i, _| i.clear());
+        self.explorer.pf_given_name.update(cx, |i, _| i.clear());
+        self.explorer.pf_surname.update(cx, |i, _| i.clear());
+        self.explorer.pf_birth_date.update(cx, |i, _| i.clear());
+        self.explorer.pf_birth_place.update(cx, |i, _| i.clear());
+        self.explorer.pf_death_date.update(cx, |i, _| i.clear());
+        self.explorer.pf_death_place.update(cx, |i, _| i.clear());
         cx.notify();
     }
 
     pub(crate) fn build_draft_from_form(&self, cx: &Context<Self>) -> PersonDraft {
-        let given = self.pf_given_name.read(cx).content().trim().to_string();
-        let surname = self.pf_surname.read(cx).content().trim().to_string();
-        let birth_date = self.pf_birth_date.read(cx).content().trim().to_string();
-        let birth_place = self.pf_birth_place.read(cx).content().trim().to_string();
-        let death_date = self.pf_death_date.read(cx).content().trim().to_string();
-        let death_place = self.pf_death_place.read(cx).content().trim().to_string();
+        let given = self.explorer.pf_given_name.read(cx).content().trim().to_string();
+        let surname = self.explorer.pf_surname.read(cx).content().trim().to_string();
+        let birth_date = self.explorer.pf_birth_date.read(cx).content().trim().to_string();
+        let birth_place = self.explorer.pf_birth_place.read(cx).content().trim().to_string();
+        let death_date = self.explorer.pf_death_date.read(cx).content().trim().to_string();
+        let death_place = self.explorer.pf_death_place.read(cx).content().trim().to_string();
 
         let (living, gender_str) = self
-            .person_form
+            .explorer.person_form
             .as_ref()
             .map(|s| (s.living, s.gender.clone()))
             .unwrap_or((true, "U".to_string()));
@@ -204,7 +204,7 @@ impl GpuiRoot {
             find_potential_duplicates(&conn, &req)
         })();
 
-        if let Some(state) = &mut self.person_form {
+        if let Some(state) = &mut self.explorer.person_form {
             match result {
                 Ok(candidates) => {
                     state.dup_state = DupSearchState::Done(candidates);
@@ -223,12 +223,12 @@ impl GpuiRoot {
         // If dup check hasn't run yet, run it automatically on first save attempt.
         // If it finds blocking duplicates, abort so the user can review them.
         let needs_dup_check = self
-            .person_form
+            .explorer.person_form
             .as_ref()
             .is_some_and(|s| matches!(s.dup_state, DupSearchState::Idle));
         if needs_dup_check {
             self.person_form_search_duplicates(cx);
-            let has_blocking = self.person_form.as_ref().is_some_and(|s| {
+            let has_blocking = self.explorer.person_form.as_ref().is_some_and(|s| {
                 if let DupSearchState::Done(candidates) = &s.dup_state {
                     candidates.iter().any(|c| {
                         c.confidence.blocks_save() && !s.override_dup_ids.contains(&c.person_id)
@@ -245,7 +245,7 @@ impl GpuiRoot {
         }
 
         // Reject if there are unresolved blocking duplicates from a previous check
-        if let Some(state) = &self.person_form {
+        if let Some(state) = &self.explorer.person_form {
             if let DupSearchState::Done(candidates) = &state.dup_state {
                 let blocking: Vec<_> = candidates
                     .iter()
@@ -256,7 +256,7 @@ impl GpuiRoot {
                 if !blocking.is_empty() {
                     let names: Vec<_> = blocking.iter().map(|c| c.full_name.as_str()).collect();
                     let msg = t.likely_dup_warning.replace("{}", &names.join(", "));
-                    if let Some(s) = &mut self.person_form {
+                    if let Some(s) = &mut self.explorer.person_form {
                         s.save_state = FormSaveState::Error(msg);
                     }
                     cx.notify();
@@ -267,17 +267,17 @@ impl GpuiRoot {
 
         let draft = self.build_draft_from_form(cx);
         let context = self
-            .person_form
+            .explorer.person_form
             .as_ref()
             .map(|s| s.context.clone())
             .unwrap_or(FormContext::Standalone);
 
         // Require a family connection when the tree already has people.
-        if context == FormContext::Standalone && !self.person_lookup.is_empty() {
+        if context == FormContext::Standalone && !self.explorer.person_lookup.is_empty() {
             let msg = "You must connect this person to someone in the tree (father, mother, spouse, or child). \
                        Only the first person can be added without a connection."
                 .to_string();
-            if let Some(s) = &mut self.person_form {
+            if let Some(s) = &mut self.explorer.person_form {
                 s.save_state = FormSaveState::Error(msg);
             }
             cx.notify();
@@ -285,13 +285,13 @@ impl GpuiRoot {
         }
 
         let override_ids = self
-            .person_form
+            .explorer.person_form
             .as_ref()
             .map(|s| s.override_dup_ids.clone())
             .unwrap_or_default();
         let db_path = self.db_path.clone();
 
-        if let Some(state) = &mut self.person_form {
+        if let Some(state) = &mut self.explorer.person_form {
             state.save_state = FormSaveState::Saving;
         }
         cx.notify();
@@ -309,7 +309,7 @@ impl GpuiRoot {
 
         match result {
             Ok(person_id) => {
-                if let Some(state) = &mut self.person_form {
+                if let Some(state) = &mut self.explorer.person_form {
                     state.save_state = FormSaveState::Success {
                         person_id: person_id.clone(),
                     };
@@ -318,7 +318,7 @@ impl GpuiRoot {
                 self.load_people_lookup_async(true, cx);
             }
             Err(err) => {
-                if let Some(state) = &mut self.person_form {
+                if let Some(state) = &mut self.explorer.person_form {
                     state.save_state = FormSaveState::Error(format!("{err:#}"));
                 }
             }

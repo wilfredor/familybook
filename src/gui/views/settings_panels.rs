@@ -7,7 +7,7 @@ impl GpuiRoot {
     pub(crate) fn render_settings_db_panel(&self) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        let root_id = self.root_person_id.clone();
+        let root_id = self.explorer.root_person_id.clone();
         let db_path = self.db_path.display().to_string();
 
         div()
@@ -57,9 +57,9 @@ impl GpuiRoot {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let _settings_field_w = gpui::px(320.0);
-        let settings_root_input = self.settings_root_input.clone();
-        let tree_loading = self.tree_loading;
-        let people_lookup_loading = self.people_lookup_loading;
+        let settings_root_input = self.fs.settings_root_input.clone();
+        let tree_loading = self.tree.tree_loading;
+        let people_lookup_loading = self.explorer.people_lookup_loading;
 
         div()
             .p_3()
@@ -90,9 +90,9 @@ impl GpuiRoot {
                         button(theme, "−", ButtonVariant::Subtle, ControlSize::Xs, false)
                             .id("depth_minus")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                if this.pedigree_depth > 3 {
-                                    this.pedigree_depth -= 1;
-                                    let root = this.root_person_id.clone();
+                                if this.tree.pedigree_depth > 3 {
+                                    this.tree.pedigree_depth -= 1;
+                                    let root = this.explorer.root_person_id.clone();
                                     if !root.is_empty() {
                                         this.load_tree_for_root_async(root, false, cx);
                                     }
@@ -106,15 +106,15 @@ impl GpuiRoot {
                             .text_color(theme.tokens.colors.text.primary)
                             .w(px(20.0))
                             .text_center()
-                            .child(format!("{}", self.pedigree_depth)),
+                            .child(format!("{}", self.tree.pedigree_depth)),
                     )
                     .child(
                         button(theme, "+", ButtonVariant::Subtle, ControlSize::Xs, false)
                             .id("depth_plus")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                if this.pedigree_depth < 10 {
-                                    this.pedigree_depth += 1;
-                                    let root = this.root_person_id.clone();
+                                if this.tree.pedigree_depth < 10 {
+                                    this.tree.pedigree_depth += 1;
+                                    let root = this.explorer.root_person_id.clone();
                                     if !root.is_empty() {
                                         this.load_tree_for_root_async(root, false, cx);
                                     }
@@ -149,7 +149,7 @@ impl GpuiRoot {
                         )
                         .id("apply_root_btn")
                         .on_click(cx.listener(|this, _, _, cx| {
-                                if this.tree_loading || this.people_lookup_loading {
+                                if this.tree.tree_loading || this.explorer.people_lookup_loading {
                                     return;
                                 }
                                 this.apply_root_from_settings(cx);
@@ -412,10 +412,10 @@ impl GpuiRoot {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let _settings_field_w = gpui::px(320.0);
-        let fs_config_path = self.fs_config_path.display().to_string();
-        let fs_connected = self.fs_connected;
-        let fs_auth_in_progress = self.fs_auth_in_progress;
-        let fs_auth_pending = self.fs_pending_auth.is_some();
+        let fs_config_path = self.fs.fs_config_path.display().to_string();
+        let fs_connected = self.fs.fs_connected;
+        let fs_auth_in_progress = self.fs.fs_auth_in_progress;
+        let fs_auth_pending = self.fs.fs_pending_auth.is_some();
         let t_borrow = i18n::t(self.lang);
         let fs_status_text = if fs_auth_in_progress {
             t_borrow.fs_connecting.to_string()
@@ -423,7 +423,7 @@ impl GpuiRoot {
             t_borrow.fs_waiting_callback.to_string()
         } else if fs_connected {
             format!("{}{}", t_borrow.fs_connected_prefix,
-                self.fs_username.as_deref().map(|n| format!(" ({n})")).unwrap_or_default())
+                self.fs.fs_username.as_deref().map(|n| format!(" ({n})")).unwrap_or_default())
         } else {
             t_borrow.fs_inactive.to_string()
         };
@@ -445,11 +445,11 @@ impl GpuiRoot {
         } else {
             theme.tokens.colors.text.disabled
         };
-        let fs_client_input = self.fs_input_client_id.clone();
-        let fs_authorization_input = self.fs_input_authorization_url.clone();
-        let fs_token_input = self.fs_input_token_url.clone();
-        let fs_redirect_input = self.fs_input_redirect_uri.clone();
-        let fs_callback_input = self.fs_input_callback_url.clone();
+        let fs_client_input = self.fs.fs_input_client_id.clone();
+        let fs_authorization_input = self.fs.fs_input_authorization_url.clone();
+        let fs_token_input = self.fs.fs_input_token_url.clone();
+        let fs_redirect_input = self.fs.fs_input_redirect_uri.clone();
+        let fs_callback_input = self.fs.fs_input_callback_url.clone();
 
         div()
             .p_3()
@@ -547,7 +547,7 @@ impl GpuiRoot {
                         )
                         .id("fs_reload_config_btn")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.fs_config_loaded = false;
+                            this.fs.fs_config_loaded = false;
                             this.load_fs_settings_if_needed(cx);
                         })),
                     )
@@ -585,7 +585,7 @@ impl GpuiRoot {
                         )
                         .id("fs_connect_btn")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            if this.fs_connected || this.fs_auth_in_progress || this.fs_pending_auth.is_some() {
+                            if this.fs.fs_connected || this.fs.fs_auth_in_progress || this.fs.fs_pending_auth.is_some() {
                                 return;
                             }
                             if let Err(err) = this.start_fs_auth(cx) {
@@ -611,7 +611,7 @@ impl GpuiRoot {
                             )
                             .id("fs_complete_auth_btn")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                if this.fs_auth_in_progress || this.fs_pending_auth.is_none() {
+                                if this.fs.fs_auth_in_progress || this.fs.fs_pending_auth.is_none() {
                                     return;
                                 }
                                 if let Err(err) = this.complete_fs_auth_from_callback(cx) {
@@ -632,7 +632,7 @@ impl GpuiRoot {
                             )
                             .id("fs_cancel_auth_btn")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                if this.fs_auth_in_progress || this.fs_pending_auth.is_none() {
+                                if this.fs.fs_auth_in_progress || this.fs.fs_pending_auth.is_none() {
                                     return;
                                 }
                                 this.cancel_fs_auth(cx);
@@ -650,7 +650,7 @@ impl GpuiRoot {
                         )
                         .id("fs_disconnect_btn")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            if !this.fs_connected || this.fs_auth_in_progress || this.fs_pending_auth.is_some() {
+                            if !this.fs.fs_connected || this.fs.fs_auth_in_progress || this.fs.fs_pending_auth.is_some() {
                                 return;
                             }
                             if let Err(err) = this.disconnect_familysearch(cx) {
@@ -669,7 +669,7 @@ impl GpuiRoot {
     pub(crate) fn render_settings_actions_panel(&self, cx: &mut gpui::Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        let people_lookup_loading = self.people_lookup_loading;
+        let people_lookup_loading = self.explorer.people_lookup_loading;
 
         div()
             .p_3()
@@ -693,7 +693,7 @@ impl GpuiRoot {
                 )
                 .id("reload_people_btn")
                 .on_click(cx.listener(|this, _, _, cx| {
-                    if this.people_lookup_loading {
+                    if this.explorer.people_lookup_loading {
                         return;
                     }
                     this.load_people_lookup_async(false, cx);

@@ -3,11 +3,11 @@ use super::*;
 impl GpuiRoot {
     pub(super) fn load_people_lookup(&mut self) -> Result<()> {
         let snapshot =
-            Self::load_people_lookup_snapshot(&self.db_path, Some(self.root_person_id.as_str()))?;
-        self.person_lookup = snapshot.people;
+            Self::load_people_lookup_snapshot(&self.db_path, Some(self.explorer.root_person_id.as_str()))?;
+        self.explorer.person_lookup = snapshot.people;
         if let Some(root) = snapshot.root_person_id {
-            self.root_person_id = root.clone();
-            self.selected_person_id = Some(root);
+            self.explorer.root_person_id = root.clone();
+            self.explorer.selected_person_id = Some(root);
         }
         Ok(())
     }
@@ -49,14 +49,14 @@ impl GpuiRoot {
     }
 
     pub(super) fn load_people_lookup_async(&mut self, reload_tree_after: bool, cx: &mut Context<Self>) {
-        if self.people_lookup_loading {
+        if self.explorer.people_lookup_loading {
             return;
         }
-        self.people_lookup_loading = true;
+        self.explorer.people_lookup_loading = true;
         cx.notify();
 
         let db_path = self.db_path.clone();
-        let current_root = self.root_person_id.clone();
+        let current_root = self.explorer.root_person_id.clone();
         cx.spawn(
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
                 let mut cx = cx.clone();
@@ -69,30 +69,30 @@ impl GpuiRoot {
                         .await;
 
                     this.update(&mut cx, |this, cx| {
-                        this.people_lookup_loading = false;
+                        this.explorer.people_lookup_loading = false;
                         match result {
                             Ok(snapshot) => {
-                                let previous_root = this.root_person_id.clone();
-                                this.person_lookup = snapshot.people;
+                                let previous_root = this.explorer.root_person_id.clone();
+                                this.explorer.person_lookup = snapshot.people;
                                 if let Some(root) = snapshot.root_person_id {
                                     // Track whether this is the very first load (no selection yet
                                     // and nobody being viewed) so we can navigate to root once.
-                                    let is_initial = this.selected_person_id.is_none()
-                                        && this.person_detail.is_none()
-                                        && !this.person_detail_loading;
-                                    this.root_person_id = root.clone();
-                                    if this.selected_person_id.is_none() {
-                                        this.selected_person_id = Some(root.clone());
+                                    let is_initial = this.explorer.selected_person_id.is_none()
+                                        && this.explorer.person_detail.is_none()
+                                        && !this.explorer.person_detail_loading;
+                                    this.explorer.root_person_id = root.clone();
+                                    if this.explorer.selected_person_id.is_none() {
+                                        this.explorer.selected_person_id = Some(root.clone());
                                     }
                                     this.sync.input_root.update(cx, |input, _| {
                                         input.set_content(root.clone());
                                     });
-                                    this.settings_root_input.update(cx, |input, _| {
+                                    this.fs.settings_root_input.update(cx, |input, _| {
                                         input.set_content(root.clone());
                                     });
                                     if reload_tree_after
-                                        || this.layout.is_none()
-                                        || previous_root != this.root_person_id
+                                        || this.tree.layout.is_none()
+                                        || previous_root != this.explorer.root_person_id
                                     {
                                         // Never navigate from within a background tree reload —
                                         // pass false so load_tree_for_root_async only updates the
@@ -119,16 +119,16 @@ impl GpuiRoot {
     pub(super) fn load_tree_for_root(&mut self, root_id: String) -> Result<()> {
         let normalized_root = root_id.trim().to_uppercase();
         let snapshot =
-            Self::load_tree_snapshot(&self.db_path, &normalized_root, self.pedigree_depth as u32)?;
-        self.family_tree = snapshot.family_tree;
-        self.pedigree = snapshot.pedigree;
-        self.layout = layout_from_sources(
-            self.pedigree.as_ref(),
-            self.family_tree.as_ref(),
-            &self.siblings_cache,
+            Self::load_tree_snapshot(&self.db_path, &normalized_root, self.tree.pedigree_depth as u32)?;
+        self.tree.family_tree = snapshot.family_tree;
+        self.tree.pedigree = snapshot.pedigree;
+        self.tree.layout = layout_from_sources(
+            self.tree.pedigree.as_ref(),
+            self.tree.family_tree.as_ref(),
+            &self.tree.siblings_cache,
         );
-        self.root_person_id = snapshot.root_person_id.clone();
-        self.selected_person_id = Some(snapshot.root_person_id);
+        self.explorer.root_person_id = snapshot.root_person_id.clone();
+        self.explorer.selected_person_id = Some(snapshot.root_person_id);
         Ok(())
     }
 
@@ -163,11 +163,11 @@ impl GpuiRoot {
             return;
         }
 
-        self.tree_loading = true;
+        self.tree.tree_loading = true;
         cx.notify();
 
         let db_path = self.db_path.clone();
-        let depth = self.pedigree_depth as u32;
+        let depth = self.tree.pedigree_depth as u32;
         cx.spawn(
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
                 let mut cx = cx.clone();
@@ -181,20 +181,20 @@ impl GpuiRoot {
                             .await;
 
                     this.update(&mut cx, |this, cx| {
-                        this.tree_loading = false;
+                        this.tree.tree_loading = false;
                         match result {
                             Ok(snapshot) => {
                                 let root = snapshot.root_person_id.clone();
-                                this.family_tree = snapshot.family_tree;
-                                this.pedigree = snapshot.pedigree;
-                                this.expanded_siblings.clear();
-                                this.siblings_cache.clear();
-                                this.layout = layout_from_sources(
-                                    this.pedigree.as_ref(),
-                                    this.family_tree.as_ref(),
-                                    &this.siblings_cache,
+                                this.tree.family_tree = snapshot.family_tree;
+                                this.tree.pedigree = snapshot.pedigree;
+                                this.tree.expanded_siblings.clear();
+                                this.tree.siblings_cache.clear();
+                                this.tree.layout = layout_from_sources(
+                                    this.tree.pedigree.as_ref(),
+                                    this.tree.family_tree.as_ref(),
+                                    &this.tree.siblings_cache,
                                 );
-                                this.root_person_id = root.clone();
+                                this.explorer.root_person_id = root.clone();
                                 this.animate_pan_to(0.0, 0.0, cx);
                                 // Automatically enrich any stub nodes visible in this tree
                                 // layout (parents, spouses, children, siblings) by syncing
@@ -204,18 +204,18 @@ impl GpuiRoot {
                                 this.sync.input_root.update(cx, |input, _| {
                                     input.set_content(root.clone());
                                 });
-                                this.settings_root_input.update(cx, |input, _| {
+                                this.fs.settings_root_input.update(cx, |input, _| {
                                     input.set_content(root.clone());
                                 });
                                 // Only navigate to root if the caller signalled intent
                                 // (selected_person_id already set to this root) or if
                                 // there is no selection yet (initial load).
                                 let should_navigate = load_person_detail
-                                    && (this.selected_person_id.is_none()
-                                        || this.selected_person_id.as_deref()
+                                    && (this.explorer.selected_person_id.is_none()
+                                        || this.explorer.selected_person_id.as_deref()
                                             == Some(root.as_str()));
-                                if this.selected_person_id.is_none() {
-                                    this.selected_person_id = Some(root.clone());
+                                if this.explorer.selected_person_id.is_none() {
+                                    this.explorer.selected_person_id = Some(root.clone());
                                 }
                                 if should_navigate {
                                     this.load_person_detail_for_id(root, cx);
@@ -247,7 +247,7 @@ impl GpuiRoot {
 
     pub(super) fn apply_root_from_settings(&mut self, cx: &mut Context<Self>) {
         let requested_root = self
-            .settings_root_input
+            .fs.settings_root_input
             .read(cx)
             .content()
             .trim()
@@ -259,7 +259,7 @@ impl GpuiRoot {
         }
 
         if !self
-            .person_lookup
+            .explorer.person_lookup
             .iter()
             .any(|person| person.person_id == requested_root)
         {
@@ -270,7 +270,7 @@ impl GpuiRoot {
             return;
         }
 
-        self.selected_person_id = Some(requested_root.clone());
+        self.explorer.selected_person_id = Some(requested_root.clone());
         self.load_tree_for_root_async(requested_root.clone(), true, cx);
         self.set_info(format!("Changing tree root to {requested_root}..."));
         cx.notify();

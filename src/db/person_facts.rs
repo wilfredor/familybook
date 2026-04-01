@@ -14,7 +14,7 @@ pub struct UnifiedPersonFactRow {
     pub fact_url: Option<String>,
 }
 
-pub fn list_person_facts_compat(
+pub fn list_person_facts(
     conn: &Connection,
     person_id: &str,
 ) -> Result<Vec<UnifiedPersonFactRow>> {

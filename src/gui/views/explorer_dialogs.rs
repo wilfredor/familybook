@@ -6,8 +6,8 @@ impl GpuiRoot {
     pub(crate) fn render_person_confirm_dialog(&self, cx: &mut gpui::Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        let has_delete_confirm = self.person_delete_confirm.is_some();
-    if has_delete_confirm {        let _confirm_pid = self.person_delete_confirm.clone().unwrap_or_default();
+        let has_delete_confirm = self.explorer.person_delete_confirm.is_some();
+    if has_delete_confirm {        let _confirm_pid = self.explorer.person_delete_confirm.clone().unwrap_or_default();
         div()
             .mb_2()
             .p_3()
@@ -59,7 +59,7 @@ impl GpuiRoot {
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child(t.cancel)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.person_delete_confirm = None;
+                                this.explorer.person_delete_confirm = None;
                                 cx.notify();
                             })),
                     ),
@@ -73,7 +73,7 @@ impl GpuiRoot {
     pub(crate) fn render_rel_delete_confirm_dialog(&self, detail: &familybook::db::person_detail::PersonDetail, cx: &mut gpui::Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        let rel_confirm = self.rel_delete_confirm.clone();
+        let rel_confirm = self.explorer.rel_delete_confirm.clone();
     if let Some((ref _pid, ref rtype, ref rid)) =        rel_confirm
     {
         let rtype_label = match rtype.as_str() {
@@ -140,7 +140,7 @@ impl GpuiRoot {
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child(t.cancel)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.rel_delete_confirm = None;
+                                this.explorer.rel_delete_confirm = None;
                                 cx.notify();
                             })),
                     ),

@@ -5,7 +5,7 @@ use crate::domain::dto::{
     AddPersonContext, CreatePersonRequest, CreatePersonResponse, DuplicateConfidence,
     FindDuplicatesRequest,
 };
-use crate::domain::repository::{ExternalIdRepository, PersonRepository, RelationshipRepository};
+use crate::domain::repositories::{ExternalIdRepository, PersonRepository, RelationshipRepository};
 use crate::domain::validation::PersonValidator;
 
 /// Creates a new person in the family tree.

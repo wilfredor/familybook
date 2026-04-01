@@ -8,7 +8,7 @@ impl GpuiRoot {
         self.book_loading = true;
         cx.notify();
         let db_path = self.db_path.clone();
-        let root_person_id = self.root_person_id.clone();
+        let root_person_id = self.explorer.root_person_id.clone();
         cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
             let mut cx = cx.clone();
             async move {

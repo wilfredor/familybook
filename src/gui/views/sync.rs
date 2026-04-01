@@ -18,9 +18,9 @@ impl GpuiRoot {
         let queue_count = self.sync.queue_count;
         let stub_count = self.sync.stub_count;
         let runs = self.sync.runs.clone();
-        let fs_connected = self.fs_connected;
-        let fs_auth_in_progress = self.fs_auth_in_progress;
-        let fs_auth_pending = self.fs_pending_auth.is_some();
+        let fs_connected = self.fs.fs_connected;
+        let fs_auth_in_progress = self.fs.fs_auth_in_progress;
+        let fs_auth_pending = self.fs.fs_pending_auth.is_some();
         let sync_loading = self.sync.loading;
         let sync_running = self.sync.running;
         let worker_status = if sync_running {
@@ -68,7 +68,7 @@ impl GpuiRoot {
             format!(
                 "{}{}",
                 t.fs_connected_prefix,
-                self.fs_username
+                self.fs.fs_username
                     .as_deref()
                     .map(|name| format!(" ({name})"))
                     .unwrap_or_default()
@@ -86,7 +86,7 @@ impl GpuiRoot {
             )
             .id("sync_fs_disconnect_btn")
             .on_click(cx.listener(|this, _, _, cx| {
-                if this.fs_auth_in_progress {
+                if this.fs.fs_auth_in_progress {
                     return;
                 }
                 if let Err(err) = this.disconnect_familysearch(cx) {
@@ -111,10 +111,10 @@ impl GpuiRoot {
             )
             .id("sync_fs_connect_btn")
             .on_click(cx.listener(|this, _, _, cx| {
-                if this.fs_auth_in_progress
-                    || this.fs_pending_auth.is_some()
+                if this.fs.fs_auth_in_progress
+                    || this.fs.fs_pending_auth.is_some()
                     || this.sync.running
-                    || this.fs_connected
+                    || this.fs.fs_connected
                 {
                     return;
                 }
@@ -273,7 +273,7 @@ impl GpuiRoot {
                                 .id("sync_start_incremental_btn")
                                 .on_click(cx.listener(
                                     |this, _, _, cx| {
-                                        if !this.fs_connected || this.sync.running {
+                                        if !this.fs.fs_connected || this.sync.running {
                                             return;
                                         }
                                         if let Err(err) =
@@ -298,7 +298,7 @@ impl GpuiRoot {
                                 .id("sync_start_stub_btn")
                                 .on_click(cx.listener(
                                     |this, _, _, cx| {
-                                        if !this.fs_connected
+                                        if !this.fs.fs_connected
                                             || this.sync.running
                                             || this.sync.stub_count <= 0
                                         {
@@ -400,7 +400,7 @@ impl GpuiRoot {
                             )
                             .id("sync_start_import_btn")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                if !this.fs_connected || this.sync.running {
+                                if !this.fs.fs_connected || this.sync.running {
                                     return;
                                 }
                                 if let Err(err) = this.start_sync_worker(FsWorkerMode::ImportTree, cx) {

@@ -4,23 +4,23 @@ impl GpuiRoot {
     pub(crate) fn load_tree_for_root(&mut self, root_id: String) -> Result<()> {
         let normalized_root = root_id.trim().to_uppercase();
         let snapshot =
-            Self::load_tree_snapshot(&self.db_path, &normalized_root, self.pedigree_depth as u32)?;
-        self.family_tree = snapshot.family_tree;
-        self.pedigree = snapshot.pedigree;
-        self.active_spouse_id = Self::default_active_spouse_id(self.family_tree.as_ref());
-        self.spouse_menu_open = false;
-        self.collapsed_ancestors_nodes.clear();
-        self.collapsed_children_nodes.clear();
-        self.layout = layout_from_sources(
-            self.pedigree.as_ref(),
-            self.family_tree.as_ref(),
-            &self.siblings_cache,
-            &self.ancestors_cache,
-            &self.children_cache,
-            self.active_spouse_id.as_deref(),
+            Self::load_tree_snapshot(&self.db_path, &normalized_root, self.tree.pedigree_depth as u32)?;
+        self.tree.family_tree = snapshot.family_tree;
+        self.tree.pedigree = snapshot.pedigree;
+        self.tree.active_spouse_id = Self::default_active_spouse_id(self.tree.family_tree.as_ref());
+        self.tree.spouse_menu_open = false;
+        self.tree.collapsed_ancestors_nodes.clear();
+        self.tree.collapsed_children_nodes.clear();
+        self.tree.layout = layout_from_sources(
+            self.tree.pedigree.as_ref(),
+            self.tree.family_tree.as_ref(),
+            &self.tree.siblings_cache,
+            &self.tree.ancestors_cache,
+            &self.tree.children_cache,
+            self.tree.active_spouse_id.as_deref(),
         );
-        self.root_person_id = snapshot.root_person_id.clone();
-        self.selected_person_id = Some(snapshot.root_person_id);
+        self.explorer.root_person_id = snapshot.root_person_id.clone();
+        self.explorer.selected_person_id = Some(snapshot.root_person_id);
         Ok(())
     }
 
@@ -34,20 +34,20 @@ impl GpuiRoot {
     }
 
     pub(crate) fn set_active_spouse(&mut self, spouse_id: Option<String>, cx: &mut Context<Self>) {
-        self.active_spouse_id = spouse_id.clone();
-        self.spouse_menu_open = false;
-        self.layout = layout_from_sources(
-            self.pedigree.as_ref(),
-            self.family_tree.as_ref(),
-            &self.siblings_cache,
-            &self.ancestors_cache,
-            &self.children_cache,
-            self.active_spouse_id.as_deref(),
+        self.tree.active_spouse_id = spouse_id.clone();
+        self.tree.spouse_menu_open = false;
+        self.tree.layout = layout_from_sources(
+            self.tree.pedigree.as_ref(),
+            self.tree.family_tree.as_ref(),
+            &self.tree.siblings_cache,
+            &self.tree.ancestors_cache,
+            &self.tree.children_cache,
+            self.tree.active_spouse_id.as_deref(),
         );
         let msg = match &spouse_id {
             None => "Mostrando todas las parejas".to_string(),
             Some(id) => {
-                let label = self.family_tree.as_ref()
+                let label = self.tree.family_tree.as_ref()
                     .and_then(|f| family_level_nodes(f, "spouse").iter()
                         .find(|s| s.person_id == *id)
                         .and_then(|s| s.name.as_deref())
@@ -93,10 +93,10 @@ impl GpuiRoot {
             return;
         }
 
-        self.tree_loading = true;
+        self.tree.tree_loading = true;
         cx.notify();
         let db_path = self.db_path.clone();
-        let depth = self.pedigree_depth as u32;
+        let depth = self.tree.pedigree_depth as u32;
         cx.spawn(
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
                 let mut cx = cx.clone();
@@ -110,34 +110,34 @@ impl GpuiRoot {
                             .await;
 
                     this.update(&mut cx, |this, cx| {
-                        this.tree_loading = false;
+                        this.tree.tree_loading = false;
                         match result {
                             Ok(snapshot) => {
                                 let root = snapshot.root_person_id.clone();
-                                this.family_tree = snapshot.family_tree;
-                                this.pedigree = snapshot.pedigree;
-                                this.active_spouse_id =
+                                this.tree.family_tree = snapshot.family_tree;
+                                this.tree.pedigree = snapshot.pedigree;
+                                this.tree.active_spouse_id =
                                     Self::default_active_spouse_id(
-                                        this.family_tree.as_ref(),
+                                        this.tree.family_tree.as_ref(),
                                     );
-                                this.spouse_menu_open = false;
-                                this.expanded_siblings.clear();
-                                this.siblings_cache.clear();
-                                this.expanded_ancestors.clear();
-                                this.ancestors_cache.clear();
-                                this.expanded_children_nodes.clear();
-                                this.children_cache.clear();
-                                this.collapsed_ancestors_nodes.clear();
-                                this.collapsed_children_nodes.clear();
-                                this.layout = layout_from_sources(
-                                    this.pedigree.as_ref(),
-                                    this.family_tree.as_ref(),
-                                    &this.siblings_cache,
-                                    &this.ancestors_cache,
-                                    &this.children_cache,
-                                    this.active_spouse_id.as_deref(),
+                                this.tree.spouse_menu_open = false;
+                                this.tree.expanded_siblings.clear();
+                                this.tree.siblings_cache.clear();
+                                this.tree.expanded_ancestors.clear();
+                                this.tree.ancestors_cache.clear();
+                                this.tree.expanded_children_nodes.clear();
+                                this.tree.children_cache.clear();
+                                this.tree.collapsed_ancestors_nodes.clear();
+                                this.tree.collapsed_children_nodes.clear();
+                                this.tree.layout = layout_from_sources(
+                                    this.tree.pedigree.as_ref(),
+                                    this.tree.family_tree.as_ref(),
+                                    &this.tree.siblings_cache,
+                                    &this.tree.ancestors_cache,
+                                    &this.tree.children_cache,
+                                    this.tree.active_spouse_id.as_deref(),
                                 );
-                                this.root_person_id = root.clone();
+                                this.explorer.root_person_id = root.clone();
                                 this.animate_pan_to(0.0, 0.0, cx);
                                 // Automatically enrich any stub nodes visible in this tree
                                 // layout (parents, spouses, children, siblings) by syncing
@@ -147,18 +147,18 @@ impl GpuiRoot {
                                 this.sync.input_root.update(cx, |input, _| {
                                     input.set_content(root.clone());
                                 });
-                                this.settings_root_input.update(cx, |input, _| {
+                                this.fs.settings_root_input.update(cx, |input, _| {
                                     input.set_content(root.clone());
                                 });
                                 // Only navigate to root if the caller signalled intent
                                 // (selected_person_id already set to this root) or if
                                 // there is no selection yet (initial load).
                                 let should_navigate = load_person_detail
-                                    && (this.selected_person_id.is_none()
-                                        || this.selected_person_id.as_deref()
+                                    && (this.explorer.selected_person_id.is_none()
+                                        || this.explorer.selected_person_id.as_deref()
                                             == Some(root.as_str()));
-                                if this.selected_person_id.is_none() {
-                                    this.selected_person_id = Some(root.clone());
+                                if this.explorer.selected_person_id.is_none() {
+                                    this.explorer.selected_person_id = Some(root.clone());
                                 }
                                 if should_navigate {
                                     this.load_person_detail_for_id(root, cx);
@@ -191,7 +191,7 @@ impl GpuiRoot {
 
     pub(crate) fn apply_root_from_settings(&mut self, cx: &mut Context<Self>) {
         let requested_root = self
-            .settings_root_input
+            .fs.settings_root_input
             .read(cx)
             .content()
             .trim()
@@ -203,7 +203,7 @@ impl GpuiRoot {
         }
 
         if !self
-            .person_lookup
+            .explorer.person_lookup
             .iter()
             .any(|person| person.person_id == requested_root)
         {
@@ -214,7 +214,7 @@ impl GpuiRoot {
             return;
         }
 
-        self.selected_person_id = Some(requested_root.clone());
+        self.explorer.selected_person_id = Some(requested_root.clone());
         self.load_tree_for_root_async(requested_root.clone(), true, cx);
         self.set_info(format!("Changing tree root to {requested_root}..."));
         cx.notify();

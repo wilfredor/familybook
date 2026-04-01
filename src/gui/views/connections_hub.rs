@@ -10,7 +10,7 @@ impl GpuiRoot {
     ) -> impl IntoElement {
         let theme = &self.theme;
         let _t = i18n::t(self.lang);
-        let people_loading = self.people_lookup_loading;
+        let people_loading = self.explorer.people_lookup_loading;
         let hub_loading = self.conn.hub_loading;
         let hub_id = self.conn.hub_id.clone();
         let hub_people = self.conn.hub_people.clone();
@@ -20,7 +20,7 @@ impl GpuiRoot {
         let add_filter = self.conn.hub_add_input.read(cx).content().to_lowercase();
 
         // Hub person filtered list
-        let filtered_hub: Vec<_> = filter_people(&self.person_lookup, &hub_filter);
+        let filtered_hub: Vec<_> = filter_people(&self.explorer.person_lookup, &hub_filter);
         let hub_total = filtered_hub.len();
         let hub_page = self.conn.hub_person_page;
         let hub_start = hub_page * ITEMS_PER_PAGE;
@@ -29,7 +29,7 @@ impl GpuiRoot {
         let hub_total_pages = hub_total.div_ceil(ITEMS_PER_PAGE).max(1);
 
         // Add-people filtered list
-        let filtered_add: Vec<_> = filter_people(&self.person_lookup, &add_filter);
+        let filtered_add: Vec<_> = filter_people(&self.explorer.person_lookup, &add_filter);
         let add_total = filtered_add.len();
         let add_page = self.conn.hub_add_page;
         let add_start = add_page * ITEMS_PER_PAGE;
@@ -226,7 +226,7 @@ impl GpuiRoot {
         } else {
             for (idx, pid) in hub_people.iter().enumerate() {
                 let name = self
-                    .person_lookup
+                    .explorer.person_lookup
                     .iter()
                     .find(|p| &p.person_id == pid)
                     .and_then(|p| p.name.clone())
@@ -285,7 +285,7 @@ impl GpuiRoot {
             if this.conn.hub_id.is_none()
                 || this.conn.hub_people.is_empty()
                 || this.conn.hub_loading
-                || this.people_lookup_loading
+                || this.explorer.people_lookup_loading
             {
                 return;
             }
@@ -293,7 +293,7 @@ impl GpuiRoot {
         }));
 
         // Result panel
-        let result_panel = render_hub_result(theme, hub_loading, &hub_id, &self.person_lookup, self.conn.hub_result.clone());
+        let result_panel = render_hub_result(theme, hub_loading, &hub_id, &self.explorer.person_lookup, self.conn.hub_result.clone());
 
         div()
             .size_full()

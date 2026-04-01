@@ -44,7 +44,7 @@ pub(crate) fn render_living_row(
                         .when(living, |d| d.ml_auto()),
                 )
                 .on_click(cx.listener(|this, _, _, cx| {
-                    if let Some(s) = &mut this.person_form {
+                    if let Some(s) = &mut this.explorer.person_form {
                         s.living = !s.living;
                         if s.living {
                             s.death_open = false;
@@ -103,7 +103,7 @@ pub(crate) fn render_birth_section(
                     format!("▸ {}", birth_label.to_uppercase())
                 })
                 .on_click(cx.listener(|this, _, _, cx| {
-                    if let Some(s) = &mut this.person_form {
+                    if let Some(s) = &mut this.explorer.person_form {
                         s.birth_open = !s.birth_open;
                     }
                     cx.notify();
@@ -170,7 +170,7 @@ pub(crate) fn render_death_section(
                         format!("▸ {}", death_label.to_uppercase())
                     })
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if let Some(s) = &mut this.person_form {
+                        if let Some(s) = &mut this.explorer.person_form {
                             s.death_open = !s.death_open;
                         }
                         cx.notify();
@@ -302,7 +302,7 @@ pub(crate) fn render_dup_section(
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child(not_dup_label)
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                if let Some(s) = &mut this.person_form {
+                                if let Some(s) = &mut this.explorer.person_form {
                                     s.override_dup_ids.push(pid_for_btn.clone());
                                 }
                                 cx.notify();

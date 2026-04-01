@@ -18,7 +18,7 @@ impl GpuiRoot {
     /// Full-screen overlay modal. Call when person_form.is_some().
     pub(crate) fn render_person_form_modal(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let t = i18n::t(self.lang);
-        let Some(state) = self.person_form.as_ref() else {
+        let Some(state) = self.explorer.person_form.as_ref() else {
             return div().into_any_element();
         };
 
@@ -31,7 +31,7 @@ impl GpuiRoot {
             | FormContext::AsParentOf(pid)
             | FormContext::AsFatherOf(pid)
             | FormContext::AsMotherOf(pid) => self
-                .person_lookup
+                .explorer.person_lookup
                 .iter()
                 .find(|p| &p.person_id == pid)
                 .and_then(|p| p.name.clone())
@@ -50,15 +50,15 @@ impl GpuiRoot {
         let save_success = matches!(save_state, FormSaveState::Success { .. });
 
         // Collect inputs early (before mutable borrows via cx)
-        let given_name_input = self.pf_given_name.clone();
-        let surname_input = self.pf_surname.clone();
-        let birth_date_input = self.pf_birth_date.clone();
-        let birth_place_input = self.pf_birth_place.clone();
-        let death_date_input = self.pf_death_date.clone();
-        let death_place_input = self.pf_death_place.clone();
+        let given_name_input = self.explorer.pf_given_name.clone();
+        let surname_input = self.explorer.pf_surname.clone();
+        let birth_date_input = self.explorer.pf_birth_date.clone();
+        let birth_place_input = self.explorer.pf_birth_place.clone();
+        let death_date_input = self.explorer.pf_death_date.clone();
+        let death_place_input = self.explorer.pf_death_place.clone();
 
-        let birth_date_raw = self.pf_birth_date.read(cx).content().to_string();
-        let death_date_raw = self.pf_death_date.read(cx).content().to_string();
+        let birth_date_raw = self.explorer.pf_birth_date.read(cx).content().to_string();
+        let death_date_raw = self.explorer.pf_death_date.read(cx).content().to_string();
         let birth_date_validity = validate_date(&birth_date_raw);
         let death_date_validity = validate_date(&death_date_raw);
 
@@ -290,7 +290,7 @@ impl GpuiRoot {
                     })
                     .child("Male")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if let Some(s) = &mut this.person_form {
+                        if let Some(s) = &mut this.explorer.person_form {
                             s.gender = "M".to_string();
                         }
                         cx.notify();
@@ -322,7 +322,7 @@ impl GpuiRoot {
                     })
                     .child("Female")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if let Some(s) = &mut this.person_form {
+                        if let Some(s) = &mut this.explorer.person_form {
                             s.gender = "F".to_string();
                         }
                         cx.notify();
@@ -354,7 +354,7 @@ impl GpuiRoot {
                     })
                     .child("Unknown")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if let Some(s) = &mut this.person_form {
+                        if let Some(s) = &mut this.explorer.person_form {
                             s.gender = "U".to_string();
                         }
                         cx.notify();

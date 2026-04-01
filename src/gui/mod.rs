@@ -50,6 +50,9 @@ pub(crate) mod dedupe_ops;
 pub(crate) mod status_connection_ops;
 pub(crate) mod book_dna_ops;
 pub(crate) mod theme_settings_ops;
+pub(crate) mod messages;
+pub(crate) mod update;
+pub(crate) mod state;
 
 pub(crate) use input::GpuiTextInput;
 
@@ -57,15 +60,12 @@ use views::data::{
     backup_full_7z_archive, backup_full_zip_archive, ensure_assets_path, import_sqlite_from_7z,
     import_sqlite_from_zip, restore_full_zip_archive,
 };
-use views::person_form::PersonFormState;
 use views::settings::{
     FsConfigForm, FsRuntimeConfig, infer_fs_api_base_url_from_identity_urls,
     read_fs_runtime_config_blocking, write_fs_config_file,
 };
 use views::sync::parse_generation_input;
-use views::tree::{
-    GraphLayout, NodePoint, family_level_nodes, layout_from_sources, pick_save_path,
-};
+use views::tree::{NodePoint, family_level_nodes, layout_from_sources, pick_save_path};
 
 pub(crate) const SPINNER_FRAMES: [&str; 4] = ["⟳", "↻", "⟲", "↺"];
 
@@ -396,164 +396,55 @@ pub(crate) struct RelLinkState {
 
 #[derive(Debug)]
 pub(crate) struct GpuiRoot {
+    // ─── Core / infrastructure ──────────────────────────────────────────────
     pub(crate) db_path: PathBuf,
     pub(crate) assets_path: PathBuf,
-    pub(crate) person_lookup: Vec<PersonLookupRow>,
-    pub(crate) root_person_id: String,
-    pub(crate) selected_person_id: Option<String>,
-    pub(crate) family_tree: Option<Arc<FamilyTree>>,
-    pub(crate) pedigree: Option<Arc<PedigreeTree>>,
-    pub(crate) layout: Option<GraphLayout>,
-
-    pub(crate) zoom: f32,
-    pub(crate) pan_x: f32,
-    pub(crate) pan_y: f32,
-    pub(crate) tree_w: f32,
-    pub(crate) tree_h: f32,
-    pub(crate) hand_tool_enabled: bool,
-    pub(crate) dragging: bool,
-    pub(crate) drag_moved: bool,
-    pub(crate) drag_button: Option<MouseButton>,
-    pub(crate) drag_start_cursor: Option<gpui::Point<Pixels>>,
-    pub(crate) drag_start_pan_x: f32,
-    pub(crate) drag_start_pan_y: f32,
-
-    // Pan animation (smooth easing when tree reloads or siblings expand)
-    pub(crate) pan_target_x: f32,
-    pub(crate) pan_target_y: f32,
-    pub(crate) pan_animating: bool,
-
     pub(crate) scroll_handle: ScrollHandle,
     pub(crate) sync_log_scroll_handle: UniformListScrollHandle,
     pub(crate) notice: Option<Notice>,
-
     pub(crate) active_view: View,
-    pub(crate) people_lookup_loading: bool,
-    pub(crate) tree_loading: bool,
-    // Explorer
-    pub(crate) person_detail: Option<Arc<PersonDetail>>,
-    pub(crate) person_detail_loading: bool,
-    pub(crate) person_nav_history: Vec<String>, // stack of previous person IDs for back navigation
-    pub(crate) person_edit: PersonEditState,
-    pub(crate) person_media: Vec<familybook::db::media::MediaItemRow>,
-    pub(crate) person_notes: Vec<familybook::db::media::PersonNoteRow>,
-    pub(crate) person_sources: Vec<familybook::db::media::PersonSourceRow>,
-    pub(crate) person_memories: Vec<familybook::db::media::PersonMemoryRow>,
-    pub(crate) person_timeline: Vec<familybook::db::timeline::TimelineEntry>,
-    pub(crate) people_page: usize,
-    pub(crate) person_media_page: usize,
-    pub(crate) person_media_filter: u8, // 0=all, 1=image, 2=document, 3=audio, 4=video
-    pub(crate) person_media_selected_key: Option<String>,
-    pub(crate) people_last_filter: String,
-    // Historical
+    pub(crate) search_input: Entity<GpuiTextInput>,
+    pub(crate) tree_search_input: Entity<GpuiTextInput>,
+    pub(crate) auto_backup_restore_confirm: Option<PathBuf>,
+
+    // ─── Feature-area sub-structs ────────────────────────────────────────────
+    pub(crate) tree: state::tree_state::TreeState,
+    pub(crate) explorer: state::explorer_state::ExplorerState,
+    pub(crate) fs: state::fs_state::FsState,
+
+    // ─── Existing sub-structs (kept as-is) ──────────────────────────────────
     pub(crate) historical: HistoricalViewState,
-    // Dedupe
+    pub(crate) sync: SyncViewState,
+    pub(crate) dna: DnaViewState,
+    pub(crate) conn: ConnectionViewState,
+
+    // ─── Rel-link (link existing person panel) ───────────────────────────────
+    pub(crate) rel_link: RelLinkState,
+
+    // ─── Dedupe ──────────────────────────────────────────────────────────────
     pub(crate) dedupe_candidates: Vec<DupeCandidate>,
     pub(crate) dedupe_page: usize,
     pub(crate) dedupe_loaded: bool,
     pub(crate) dedupe_loading: bool,
-    // Status (for Info view)
+
+    // ─── Status (Info view) ──────────────────────────────────────────────────
     pub(crate) db_status: Option<StatusPayload>,
     pub(crate) db_status_loading: bool,
 
-    // Connections view
-    pub(crate) conn: ConnectionViewState,
-
-    // Book view
+    // ─── Book ────────────────────────────────────────────────────────────────
     pub(crate) book_markdown: Option<String>,
     pub(crate) book_loaded: bool,
     pub(crate) book_loading: bool,
 
-    // Sync view
-    pub(crate) sync: SyncViewState,
-
-    // FamilySearch settings
-    pub(crate) fs_config_loaded: bool,
-    pub(crate) fs_connected: bool,
-    pub(crate) fs_username: Option<String>,
-    pub(crate) fs_config_path: PathBuf,
-    pub(crate) fs_input_client_id: Entity<GpuiTextInput>,
-    pub(crate) fs_input_authorization_url: Entity<GpuiTextInput>,
-    pub(crate) fs_input_token_url: Entity<GpuiTextInput>,
-    pub(crate) fs_input_redirect_uri: Entity<GpuiTextInput>,
-    pub(crate) fs_input_callback_url: Entity<GpuiTextInput>,
-    pub(crate) settings_root_input: Entity<GpuiTextInput>,
-    pub(crate) fs_pending_auth: Option<PendingFsAuth>,
-    pub(crate) fs_auth_in_progress: bool,
-    pub(crate) fs_auth_rx: Option<StdReceiver<FsAuthEvent>>,
-    pub(crate) fs_auth_poller_running: bool,
-    pub(crate) fs_callback_rx:
-        Option<StdReceiver<familybook::sync::oauth_server::OAuthCallbackResult>>,
-    pub(crate) fs_auto_callback_received: bool,
-    pub(crate) fs_pending_auth_started: Option<std::time::Instant>,
-
-    // Tree view
-    pub(crate) pedigree_depth: usize,
-
-    // DNA view
-    pub(crate) dna: DnaViewState,
-
-    pub(crate) search_input: Entity<GpuiTextInput>,
-    pub(crate) tree_search_input: Entity<GpuiTextInput>,
-
-    // Person form modal (Etapa 5)
-    pub(crate) person_form: Option<PersonFormState>,
-    pub(crate) pf_given_name: Entity<GpuiTextInput>,
-    pub(crate) pf_surname: Entity<GpuiTextInput>,
-    pub(crate) pf_birth_date: Entity<GpuiTextInput>,
-    pub(crate) pf_birth_place: Entity<GpuiTextInput>,
-    pub(crate) pf_death_date: Entity<GpuiTextInput>,
-    pub(crate) pf_death_place: Entity<GpuiTextInput>,
-
-    // Confirmaciones de borrado
-    /// person_id pending confirmation to delete the person
-    pub(crate) person_delete_confirm: Option<String>,
-    /// (person_id, relation_type, related_person_id) pending confirmation to delete a link
-    pub(crate) rel_delete_confirm: Option<(String, String, String)>,
-    /// automatic backup pending confirmation to restore
-    pub(crate) auto_backup_restore_confirm: Option<PathBuf>,
-
-    // Link existing person (autocomplete in Relationship)
-    pub(crate) rel_link: RelLinkState,
-
-    // Tree node inline add menu
-    pub(crate) node_add_menu_open: Option<String>,
-
-    // Sibling expansion in tree
-    pub(crate) expanded_siblings: std::collections::HashSet<String>,
-    pub(crate) siblings_cache:
-        std::collections::HashMap<String, Vec<familybook::db::tree::PersonSummary>>,
-
-    // Ancestor expansion (↑) — loads parents of any node without changing root
-    pub(crate) expanded_ancestors: std::collections::HashSet<String>,
-    pub(crate) ancestors_cache:
-        std::collections::HashMap<String, Vec<familybook::db::tree::PersonSummary>>,
-    // Collapse toggle for currently visible parents branch (independent of DB expansion cache).
-    pub(crate) collapsed_ancestors_nodes: std::collections::HashSet<String>,
-
-    // Children expansion (↓) — loads children of any node without changing root
-    pub(crate) expanded_children_nodes: std::collections::HashSet<String>,
-    pub(crate) children_cache:
-        std::collections::HashMap<String, Vec<familybook::db::tree::PersonSummary>>,
-    // Collapse toggle for currently visible children branch (independent of DB expansion cache).
-    pub(crate) collapsed_children_nodes: std::collections::HashSet<String>,
-    /// The spouse branch to show: None = all spouses, Some(id) = only that spouse.
-    pub(crate) active_spouse_id: Option<String>,
-    /// Whether the spouse-picker context menu is open.
-    pub(crate) spouse_menu_open: bool,
-
-    // Auto-enrich: tracks the root person for which we already triggered a background
-    // stub-sync, so we don't re-trigger it on every subsequent tree reload.
-    pub(crate) last_auto_enriched_root: Option<String>,
-
-    // Theme (wired to Cmd+Shift+L / Ctrl+Shift+L toggle)
+    // ─── Theme ───────────────────────────────────────────────────────────────
     pub(crate) theme: crate::gui::theme::AppTheme,
     pub(crate) theme_combo_open: bool,
 
-    // Language
+    // ─── Language ────────────────────────────────────────────────────────────
     pub(crate) lang: i18n::Lang,
     pub(crate) lang_combo_open: bool,
-    // Person ID tooltip (hover + dismiss on outside click)
+
+    // ─── Person ID tooltip ───────────────────────────────────────────────────
     pub(crate) person_id_tooltip: Option<String>,
     pub(crate) person_id_tooltip_copied: Option<String>,
 }
@@ -582,14 +473,6 @@ impl GpuiRoot {
         let search_input = cx.new(|cx| GpuiTextInput::new(cx, "Search person..."));
         let dna_person_search = cx.new(|cx| GpuiTextInput::new(cx, "Search living person..."));
         let tree_search_input = cx.new(|cx| GpuiTextInput::new(cx, "Search root by name or ID"));
-        let pf_given_name = cx.new(|cx| GpuiTextInput::new(cx, "Given name(s)..."));
-        let pf_surname = cx.new(|cx| GpuiTextInput::new(cx, "Surname(s)..."));
-        let pf_birth_date =
-            cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · MAR 1935 · 1935 · ABT 1920"));
-        let pf_birth_place = cx.new(|cx| GpuiTextInput::new(cx, "City, Country..."));
-        let pf_death_date =
-            cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · ABT 1960 · BEF 1980"));
-        let pf_death_place = cx.new(|cx| GpuiTextInput::new(cx, "City, Country..."));
         let conn_source_input = cx.new(|cx| GpuiTextInput::new(cx, "Filtrar..."));
         let conn_target_input = cx.new(|cx| GpuiTextInput::new(cx, "Filtrar..."));
         let conn_hub_person_input = cx.new(|cx| GpuiTextInput::new(cx, "Search hub person..."));
@@ -605,79 +488,27 @@ impl GpuiRoot {
         let historical_sync_input_year_to =
             cx.new(|cx| GpuiTextInput::new(cx, &db::events::utc_now()[0..4]));
         let historical_sync_input_country = cx.new(|cx| GpuiTextInput::new(cx, "Venezuela"));
-        let person_edit_input_name = cx.new(|cx| GpuiTextInput::new(cx, "Name"));
-        let person_edit_input_birth_date =
-            cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · ABT 1920"));
-        let person_edit_input_birth_place = cx.new(|cx| GpuiTextInput::new(cx, "City, Country..."));
-        let person_edit_input_death_date =
-            cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · ABT 1960"));
-        let person_edit_input_death_place = cx.new(|cx| GpuiTextInput::new(cx, "City, Country..."));
-        let fs_input_client_id = cx.new(|cx| GpuiTextInput::new(cx, "Client ID"));
-        let fs_input_authorization_url = cx.new(|cx| GpuiTextInput::new(cx, "Authorization URL"));
-        let fs_input_token_url = cx.new(|cx| GpuiTextInput::new(cx, "Token URL"));
-        let fs_input_redirect_uri = cx.new(|cx| GpuiTextInput::new(cx, "Redirect URI"));
-        let fs_input_callback_url =
-            cx.new(|cx| GpuiTextInput::new(cx, "Paste the final URL or code=...&state=..."));
-        let settings_root_input =
-            cx.new(|cx| GpuiTextInput::new(cx, "Root Person ID (local, e.g. KW7S-BBQ)"));
         let sync_input_root = cx.new(|cx| GpuiTextInput::new(cx, "Root Person ID (FamilySearch)"));
         let sync_input_ancestors = cx.new(|cx| GpuiTextInput::new(cx, "4"));
         let sync_input_collateral = cx.new(|cx| GpuiTextInput::new(cx, "2"));
         let sync_input_descendants = cx.new(|cx| GpuiTextInput::new(cx, "3"));
+
+        let explorer = state::explorer_state::ExplorerState::new(cx);
+        let fs = state::fs_state::FsState::new(cx);
+
         let mut this = Self {
             db_path,
             assets_path,
-            person_lookup: Vec::new(),
-            root_person_id: String::new(),
-            selected_person_id: None,
-            family_tree: None,
-            pedigree: None,
-            layout: None,
-            zoom: 1.0,
-            pan_x: 0.0,
-            pan_y: 0.0,
-            tree_w: 0.0,
-            tree_h: 0.0,
-            hand_tool_enabled: false,
-            dragging: false,
-            drag_moved: false,
-            drag_button: None,
-            drag_start_cursor: None,
-            drag_start_pan_x: 0.0,
-            drag_start_pan_y: 0.0,
-            pan_target_x: 0.0,
-            pan_target_y: 0.0,
-            pan_animating: false,
             scroll_handle: ScrollHandle::new(),
             sync_log_scroll_handle: UniformListScrollHandle::new(),
             notice: startup_error.map(Notice::error),
             active_view: View::Explorer,
-            people_lookup_loading: false,
-            tree_loading: false,
-            person_detail: None,
-            person_detail_loading: false,
-            person_nav_history: Vec::new(),
-            person_edit: PersonEditState {
-                mode: false,
-                input_name: person_edit_input_name,
-                gender: "U".to_string(),
-                input_birth_date: person_edit_input_birth_date,
-                input_birth_place: person_edit_input_birth_place,
-                input_death_date: person_edit_input_death_date,
-                input_death_place: person_edit_input_death_place,
-                validation: PersonEditValidation::default(),
-                auto_edit_after_load: false,
-            },
-            person_media: Vec::new(),
-            person_notes: Vec::new(),
-            person_sources: Vec::new(),
-            person_memories: Vec::new(),
-            person_timeline: Vec::new(),
-            people_page: 0,
-            person_media_page: 0,
-            person_media_filter: 0,
-            person_media_selected_key: None,
-            people_last_filter: String::new(),
+            search_input,
+            tree_search_input,
+            auto_backup_restore_confirm: None,
+            tree: state::tree_state::TreeState::new(),
+            explorer,
+            fs,
             historical: HistoricalViewState {
                 events: Vec::new(),
                 page: 0,
@@ -697,34 +528,6 @@ impl GpuiRoot {
                 sync_input_year_to: historical_sync_input_year_to,
                 sync_input_country: historical_sync_input_country,
             },
-            dedupe_candidates: Vec::new(),
-            dedupe_page: 0,
-            dedupe_loaded: false,
-            dedupe_loading: false,
-            db_status: None,
-            db_status_loading: false,
-            conn: ConnectionViewState {
-                source_id: None,
-                target_id: None,
-                source_page: 0,
-                target_page: 0,
-                result: None,
-                loading: false,
-                source_input: conn_source_input,
-                target_input: conn_target_input,
-                hub_mode: false,
-                hub_id: None,
-                hub_people: Vec::new(),
-                hub_result: None,
-                hub_loading: false,
-                hub_person_page: 0,
-                hub_add_page: 0,
-                hub_person_input: conn_hub_person_input,
-                hub_add_input: conn_hub_add_input,
-            },
-            book_markdown: None,
-            book_loaded: false,
-            book_loading: false,
             sync: SyncViewState {
                 runs: Vec::new(),
                 queue_count: 0,
@@ -748,24 +551,6 @@ impl GpuiRoot {
                 input_collateral: sync_input_collateral,
                 input_descendants: sync_input_descendants,
             },
-            fs_config_loaded: false,
-            fs_connected: false,
-            fs_username: None,
-            fs_config_path: PathBuf::from(FS_CONFIG_FILENAME),
-            fs_input_client_id,
-            fs_input_authorization_url,
-            fs_input_token_url,
-            fs_input_redirect_uri,
-            fs_input_callback_url,
-            settings_root_input,
-            fs_pending_auth: None,
-            fs_auth_in_progress: false,
-            fs_auth_rx: None,
-            fs_auth_poller_running: false,
-            fs_callback_rx: None,
-            fs_auto_callback_received: false,
-            fs_pending_auth_started: None,
-            pedigree_depth: 8,
             dna: DnaViewState {
                 person_id: None,
                 person_picker_open: false,
@@ -780,34 +565,38 @@ impl GpuiRoot {
                 loaded: false,
                 loading: false,
             },
-            search_input,
-            tree_search_input,
-            person_form: None,
-            pf_given_name,
-            pf_surname,
-            pf_birth_date,
-            pf_birth_place,
-            pf_death_date,
-            pf_death_place,
-            person_delete_confirm: None,
-            rel_delete_confirm: None,
-            auto_backup_restore_confirm: None,
+            conn: ConnectionViewState {
+                source_id: None,
+                target_id: None,
+                source_page: 0,
+                target_page: 0,
+                result: None,
+                loading: false,
+                source_input: conn_source_input,
+                target_input: conn_target_input,
+                hub_mode: false,
+                hub_id: None,
+                hub_people: Vec::new(),
+                hub_result: None,
+                hub_loading: false,
+                hub_person_page: 0,
+                hub_add_page: 0,
+                hub_person_input: conn_hub_person_input,
+                hub_add_input: conn_hub_add_input,
+            },
             rel_link: RelLinkState {
                 mode: None,
                 input: cx.new(|cx| GpuiTextInput::new(cx, "Search by name...")),
             },
-            node_add_menu_open: None,
-            expanded_siblings: std::collections::HashSet::new(),
-            siblings_cache: std::collections::HashMap::new(),
-            expanded_ancestors: std::collections::HashSet::new(),
-            ancestors_cache: std::collections::HashMap::new(),
-            collapsed_ancestors_nodes: std::collections::HashSet::new(),
-            expanded_children_nodes: std::collections::HashSet::new(),
-            children_cache: std::collections::HashMap::new(),
-            collapsed_children_nodes: std::collections::HashSet::new(),
-            active_spouse_id: None,
-            spouse_menu_open: false,
-            last_auto_enriched_root: None,
+            dedupe_candidates: Vec::new(),
+            dedupe_page: 0,
+            dedupe_loaded: false,
+            dedupe_loading: false,
+            db_status: None,
+            db_status_loading: false,
+            book_markdown: None,
+            book_loaded: false,
+            book_loading: false,
             theme: crate::gui::theme::AppTheme::new(crate::gui::theme::ThemeMode::Dark),
             theme_combo_open: false,
             lang: initial_lang,
@@ -832,8 +621,8 @@ impl GpuiRoot {
         this.sync.input_descendants.update(cx, |input, _| {
             input.set_content("3");
         });
-        if !this.root_person_id.trim().is_empty() {
-            let root = this.root_person_id.clone();
+        if !this.explorer.root_person_id.trim().is_empty() {
+            let root = this.explorer.root_person_id.clone();
             this.sync.input_root.update(cx, |input, _| {
                 input.set_content(root);
             });

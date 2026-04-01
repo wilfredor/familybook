@@ -1,0 +1,106 @@
+use std::sync::Arc;
+
+use familybook::db::tree::{FamilyTree, PedigreeTree};
+use gpui::MouseButton;
+use gpui::Pixels;
+
+use crate::gui::views::tree::GraphLayout;
+
+#[derive(Debug)]
+pub(crate) struct TreeState {
+    // Zoom / pan
+    pub(crate) zoom: f32,
+    pub(crate) pan_x: f32,
+    pub(crate) pan_y: f32,
+    pub(crate) tree_w: f32,
+    pub(crate) tree_h: f32,
+
+    // Pan tool
+    pub(crate) hand_tool_enabled: bool,
+    pub(crate) dragging: bool,
+    pub(crate) drag_moved: bool,
+    pub(crate) drag_button: Option<MouseButton>,
+    pub(crate) drag_start_cursor: Option<gpui::Point<Pixels>>,
+    pub(crate) drag_start_pan_x: f32,
+    pub(crate) drag_start_pan_y: f32,
+
+    // Pan animation
+    pub(crate) pan_target_x: f32,
+    pub(crate) pan_target_y: f32,
+    pub(crate) pan_animating: bool,
+
+    // Pedigree
+    pub(crate) pedigree_depth: usize,
+
+    // Sibling expansion
+    pub(crate) expanded_siblings: std::collections::HashSet<String>,
+    pub(crate) siblings_cache:
+        std::collections::HashMap<String, Vec<familybook::db::tree::PersonSummary>>,
+
+    // Ancestor expansion
+    pub(crate) expanded_ancestors: std::collections::HashSet<String>,
+    pub(crate) ancestors_cache:
+        std::collections::HashMap<String, Vec<familybook::db::tree::PersonSummary>>,
+    pub(crate) collapsed_ancestors_nodes: std::collections::HashSet<String>,
+
+    // Children expansion
+    pub(crate) expanded_children_nodes: std::collections::HashSet<String>,
+    pub(crate) children_cache:
+        std::collections::HashMap<String, Vec<familybook::db::tree::PersonSummary>>,
+    pub(crate) collapsed_children_nodes: std::collections::HashSet<String>,
+
+    // Spouse
+    pub(crate) active_spouse_id: Option<String>,
+    pub(crate) spouse_menu_open: bool,
+
+    // Auto-enrich tracking
+    pub(crate) last_auto_enriched_root: Option<String>,
+
+    // Node inline add menu
+    pub(crate) node_add_menu_open: Option<String>,
+
+    // Loading / data
+    pub(crate) tree_loading: bool,
+    pub(crate) family_tree: Option<Arc<FamilyTree>>,
+    pub(crate) pedigree: Option<Arc<PedigreeTree>>,
+    pub(crate) layout: Option<GraphLayout>,
+}
+
+impl TreeState {
+    pub(crate) fn new() -> Self {
+        Self {
+            zoom: 1.0,
+            pan_x: 0.0,
+            pan_y: 0.0,
+            tree_w: 0.0,
+            tree_h: 0.0,
+            hand_tool_enabled: false,
+            dragging: false,
+            drag_moved: false,
+            drag_button: None,
+            drag_start_cursor: None,
+            drag_start_pan_x: 0.0,
+            drag_start_pan_y: 0.0,
+            pan_target_x: 0.0,
+            pan_target_y: 0.0,
+            pan_animating: false,
+            pedigree_depth: 8,
+            expanded_siblings: std::collections::HashSet::new(),
+            siblings_cache: std::collections::HashMap::new(),
+            expanded_ancestors: std::collections::HashSet::new(),
+            ancestors_cache: std::collections::HashMap::new(),
+            collapsed_ancestors_nodes: std::collections::HashSet::new(),
+            expanded_children_nodes: std::collections::HashSet::new(),
+            children_cache: std::collections::HashMap::new(),
+            collapsed_children_nodes: std::collections::HashSet::new(),
+            active_spouse_id: None,
+            spouse_menu_open: false,
+            last_auto_enriched_root: None,
+            node_add_menu_open: None,
+            tree_loading: false,
+            family_tree: None,
+            pedigree: None,
+            layout: None,
+        }
+    }
+}

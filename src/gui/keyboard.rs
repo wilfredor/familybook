@@ -14,7 +14,7 @@ impl GpuiRoot {
             View::Settings => self.load_fs_settings_if_needed(cx),
             View::Dna => {
                 if let Some(pid) = self
-                    .person_detail
+                    .explorer.person_detail
                     .as_ref()
                     .map(|d| d.person.person_id.clone())
                 {
@@ -51,12 +51,12 @@ impl GpuiRoot {
                 self.rel_link.input.update(cx, |i, _| i.clear());
                 handled = true;
             }
-            if self.rel_delete_confirm.is_some() {
-                self.rel_delete_confirm = None;
+            if self.explorer.rel_delete_confirm.is_some() {
+                self.explorer.rel_delete_confirm = None;
                 handled = true;
             }
-            if self.person_delete_confirm.is_some() {
-                self.person_delete_confirm = None;
+            if self.explorer.person_delete_confirm.is_some() {
+                self.explorer.person_delete_confirm = None;
                 handled = true;
             }
             if self.person_id_tooltip.take().is_some() {
@@ -71,7 +71,7 @@ impl GpuiRoot {
                 self.auto_backup_restore_confirm = None;
                 handled = true;
             }
-            if self.person_edit.mode {
+            if self.explorer.person_edit.mode {
                 self.cancel_person_edit(cx);
                 handled = true;
             }
@@ -133,9 +133,9 @@ impl GpuiRoot {
             }
             "0" => {
                 if self.active_view == View::Tree {
-                    self.zoom = 1.0;
-                    self.pan_x = 0.0;
-                    self.pan_y = 0.0;
+                    self.tree.zoom = 1.0;
+                    self.tree.pan_x = 0.0;
+                    self.tree.pan_y = 0.0;
                     cx.notify();
                     cx.stop_propagation();
                 } else {

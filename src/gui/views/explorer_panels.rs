@@ -35,7 +35,7 @@ impl GpuiRoot {
     pub(crate) fn render_timeline_section(&self) -> gpui::AnyElement {
             let theme = &self.theme;
             let t = i18n::t(self.lang);
-    if !self.person_timeline.is_empty() {        let mut tcol = div()
+    if !self.explorer.person_timeline.is_empty() {        let mut tcol = div()
             .p_3()
             .bg(theme.tokens.colors.bg.panel)
             .border_color(theme.tokens.colors.border.default)
@@ -49,7 +49,7 @@ impl GpuiRoot {
                 .text_color(theme.tokens.colors.text.muted)
                 .child(t.timeline_tab),
         );
-        for entry in self.person_timeline.iter().take(20) {
+        for entry in self.explorer.person_timeline.iter().take(20) {
             let badge_color = if entry.entry_type == "historical_event" {
                 theme.tokens.colors.accent.default
             } else {
@@ -92,7 +92,7 @@ impl GpuiRoot {
     pub(crate) fn render_notes_section(&self) -> gpui::AnyElement {
             let theme = &self.theme;
             let t = i18n::t(self.lang);
-    if !self.person_notes.is_empty() {        let mut ncol = div()
+    if !self.explorer.person_notes.is_empty() {        let mut ncol = div()
             .p_3()
             .bg(theme.tokens.colors.bg.panel)
             .border_color(theme.tokens.colors.border.default)
@@ -106,7 +106,7 @@ impl GpuiRoot {
                 .text_color(theme.tokens.colors.text.muted)
                 .child(t.notes_tab),
         );
-        for note in self.person_notes.iter().take(10) {
+        for note in self.explorer.person_notes.iter().take(10) {
             let title = note
                 .subject
                 .clone()
@@ -145,7 +145,7 @@ impl GpuiRoot {
     pub(crate) fn render_sources_section(&self) -> gpui::AnyElement {
             let theme = &self.theme;
             let t = i18n::t(self.lang);
-    if !self.person_sources.is_empty() {        let mut scol = div()
+    if !self.explorer.person_sources.is_empty() {        let mut scol = div()
             .p_3()
             .bg(theme.tokens.colors.bg.panel)
             .border_color(theme.tokens.colors.border.default)
@@ -159,7 +159,7 @@ impl GpuiRoot {
                 .text_color(theme.tokens.colors.text.muted)
                 .child(t.sources_tab),
         );
-        for source in self.person_sources.iter().take(10) {
+        for source in self.explorer.person_sources.iter().take(10) {
             let title = source
                 .title
                 .clone()
@@ -182,7 +182,7 @@ impl GpuiRoot {
     pub(crate) fn render_memories_section(&self) -> gpui::AnyElement {
             let theme = &self.theme;
             let t = i18n::t(self.lang);
-    if !self.person_memories.is_empty() {        let mut mcol = div()
+    if !self.explorer.person_memories.is_empty() {        let mut mcol = div()
             .p_3()
             .bg(theme.tokens.colors.bg.panel)
             .border_color(theme.tokens.colors.border.default)
@@ -196,7 +196,7 @@ impl GpuiRoot {
                 .text_color(theme.tokens.colors.text.muted)
                 .child(t.memories_tab),
         );
-        for memory in self.person_memories.iter().take(10) {
+        for memory in self.explorer.person_memories.iter().take(10) {
             // Build a meaningful title: prefer explicit title, then description,
             // then text_value. Never fall back to the raw numeric memory_key.
             let title = memory

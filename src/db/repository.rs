@@ -5,14 +5,14 @@
 ///
 /// Note: SQLite connections are not thread-safe, so we store a reference
 /// that's valid for the scope of use (typically within spawn_blocking tasks).
-use anyhow::Result;
+use anyhow::{Context, Result};
 use rusqlite::Connection;
 
 use crate::db::events::HistoricalEvent;
 use crate::db::people::{PersonLookupRow, PersonProfileUpdate, PersonRow};
 use crate::db::person_detail::PersonDetail;
 use crate::db::relationships::RelationshipRow;
-use crate::domain::person::PersonDraft;
+use crate::domain::person::{ExternalPersonId, PersonDraft};
 use crate::domain::relationship::RelationshipDraft;
 use crate::domain::repositories::*;
 
@@ -54,11 +54,30 @@ impl<'conn> PersonQueries for SqlitePersonRepository<'conn> {
     fn list_people_lookup(&self) -> Result<Vec<PersonLookupRow>> {
         crate::db::people::list_people_lookup(self.conn)
     }
+
+    fn find_name_candidates(
+        &self,
+        given_name: Option<&str>,
+        surname: Option<&str>,
+        limit: u32,
+    ) -> Result<Vec<CandidateRow>> {
+        crate::db::people::find_name_candidates(self.conn, given_name, surname, limit)
+    }
+
+    fn person_exists(&self, person_id: &str) -> Result<bool> {
+        self.conn
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM persons WHERE person_id = ?1)",
+                [person_id],
+                |row| row.get(0),
+            )
+            .context("check person existence")
+    }
 }
 
 impl<'conn> PersonCommands for SqlitePersonRepository<'conn> {
-    fn insert_person(&self, draft: &PersonDraft) -> Result<String> {
-        crate::db::people::insert_person(self.conn, draft)
+    fn create_person(&self, draft: &PersonDraft) -> Result<String> {
+        crate::db::people::create_person_full(self.conn, draft)
     }
 
     fn update_person_profile(&self, person_id: &str, update: &PersonProfileUpdate) -> Result<()> {
@@ -212,5 +231,164 @@ impl<'conn> EventCommands for SqliteEventRepository<'conn> {
 
     fn delete_event(&self, event_key: &str) -> Result<()> {
         crate::db::events::delete_event(self.conn, event_key)
+    }
+}
+
+// ============================================================================
+// Direct Connection implementations (for GUI callers that pass Connection)
+// ============================================================================
+
+impl PersonQueries for Connection {
+    fn list_people(&self, query: &str, limit: u32, offset: u32) -> Result<Vec<PersonRow>> {
+        crate::db::people::list_people(self, query, limit, offset)
+    }
+
+    fn count_people(&self, query: &str) -> Result<i64> {
+        crate::db::people::count_people(self, query)
+    }
+
+    fn get_person(&self, person_id: &str) -> Result<Option<PersonRow>> {
+        crate::db::people::get_person(self, person_id)
+    }
+
+    fn get_person_detail(&self, person_id: &str) -> Result<Option<PersonDetail>> {
+        crate::db::person_detail::get_person_detail(self, person_id)
+    }
+
+    fn list_people_lookup(&self) -> Result<Vec<PersonLookupRow>> {
+        crate::db::people::list_people_lookup(self)
+    }
+
+    fn find_name_candidates(
+        &self,
+        given_name: Option<&str>,
+        surname: Option<&str>,
+        limit: u32,
+    ) -> Result<Vec<CandidateRow>> {
+        crate::db::people::find_name_candidates(self, given_name, surname, limit)
+    }
+
+    fn person_exists(&self, person_id: &str) -> Result<bool> {
+        self.query_row(
+            "SELECT EXISTS(SELECT 1 FROM persons WHERE person_id = ?1)",
+            [person_id],
+            |row| row.get(0),
+        )
+        .context("check person existence")
+    }
+}
+
+impl PersonCommands for Connection {
+    fn create_person(&self, draft: &PersonDraft) -> Result<String> {
+        crate::db::people::create_person_full(self, draft)
+    }
+
+    fn update_person_profile(&self, person_id: &str, update: &PersonProfileUpdate) -> Result<()> {
+        crate::db::people::update_person_profile(self, person_id, *update)
+    }
+
+    fn delete_person(&self, person_id: &str) -> Result<()> {
+        crate::db::people::delete_person(self, person_id)
+    }
+}
+
+impl RelationshipQueries for Connection {
+    fn list_relationships(&self, person_id: &str) -> Result<Vec<RelationshipRow>> {
+        crate::db::relationships::list_relationships(self, person_id)
+    }
+
+    fn get_relationship(
+        &self,
+        person1_id: &str,
+        relation_type: &str,
+        person2_id: &str,
+    ) -> Result<Option<RelationshipRow>> {
+        crate::db::relationships::get_relationship(self, person1_id, relation_type, person2_id)
+    }
+
+    fn relationship_exists(
+        &self,
+        person1_id: &str,
+        relation_type: &str,
+        person2_id: &str,
+    ) -> Result<bool> {
+        crate::db::relationships::relationship_exists(self, person1_id, relation_type, person2_id)
+    }
+}
+
+impl RelationshipCommands for Connection {
+    fn create_relationship(&self, draft: &RelationshipDraft) -> Result<()> {
+        crate::db::relationships::create_relationship_typed(self, draft)
+    }
+
+    fn delete_relationship(
+        &self,
+        person1_id: &str,
+        relation_type: &str,
+        person2_id: &str,
+    ) -> Result<()> {
+        crate::db::relationships::delete_relationship(self, person1_id, relation_type, person2_id)
+    }
+}
+
+impl ExternalIdRepository for Connection {
+    fn upsert_external_id(&self, person_id: &str, ext: &ExternalPersonId) -> Result<()> {
+        crate::db::external_ids::upsert_external_id(self, person_id, ext)
+    }
+}
+
+impl SourceRepository for Connection {
+    fn is_source_attached(&self, person_id: &str, source_key: &str) -> Result<bool> {
+        crate::db::sources::is_source_attached(self, person_id, source_key)
+    }
+
+    fn insert_source_link(&self, person_id: &str, source_key: &str) -> Result<()> {
+        crate::db::sources::insert_source_link(self, person_id, source_key)
+    }
+}
+
+// ============================================================================
+// Sqlite ExternalId Repository
+// ============================================================================
+
+/// SQLite-backed implementation of external ID repository.
+pub struct SqliteExternalIdRepository<'conn> {
+    conn: &'conn Connection,
+}
+
+impl<'conn> SqliteExternalIdRepository<'conn> {
+    pub fn new(conn: &'conn Connection) -> Self {
+        Self { conn }
+    }
+}
+
+impl<'conn> ExternalIdRepository for SqliteExternalIdRepository<'conn> {
+    fn upsert_external_id(&self, person_id: &str, ext: &ExternalPersonId) -> Result<()> {
+        crate::db::external_ids::upsert_external_id(self.conn, person_id, ext)
+    }
+}
+
+// ============================================================================
+// Sqlite Source Repository
+// ============================================================================
+
+/// SQLite-backed implementation of source repository.
+pub struct SqliteSourceRepository<'conn> {
+    conn: &'conn Connection,
+}
+
+impl<'conn> SqliteSourceRepository<'conn> {
+    pub fn new(conn: &'conn Connection) -> Self {
+        Self { conn }
+    }
+}
+
+impl<'conn> SourceRepository for SqliteSourceRepository<'conn> {
+    fn is_source_attached(&self, person_id: &str, source_key: &str) -> Result<bool> {
+        crate::db::sources::is_source_attached(self.conn, person_id, source_key)
+    }
+
+    fn insert_source_link(&self, person_id: &str, source_key: &str) -> Result<()> {
+        crate::db::sources::insert_source_link(self.conn, person_id, source_key)
     }
 }

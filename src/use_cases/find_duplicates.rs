@@ -2,7 +2,7 @@ use anyhow::{Context, Result};
 
 use super::matcher::{DuplicateMatcher, ScoredCandidate};
 use crate::domain::dto::{DuplicateCandidate, FindDuplicatesRequest};
-use crate::domain::repository::PersonRepository;
+use crate::domain::repositories::PersonRepository;
 
 /// Maximum candidate count to evaluate from the DB.
 const CANDIDATE_FETCH_LIMIT: u32 = 60;

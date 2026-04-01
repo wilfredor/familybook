@@ -70,7 +70,7 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) -> (Option<gpui::AnyElement>, Option<gpui::AnyElement>) {
         let theme = &self.theme;
-        if self.zoom < 0.52 {
+        if self.tree.zoom < 0.52 {
             return (None, None);
         }
 
@@ -99,7 +99,7 @@ impl GpuiRoot {
             };
             if other_node.center.y < node_y - 0.1 {
                 parents_in_layout = true;
-                if other_node.person_id != self.root_person_id {
+                if other_node.person_id != self.explorer.root_person_id {
                     non_root_parent_in_layout = true;
                 }
             } else if other_node.center.y > node_y + 0.1 {
@@ -107,10 +107,10 @@ impl GpuiRoot {
             }
         }
 
-        let ancestors_expanded = self.expanded_ancestors.contains(pid);
-        let children_node_expanded = self.expanded_children_nodes.contains(pid);
-        let parents_collapsed = self.collapsed_ancestors_nodes.contains(pid);
-        let children_collapsed = self.collapsed_children_nodes.contains(pid);
+        let ancestors_expanded = self.tree.expanded_ancestors.contains(pid);
+        let children_node_expanded = self.tree.expanded_children_nodes.contains(pid);
+        let parents_collapsed = self.tree.collapsed_ancestors_nodes.contains(pid);
+        let children_collapsed = self.tree.collapsed_children_nodes.contains(pid);
         let ancestors_active = ancestors_expanded || (parents_in_layout && !parents_collapsed);
         let children_active = children_node_expanded || (children_in_layout && !children_collapsed);
 
@@ -243,7 +243,7 @@ impl GpuiRoot {
     ) -> (gpui::AnyElement, Option<gpui::AnyElement>) {
         let theme = &self.theme;
         let node_has_parents = node.has_parents;
-        let siblings_expanded = self.expanded_siblings.contains(pid);
+        let siblings_expanded = self.tree.expanded_siblings.contains(pid);
         let pid_add_toggle = pid.to_string();
         let pid_siblings = pid.to_string();
 
@@ -277,10 +277,10 @@ impl GpuiRoot {
                 d.child(if is_menu_open { "✕" } else { "+" })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
-                        if this.node_add_menu_open.as_deref() == Some(pid_add_toggle.as_str()) {
-                            this.node_add_menu_open = None;
+                        if this.tree.node_add_menu_open.as_deref() == Some(pid_add_toggle.as_str()) {
+                            this.tree.node_add_menu_open = None;
                         } else {
-                            this.node_add_menu_open = Some(pid_add_toggle.clone());
+                            this.tree.node_add_menu_open = Some(pid_add_toggle.clone());
                         }
                         cx.notify();
                     }))
@@ -350,7 +350,7 @@ impl GpuiRoot {
                             .child("↓ Add son")
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();
-                                this.node_add_menu_open = None;
+                                this.tree.node_add_menu_open = None;
                                 this.open_person_form(FormContext::AsSonOf(pid_son.clone()), cx);
                             })),
                     )
@@ -371,7 +371,7 @@ impl GpuiRoot {
                             .child("↓ Add daughter")
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();
-                                this.node_add_menu_open = None;
+                                this.tree.node_add_menu_open = None;
                                 this.open_person_form(FormContext::AsDaughterOf(pid_dau.clone()), cx);
                             })),
                     )
@@ -392,7 +392,7 @@ impl GpuiRoot {
                             .child("↑ Add father")
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();
-                                this.node_add_menu_open = None;
+                                this.tree.node_add_menu_open = None;
                                 this.open_person_form(FormContext::AsFatherOf(pid_fat.clone()), cx);
                             })),
                     )
@@ -413,7 +413,7 @@ impl GpuiRoot {
                             .child("↑ Add mother")
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();
-                                this.node_add_menu_open = None;
+                                this.tree.node_add_menu_open = None;
                                 this.open_person_form(FormContext::AsMotherOf(pid_mot.clone()), cx);
                             })),
                     )
@@ -434,7 +434,7 @@ impl GpuiRoot {
                             .child("+ Add spouse")
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();
-                                this.node_add_menu_open = None;
+                                this.tree.node_add_menu_open = None;
                                 this.open_person_form(FormContext::AsSpouseOf(pid_spouse.clone()), cx);
                             })),
                     )
@@ -527,7 +527,7 @@ impl GpuiRoot {
                 .child(div().h(px(6.0)))
                 .child(circle);
 
-            if self.zoom >= 0.52 {
+            if self.tree.zoom >= 0.52 {
                 let mut name_block = div()
                     .mt_1()
                     .px_2()
@@ -567,7 +567,7 @@ impl GpuiRoot {
             {
                 let pid_click = pid.clone();
                 card = card.on_click(cx.listener(move |this, _, _, cx| {
-                    if !this.drag_moved {
+                    if !this.tree.drag_moved {
                         this.select_root_from_node(pid_click.clone(), cx);
                     }
                 }));
@@ -577,17 +577,17 @@ impl GpuiRoot {
             // (or the first visible spouse when showing all), and only when
             // there are multiple possible spouses to choose from.
             if matches!(node.role, NodeRole::Spouse) {
-                let all_spouses_count = self.family_tree.as_ref()
+                let all_spouses_count = self.tree.family_tree.as_ref()
                     .map(|f| family_level_nodes(f, "spouse").len())
                     .unwrap_or(0);
-                let is_active_spouse = match &self.active_spouse_id {
+                let is_active_spouse = match &self.tree.active_spouse_id {
                     Some(id) => id == &node.person_id,
                     None => layout.nodes.iter()
                         .find(|n| matches!(n.role, NodeRole::Spouse))
                         .is_some_and(|first| first.person_id == node.person_id),
                 };
                 if all_spouses_count > 1 && is_active_spouse {
-                    let menu_open_now = self.spouse_menu_open;
+                    let menu_open_now = self.tree.spouse_menu_open;
                     let btn_x = center.x - CARD_W / 2.0 + 3.0;
                     let btn_y = center.y - CARD_TOP_OFFSET + 7.0;
                     let heart_id = gpui::SharedString::from(format!("spouse-heart-{node_idx}"));
@@ -620,7 +620,7 @@ impl GpuiRoot {
                         .child("♥")
                         .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
-                            this.spouse_menu_open = !this.spouse_menu_open;
+                            this.tree.spouse_menu_open = !this.tree.spouse_menu_open;
                             cx.notify();
                         }));
                     node_elements.push(heart.into_any_element());
@@ -628,7 +628,7 @@ impl GpuiRoot {
             }
 
             // Action buttons — visible at zoom >= 0.52
-            let is_menu_open = self.node_add_menu_open.as_deref() == Some(pid.as_str());
+            let is_menu_open = self.tree.node_add_menu_open.as_deref() == Some(pid.as_str());
 
             // ↑ / ↓ expand buttons: built as standalone scene elements so they
             // are siblings of the card (not children), ensuring hit-testing works even
@@ -637,7 +637,7 @@ impl GpuiRoot {
                 node_idx, node, layout, center, &pid, cx,
             );
 
-            if self.zoom >= 0.52 {
+            if self.tree.zoom >= 0.52 {
                 let (btn_row, menu_el) =
                     self.render_tree_node_action_row(node_idx, node, &pid, is_menu_open, cx);
                 card = card.child(btn_row);
@@ -677,10 +677,10 @@ impl GpuiRoot {
         use crate::gui::i18n;
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        if !self.spouse_menu_open {
+        if !self.tree.spouse_menu_open {
             return None;
         }
-        let family = self.family_tree.as_ref()?;
+        let family = self.tree.family_tree.as_ref()?;
         let all_spouses: Vec<_> = family_level_nodes(family, "spouse").iter().cloned().collect();
         if all_spouses.len() <= 1 {
             return None;
@@ -710,7 +710,7 @@ impl GpuiRoot {
             .py_1();
 
         // "All spouses" option
-        let all_active = self.active_spouse_id.is_none();
+        let all_active = self.tree.active_spouse_id.is_none();
         menu = menu.child(
             div()
                 .id("spouse-menu-all")
@@ -738,7 +738,7 @@ impl GpuiRoot {
                 .filter(|n| !n.is_empty())
                 .map(str::to_string)
                 .unwrap_or_else(|| sp.person_id.clone());
-            let is_active = self.active_spouse_id.as_deref() == Some(sp_pid.as_str());
+            let is_active = self.tree.active_spouse_id.as_deref() == Some(sp_pid.as_str());
             let label = if is_active { format!("✓ {sp_name}") } else { sp_name };
             menu = menu.child(
                 div()

@@ -1,6 +1,6 @@
 use anyhow::{Result, bail};
 
-use crate::domain::repository::{PersonRepository, SourceRepository};
+use crate::domain::repositories::{PersonRepository, SourceRepository};
 
 /// Associates an existing source to a person, avoiding duplicates.
 ///

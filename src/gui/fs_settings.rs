@@ -2,11 +2,11 @@ use super::*;
 
 impl GpuiRoot {
     pub(super) fn load_fs_settings_if_needed(&mut self, cx: &mut Context<Self>) {
-        if self.fs_config_loaded {
+        if self.fs.fs_config_loaded {
             return;
         }
         match self.do_load_fs_settings(cx) {
-            Ok(()) => self.fs_config_loaded = true,
+            Ok(()) => self.fs.fs_config_loaded = true,
             Err(err) => self.set_error(format!("familysearch settings: {err:#}")),
         }
         cx.notify();
@@ -14,18 +14,18 @@ impl GpuiRoot {
 
     pub(super) fn do_load_fs_settings(&mut self, cx: &mut Context<Self>) -> Result<()> {
         let config = read_fs_runtime_config_blocking(&self.db_path)?;
-        self.fs_config_path = config.config_path.clone();
+        self.fs.fs_config_path = config.config_path.clone();
 
-        self.fs_input_client_id.update(cx, |input, _| {
+        self.fs.fs_input_client_id.update(cx, |input, _| {
             input.set_content(config.client_id.clone());
         });
-        self.fs_input_authorization_url.update(cx, |input, _| {
+        self.fs.fs_input_authorization_url.update(cx, |input, _| {
             input.set_content(config.authorization_url.clone());
         });
-        self.fs_input_token_url.update(cx, |input, _| {
+        self.fs.fs_input_token_url.update(cx, |input, _| {
             input.set_content(config.token_url.clone());
         });
-        self.fs_input_redirect_uri.update(cx, |input, _| {
+        self.fs.fs_input_redirect_uri.update(cx, |input, _| {
             input.set_content(config.redirect_uri.clone());
         });
         self.refresh_fs_session_state()?;
@@ -33,27 +33,27 @@ impl GpuiRoot {
     }
 
     pub(super) fn save_fs_settings(&mut self, cx: &mut Context<Self>) -> Result<()> {
-        let path = self.fs_config_path.clone();
+        let path = self.fs.fs_config_path.clone();
         let client_id = self
-            .fs_input_client_id
+            .fs.fs_input_client_id
             .read(cx)
             .content()
             .trim()
             .to_string();
         let authorization_url = self
-            .fs_input_authorization_url
+            .fs.fs_input_authorization_url
             .read(cx)
             .content()
             .trim()
             .to_string();
         let token_url = self
-            .fs_input_token_url
+            .fs.fs_input_token_url
             .read(cx)
             .content()
             .trim()
             .to_string();
         let redirect_uri = self
-            .fs_input_redirect_uri
+            .fs.fs_input_redirect_uri
             .read(cx)
             .content()
             .trim()
@@ -121,16 +121,16 @@ impl GpuiRoot {
             .context("delete metadata.fs_access_token")?;
         conn.execute("DELETE FROM metadata WHERE key = 'fs_username'", [])
             .context("delete metadata.fs_username")?;
-        self.fs_connected = false;
-        self.fs_username = None;
+        self.fs.fs_connected = false;
+        self.fs.fs_username = None;
         self.reset_sync_runtime_state();
         self.sync.poller_running = false;
-        self.fs_pending_auth = None;
-        self.fs_auth_in_progress = false;
-        self.fs_auth_rx = None;
-        self.fs_auth_poller_running = false;
-        self.fs_auto_callback_received = false;
-        self.fs_input_callback_url.update(cx, |input, _| {
+        self.fs.fs_pending_auth = None;
+        self.fs.fs_auth_in_progress = false;
+        self.fs.fs_auth_rx = None;
+        self.fs.fs_auth_poller_running = false;
+        self.fs.fs_auto_callback_received = false;
+        self.fs.fs_input_callback_url.update(cx, |input, _| {
             input.clear();
         });
         self.set_info("Sesion FamilySearch desconectada.".to_string());

@@ -1,0 +1,236 @@
+/// All user-initiated events in the FamilyBook GUI.
+///
+/// This enum serves as a central dispatch hub for app-level actions.
+/// UI components emit an `AppMessage` and `GpuiRoot::handle_message` routes
+/// it to the appropriate method.
+use std::path::PathBuf;
+
+use crate::gui::View;
+
+#[derive(Debug, Clone)]
+pub(crate) enum AppMessage {
+    // ─── Navigation ────────────────────────────────────────────────────────────
+    /// Switch to a different top-level view.
+    NavigateTo(View),
+
+    // ─── Person / Explorer ─────────────────────────────────────────────────────
+    /// User clicked a person in the people list (resets back-navigation).
+    SelectPerson(String),
+    /// User clicked a person link *within* the detail panel (pushes back-nav).
+    NavigateToPerson(String),
+    /// Navigate back to the previous person in history.
+    NavigateBack,
+    /// Reload the current person's detail panel.
+    RefreshPersonDetail,
+    /// Begin editing the currently viewed person.
+    BeginPersonEdit,
+    /// Cancel the edit form without saving.
+    CancelPersonEdit,
+    /// Save the current person-edit form.
+    SavePersonEdit,
+    /// Delete a person after confirmation.
+    DeletePerson(String),
+    /// Open the delete-person confirmation dialog.
+    ConfirmDeletePerson(String),
+    /// Dismiss the delete-person confirmation dialog.
+    DismissDeletePersonConfirm,
+
+    // ─── Relationship management ────────────────────────────────────────────────
+    /// Open the "link existing person" panel for a given person and link type.
+    OpenRelLinkMode {
+        person_id: String,
+        link_type: String,
+    },
+    /// Close the rel-link panel without saving.
+    CloseRelLinkMode,
+    /// Confirm linking an existing person (after searching).
+    DoLinkExistingPerson(String),
+    /// Open the relationship-delete confirmation dialog.
+    ConfirmDeleteRel {
+        person_id: String,
+        relation_type: String,
+        related_person_id: String,
+    },
+    /// Dismiss the relationship-delete confirmation dialog.
+    DismissDeleteRelConfirm,
+    /// Execute the relationship deletion.
+    DeleteRel {
+        person_id: String,
+        relation_type: String,
+        related_person_id: String,
+    },
+
+    // ─── Person form (modal, new person) ───────────────────────────────────────
+    /// Open the new-person modal with a given context (e.g. AsFatherOf).
+    OpenPersonForm(crate::gui::views::person_form::FormContext),
+    /// Close / cancel the new-person modal.
+    ClosePersonForm,
+    /// Submit the new-person modal form.
+    SubmitPersonForm,
+
+    // ─── People list / search ───────────────────────────────────────────────────
+    /// Change the people list filter string.
+    SetPeopleFilter(String),
+    /// Go to a specific page of the people list.
+    SetPeoplePage(usize),
+
+    // ─── Tree ───────────────────────────────────────────────────────────────────
+    /// Load tree for a new root person ID.
+    LoadTreeForRoot(String),
+    /// Reload the current tree.
+    ReloadTree,
+    /// Expand siblings of a tree node.
+    ExpandSiblings(String),
+    /// Collapse siblings of a tree node.
+    CollapseSiblings(String),
+    /// Toggle ancestor expansion for a node.
+    ToggleAncestors(String),
+    /// Toggle children expansion for a node.
+    ToggleChildren(String),
+    /// Set the active spouse shown in the family tree.
+    SetActiveSpouse(Option<String>),
+    /// Toggle the spouse picker context menu.
+    ToggleSpouseMenu,
+    /// Open the inline node-add menu for a tree node.
+    OpenNodeAddMenu(String),
+    /// Close the inline node-add menu.
+    CloseNodeAddMenu,
+    /// Change the pedigree depth (number of ancestor generations).
+    SetPedigreeDepth(usize),
+    /// Enable or disable the hand/pan tool.
+    SetHandTool(bool),
+    /// Export the tree as SVG.
+    ExportTreeSvg,
+    /// Export the tree as PDF.
+    ExportTreePdf,
+    /// Print the tree.
+    PrintTree,
+
+    // ─── Media ─────────────────────────────────────────────────────────────────
+    /// Set media filter (0=all, 1=image, 2=document, 3=audio, 4=video).
+    SetMediaFilter(u8),
+    /// Go to a media page.
+    SetMediaPage(usize),
+    /// Select a media item by key.
+    SelectMedia(Option<String>),
+
+    // ─── Backup / Data ─────────────────────────────────────────────────────────
+    /// Back up DB as a SQLite file.
+    BackupSqlite,
+    /// Back up as full ZIP archive.
+    BackupZip,
+    /// Back up as full 7z archive.
+    BackupFull7z,
+    /// Export GEDCOM.
+    ExportGedcom,
+    /// Import backup (ZIP or 7z).
+    ImportBackup,
+    /// Import GEDCOM.
+    ImportGedcom,
+    /// Restore an automatic backup.
+    RestoreAutoBackup(PathBuf),
+    /// Confirm the auto-backup restore dialog.
+    ConfirmAutoBackupRestore,
+    /// Dismiss the auto-backup restore dialog.
+    DismissAutoBackupRestore,
+
+    // ─── DNA ───────────────────────────────────────────────────────────────────
+    /// Load DNA data for a person.
+    LoadDnaForPerson(String),
+    /// Switch the DNA tab.
+    SetDnaTab(u8),
+    /// Import DNA segments CSV.
+    ImportDnaSegments,
+    /// Import raw SNPs.
+    ImportDnaRawSnps,
+    /// Toggle the DNA person picker.
+    ToggleDnaPersonPicker,
+
+    // ─── Dedupe ─────────────────────────────────────────────────────────────────
+    /// Merge two duplicate person records.
+    MergeDuplicates { keep_id: String, drop_id: String },
+    /// Dismiss a duplicate candidate without merging.
+    SkipDuplicate { keep_id: String, drop_id: String },
+    /// Go to a dedupe page.
+    SetDedupePage(usize),
+    /// Reload the dedupe candidates list.
+    ReloadDedupe,
+
+    // ─── Historical events ──────────────────────────────────────────────────────
+    /// Show the historical event add form.
+    ShowHistoricalForm,
+    /// Hide the historical event form.
+    HideHistoricalForm,
+    /// Save the historical event form.
+    SaveHistoricalForm,
+    /// Delete a historical event.
+    DeleteHistoricalEvent(i64),
+    /// Sync historical events from online sources.
+    SyncHistoricalEvents,
+    /// Go to a historical events page.
+    SetHistoricalPage(usize),
+
+    // ─── Book ───────────────────────────────────────────────────────────────────
+    /// Reload the book markdown.
+    ReloadBook,
+    /// Export book as PDF.
+    ExportBookPdf,
+
+    // ─── Sync / FamilySearch ────────────────────────────────────────────────────
+    /// Start a FamilySearch sync operation.
+    StartSync,
+    /// Cancel the running sync.
+    CancelSync,
+    /// Start a FamilySearch tree import.
+    StartTreeImport,
+    /// Start a stub sync pass.
+    StartStubSync,
+    /// Sync a single person (by ID) from FamilySearch.
+    SyncSinglePerson(String),
+    /// Reload the sync view.
+    ReloadSyncView,
+
+    // ─── FamilySearch auth / settings ──────────────────────────────────────────
+    /// Begin FamilySearch OAuth login.
+    FsStartAuth,
+    /// Cancel an in-progress OAuth login.
+    FsCancelAuth,
+    /// Submit the OAuth callback URL.
+    FsSubmitCallback,
+    /// Log out from FamilySearch.
+    FsLogout,
+    /// Save FamilySearch configuration.
+    FsSaveConfig,
+    /// Save the root person ID from the settings panel.
+    SaveSettingsRootPerson,
+
+    // ─── Connections view ───────────────────────────────────────────────────────
+    /// Find the relationship path between two people.
+    FindConnection,
+    /// Switch connections view to hub mode.
+    SetConnectionHubMode(bool),
+    /// Find multi-connections in hub mode.
+    FindHubConnections,
+    /// Add a person to the hub list.
+    AddHubPerson(String),
+    /// Remove a person from the hub list.
+    RemoveHubPerson(String),
+
+    // ─── Status / Info ──────────────────────────────────────────────────────────
+    /// Reload the DB status for the Info view.
+    ReloadDbStatus,
+
+    // ─── UI / Theme / Language ──────────────────────────────────────────────────
+    /// Toggle between light and dark theme.
+    ToggleTheme,
+    /// Set a specific theme mode.
+    SetTheme(crate::gui::theme::ThemeMode),
+    /// Toggle the theme combo-box.
+    ToggleThemeCombo,
+    /// Set the app language.
+    SetLanguage(crate::gui::i18n::Lang),
+    /// Toggle the language combo-box.
+    ToggleLangCombo,
+    /// Dismiss the current notice banner.
+    DismissNotice,
+}

@@ -7,7 +7,7 @@ impl GpuiRoot {
             return Ok(());
         };
 
-        crate::tree_export::export_svg(self.pedigree.as_ref(), self.family_tree.as_ref(), &path)
+        crate::tree_export::export_svg(self.tree.pedigree.as_ref(), self.tree.family_tree.as_ref(), &path)
             .with_context(|| format!("exportar svg {}", path.display()))?;
 
         let _ = open::that_detached(&path);
@@ -21,7 +21,7 @@ impl GpuiRoot {
             return Ok(());
         };
 
-        crate::tree_export::export_pdf(self.pedigree.as_ref(), self.family_tree.as_ref(), &path)
+        crate::tree_export::export_pdf(self.tree.pedigree.as_ref(), self.tree.family_tree.as_ref(), &path)
             .with_context(|| format!("exportar pdf {}", path.display()))?;
 
         let _ = open::that_detached(&path);
@@ -32,7 +32,7 @@ impl GpuiRoot {
 
     pub(crate) fn print_tree(&mut self) -> Result<()> {
         let path = std::env::temp_dir().join("familybook-tree-print.pdf");
-        crate::tree_export::export_pdf(self.pedigree.as_ref(), self.family_tree.as_ref(), &path)
+        crate::tree_export::export_pdf(self.tree.pedigree.as_ref(), self.tree.family_tree.as_ref(), &path)
             .with_context(|| format!("generar pdf para imprimir {}", path.display()))?;
         let _ = open::that_detached(&path);
         self.set_info("PDF de impresion abierto en el visor del sistema".to_string());
@@ -136,17 +136,17 @@ impl GpuiRoot {
             }
         }
 
-        self.family_tree = None;
-        self.pedigree = None;
-        self.layout = None;
-        self.person_detail = None;
-        self.person_media.clear();
-        self.person_media_filter = 0;
-        self.person_media_selected_key = None;
-        self.person_notes.clear();
-        self.person_sources.clear();
-        self.person_memories.clear();
-        self.person_timeline.clear();
+        self.tree.family_tree = None;
+        self.tree.pedigree = None;
+        self.tree.layout = None;
+        self.explorer.person_detail = None;
+        self.explorer.person_media.clear();
+        self.explorer.person_media_filter = 0;
+        self.explorer.person_media_selected_key = None;
+        self.explorer.person_notes.clear();
+        self.explorer.person_sources.clear();
+        self.explorer.person_memories.clear();
+        self.explorer.person_timeline.clear();
         self.conn.result = None;
         self.historical.loaded = false;
         self.historical.events.clear();
@@ -170,16 +170,16 @@ impl GpuiRoot {
         self.load_people_lookup()
             .context("reload people after import")?;
 
-        if !self.root_person_id.trim().is_empty() {
-            let requested_root = self.root_person_id.clone();
+        if !self.explorer.root_person_id.trim().is_empty() {
+            let requested_root = self.explorer.root_person_id.clone();
             if self.load_tree_for_root(requested_root).is_err()
-                && let Some(first) = self.person_lookup.first()
+                && let Some(first) = self.explorer.person_lookup.first()
             {
                 let _ = self.load_tree_for_root(first.person_id.clone());
             }
         }
 
-        if let Some(selected) = self.selected_person_id.clone() {
+        if let Some(selected) = self.explorer.selected_person_id.clone() {
             let _ = self.do_load_person_detail(&selected);
         }
 
@@ -194,17 +194,17 @@ impl GpuiRoot {
         self.auto_backup_restore_confirm = None;
         restore_full_zip_archive(&backup_path, &self.db_path, &self.assets_path)?;
 
-        self.family_tree = None;
-        self.pedigree = None;
-        self.layout = None;
-        self.person_detail = None;
-        self.person_media.clear();
-        self.person_media_filter = 0;
-        self.person_media_selected_key = None;
-        self.person_notes.clear();
-        self.person_sources.clear();
-        self.person_memories.clear();
-        self.person_timeline.clear();
+        self.tree.family_tree = None;
+        self.tree.pedigree = None;
+        self.tree.layout = None;
+        self.explorer.person_detail = None;
+        self.explorer.person_media.clear();
+        self.explorer.person_media_filter = 0;
+        self.explorer.person_media_selected_key = None;
+        self.explorer.person_notes.clear();
+        self.explorer.person_sources.clear();
+        self.explorer.person_memories.clear();
+        self.explorer.person_timeline.clear();
         self.conn.result = None;
         self.historical.loaded = false;
         self.historical.events.clear();
@@ -228,16 +228,16 @@ impl GpuiRoot {
         self.load_people_lookup()
             .context("reload people after auto backup restore")?;
 
-        if !self.root_person_id.trim().is_empty() {
-            let requested_root = self.root_person_id.clone();
+        if !self.explorer.root_person_id.trim().is_empty() {
+            let requested_root = self.explorer.root_person_id.clone();
             if self.load_tree_for_root(requested_root).is_err()
-                && let Some(first) = self.person_lookup.first()
+                && let Some(first) = self.explorer.person_lookup.first()
             {
                 let _ = self.load_tree_for_root(first.person_id.clone());
             }
         }
 
-        if let Some(selected) = self.selected_person_id.clone() {
+        if let Some(selected) = self.explorer.selected_person_id.clone() {
             let _ = self.do_load_person_detail(&selected);
         }
 

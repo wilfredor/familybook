@@ -8,12 +8,12 @@ impl GpuiRoot {
     /// Builds the canvas layer that paints all edge lines and family bracket connectors.
     pub(crate) fn render_tree_canvas_layer(&self, layout: &Option<GraphLayout>) -> gpui::AnyElement {
         let theme = &self.theme;
-        let zoom_value = self.zoom;
-        let pan_x = self.pan_x;
-        let pan_y = self.pan_y;
+        let zoom_value = self.tree.zoom;
+        let pan_x = self.tree.pan_x;
+        let pan_y = self.tree.pan_y;
         let half_w = self.half_w();
         let half_h = self.half_h();
-        let line_width = (1.7 * self.zoom).clamp(1.0, 2.6);
+        let line_width = (1.7 * self.tree.zoom).clamp(1.0, 2.6);
         let edge_muted_color: gpui::Rgba = theme.tokens.colors.text.muted.into();
         let edge_cyan_color: gpui::Rgba = theme.tokens.colors.tech.code_inline.into();
         let edge_spouse_color: gpui::Rgba = theme.tokens.colors.accent.default.into();

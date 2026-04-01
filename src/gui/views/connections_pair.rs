@@ -10,14 +10,14 @@ impl GpuiRoot {
     ) -> impl IntoElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        let people_loading = self.people_lookup_loading;
+        let people_loading = self.explorer.people_lookup_loading;
 
         // Read all filters upfront (avoids repeated &mut cx borrows)
         let src_filter = self.conn.source_input.read(cx).content().to_lowercase();
         let tgt_filter = self.conn.target_input.read(cx).content().to_lowercase();
 
-        let filtered_src: Vec<_> = filter_by_name(&self.person_lookup, &src_filter);
-        let filtered_tgt: Vec<_> = filter_by_name(&self.person_lookup, &tgt_filter);
+        let filtered_src: Vec<_> = filter_by_name(&self.explorer.person_lookup, &src_filter);
+        let filtered_tgt: Vec<_> = filter_by_name(&self.explorer.person_lookup, &tgt_filter);
 
         let src_total = filtered_src.len();
         let tgt_total = filtered_tgt.len();
@@ -210,7 +210,7 @@ impl GpuiRoot {
             if this.conn.source_id.is_none()
                 || this.conn.target_id.is_none()
                 || this.conn.loading
-                || this.people_lookup_loading
+                || this.explorer.people_lookup_loading
             {
                 return;
             }

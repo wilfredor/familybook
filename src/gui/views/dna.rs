@@ -30,18 +30,18 @@ impl GpuiRoot {
         let loaded = self.dna.loaded;
         let loading = self.dna.loading;
         let picker_open = self.dna.person_picker_open;
-        let can_load = self.person_detail.is_some();
+        let can_load = self.explorer.person_detail.is_some();
         let person_name = self
             .dna.person_id
             .as_ref()
-            .and_then(|pid| self.person_lookup.iter().find(|p| &p.person_id == pid))
+            .and_then(|pid| self.explorer.person_lookup.iter().find(|p| &p.person_id == pid))
             .and_then(|p| p.name.clone())
             .or_else(|| self.dna.person_id.clone())
             .unwrap_or_else(|| "None".to_string());
 
         // Living-only lookup for picker
         let living_people: Vec<_> = self
-            .person_lookup
+            .explorer.person_lookup
             .iter()
             .filter(|p| p.death_date.is_none())
             .cloned()
@@ -204,7 +204,7 @@ impl GpuiRoot {
                     })
                     .child("Segmentos")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna.loading || this.person_detail.is_none() {
+                        if this.dna.loading || this.explorer.person_detail.is_none() {
                             return;
                         }
                         if let Err(err) = this.import_dna_segments(cx) {
@@ -232,7 +232,7 @@ impl GpuiRoot {
                     })
                     .child("SNPs raw")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna.loading || this.person_detail.is_none() {
+                        if this.dna.loading || this.explorer.person_detail.is_none() {
                             return;
                         }
                         if let Err(err) = this.import_dna_raw_snps(cx) {
@@ -260,7 +260,7 @@ impl GpuiRoot {
                     })
                     .child(t.dna_ethnicity_section)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna.loading || this.person_detail.is_none() {
+                        if this.dna.loading || this.explorer.person_detail.is_none() {
                             return;
                         }
                         if let Err(err) = this.import_dna_ethnicity(cx) {
@@ -288,7 +288,7 @@ impl GpuiRoot {
                     })
                     .child("Haplogrupos")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna.loading || this.person_detail.is_none() {
+                        if this.dna.loading || this.explorer.person_detail.is_none() {
                             return;
                         }
                         if let Err(err) = this.import_dna_haplogroups(cx) {
@@ -316,7 +316,7 @@ impl GpuiRoot {
                     })
                     .child("Matches")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna.loading || this.person_detail.is_none() {
+                        if this.dna.loading || this.explorer.person_detail.is_none() {
                             return;
                         }
                         if let Err(err) = this.import_dna_matches(cx) {

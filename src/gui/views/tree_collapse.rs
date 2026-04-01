@@ -6,8 +6,8 @@ use super::tree_types::{EdgeRole, GraphLayout, NodeRole, VisualEdge};
 
 impl GpuiRoot {
     pub(crate) fn visible_layout(&self) -> Option<GraphLayout> {
-        let layout = self.layout.clone()?;
-        if self.collapsed_ancestors_nodes.is_empty() && self.collapsed_children_nodes.is_empty() {
+        let layout = self.tree.layout.clone()?;
+        if self.tree.collapsed_ancestors_nodes.is_empty() && self.tree.collapsed_children_nodes.is_empty() {
             return Some(layout);
         }
         if layout.nodes.is_empty() {
@@ -17,7 +17,7 @@ impl GpuiRoot {
         let root_idx = layout
             .nodes
             .iter()
-            .position(|n| n.person_id == self.root_person_id)
+            .position(|n| n.person_id == self.explorer.root_person_id)
             .or_else(|| layout.nodes.iter().position(|n| n.role == NodeRole::Root))
             .unwrap_or(0);
 
@@ -77,10 +77,10 @@ impl GpuiRoot {
         };
 
         for (idx, node) in layout.nodes.iter().enumerate() {
-            if self.collapsed_ancestors_nodes.contains(&node.person_id) {
+            if self.tree.collapsed_ancestors_nodes.contains(&node.person_id) {
                 traverse_direction(idx, true, &mut hidden);
             }
-            if self.collapsed_children_nodes.contains(&node.person_id) {
+            if self.tree.collapsed_children_nodes.contains(&node.person_id) {
                 traverse_direction(idx, false, &mut hidden);
             }
         }
@@ -89,8 +89,8 @@ impl GpuiRoot {
             hidden[root_idx] = false;
         }
         for (idx, node) in layout.nodes.iter().enumerate() {
-            if self.collapsed_ancestors_nodes.contains(&node.person_id)
-                || self.collapsed_children_nodes.contains(&node.person_id)
+            if self.tree.collapsed_ancestors_nodes.contains(&node.person_id)
+                || self.tree.collapsed_children_nodes.contains(&node.person_id)
             {
                 hidden[idx] = false;
             }
@@ -104,13 +104,13 @@ impl GpuiRoot {
             // Keep the direct root<->collapse-anchor edge so anchor nodes never float detached.
             let root_anchor_edge = if edge.from == root_idx {
                 layout.nodes.get(edge.to).is_some_and(|n| {
-                    self.collapsed_ancestors_nodes.contains(&n.person_id)
-                        || self.collapsed_children_nodes.contains(&n.person_id)
+                    self.tree.collapsed_ancestors_nodes.contains(&n.person_id)
+                        || self.tree.collapsed_children_nodes.contains(&n.person_id)
                 })
             } else if edge.to == root_idx {
                 layout.nodes.get(edge.from).is_some_and(|n| {
-                    self.collapsed_ancestors_nodes.contains(&n.person_id)
-                        || self.collapsed_children_nodes.contains(&n.person_id)
+                    self.tree.collapsed_ancestors_nodes.contains(&n.person_id)
+                        || self.tree.collapsed_children_nodes.contains(&n.person_id)
                 })
             } else {
                 false
@@ -144,8 +144,8 @@ impl GpuiRoot {
         // Keep root component, plus collapse anchors so the clicked node never disappears.
         seed(root_idx, &mut reachable, &mut queue);
         for (idx, node) in layout.nodes.iter().enumerate() {
-            if self.collapsed_ancestors_nodes.contains(&node.person_id)
-                || self.collapsed_children_nodes.contains(&node.person_id)
+            if self.tree.collapsed_ancestors_nodes.contains(&node.person_id)
+                || self.tree.collapsed_children_nodes.contains(&node.person_id)
             {
                 seed(idx, &mut reachable, &mut queue);
             }
@@ -241,7 +241,7 @@ impl GpuiRoot {
             let Some(other) = layout.nodes.get(other_idx) else {
                 return false;
             };
-            if exclude_root && other.person_id == self.root_person_id {
+            if exclude_root && other.person_id == self.explorer.root_person_id {
                 return false;
             }
             if upward {

@@ -2,7 +2,7 @@ use super::*;
 
 impl GpuiRoot {
     pub(crate) fn start_fs_auth(&mut self, cx: &mut Context<Self>) -> Result<()> {
-        if self.fs_auth_in_progress || self.fs_pending_auth.is_some() {
+        if self.fs.fs_auth_in_progress || self.fs.fs_pending_auth.is_some() {
             return Ok(());
         }
 
@@ -66,11 +66,11 @@ impl GpuiRoot {
 
         open::that_detached(auth_url.as_str()).context("open familysearch auth url")?;
 
-        self.fs_pending_auth = Some(PendingFsAuth { config, pkce });
-        self.fs_callback_rx = callback_rx;
-        self.fs_auto_callback_received = false;
-        self.fs_pending_auth_started = Some(std::time::Instant::now());
-        self.fs_input_callback_url.update(cx, |input, _| {
+        self.fs.fs_pending_auth = Some(PendingFsAuth { config, pkce });
+        self.fs.fs_callback_rx = callback_rx;
+        self.fs.fs_auto_callback_received = false;
+        self.fs.fs_pending_auth_started = Some(std::time::Instant::now());
+        self.fs.fs_input_callback_url.update(cx, |input, _| {
             input.clear();
         });
 
@@ -86,17 +86,17 @@ impl GpuiRoot {
     }
 
     pub(crate) fn complete_fs_auth_from_callback(&mut self, cx: &mut Context<Self>) -> Result<()> {
-        if self.fs_auth_in_progress {
+        if self.fs.fs_auth_in_progress {
             return Ok(());
         }
 
         let pending = self
-            .fs_pending_auth
+            .fs.fs_pending_auth
             .clone()
             .ok_or_else(|| anyhow!("No pending FamilySearch authentication."))?;
 
         // Try to get callback from server first (non-blocking check)
-        let callback = if let Some(rx) = self.fs_callback_rx.take() {
+        let callback = if let Some(rx) = self.fs.fs_callback_rx.take() {
             match rx.try_recv() {
                 Ok(result) => {
                     log::info!("Callback received from OAuth server");
@@ -108,14 +108,14 @@ impl GpuiRoot {
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
                     // No callback yet, fall back to manual input
                     let callback_input = self
-                        .fs_input_callback_url
+                        .fs.fs_input_callback_url
                         .read(cx)
                         .content()
                         .trim()
                         .to_string();
 
                     if callback_input.is_empty() {
-                        self.fs_callback_rx = Some(rx);
+                        self.fs.fs_callback_rx = Some(rx);
                         anyhow::bail!(
                             "Esperando callback del navegador o entrada manual. Por favor ingresa la URL del callback."
                         );
@@ -126,7 +126,7 @@ impl GpuiRoot {
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     // Fallback to manual
                     let callback_input = self
-                        .fs_input_callback_url
+                        .fs.fs_input_callback_url
                         .read(cx)
                         .content()
                         .trim()
@@ -144,7 +144,7 @@ impl GpuiRoot {
         } else {
             // No callback_rx, use manual input
             let callback_input = self
-                .fs_input_callback_url
+                .fs.fs_input_callback_url
                 .read(cx)
                 .content()
                 .trim()
@@ -169,8 +169,8 @@ impl GpuiRoot {
             .map_err(|err| anyhow!("get worker runtime for auth: {err:#}"))?;
         let db_path = self.db_path.clone();
         let (auth_tx, auth_rx) = mpsc::channel::<FsAuthEvent>();
-        self.fs_auth_rx = Some(auth_rx);
-        self.fs_auth_in_progress = true;
+        self.fs.fs_auth_rx = Some(auth_rx);
+        self.fs.fs_auth_in_progress = true;
         self.push_sync_log("Procesando callback FamilySearch dentro de GPUI...".to_string());
         self.start_fs_auth_poller(cx);
 
@@ -259,40 +259,40 @@ impl GpuiRoot {
     }
 
     pub(crate) fn cancel_fs_auth(&mut self, cx: &mut Context<Self>) {
-        self.fs_pending_auth = None;
-        self.fs_pending_auth_started = None;
-        self.fs_auth_in_progress = false;
-        self.fs_auth_rx = None;
-        self.fs_input_callback_url.update(cx, |input, _| {
+        self.fs.fs_pending_auth = None;
+        self.fs.fs_pending_auth_started = None;
+        self.fs.fs_auth_in_progress = false;
+        self.fs.fs_auth_rx = None;
+        self.fs.fs_input_callback_url.update(cx, |input, _| {
             input.clear();
         });
         self.set_info("FamilySearch authentication canceled.".to_string());
     }
 
     pub(crate) fn drain_fs_auth_events(&mut self, cx: &mut Context<Self>) {
-        while let Some(rx) = self.fs_auth_rx.as_ref() {
+        while let Some(rx) = self.fs.fs_auth_rx.as_ref() {
             let event = match rx.try_recv() {
                 Ok(event) => event,
                 Err(TryRecvError::Empty) => break,
                 Err(TryRecvError::Disconnected) => {
-                    self.fs_auth_rx = None;
-                    self.fs_auth_in_progress = false;
+                    self.fs.fs_auth_rx = None;
+                    self.fs.fs_auth_in_progress = false;
                     break;
                 }
             };
 
             match event {
                 FsAuthEvent::Success { username } => {
-                    self.fs_auth_in_progress = false;
-                    self.fs_auth_rx = None;
-                    self.fs_pending_auth = None;
-                    self.fs_pending_auth_started = None;
-                    self.fs_auto_callback_received = false;
-                    self.fs_input_callback_url.update(cx, |input, _| {
+                    self.fs.fs_auth_in_progress = false;
+                    self.fs.fs_auth_rx = None;
+                    self.fs.fs_pending_auth = None;
+                    self.fs.fs_pending_auth_started = None;
+                    self.fs.fs_auto_callback_received = false;
+                    self.fs.fs_input_callback_url.update(cx, |input, _| {
                         input.clear();
                     });
-                    self.fs_connected = true;
-                    self.fs_username = username.clone();
+                    self.fs.fs_connected = true;
+                    self.fs.fs_username = username.clone();
                     self.push_sync_log("FamilySearch authentication completed.".to_string());
                     self.set_info("FamilySearch authentication completed.".to_string());
                     self.sync.loading = false;
@@ -300,10 +300,10 @@ impl GpuiRoot {
                     self.load_sync_snapshot_async(cx);
                 }
                 FsAuthEvent::Failed(err) => {
-                    self.fs_auth_in_progress = false;
-                    self.fs_auth_rx = None;
-                    self.fs_pending_auth_started = None;
-                    self.fs_auto_callback_received = false;
+                    self.fs.fs_auth_in_progress = false;
+                    self.fs.fs_auth_rx = None;
+                    self.fs.fs_pending_auth_started = None;
+                    self.fs.fs_auto_callback_received = false;
                     self.push_sync_log(format!("FamilySearch authentication error: {err}"));
                     self.set_error(err);
                 }
@@ -312,10 +312,10 @@ impl GpuiRoot {
     }
 
     pub(crate) fn start_fs_auth_poller(&mut self, cx: &mut Context<Self>) {
-        if self.fs_auth_poller_running {
+        if self.fs.fs_auth_poller_running {
             return;
         }
-        self.fs_auth_poller_running = true;
+        self.fs.fs_auth_poller_running = true;
         cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
             let mut cx = cx.clone();
             async move {
@@ -328,16 +328,16 @@ impl GpuiRoot {
                             this.check_auto_oauth_callback(cx);
 
                             cx.notify();
-                            !this.fs_auth_in_progress
-                                && this.fs_auth_rx.is_none()
-                                && this.fs_callback_rx.is_none()
-                                && this.fs_pending_auth.is_none()
+                            !this.fs.fs_auth_in_progress
+                                && this.fs.fs_auth_rx.is_none()
+                                && this.fs.fs_callback_rx.is_none()
+                                && this.fs.fs_pending_auth.is_none()
                         })
                         .unwrap_or(true);
 
                     if should_stop {
                         let _ = this.update(&mut cx, |this, _| {
-                            this.fs_auth_poller_running = false;
+                            this.fs.fs_auth_poller_running = false;
                         });
                         break;
                     }
@@ -354,22 +354,22 @@ impl GpuiRoot {
     pub(crate) fn check_auto_oauth_callback(&mut self, cx: &mut Context<Self>) {
         eprintln!(
             "DEBUG: check_auto_oauth_callback called: fs_auth_in_progress={}, fs_pending_auth_some={}, fs_auto_callback_received={}, fs_callback_rx_some={}",
-            self.fs_auth_in_progress,
-            self.fs_pending_auth.is_some(),
-            self.fs_auto_callback_received,
-            self.fs_callback_rx.is_some()
+            self.fs.fs_auth_in_progress,
+            self.fs.fs_pending_auth.is_some(),
+            self.fs.fs_auto_callback_received,
+            self.fs.fs_callback_rx.is_some()
         );
-        if let Some(start) = self.fs_pending_auth_started {
+        if let Some(start) = self.fs.fs_pending_auth_started {
             eprintln!(
                 "DEBUG: fs_pending_auth_started elapsed={:?}",
                 start.elapsed()
             );
         }
         // If a pending auth was started, check for timeout first
-        if let Some(start) = self.fs_pending_auth_started {
-            if !self.fs_auto_callback_received
-                && !self.fs_auth_in_progress
-                && self.fs_pending_auth.is_some()
+        if let Some(start) = self.fs.fs_pending_auth_started {
+            if !self.fs.fs_auto_callback_received
+                && !self.fs.fs_auth_in_progress
+                && self.fs.fs_pending_auth.is_some()
             {
                 const TIMEOUT_SECS: u64 = 60;
                 if start.elapsed() > Duration::from_secs(TIMEOUT_SECS) {
@@ -379,8 +379,8 @@ impl GpuiRoot {
                             .to_string(),
                     );
                     // Clear auto-callback receiver so UI falls back to manual
-                    self.fs_callback_rx = None;
-                    self.fs_pending_auth_started = None;
+                    self.fs.fs_callback_rx = None;
+                    self.fs.fs_pending_auth_started = None;
                     // Note: Don't clear fs_pending_auth - allow manual callback input to continue
                     return;
                 }
@@ -388,30 +388,30 @@ impl GpuiRoot {
         }
 
         // Check if we have a pending auth with a callback receiver
-        if self.fs_auth_in_progress
-            || self.fs_pending_auth.is_none()
-            || self.fs_auto_callback_received
+        if self.fs.fs_auth_in_progress
+            || self.fs.fs_pending_auth.is_none()
+            || self.fs.fs_auto_callback_received
         {
             return;
         }
 
-        if self.fs_callback_rx.is_none() {
+        if self.fs.fs_callback_rx.is_none() {
             log::debug!("check_auto_oauth_callback: fs_callback_rx is None");
             return;
         }
 
         // Try to receive callback without blocking
-        if let Some(rx) = self.fs_callback_rx.take() {
+        if let Some(rx) = self.fs.fs_callback_rx.take() {
             match rx.try_recv() {
                 Ok(result) => {
                     log::info!("Auto-received OAuth callback from server");
                     self.push_sync_log("Callback received automatically from browser.".to_string());
 
                     // Mark that we received callback automatically to prevent double-processing
-                    self.fs_auto_callback_received = true;
+                    self.fs.fs_auto_callback_received = true;
 
                     let pending = self
-                        .fs_pending_auth
+                        .fs.fs_pending_auth
                         .clone()
                         .expect("fs_pending_auth should exist");
 
@@ -427,7 +427,7 @@ impl GpuiRoot {
                     }
 
                     // Clear pending start timestamp — we're processing it now
-                    self.fs_pending_auth_started = None;
+                    self.fs.fs_pending_auth_started = None;
 
                     log::info!("State validation passed, proceeding with token exchange");
                     // Process the callback directly
@@ -438,7 +438,7 @@ impl GpuiRoot {
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
                     log::debug!("check_auto_oauth_callback: TryRecvError::Empty");
                     // Still waiting for callback, put receiver back
-                    self.fs_callback_rx = Some(rx);
+                    self.fs.fs_callback_rx = Some(rx);
                 }
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     // Receiver disconnected: stop waiting for auto-callback and fall back to manual input
@@ -448,9 +448,9 @@ impl GpuiRoot {
                     self.push_sync_log(
                         "The callback server disconnected. Use manual input or retry.".to_string(),
                     );
-                    self.fs_callback_rx = None;
-                    self.fs_pending_auth = None;
-                    self.fs_pending_auth_started = None;
+                    self.fs.fs_callback_rx = None;
+                    self.fs.fs_pending_auth = None;
+                    self.fs.fs_pending_auth_started = None;
                     self.set_info("The callback server disconnected. Please paste the callback URL or try connecting again.".to_string());
                     return;
                 }
@@ -459,11 +459,11 @@ impl GpuiRoot {
     }
 
     pub(crate) fn load_fs_settings_if_needed(&mut self, cx: &mut Context<Self>) {
-        if self.fs_config_loaded {
+        if self.fs.fs_config_loaded {
             return;
         }
         match self.do_load_fs_settings(cx) {
-            Ok(()) => self.fs_config_loaded = true,
+            Ok(()) => self.fs.fs_config_loaded = true,
             Err(err) => self.set_error(format!("familysearch settings: {err:#}")),
         }
         cx.notify();
@@ -471,18 +471,18 @@ impl GpuiRoot {
 
     pub(crate) fn do_load_fs_settings(&mut self, cx: &mut Context<Self>) -> Result<()> {
         let config = read_fs_runtime_config_blocking(&self.db_path)?;
-        self.fs_config_path = config.config_path.clone();
+        self.fs.fs_config_path = config.config_path.clone();
 
-        self.fs_input_client_id.update(cx, |input, _| {
+        self.fs.fs_input_client_id.update(cx, |input, _| {
             input.set_content(config.client_id.clone());
         });
-        self.fs_input_authorization_url.update(cx, |input, _| {
+        self.fs.fs_input_authorization_url.update(cx, |input, _| {
             input.set_content(config.authorization_url.clone());
         });
-        self.fs_input_token_url.update(cx, |input, _| {
+        self.fs.fs_input_token_url.update(cx, |input, _| {
             input.set_content(config.token_url.clone());
         });
-        self.fs_input_redirect_uri.update(cx, |input, _| {
+        self.fs.fs_input_redirect_uri.update(cx, |input, _| {
             input.set_content(config.redirect_uri.clone());
         });
         self.refresh_fs_session_state()?;
@@ -490,27 +490,27 @@ impl GpuiRoot {
     }
 
     pub(crate) fn save_fs_settings(&mut self, cx: &mut Context<Self>) -> Result<()> {
-        let path = self.fs_config_path.clone();
+        let path = self.fs.fs_config_path.clone();
         let client_id = self
-            .fs_input_client_id
+            .fs.fs_input_client_id
             .read(cx)
             .content()
             .trim()
             .to_string();
         let authorization_url = self
-            .fs_input_authorization_url
+            .fs.fs_input_authorization_url
             .read(cx)
             .content()
             .trim()
             .to_string();
         let token_url = self
-            .fs_input_token_url
+            .fs.fs_input_token_url
             .read(cx)
             .content()
             .trim()
             .to_string();
         let redirect_uri = self
-            .fs_input_redirect_uri
+            .fs.fs_input_redirect_uri
             .read(cx)
             .content()
             .trim()
@@ -578,16 +578,16 @@ impl GpuiRoot {
             .context("delete metadata.fs_access_token")?;
         conn.execute("DELETE FROM metadata WHERE key = 'fs_username'", [])
             .context("delete metadata.fs_username")?;
-        self.fs_connected = false;
-        self.fs_username = None;
+        self.fs.fs_connected = false;
+        self.fs.fs_username = None;
         self.reset_sync_runtime_state();
         self.sync.poller_running = false;
-        self.fs_pending_auth = None;
-        self.fs_auth_in_progress = false;
-        self.fs_auth_rx = None;
-        self.fs_auth_poller_running = false;
-        self.fs_auto_callback_received = false;
-        self.fs_input_callback_url.update(cx, |input, _| {
+        self.fs.fs_pending_auth = None;
+        self.fs.fs_auth_in_progress = false;
+        self.fs.fs_auth_rx = None;
+        self.fs.fs_auth_poller_running = false;
+        self.fs.fs_auto_callback_received = false;
+        self.fs.fs_input_callback_url.update(cx, |input, _| {
             input.clear();
         });
         self.set_info("Sesion FamilySearch desconectada.".to_string());

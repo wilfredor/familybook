@@ -2,7 +2,7 @@ use super::*;
 
 impl GpuiRoot {
     pub(crate) fn selected_person_for_dna_import(&self) -> Result<String> {
-        self.person_detail
+        self.explorer.person_detail
             .as_ref()
             .map(|detail| detail.person.person_id.clone())
             .ok_or_else(|| anyhow!("Select a person in People first"))

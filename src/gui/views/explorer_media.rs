@@ -12,9 +12,9 @@ impl GpuiRoot {
         let t = i18n::t(self.lang);
         let fs_person_id = detail.person.person_id.clone();
         let is_local_person = crate::gui::is_local_person(&fs_person_id);
-        let fs_connected = self.fs_connected;
+        let fs_connected = self.fs.fs_connected;
         let syncing_ids = &self.sync.syncing_person_ids;
-        if !self.person_media.is_empty() {
+        if !self.explorer.person_media.is_empty() {
             fn is_img(m: &familybook::db::media::MediaItemRow) -> bool {
                 // Primary: role is the most reliable signal — set during sync from media type
                 let role = m.media_role.as_deref().unwrap_or("");
@@ -61,7 +61,7 @@ impl GpuiRoot {
             let mut seen_media = std::collections::HashSet::<String>::new();
             let mut gallery_items: Vec<&familybook::db::media::MediaItemRow> = Vec::new();
             for m in self
-                .person_media
+                .explorer.person_media
                 .iter()
                 .filter(|m| m.media_role.as_deref().unwrap_or("") != "source_attachment")
             {
@@ -129,7 +129,7 @@ impl GpuiRoot {
 
             let total_media = gallery_items.len();
 
-            let selected_media_filter = self.person_media_filter;
+            let selected_media_filter = self.explorer.person_media_filter;
             let filtered_items: Vec<&familybook::db::media::MediaItemRow> = gallery_items
                 .iter()
                 .copied()
@@ -180,7 +180,7 @@ impl GpuiRoot {
 
             let total_img_pages = filtered_items.len().div_ceil(IMG_PAGE).max(1);
             let cur_img_page = self
-                .person_media_page
+                .explorer.person_media_page
                 .min(total_img_pages.saturating_sub(1));
 
             let mut gallery = div()
@@ -313,8 +313,8 @@ impl GpuiRoot {
                         })
                         .child(label)
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.person_media_filter = value;
-                            this.person_media_page = 0;
+                            this.explorer.person_media_filter = value;
+                            this.explorer.person_media_page = 0;
                             cx.notify();
                         })),
                 );
@@ -335,7 +335,7 @@ impl GpuiRoot {
                     for m in row_items {
                         let media_key = m.media_key.clone();
                         let is_selected =
-                            self.person_media_selected_key.as_deref() == Some(media_key.as_str());
+                            self.explorer.person_media_selected_key.as_deref() == Some(media_key.as_str());
                         let role = m.media_role.as_deref().unwrap_or("");
                         let mime = m.mime_type.as_deref().unwrap_or("");
                         let remote_url = m.remote_url.clone();
@@ -711,7 +711,7 @@ impl GpuiRoot {
                                 d.hover(|h| h.bg(theme.tokens.colors.bg.panel))
                             })
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.person_media_selected_key = Some(media_key.clone());
+                                this.explorer.person_media_selected_key = Some(media_key.clone());
                                 cx.notify();
                             }))
                             .child(thumb)
@@ -757,8 +757,8 @@ impl GpuiRoot {
                                     .text_color(theme.tokens.colors.text.secondary)
                                     .child("‹")
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        if this.person_media_page > 0 {
-                                            this.person_media_page -= 1;
+                                        if this.explorer.person_media_page > 0 {
+                                            this.explorer.person_media_page -= 1;
                                         }
                                         cx.notify();
                                     })),
@@ -783,8 +783,8 @@ impl GpuiRoot {
                                     .text_color(theme.tokens.colors.text.secondary)
                                     .child("›")
                                     .on_click(cx.listener(move |this, _, _, cx| {
-                                        if this.person_media_page + 1 < total_img_pages {
-                                            this.person_media_page += 1;
+                                        if this.explorer.person_media_page + 1 < total_img_pages {
+                                            this.explorer.person_media_page += 1;
                                         }
                                         cx.notify();
                                     })),
