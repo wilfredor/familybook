@@ -185,11 +185,11 @@ impl GpuiRoot {
                                 this.tree.pedigree = snapshot.pedigree;
                                 this.tree.expanded_siblings.clear();
                                 this.tree.siblings_cache.clear();
-                                this.tree.layout = layout_from_sources(
+                                this.set_layout_animated(layout_from_sources(
                                     this.tree.pedigree.as_ref(),
                                     this.tree.family_tree.as_ref(),
                                     &this.tree.siblings_cache,
-                                );
+                                ), cx);
                                 this.explorer.root_person_id = root.clone();
                                 this.animate_pan_to(0.0, 0.0, cx);
                                 // Automatically enrich any stub nodes visible in this tree

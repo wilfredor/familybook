@@ -64,14 +64,14 @@ impl GpuiRoot {
         if self.tree.expanded_siblings.contains(&person_id) {
             self.tree.expanded_siblings.remove(&person_id);
             self.tree.siblings_cache.remove(&person_id);
-            self.tree.layout = layout_from_sources(
+            self.set_layout_animated(layout_from_sources(
                 self.tree.pedigree.as_ref(),
                 self.tree.family_tree.as_ref(),
                 &self.tree.siblings_cache,
                 &self.tree.ancestors_cache,
                 &self.tree.children_cache,
                 self.tree.active_spouse_id.as_deref(),
-            );
+            ), cx);
             cx.notify();
         } else {
             let db_path = self.db_path.clone();
@@ -97,14 +97,14 @@ impl GpuiRoot {
                                     let n = list.len();
                                     this.tree.expanded_siblings.insert(person_id.clone());
                                     this.tree.siblings_cache.insert(person_id.clone(), list);
-                                    this.tree.layout = layout_from_sources(
+                                    this.set_layout_animated(layout_from_sources(
                                         this.tree.pedigree.as_ref(),
                                         this.tree.family_tree.as_ref(),
                                         &this.tree.siblings_cache,
                                         &this.tree.ancestors_cache,
                                         &this.tree.children_cache,
                                         this.tree.active_spouse_id.as_deref(),
-                                    );
+                                    ), cx);
                                     // Pan to center the node + siblings cluster
                                     if let Some(layout) = &this.tree.layout {
                                         if let Some(node) =
@@ -144,14 +144,14 @@ impl GpuiRoot {
             // Toggle off — collapse ancestors of this node.
             self.tree.expanded_ancestors.remove(&person_id);
             self.tree.ancestors_cache.remove(&person_id);
-            self.tree.layout = layout_from_sources(
+            self.set_layout_animated(layout_from_sources(
                 self.tree.pedigree.as_ref(),
                 self.tree.family_tree.as_ref(),
                 &self.tree.siblings_cache,
                 &self.tree.ancestors_cache,
                 &self.tree.children_cache,
                 self.tree.active_spouse_id.as_deref(),
-            );
+            ), cx);
             cx.notify();
             return;
         }
@@ -185,14 +185,14 @@ impl GpuiRoot {
                                 this.tree.expanded_ancestors.insert(person_id.clone());
                                 this.tree.collapsed_ancestors_nodes.remove(&person_id);
                                 this.tree.ancestors_cache.insert(person_id.clone(), list);
-                                this.tree.layout = layout_from_sources(
+                                this.set_layout_animated(layout_from_sources(
                                     this.tree.pedigree.as_ref(),
                                     this.tree.family_tree.as_ref(),
                                     &this.tree.siblings_cache,
                                     &this.tree.ancestors_cache,
                                     &this.tree.children_cache,
                                     this.tree.active_spouse_id.as_deref(),
-                                );
+                                ), cx);
                                 if let Some(layout) = &this.tree.layout {
                                     if let Some(node) =
                                         layout.nodes.iter().find(|nd| nd.person_id == person_id)
@@ -243,14 +243,14 @@ impl GpuiRoot {
             // Toggle off — collapse children of this node.
             self.tree.expanded_children_nodes.remove(&person_id);
             self.tree.children_cache.remove(&person_id);
-            self.tree.layout = layout_from_sources(
+            self.set_layout_animated(layout_from_sources(
                 self.tree.pedigree.as_ref(),
                 self.tree.family_tree.as_ref(),
                 &self.tree.siblings_cache,
                 &self.tree.ancestors_cache,
                 &self.tree.children_cache,
                 self.tree.active_spouse_id.as_deref(),
-            );
+            ), cx);
             cx.notify();
             return;
         }
@@ -284,14 +284,14 @@ impl GpuiRoot {
                                 this.tree.expanded_children_nodes.insert(person_id.clone());
                                 this.tree.collapsed_children_nodes.remove(&person_id);
                                 this.tree.children_cache.insert(person_id.clone(), list);
-                                this.tree.layout = layout_from_sources(
+                                this.set_layout_animated(layout_from_sources(
                                     this.tree.pedigree.as_ref(),
                                     this.tree.family_tree.as_ref(),
                                     &this.tree.siblings_cache,
                                     &this.tree.ancestors_cache,
                                     &this.tree.children_cache,
                                     this.tree.active_spouse_id.as_deref(),
-                                );
+                                ), cx);
                                 if let Some(layout) = &this.tree.layout {
                                     if let Some(node) =
                                         layout.nodes.iter().find(|nd| nd.person_id == person_id)

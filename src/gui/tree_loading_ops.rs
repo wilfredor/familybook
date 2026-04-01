@@ -36,14 +36,14 @@ impl GpuiRoot {
     pub(crate) fn set_active_spouse(&mut self, spouse_id: Option<String>, cx: &mut Context<Self>) {
         self.tree.active_spouse_id = spouse_id.clone();
         self.tree.spouse_menu_open = false;
-        self.tree.layout = layout_from_sources(
+        self.set_layout_animated(layout_from_sources(
             self.tree.pedigree.as_ref(),
             self.tree.family_tree.as_ref(),
             &self.tree.siblings_cache,
             &self.tree.ancestors_cache,
             &self.tree.children_cache,
             self.tree.active_spouse_id.as_deref(),
-        );
+        ), cx);
         let msg = match &spouse_id {
             None => "Mostrando todas las parejas".to_string(),
             Some(id) => {
@@ -125,14 +125,14 @@ impl GpuiRoot {
                                 this.tree.children_cache.clear();
                                 this.tree.collapsed_ancestors_nodes.clear();
                                 this.tree.collapsed_children_nodes.clear();
-                                this.tree.layout = layout_from_sources(
+                                this.set_layout_animated(layout_from_sources(
                                     this.tree.pedigree.as_ref(),
                                     this.tree.family_tree.as_ref(),
                                     &this.tree.siblings_cache,
                                     &this.tree.ancestors_cache,
                                     &this.tree.children_cache,
                                     this.tree.active_spouse_id.as_deref(),
-                                );
+                                ), cx);
                                 this.explorer.root_person_id = root.clone();
                                 this.animate_pan_to(0.0, 0.0, cx);
                                 // Automatically enrich any stub nodes visible in this tree

@@ -64,6 +64,11 @@ pub(crate) struct TreeState {
     pub(crate) family_tree: Option<Arc<FamilyTree>>,
     pub(crate) pedigree: Option<Arc<PedigreeTree>>,
     pub(crate) layout: Option<GraphLayout>,
+    // Animated layout transition state
+    pub(crate) layout_prev: Option<GraphLayout>,
+    pub(crate) layout_target: Option<GraphLayout>,
+    pub(crate) layout_anim_t: f32,
+    pub(crate) layout_animating: bool,
 }
 
 impl TreeState {
@@ -101,6 +106,10 @@ impl TreeState {
             family_tree: None,
             pedigree: None,
             layout: None,
+            layout_prev: None,
+            layout_target: None,
+            layout_anim_t: 0.0,
+            layout_animating: false,
         }
     }
 }

@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use familybook::db::tree::{FamilyTree, PedigreeTree, PersonSummary};
 
-use crate::gui::{H_SPACING, V_SPACING};
+use crate::gui::{H_SPACING, V_SPACING, CARD_W};
 use super::tree_helpers::{
     dedupe_edges, display_name, family_level_nodes, person_year_span, pedigree_slot_x,
 };
@@ -357,5 +357,61 @@ const fn role_priority(role: NodeRole) -> u8 {
         NodeRole::Spouse => 2,
         NodeRole::Ancestor => 1,
         NodeRole::Sibling => 1,
+    }
+}
+
+pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: f32) {
+    // Expand horizontal spacing per row when nodes collide on screen.
+    // Only expand (don't contract) so existing pleasant layouts are preserved.
+    if zoom <= 0.0 {
+        return;
+    }
+    let padding_px: f32 = 12.0;
+    let needed_gap_world = (CARD_W + padding_px) / zoom;
+
+    let y_thresh = V_SPACING * 0.45;
+    let mut groups: Vec<(f32, Vec<usize>)> = Vec::new();
+    for (i, n) in layout.nodes.iter().enumerate() {
+        let y = n.center.y;
+        let mut placed = false;
+        for (gy, ids) in groups.iter_mut() {
+            if (*gy - y).abs() <= y_thresh {
+                ids.push(i);
+                placed = true;
+                break;
+            }
+        }
+        if !placed {
+            groups.push((y, vec![i]));
+        }
+    }
+
+    for (_gy, ids) in groups.into_iter() {
+        if ids.len() <= 1 {
+            continue;
+        }
+        let mut sorted = ids.clone();
+        sorted.sort_by(|&a, &b| layout.nodes[a].center.x.total_cmp(&layout.nodes[b].center.x));
+        // compute current minimum gap
+        let mut min_gap = f32::INFINITY;
+        for w in 0..(sorted.len() - 1) {
+            let a = sorted[w];
+            let b = sorted[w + 1];
+            let gap = layout.nodes[b].center.x - layout.nodes[a].center.x;
+            if gap < min_gap {
+                min_gap = gap;
+            }
+        }
+        if min_gap >= needed_gap_world {
+            continue;
+        }
+        let k = sorted.len();
+        let center_x = sorted.iter().map(|&i| layout.nodes[i].center.x).sum::<f32>() / (k as f32);
+        let total_span = (k as f32 - 1.0) * needed_gap_world;
+        let start_x = center_x - total_span / 2.0;
+        for (pos, &idx) in sorted.iter().enumerate() {
+            let new_x = start_x + pos as f32 * needed_gap_world;
+            layout.nodes[idx].center.x = new_x;
+        }
     }
 }
