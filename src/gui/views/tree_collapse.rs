@@ -82,9 +82,15 @@ impl GpuiRoot {
                     if other_idx >= layout.nodes.len() || visited[other_idx] {
                         continue;
                     }
-                    // Root is a visibility barrier: never hide it and never traverse through it.
+                    // Root is a visibility barrier: never hide it, but allow traversing
+                    // through it so descendant branches beyond the root are still
+                    // collapsed. Do not mark the root as hidden.
                     if other_idx == root_idx {
-                        visited[other_idx] = true;
+                        if !visited[other_idx] {
+                            visited[other_idx] = true;
+                            // Enqueue root so BFS continues through it to reach deeper descendants
+                            queue.push_back(other_idx);
+                        }
                         continue;
                     }
                     let Some(other) = layout.nodes.get(other_idx) else {
