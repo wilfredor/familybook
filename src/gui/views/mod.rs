@@ -5,6 +5,7 @@ pub(crate) mod connections_hub_helpers;
 pub(crate) mod connections_pair;
 pub(crate) mod data;
 pub(crate) mod data_io;
+pub(crate) mod data_io_archive;
 pub(crate) mod dedupe;
 pub(crate) mod dna;
 pub(crate) mod dna_tabs;

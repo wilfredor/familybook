@@ -11,9 +11,9 @@ use super::data_io::{
 
 // Re-export file I/O helpers so existing callers in gui/mod.rs keep working
 pub(crate) use super::data_io::{
-    backup_full_7z_archive, backup_full_zip_archive, ensure_assets_path, import_sqlite_from_7z,
-    import_sqlite_from_zip, restore_full_zip_archive,
+    backup_full_7z_archive, backup_full_zip_archive, ensure_assets_path, restore_full_zip_archive,
 };
+pub(crate) use super::data_io_archive::{import_sqlite_from_7z, import_sqlite_from_zip};
 
 impl GpuiRoot {
     pub(crate) fn render_data(&self, cx: &mut Context<Self>) -> impl IntoElement {
