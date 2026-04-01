@@ -92,8 +92,7 @@ impl GpuiRoot {
                         let _ = this.update(&mut cx, |this, cx: &mut gpui::Context<Self>| {
                             match result {
                                 Ok(list) if list.is_empty() => {
-                                    this.set_info("No siblings found in the database");
-                                }
+                                    }
                                 Ok(list) => {
                                     let n = list.len();
                                     this.tree.expanded_siblings.insert(person_id.clone());
@@ -120,7 +119,6 @@ impl GpuiRoot {
                                         }
                                     }
                                     let t = i18n::t(this.lang);
-                                    this.set_info(format!("{n} {}", t.siblings_shown));
                                 }
                                 Err(err) => {
                                     this.set_error(format!("Error loading siblings: {err:#}"));
@@ -181,7 +179,6 @@ impl GpuiRoot {
                     let _ = this.update(&mut cx, |this, cx: &mut gpui::Context<Self>| {
                         match result {
                             Ok(list) if list.is_empty() => {
-                                this.set_info("No parents found in the database");
                             }
                             Ok(list) => {
                                 let n = list.len();
@@ -208,7 +205,6 @@ impl GpuiRoot {
                                     }
                                 }
                                 let t = i18n::t(this.lang);
-                                this.set_info(format!("{n} {}", t.parents_shown));
                             }
                             Err(err) => {
                                 this.set_error(format!("Error loading parents: {err:#}"));
@@ -282,7 +278,6 @@ impl GpuiRoot {
                     let _ = this.update(&mut cx, |this, cx: &mut gpui::Context<Self>| {
                         match result {
                             Ok(list) if list.is_empty() => {
-                                this.set_info("No children found in the database");
                             }
                             Ok(list) => {
                                 let n = list.len();
@@ -309,7 +304,6 @@ impl GpuiRoot {
                                     }
                                 }
                                 let t = i18n::t(this.lang);
-                                this.set_info(format!("{n} {}", t.children_shown));
                             }
                             Err(err) => {
                                 this.set_error(format!("Error loading children: {err:#}"));
@@ -326,8 +320,6 @@ impl GpuiRoot {
     pub(crate) fn collapse_children_from(&mut self, person_id: String, cx: &mut Context<Self>) {
         if self.tree.collapsed_children_nodes.contains(&person_id) {
             self.tree.collapsed_children_nodes.remove(&person_id);
-            // Informational feedback so it's obvious the toggle succeeded
-            self.set_info(format!("Mostrando descendientes de {person_id}"));
             cx.notify();
             return;
         }
@@ -336,8 +328,6 @@ impl GpuiRoot {
         self.tree.expanded_children_nodes.remove(&person_id);
         self.tree.children_cache.remove(&person_id);
         self.tree.collapsed_children_nodes.insert(person_id.clone());
-        // Debug/info message to surface the collapse action in the UI
-        self.set_info(format!("Colapsando descendientes desde {person_id}"));
         cx.notify();
     }
 }

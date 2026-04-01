@@ -10,12 +10,6 @@ impl GpuiRoot {
         if self.tree.collapsed_ancestors_nodes.is_empty() && self.tree.collapsed_children_nodes.is_empty() {
             return Some(layout);
         }
-        if !self.tree.collapsed_ancestors_nodes.is_empty() || !self.tree.collapsed_children_nodes.is_empty() {
-            eprintln!(
-                "visible_layout: collapsed_ancestors={:?}, collapsed_children={:?}",
-                self.tree.collapsed_ancestors_nodes, self.tree.collapsed_children_nodes
-            );
-        }
         if layout.nodes.is_empty() {
             return Some(layout);
         }
@@ -179,9 +173,6 @@ impl GpuiRoot {
                 }
             }
         }
-        let hidden_count = hidden.iter().filter(|h| **h).count();
-        eprintln!("visible_layout: hidden_count after descendant closure = {}", hidden_count);
-
         // Ensure anchors we've chosen to keep visible remain visible.
         for &a in &anchor_keep_visible {
             if a < hidden.len() {
