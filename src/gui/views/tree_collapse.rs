@@ -50,20 +50,35 @@ impl GpuiRoot {
             }
         }
 
-        let mut hidden = vec![false; layout.nodes.len()];
-        let traverse_direction = |start_idx: usize, go_up: bool, hidden: &mut [bool]| {
-            if start_idx >= layout.nodes.len() {
-                return;
-            }
-            let mut visited = vec![false; layout.nodes.len()];
-            let mut queue = VecDeque::new();
-            visited[start_idx] = true;
-            queue.push_back(start_idx);
+        let n = layout.nodes.len();
 
-            while let Some(idx) = queue.pop_front() {
-                let Some(current) = layout.nodes.get(idx) else {
-                    continue;
-                };
+        // Collect anchors (index + direction) to compute per-anchor hidden sets.
+        let mut anchors: Vec<(usize, bool)> = Vec::new();
+        for (idx, node) in layout.nodes.iter().enumerate() {
+            if self.tree.collapsed_ancestors_nodes.contains(&node.person_id) {
+                anchors.push((idx, true));
+            }
+            if self.tree.collapsed_children_nodes.contains(&node.person_id) {
+                anchors.push((idx, false));
+            }
+        }
+
+        // For each anchor compute which nodes are hidden by traversing only in the
+        // parent/child direction. This allows detecting when an anchor is hidden
+        // by another, higher-priority anchor so it can be collapsed as part of
+        // that larger collapse (rather than always being forced visible).
+        let mut per_anchor_hidden: Vec<Vec<bool>> = Vec::new();
+        let traverse_collect = |start_idx: usize, go_up: bool| -> Vec<bool> {
+            let mut visited = vec![false; n];
+            let mut hidden_local = vec![false; n];
+            let mut q = VecDeque::new();
+            if start_idx >= n {
+                return hidden_local;
+            }
+            visited[start_idx] = true;
+            q.push_back(start_idx);
+            while let Some(idx) = q.pop_front() {
+                let Some(current) = layout.nodes.get(idx) else { continue; };
                 let current_y = current.center.y;
                 for edge in &all_edges {
                     if !matches!(edge.role, EdgeRole::Parent | EdgeRole::Child) {
@@ -76,59 +91,73 @@ impl GpuiRoot {
                     } else {
                         None
                     };
-                    let Some(other_idx) = other_idx else {
-                        continue;
-                    };
-                    if other_idx >= layout.nodes.len() || visited[other_idx] {
+                    let Some(other_idx) = other_idx else { continue; };
+                    if other_idx >= n || visited[other_idx] {
                         continue;
                     }
-                    let Some(other) = layout.nodes.get(other_idx) else {
-                        continue;
-                    };
+                    let Some(other) = layout.nodes.get(other_idx) else { continue; };
                     let follow = if go_up {
                         other.center.y < current_y - 0.1
                     } else {
                         other.center.y > current_y + 0.1
                     };
-                    if !follow {
-                        continue;
-                    }
+                    if !follow { continue; }
                     visited[other_idx] = true;
-                    hidden[other_idx] = true;
-                    queue.push_back(other_idx);
+                    hidden_local[other_idx] = true;
+                    q.push_back(other_idx);
                 }
             }
+            hidden_local
         };
 
-        for (idx, node) in layout.nodes.iter().enumerate() {
-            if self.tree.collapsed_ancestors_nodes.contains(&node.person_id) {
-                traverse_direction(idx, true, &mut hidden);
+        for (start_idx, go_up) in &anchors {
+            per_anchor_hidden.push(traverse_collect(*start_idx, *go_up));
+        }
+
+        // Combine per-anchor results into a final hidden set (union).
+        let mut hidden = vec![false; n];
+        for ph in &per_anchor_hidden {
+            for (i, &v) in ph.iter().enumerate() {
+                if v {
+                    hidden[i] = true;
+                }
             }
-            if self.tree.collapsed_children_nodes.contains(&node.person_id) {
-                traverse_direction(idx, false, &mut hidden);
+        }
+
+        let anchor_indices: std::collections::HashSet<usize> = anchors.iter().map(|(i, _)| *i).collect();
+
+        // Determine which anchors are hidden by other anchors. Anchors that are
+        // NOT hidden by any other anchor should remain visible (so the user can
+        // toggle them back). Anchors hidden by other anchors should remain hidden.
+        let mut anchor_keep_visible: std::collections::HashSet<usize> =
+            std::collections::HashSet::new();
+        for (i, (anchor_idx, _)) in anchors.iter().enumerate() {
+            let mut hidden_by_other = false;
+            for (j, ph) in per_anchor_hidden.iter().enumerate() {
+                if i == j {
+                    continue;
+                }
+                if ph[*anchor_idx] {
+                    hidden_by_other = true;
+                    break;
+                }
+            }
+            if !hidden_by_other {
+                anchor_keep_visible.insert(*anchor_idx);
             }
         }
 
         // Expand the hidden set to include any nodes connected to the hidden
         // descendants via any edge role (spouse, siblings, etc.). Do not hide
-        // the root or the collapse-anchor nodes themselves.
-        let mut anchor_indices = std::collections::HashSet::new();
-        for (idx, node) in layout.nodes.iter().enumerate() {
-            if self.tree.collapsed_ancestors_nodes.contains(&node.person_id)
-                || self.tree.collapsed_children_nodes.contains(&node.person_id)
-            {
-                anchor_indices.insert(idx);
-            }
-        }
-
-        let mut queue = std::collections::VecDeque::new();
+        // anchors that we've decided should remain visible.
+        let mut closure_queue = std::collections::VecDeque::new();
         for idx in 0..hidden.len() {
             if hidden[idx] {
-                queue.push_back(idx);
+                closure_queue.push_back(idx);
             }
         }
 
-        while let Some(idx) = queue.pop_front() {
+        while let Some(idx) = closure_queue.pop_front() {
             for edge in &all_edges {
                 let other_idx = if edge.from == idx {
                     Some(edge.to)
@@ -137,33 +166,26 @@ impl GpuiRoot {
                 } else {
                     None
                 };
-                let Some(other_idx) = other_idx else {
-                    continue;
-                };
-                if other_idx >= layout.nodes.len() {
+                let Some(other_idx) = other_idx else { continue; };
+                if other_idx >= n {
                     continue;
                 }
-                if anchor_indices.contains(&other_idx) {
+                if anchor_keep_visible.contains(&other_idx) {
                     continue;
                 }
                 if !hidden[other_idx] {
                     hidden[other_idx] = true;
-                    queue.push_back(other_idx);
+                    closure_queue.push_back(other_idx);
                 }
             }
         }
         let hidden_count = hidden.iter().filter(|h| **h).count();
         eprintln!("visible_layout: hidden_count after descendant closure = {}", hidden_count);
 
-        // Only force the root to remain visible when preserve_root is true.
-        if preserve_root && root_idx < hidden.len() {
-            hidden[root_idx] = false;
-        }
-        for (idx, node) in layout.nodes.iter().enumerate() {
-            if self.tree.collapsed_ancestors_nodes.contains(&node.person_id)
-                || self.tree.collapsed_children_nodes.contains(&node.person_id)
-            {
-                hidden[idx] = false;
+        // Ensure anchors we've chosen to keep visible remain visible.
+        for &a in &anchor_keep_visible {
+            if a < hidden.len() {
+                hidden[a] = false;
             }
         }
 
@@ -216,15 +238,13 @@ impl GpuiRoot {
                 queue.push_back(idx);
             }
         };
-        // Keep collapse anchors so the clicked node never disappears. If root is hidden allow it to be removed.
+        // Seed reachable with root (when visible) and with anchors we've chosen to keep visible.
         if root_idx < hidden.len() && !hidden[root_idx] {
             seed(root_idx, &mut reachable, &mut queue);
         }
-        for (idx, node) in layout.nodes.iter().enumerate() {
-            if self.tree.collapsed_ancestors_nodes.contains(&node.person_id)
-                || self.tree.collapsed_children_nodes.contains(&node.person_id)
-            {
-                seed(idx, &mut reachable, &mut queue);
+        for &a in &anchor_keep_visible {
+            if a < reachable.len() && !hidden[a] {
+                seed(a, &mut reachable, &mut queue);
             }
         }
         while let Some(idx) = queue.pop_front() {
