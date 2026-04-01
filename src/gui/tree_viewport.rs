@@ -59,5 +59,12 @@ impl GpuiRoot {
         self.tree.zoom = new_zoom;
         self.tree.pan_x = focus.x - hw - world_x * new_zoom;
         self.tree.pan_y = focus.y - hh - world_y * new_zoom;
+
+        // Reflow current layout immediately to avoid card overlap when zoom changes.
+        if let Some(layout) = &self.tree.layout {
+            let mut l = layout.clone();
+            crate::gui::views::tree::reflow_graph_layout(&mut l, self.tree.zoom, self.tree.tree_w);
+            self.tree.layout = Some(l);
+        }
     }
 }

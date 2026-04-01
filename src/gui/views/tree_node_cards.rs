@@ -17,32 +17,37 @@ impl GpuiRoot {
         portrait_path: Option<&str>,
     ) -> gpui::AnyElement {
         let theme = &self.theme;
+        // Use rounded integer pixel sizes to avoid sub-pixel differences that can
+        // produce visually non-square dimensions after layout/rounding.
+        let outer_px = (radius * 2.0).round();
+        let inner_radius = (radius - border_width).max(0.0);
+        let inner_px = (inner_radius * 2.0).round();
+
         if let Some(path) = portrait_path {
             let arc_path: std::sync::Arc<std::path::Path> =
                 std::sync::Arc::from(std::path::Path::new(path));
             // Outer ring: border only.
             // Image uses object_fit::Fill so new_bounds == bounds exactly,
             // allowing rounded_full on the img to produce a perfect circle mask.
-            let inner = (radius - border_width).max(0.0);
             div()
-                .w(px(radius * 2.0))
-                .h(px(radius * 2.0))
+                .w(px(outer_px))
+                .h(px(outer_px))
                 .rounded_full()
                 .border(px(border_width))
                 .border_color(border_color)
                 .flex_shrink_0()
                 .child(
                     gpui::img(arc_path)
-                        .w(px(inner * 2.0))
-                        .h(px(inner * 2.0))
+                        .w(px(inner_px))
+                        .h(px(inner_px))
                         .rounded_full()
                         .object_fit(ObjectFit::Fill),
                 )
                 .into_any_element()
         } else {
             div()
-                .w(px(radius * 2.0))
-                .h(px(radius * 2.0))
+                .w(px(outer_px))
+                .h(px(outer_px))
                 .rounded_full()
                 .bg(role_fill)
                 .border(px(border_width))
