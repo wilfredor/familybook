@@ -37,6 +37,8 @@ pub(crate) mod person_ops;
 pub(crate) mod historical_ops;
 pub(crate) mod fs_auth;
 pub(crate) mod fs_settings;
+pub(crate) mod tree_viewport;
+pub(crate) mod tree_expansion;
 pub(crate) mod tree_interaction;
 pub(crate) mod ui;
 pub(crate) mod views;
