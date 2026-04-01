@@ -1,6 +1,7 @@
 pub(crate) mod book;
 pub(crate) mod connections;
 pub(crate) mod connections_hub;
+pub(crate) mod connections_hub_helpers;
 pub(crate) mod connections_pair;
 pub(crate) mod data;
 pub(crate) mod data_io;
