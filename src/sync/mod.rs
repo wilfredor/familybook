@@ -6,3 +6,6 @@ pub mod oauth_server;
 pub mod provider;
 pub mod queue;
 pub mod tree_import;
+pub mod tree_import_media;
+pub mod tree_import_persist;
+pub(crate) mod tree_import_helpers;

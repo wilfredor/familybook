@@ -342,7 +342,7 @@ pub async fn run_sync_worker(
 
     // Download portrait and memory images for all successfully synced persons
     if !synced_person_ids.is_empty() && !cancellation.is_cancelled() {
-        crate::sync::tree_import::download_pending_portraits(
+        crate::sync::tree_import_media::download_pending_portraits(
             provider.as_ref(),
             &db_path_for_download,
             &assets_path,
