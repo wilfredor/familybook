@@ -62,6 +62,29 @@ pub fn normalize_for_identity(name: &str) -> String {
 }
 
 // ---------------------------------------------------------------------------
+// Option helpers
+// ---------------------------------------------------------------------------
+
+/// Returns `None` if value is `None`, empty, or all-whitespace;
+/// otherwise `Some(trimmed)`.
+#[must_use]
+pub fn trim_to_option(value: Option<&str>) -> Option<String> {
+    let s = value?.trim();
+    if s.is_empty() { None } else { Some(s.to_string()) }
+}
+
+/// Returns `Some(value.to_string())` if value starts with `http://` or
+/// `https://`, otherwise `None`.
+#[must_use]
+pub fn as_http_url(value: &str) -> Option<String> {
+    if value.starts_with("http://") || value.starts_with("https://") {
+        Some(value.to_string())
+    } else {
+        None
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Lifespan
 // ---------------------------------------------------------------------------
 

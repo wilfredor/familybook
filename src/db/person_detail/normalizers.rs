@@ -1,4 +1,5 @@
 use super::PersonFact;
+use crate::domain::text::trim_to_option;
 
 pub(super) fn normalize_fact(
     seq: i64,
@@ -166,12 +167,3 @@ pub(super) fn normalize_relation_group(relation_type: &str) -> String {
     }
 }
 
-pub(super) fn trim_to_option(value: Option<&str>) -> Option<String> {
-    let value = value?;
-    let trimmed = value.trim();
-    if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed.to_string())
-    }
-}

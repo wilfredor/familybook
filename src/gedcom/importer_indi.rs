@@ -7,6 +7,7 @@ use sha2::{Digest, Sha256};
 
 use crate::db;
 use crate::db::{external_ids, person_facts_v2, person_names};
+use crate::domain::text::as_http_url;
 use crate::domain::person::{
     DateQualifier, ExternalPersonId, FactType, NormalizedDate, PersonFact, PersonName,
 };
@@ -119,7 +120,7 @@ fn insert_media_item(
         kind
     };
     let mime_type = infer_gedcom_mime_type(file, media.format.as_deref());
-    let remote_url = if is_http_url(file) { Some(file.to_string()) } else { None };
+    let remote_url = as_http_url(file);
     let local_path = if remote_url.is_none() { Some(file.to_string()) } else { None };
     let status = determine_media_status(remote_url.as_deref(), local_path.as_deref());
     let title = media
@@ -590,11 +591,6 @@ pub(super) fn extract_year(value: Option<&str>) -> Option<i64> {
 
 pub(super) fn normalize_text(value: &str) -> String {
     crate::domain::text::normalize_for_identity(value)
-}
-
-fn is_http_url(value: &str) -> bool {
-    let lowered = value.to_ascii_lowercase();
-    lowered.starts_with("https://") || lowered.starts_with("http://")
 }
 
 fn basename_from_location(value: &str) -> Option<String> {

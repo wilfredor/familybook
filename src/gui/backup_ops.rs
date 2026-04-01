@@ -180,7 +180,10 @@ impl GpuiRoot {
         }
 
         if let Some(selected) = self.explorer.selected_person_id.clone() {
-            let _ = self.do_load_person_detail(&selected);
+            self.explorer.person_edit.mode = false;
+            if let Ok(snapshot) = Self::load_person_detail_snapshot(&self.db_path, &selected) {
+                self.apply_person_detail_snapshot(snapshot);
+            }
         }
 
         self.set_info(format!(
@@ -334,7 +337,10 @@ impl GpuiRoot {
         }
 
         if let Some(selected) = self.explorer.selected_person_id.clone() {
-            let _ = self.do_load_person_detail(&selected);
+            self.explorer.person_edit.mode = false;
+            if let Ok(snapshot) = Self::load_person_detail_snapshot(&self.db_path, &selected) {
+                self.apply_person_detail_snapshot(snapshot);
+            }
         }
 
         self.set_info(format!(

@@ -6,13 +6,10 @@ use serde::Serialize;
 
 // Re-export canonical implementations from the shared text module.
 pub use crate::domain::text::{
-    extract_year, normalize_for_identity as normalize_text_for_identity,
+    extract_year,
+    extract_year as extract_year_from_text,
+    normalize_for_identity as normalize_text_for_identity,
 };
-
-/// Convenience alias: extract year as i32 from text.
-pub fn extract_year_from_text(value: &str) -> Option<i32> {
-    extract_year(value)
-}
 
 // ---------------------------------------------------------------------------
 // Types
@@ -125,8 +122,8 @@ fn load_persons_for_dedupe(conn: &Connection) -> Result<Vec<PersonRec>> {
         .map(
             |(person_id, name, gender, birth_date, death_date, lifespan)| {
                 let norm_key = normalize_text_for_identity(&name);
-                let birth_year = birth_date.as_deref().and_then(extract_year_from_text);
-                let death_year = death_date.as_deref().and_then(extract_year_from_text);
+                let birth_year = birth_date.as_deref().and_then(extract_year);
+                let death_year = death_date.as_deref().and_then(extract_year);
                 PersonRec {
                     person_id,
                     name,

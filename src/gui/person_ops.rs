@@ -150,7 +150,13 @@ impl GpuiRoot {
                             .timer(std::time::Duration::from_secs(3))
                             .await;
                         this.update(&mut cx, |this, cx| {
-                            this.do_load_person_detail(&person_id).ok();
+                            // Synchronous reload after pending portrait download completes.
+                            this.explorer.person_edit.mode = false;
+                            if let Ok(snapshot) =
+                                Self::load_person_detail_snapshot(&this.db_path, &person_id)
+                            {
+                                this.apply_person_detail_snapshot(snapshot);
+                            }
                             cx.notify();
                         })
                         .ok();
@@ -159,13 +165,6 @@ impl GpuiRoot {
             }
         })
         .detach();
-    }
-
-    pub(crate) fn do_load_person_detail(&mut self, person_id: &str) -> Result<()> {
-        self.explorer.person_edit.mode = false;
-        let snapshot = Self::load_person_detail_snapshot(&self.db_path, person_id)?;
-        self.apply_person_detail_snapshot(snapshot);
-        Ok(())
     }
 
     pub(crate) fn begin_person_edit(&mut self, cx: &mut Context<Self>) {

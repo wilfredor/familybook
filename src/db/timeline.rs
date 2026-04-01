@@ -3,6 +3,7 @@ use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
 use crate::db::person_facts;
+use crate::domain::text::{extract_year as extract_year_i32, trim_to_option};
 
 #[derive(Debug, Serialize, Clone)]
 pub struct TimelineEntry {
@@ -49,8 +50,8 @@ pub fn get_person_timeline(
 
     let mut timeline = Vec::new();
 
-    let birth_year = birth_date.as_deref().and_then(extract_year);
-    let death_year = death_date.as_deref().and_then(extract_year);
+    let birth_year = birth_date.as_deref().and_then(|s| extract_year_i32(s).map(i64::from));
+    let death_year = death_date.as_deref().and_then(|s| extract_year_i32(s).map(i64::from));
 
     if let Some(year) = birth_year {
         timeline.push(TimelineEntry {
@@ -85,7 +86,7 @@ pub fn get_person_timeline(
         let fact_type = row.fact_type;
         let date_original = row.date_original;
         let place_original = row.place_original;
-        let Some(year) = date_original.as_deref().and_then(extract_year) else {
+        let Some(year) = date_original.as_deref().and_then(|s| extract_year_i32(s).map(i64::from)) else {
             continue;
         };
 
@@ -180,7 +181,7 @@ fn add_family_timeline_events(
         let display_name =
             trim_to_option(name.as_deref()).unwrap_or_else(|| related_person_id.clone());
 
-        if let Some(year) = rel_birth_date.as_deref().and_then(extract_year) {
+        if let Some(year) = rel_birth_date.as_deref().and_then(|s| extract_year_i32(s).map(i64::from)) {
             timeline.push(TimelineEntry {
                 entry_type: "family_event".to_string(),
                 year,
@@ -193,7 +194,7 @@ fn add_family_timeline_events(
             });
         }
 
-        if let Some(year) = rel_death_date.as_deref().and_then(extract_year) {
+        if let Some(year) = rel_death_date.as_deref().and_then(|s| extract_year_i32(s).map(i64::from)) {
             timeline.push(TimelineEntry {
                 entry_type: "family_event".to_string(),
                 year,
@@ -329,16 +330,3 @@ fn fact_label_group(fact_type: &str) -> (String, String) {
     }
 }
 
-fn trim_to_option(value: Option<&str>) -> Option<String> {
-    let value = value?;
-    let trimmed = value.trim();
-    if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed.to_string())
-    }
-}
-
-fn extract_year(s: &str) -> Option<i64> {
-    crate::domain::text::extract_year(s).map(i64::from)
-}

@@ -3,6 +3,7 @@ use rusqlite::{Connection, params};
 use serde_json::Value;
 
 use crate::db::person_facts_v2;
+use crate::domain::text::{as_http_url, trim_to_option};
 
 #[derive(Debug, Clone)]
 pub struct UnifiedPersonFactRow {
@@ -76,7 +77,7 @@ fn list_legacy_person_facts(
 
 fn map_v2_fact(row: person_facts_v2::PersonFactRow) -> UnifiedPersonFactRow {
     let fact_value = trim_to_option(row.value.as_deref());
-    let fact_url = fact_value.as_ref().and_then(as_http_url);
+    let fact_url = fact_value.as_deref().and_then(as_http_url);
 
     UnifiedPersonFactRow {
         seq: row.sort_order,
@@ -106,24 +107,7 @@ fn extract_fact_value(value_json: &str) -> (Option<String>, Option<String>) {
         _ => None,
     };
 
-    let fact_url = fact_value.as_ref().and_then(as_http_url);
+    let fact_url = fact_value.as_deref().and_then(as_http_url);
     (fact_value, fact_url)
 }
 
-fn trim_to_option(value: Option<&str>) -> Option<String> {
-    let value = value?;
-    let trimmed = value.trim();
-    if trimmed.is_empty() {
-        None
-    } else {
-        Some(trimmed.to_string())
-    }
-}
-
-fn as_http_url(value: &String) -> Option<String> {
-    if value.starts_with("http://") || value.starts_with("https://") {
-        Some(value.clone())
-    } else {
-        None
-    }
-}

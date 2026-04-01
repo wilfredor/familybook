@@ -18,6 +18,7 @@ pub(crate) mod explorer_rels;
 pub(crate) mod explorer_rels_graph;
 pub(crate) mod explorer_rels_spouses;
 pub(crate) mod explorer_media;
+pub(crate) mod explorer_media_detail;
 pub(crate) mod historical;
 pub(crate) mod info;
 pub(crate) mod person_form;

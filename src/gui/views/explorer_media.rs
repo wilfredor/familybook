@@ -1,6 +1,10 @@
-use gpui::{IntoElement, SharedString, div, img, prelude::*, px};
+use gpui::{IntoElement, SharedString, div, prelude::*, px};
 
 use crate::gui::{GpuiRoot, i18n};
+use super::explorer_media_detail::{
+    clean_media_title, render_media_audio_card, render_media_doc_card, render_media_image_card,
+    render_media_video_card,
+};
 
 impl GpuiRoot {
     pub(crate) fn render_media_gallery(
@@ -409,214 +413,98 @@ impl GpuiRoot {
                                 ("📄", "Documento", theme.tokens.colors.text.muted)
                             };
 
-                        // ── Thumbnail area ──
-                        let thumb: gpui::AnyElement = if is_image && has_local {
-                            // Real image preview from local file
-                            if let Some(path) = local_path.as_ref() {
-                                let arc_path: std::sync::Arc<std::path::Path> =
-                                    std::sync::Arc::from(std::path::Path::new(path));
+                        // ── Build play button for audio/video (needs cx for click listener) ──
+                        let audio_play_btn: Option<gpui::AnyElement> = if is_audio && can_open {
+                            Some(
                                 div()
-                                    .w(px(IMG_TILE))
-                                    .h(px(IMG_TILE))
-                                    .overflow_hidden()
+                                    .id(SharedString::from(format!("play-{}", m.media_key)))
+                                    .px_2()
+                                    .py_1()
                                     .rounded(px(4.0))
-                                    .flex_shrink_0()
-                                    .child(
-                                        img(arc_path)
-                                            .w(px(IMG_TILE))
-                                            .h(px(IMG_TILE))
-                                            .object_fit(gpui::ObjectFit::Cover),
-                                    )
-                                    .into_any_element()
-                            } else {
-                                // Placeholder when local_path is empty
-                                div()
-                                    .w(px(IMG_TILE))
-                                    .h(px(IMG_TILE))
-                                    .rounded(px(4.0))
-                                    .bg(theme.tokens.colors.bg.panel)
-                                    .flex()
-                                    .items_center()
-                                    .justify_center()
-                                    .child(div().text_xl().child("🖼"))
-                                    .into_any_element()
-                            }
-                        } else if is_image && !has_local {
-                            // Remote image not yet downloaded - show thumbnail placeholder
-                            div()
-                                .w(px(IMG_TILE))
-                                .h(px(IMG_TILE))
-                                .rounded(px(4.0))
-                                .bg(theme.tokens.colors.bg.panel_muted)
-                                .flex()
-                                .flex_col()
-                                .items_center()
-                                .justify_center()
-                                .gap_1()
-                                .child(
-                                    div()
-                                        .text_xl()
-                                        .text_color(theme.tokens.colors.status.success.opacity(0.3))
-                                        .child("🖼"),
-                                )
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(theme.tokens.colors.text.muted)
-                                        .child(t.remote_label),
-                                )
-                                .into_any_element()
-                        } else if is_audio {
-                            // Audio: large icon + ▶ Reproducir button
-                            let mut audio_thumb = div()
-                                .w(px(IMG_TILE))
-                                .h(px(IMG_TILE))
-                                .rounded(px(4.0))
-                                .bg(theme.tokens.colors.bg.selected)
-                                .flex()
-                                .flex_col()
-                                .items_center()
-                                .justify_center()
-                                .gap_2()
-                                .child(
-                                    div()
-                                        .text_size(px(36.0))
-                                        .text_color(theme.tokens.colors.tech.code_inline)
-                                        .child("🎵"),
-                                );
-                            if can_open {
-                                // Improved audio player with better UX
-                                audio_thumb = audio_thumb.child(
-                                    div()
-                                        .id(SharedString::from(format!("play-{}", m.media_key)))
-                                        .px_2()
-                                        .py_1()
-                                        .rounded(px(4.0))
-                                        .bg(theme.tokens.colors.accent.active)
-                                        .text_xs()
-                                        .text_color(theme.tokens.colors.text.primary)
-                                        .cursor_pointer()
-                                        .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                                        .child(t.play_media)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            if let Some(target) = open_target_for_audio.as_deref() {
-                                                // Try to open with default player
-                                                if let Err(err) = open::that_detached(target) {
-                                                    this.set_error(format!(
-                                                        "Error playing audio: {err:#}"
-                                                    ));
-                                                    cx.notify();
-                                                }
-                                            }
-                                        })),
-                                );
-                            }
-                            if !file_hint.is_empty() {
-                                audio_thumb = audio_thumb.child(
-                                    div()
-                                        .px_1()
-                                        .rounded(px(2.0))
-                                        .bg(theme.tokens.colors.bg.selected)
-                                        .text_xs()
-                                        .text_color(theme.tokens.colors.text.secondary)
-                                        .child(file_hint.clone()),
-                                );
-                            }
-                            audio_thumb.into_any_element()
-                        } else if is_video {
-                            // Video: large icon + ▶ Reproducir button
-                            let mut video_thumb = div()
-                                .w(px(IMG_TILE))
-                                .h(px(IMG_TILE))
-                                .rounded(px(4.0))
-                                .bg(theme.tokens.colors.bg.selected)
-                                .flex()
-                                .flex_col()
-                                .items_center()
-                                .justify_center()
-                                .gap_2()
-                                .child(
-                                    div()
-                                        .text_size(px(36.0))
-                                        .text_color(theme.tokens.colors.tech.code_inline)
-                                        .child("🎬"),
-                                );
-                            if can_open {
-                                let open_target_for_video = open_target.clone();
-                                video_thumb = video_thumb.child(
-                                    div()
-                                        .id(SharedString::from(format!("play-{}", m.media_key)))
-                                        .px_2()
-                                        .py_1()
-                                        .rounded(px(4.0))
-                                        .bg(theme.tokens.colors.accent.active)
-                                        .text_xs()
-                                        .text_color(theme.tokens.colors.tech.code_inline)
-                                        .cursor_pointer()
-                                        .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                                        .child(t.play_media)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            if let Some(target) = open_target_for_video.as_deref()
-                                                && let Err(err) = open::that_detached(target)
-                                            {
-                                                this.set_error(format!("abrir video: {err:#}"));
+                                    .bg(theme.tokens.colors.accent.active)
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.primary)
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(theme.tokens.colors.accent.hover))
+                                    .child(t.play_media)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        if let Some(target) = open_target_for_audio.as_deref() {
+                                            if let Err(err) = open::that_detached(target) {
+                                                this.set_error(format!(
+                                                    "Error playing audio: {err:#}"
+                                                ));
                                                 cx.notify();
                                             }
-                                        })),
-                                );
-                            }
-                            if !file_hint.is_empty() {
-                                video_thumb = video_thumb.child(
-                                    div()
-                                        .px_1()
-                                        .rounded(px(2.0))
-                                        .bg(theme.tokens.colors.bg.surface)
-                                        .text_xs()
-                                        .text_color(theme.tokens.colors.text.secondary)
-                                        .child(file_hint.clone()),
-                                );
-                            }
-                            video_thumb.into_any_element()
+                                        }
+                                    }))
+                                    .into_any_element(),
+                            )
                         } else {
-                            // Document / other: large icon + extension badge only
-                            let mut doc_thumb = div()
-                                .w(px(IMG_TILE))
-                                .h(px(IMG_TILE))
-                                .rounded(px(4.0))
-                                .bg(theme.tokens.colors.bg.panel)
-                                .flex()
-                                .flex_col()
-                                .items_center()
-                                .justify_center()
-                                .gap_2()
-                                .child(
-                                    div()
-                                        .text_size(px(36.0))
-                                        .text_color(theme.tokens.colors.text.secondary)
-                                        .child(icon),
-                                )
-                                .child(
-                                    div()
-                                        .px_2()
-                                        .py_0p5()
-                                        .rounded(px(3.0))
-                                        .bg(theme.tokens.colors.bg.panel_muted)
-                                        .text_xs()
-                                        .text_color(type_color)
-                                        .child(type_label),
-                                );
-                            if !file_hint.is_empty() {
-                                doc_thumb = doc_thumb.child(
-                                    div()
-                                        .px_1()
-                                        .rounded(px(2.0))
-                                        .bg(theme.tokens.colors.bg.panel_muted)
-                                        .text_xs()
-                                        .text_color(theme.tokens.colors.text.muted)
-                                        .child(file_hint.clone()),
-                                );
-                            }
-                            doc_thumb.into_any_element()
+                            None
+                        };
+
+                        let open_target_for_video = open_target.clone();
+                        let video_play_btn: Option<gpui::AnyElement> = if is_video && can_open {
+                            Some(
+                                div()
+                                    .id(SharedString::from(format!("play-{}", m.media_key)))
+                                    .px_2()
+                                    .py_1()
+                                    .rounded(px(4.0))
+                                    .bg(theme.tokens.colors.accent.active)
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.tech.code_inline)
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(theme.tokens.colors.accent.hover))
+                                    .child(t.play_media)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        if let Some(target) = open_target_for_video.as_deref()
+                                            && let Err(err) = open::that_detached(target)
+                                        {
+                                            this.set_error(format!("abrir video: {err:#}"));
+                                            cx.notify();
+                                        }
+                                    }))
+                                    .into_any_element(),
+                            )
+                        } else {
+                            None
+                        };
+
+                        // ── Delegate thumbnail rendering to type-specific helpers ──
+                        let thumb: gpui::AnyElement = if is_image {
+                            render_media_image_card(
+                                local_path.as_deref(),
+                                has_local,
+                                IMG_TILE,
+                                theme,
+                                t,
+                            )
+                        } else if is_audio {
+                            render_media_audio_card(
+                                &media_key,
+                                &file_hint,
+                                IMG_TILE,
+                                theme,
+                                audio_play_btn,
+                            )
+                        } else if is_video {
+                            render_media_video_card(
+                                &media_key,
+                                &file_hint,
+                                IMG_TILE,
+                                theme,
+                                video_play_btn,
+                            )
+                        } else {
+                            render_media_doc_card(
+                                icon,
+                                type_label,
+                                type_color,
+                                &file_hint,
+                                IMG_TILE,
+                                theme,
+                            )
                         };
 
                         // ── Footer: clean title + open button ──
@@ -805,71 +693,4 @@ impl GpuiRoot {
             div().into_any_element()
         }
     }
-}
-
-fn clean_media_title(title: Option<&str>, role: Option<&str>, mime: Option<&str>) -> String {
-    if let Some(t) = title.map(str::trim).filter(|s| !s.is_empty()) {
-        // Pattern 1: "PersonName in RecordTitle" — take everything after first " in "
-        if let Some(pos) = t.find(" in ") {
-            let after = t[pos + 4..].trim();
-            if !after.is_empty() {
-                return after.to_string();
-            }
-        }
-        // Pattern 2: `PersonName, "Collection Name"` — extract quoted collection name
-        if let Some(pos) = t.find(", \"") {
-            let inner = t[pos + 3..].trim_end_matches('"').trim();
-            if !inner.is_empty() {
-                return inner.to_string();
-            }
-        }
-        let compact = compact_path_like_title(t);
-        return compact;
-    }
-    let role = role.unwrap_or("");
-    let mime = mime.unwrap_or("");
-    if mime.contains("pdf") || role.contains("pdf") {
-        "PDF".to_string()
-    } else if mime.starts_with("image/") || role.contains("image") {
-        "Imagen".to_string()
-    } else if mime.starts_with("video/") || role.contains("video") {
-        "Video".to_string()
-    } else if mime.starts_with("audio/") || role.contains("audio") {
-        "Audio".to_string()
-    } else if role.contains("document") {
-        "Documento".to_string()
-    } else {
-        "(Untitled)".to_string()
-    }
-}
-
-fn compact_path_like_title(raw: &str) -> String {
-    let t = raw.trim();
-    if t.is_empty() {
-        return "(Untitled)".to_string();
-    }
-
-    let normalized = t.replace('\\', "/");
-    let segments: Vec<&str> = normalized
-        .split('/')
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .collect();
-
-    if segments.len() >= 2 {
-        let tail = segments
-            .iter()
-            .rev()
-            .take(2)
-            .copied()
-            .collect::<Vec<_>>()
-            .into_iter()
-            .rev()
-            .collect::<Vec<_>>()
-            .join(" / ");
-        return tail;
-    }
-
-    t.to_string()
-
 }
