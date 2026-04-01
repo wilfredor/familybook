@@ -6,7 +6,7 @@ use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use familybook::db;
 
 use super::data_io::{
-    AutoBackupEntry, format_backup_age, format_bytes, list_startup_backups,
+    format_backup_age, format_bytes, list_startup_backups,
 };
 
 // Re-export file I/O helpers so existing callers in gui/mod.rs keep working

@@ -2,7 +2,7 @@ use gpui::{IntoElement, MouseButton, SharedString, div, prelude::*, px};
 
 use crate::gui::messages::AppMessage;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
-use crate::gui::{GpuiRoot, i18n};
+use crate::gui::GpuiRoot;
 
 impl GpuiRoot {
     pub(crate) fn render_rels_parents_section(

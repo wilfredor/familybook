@@ -2,7 +2,7 @@ use gpui::{Context, IntoElement, MouseButton, ObjectFit, div, prelude::*, px};
 
 use crate::gui::{CARD_H, CARD_TOP_OFFSET, CARD_W, GpuiRoot};
 use super::tree_helpers::{family_level_nodes, node_fill, wrap_name_lines};
-use super::tree_types::{GraphLayout, NodeRole, VisualNode};
+use super::tree_types::{GraphLayout, NodeRole};
 use super::tree_types::initials_from_name;
 
 impl GpuiRoot {

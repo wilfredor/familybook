@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use anyhow::{Context, Result};
 use rusqlite::Connection;
 
-use super::queries::{BookIndexes, PersonRow, Relationships};
+use super::queries::{PersonRow, Relationships};
 use super::renderer::{i18n_for, render_person_entry_lines, render_toc_lines};
 
 // ---------------------------------------------------------------------------

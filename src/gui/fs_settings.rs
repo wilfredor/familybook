@@ -1,7 +1,7 @@
 use super::*;
 
 impl GpuiRoot {
-    pub(super) fn load_fs_settings_if_needed(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn load_fs_settings_if_needed(&mut self, cx: &mut Context<Self>) {
         if self.fs.fs_config_loaded {
             return;
         }
@@ -12,7 +12,7 @@ impl GpuiRoot {
         cx.notify();
     }
 
-    pub(super) fn do_load_fs_settings(&mut self, cx: &mut Context<Self>) -> Result<()> {
+    pub(crate) fn do_load_fs_settings(&mut self, cx: &mut Context<Self>) -> Result<()> {
         let config = read_fs_runtime_config_blocking(&self.db_path)?;
         self.fs.fs_config_path = config.config_path.clone();
 
@@ -32,7 +32,7 @@ impl GpuiRoot {
         Ok(())
     }
 
-    pub(super) fn save_fs_settings(&mut self, cx: &mut Context<Self>) -> Result<()> {
+    pub(crate) fn save_fs_settings(&mut self, cx: &mut Context<Self>) -> Result<()> {
         let path = self.fs.fs_config_path.clone();
         let client_id = self
             .fs.fs_input_client_id
@@ -111,7 +111,7 @@ impl GpuiRoot {
         Ok(())
     }
 
-    pub(super) fn disconnect_familysearch(&mut self, cx: &mut Context<Self>) -> Result<()> {
+    pub(crate) fn disconnect_familysearch(&mut self, cx: &mut Context<Self>) -> Result<()> {
         if let Some(token) = self.sync.cancel_token.as_ref() {
             token.cancel();
         }

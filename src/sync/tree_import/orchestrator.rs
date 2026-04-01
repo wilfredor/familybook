@@ -6,7 +6,6 @@ use serde_json::Value;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
-use crate::db;
 use crate::sync::provider::PersonDataProvider;
 use crate::sync::queue::SyncProgressEvent;
 use crate::sync::tree_import_media::download_pending_portraits;

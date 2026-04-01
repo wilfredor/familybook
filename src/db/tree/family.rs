@@ -5,7 +5,7 @@ use rusqlite::{Connection, params};
 use serde_json::Value;
 
 use super::helpers::{
-    load_person_summaries, load_person_summary, map_person_summary_row, people_for_ids,
+    load_person_summaries, load_person_summary, people_for_ids,
     unique_preserve,
 };
 use super::types::{FamilyTree, TreeLevel};

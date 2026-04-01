@@ -1,4 +1,4 @@
-use gpui::{IntoElement, div, prelude::*, px};
+use gpui::{IntoElement, div, prelude::*};
 
 use crate::gui::{GpuiRoot, i18n};
 
