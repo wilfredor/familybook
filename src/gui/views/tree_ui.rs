@@ -16,7 +16,7 @@ impl GpuiRoot {
         self.tree.tree_w = (f32::from(vp.width) - SIDEBAR_WIDTH).max(100.0);
         self.tree.tree_h = f32::from(vp.height).max(100.0);
 
-        let radius = (NODE_RADIUS * self.tree.zoom).clamp(16.0, 72.0);
+        let radius = NODE_RADIUS.clamp(16.0, 72.0);
         let selected_id = self.explorer.selected_person_id.clone();
         let node_stub_color: gpui::Rgba = theme.tokens.colors.bg.hover.into();
         let layout = self.visible_layout();
