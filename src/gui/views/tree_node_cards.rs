@@ -1,10 +1,10 @@
 use gpui::{Context, IntoElement, MouseButton, ObjectFit, div, prelude::*, px};
 
-use crate::gui::{CARD_H, CARD_TOP_OFFSET, CARD_W, GpuiRoot};
-use super::tree_types::NodePoint;
 use super::tree_helpers::{family_level_nodes, node_fill, wrap_name_lines};
-use super::tree_types::{GraphLayout, NodeRole};
+use super::tree_types::NodePoint;
 use super::tree_types::initials_from_name;
+use super::tree_types::{GraphLayout, NodeRole};
+use crate::gui::{CARD_H, CARD_TOP_OFFSET, CARD_W, GpuiRoot};
 
 impl GpuiRoot {
     /// Builds the portrait or initials circle element for a single node card.
@@ -16,6 +16,7 @@ impl GpuiRoot {
         role_fill: gpui::Rgba,
         initials: String,
         portrait_path: Option<&str>,
+        zoom_scale: f32,
     ) -> gpui::AnyElement {
         let theme = &self.theme;
         // Use rounded integer pixel sizes to avoid sub-pixel differences that can
@@ -23,6 +24,8 @@ impl GpuiRoot {
         let outer_px = (radius * 2.0).round();
         let inner_radius = (radius - border_width).max(0.0);
         let inner_px = (inner_radius * 2.0).round();
+
+        let initials_text_px = (13.0 * zoom_scale).clamp(10.0, 24.0);
 
         if let Some(path) = portrait_path {
             let arc_path: std::sync::Arc<std::path::Path> =
@@ -56,7 +59,7 @@ impl GpuiRoot {
                 .flex()
                 .justify_center()
                 .items_center()
-                .text_sm()
+                .text_size(px(initials_text_px))
                 .text_color(theme.tokens.colors.text.primary)
                 .child(initials)
                 .into_any_element()
@@ -73,6 +76,16 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) -> Vec<gpui::AnyElement> {
         let theme = &self.theme;
+        let zoom_scale = self.tree.zoom.max(0.01);
+        let card_w = CARD_W * zoom_scale;
+        let card_h = CARD_H * zoom_scale;
+        let card_top_offset = CARD_TOP_OFFSET * zoom_scale;
+        let accent_h = (4.0 * zoom_scale).clamp(2.0, 10.0);
+        let spacer_h = (6.0 * zoom_scale).clamp(3.0, 14.0);
+        let card_corner = (6.0 * zoom_scale).clamp(4.0, 14.0);
+        let name_text_px = (11.0 * zoom_scale).clamp(9.0, 20.0);
+        let years_text_px = (10.0 * zoom_scale).clamp(8.0, 18.0);
+
         let mut node_elements = Vec::with_capacity(layout.nodes.len());
         let mut open_menu_element: Option<gpui::AnyElement> = None;
 
@@ -95,7 +108,8 @@ impl GpuiRoot {
             } else {
                 gender_border_color.into()
             };
-            let border_width = if is_selected { 3.0_f32 } else { 2.0_f32 };
+            let base_border_width = if is_selected { 3.0_f32 } else { 2.0_f32 };
+            let border_width = (base_border_width * zoom_scale).clamp(1.0, 4.0);
             let initials = initials_from_name(&node.name);
             let lines = wrap_name_lines(&node.name);
             let role_fill = node_fill(
@@ -120,31 +134,32 @@ impl GpuiRoot {
                 role_fill,
                 initials,
                 portrait_path_str.as_deref(),
+                zoom_scale,
             );
 
-            // Card: fixed size, accent bar at top (gender/selection color) + border.
+            // Card: screen-scaled with zoom, with accent bar at top.
             let accent_bar = div()
                 .w_full()
-                .h(px(4.0))
-                .rounded_t(px(5.0))
+                .h(px(accent_h))
+                .rounded_t(px((card_corner - 1.0).max(2.0)))
                 .bg(border_color);
             let mut card = div()
                 .id(("node", node_idx))
                 .absolute()
-                .left(px(center.x - CARD_W * 0.5))
-                .top(px(center.y - CARD_TOP_OFFSET))
-                .w(px(CARD_W))
-                .h(px(CARD_H))
+                .left(px(center.x - card_w * 0.5))
+                .top(px(center.y - card_top_offset))
+                .w(px(card_w))
+                .h(px(card_h))
                 .flex()
                 .flex_col()
                 .items_center()
-                .rounded(px(6.0))
+                .rounded(px(card_corner))
                 .border_1()
                 .border_color(border_color)
                 .bg(theme.tokens.colors.bg.panel)
                 .shadow_sm()
                 .child(accent_bar)
-                .child(div().h(px(6.0)))
+                .child(div().h(px(spacer_h)))
                 .child(circle);
 
             if self.tree.zoom >= 0.52 {
@@ -158,7 +173,7 @@ impl GpuiRoot {
                     .gap_0p5()
                     .child(
                         div()
-                            .text_xs()
+                            .text_size(px(name_text_px))
                             .text_color(theme.tokens.colors.text.secondary)
                             .text_center()
                             .child(lines.first().cloned().unwrap_or_default()),
@@ -166,7 +181,7 @@ impl GpuiRoot {
                 if let Some(second) = lines.get(1) {
                     name_block = name_block.child(
                         div()
-                            .text_xs()
+                            .text_size(px(name_text_px))
                             .text_color(theme.tokens.colors.text.secondary)
                             .text_center()
                             .child(second.clone()),
@@ -175,7 +190,7 @@ impl GpuiRoot {
                 if let Some(years) = &node.years_label {
                     name_block = name_block.child(
                         div()
-                            .text_xs()
+                            .text_size(px(years_text_px))
                             .text_color(theme.tokens.colors.text.muted)
                             .text_center()
                             .child(years.clone()),
@@ -197,27 +212,33 @@ impl GpuiRoot {
             // (or the first visible spouse when showing all), and only when
             // there are multiple possible spouses to choose from.
             if matches!(node.role, NodeRole::Spouse) {
-                let all_spouses_count = self.tree.family_tree.as_ref()
+                let all_spouses_count = self
+                    .tree
+                    .family_tree
+                    .as_ref()
                     .map(|f| family_level_nodes(f, "spouse").len())
                     .unwrap_or(0);
                 let is_active_spouse = match &self.tree.active_spouse_id {
                     Some(id) => id == &node.person_id,
-                    None => layout.nodes.iter()
+                    None => layout
+                        .nodes
+                        .iter()
                         .find(|n| matches!(n.role, NodeRole::Spouse))
                         .is_some_and(|first| first.person_id == node.person_id),
                 };
                 if all_spouses_count > 1 && is_active_spouse {
                     let menu_open_now = self.tree.spouse_menu_open;
-                    let btn_x = center.x - CARD_W / 2.0 + 3.0;
-                    let btn_y = center.y - CARD_TOP_OFFSET + 7.0;
+                    let heart_size = (18.0 * zoom_scale).clamp(14.0, 34.0);
+                    let btn_x = center.x - card_w / 2.0 + (3.0 * zoom_scale).clamp(2.0, 8.0);
+                    let btn_y = center.y - card_top_offset + (7.0 * zoom_scale).clamp(3.0, 14.0);
                     let heart_id = gpui::SharedString::from(format!("spouse-heart-{node_idx}"));
                     let heart = div()
                         .id(heart_id)
                         .absolute()
                         .left(px(btn_x))
                         .top(px(btn_y))
-                        .w(px(18.0))
-                        .h(px(18.0))
+                        .w(px(heart_size))
+                        .h(px(heart_size))
                         .rounded_full()
                         .border_1()
                         .border_color(theme.tokens.colors.accent.default)
@@ -229,7 +250,7 @@ impl GpuiRoot {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .text_size(px(10.0))
+                        .text_size(px((10.0 * zoom_scale).clamp(8.0, 18.0)))
                         .text_color(if menu_open_now {
                             theme.tokens.colors.text.inverse
                         } else {
@@ -238,11 +259,14 @@ impl GpuiRoot {
                         .cursor_pointer()
                         .hover(|h| h.opacity(0.8))
                         .child("♥")
-                        .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
-                            cx.stop_propagation();
-                            this.tree.spouse_menu_open = !this.tree.spouse_menu_open;
-                            cx.notify();
-                        }));
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.tree.spouse_menu_open = !this.tree.spouse_menu_open;
+                                cx.notify();
+                            }),
+                        );
                     node_elements.push(heart.into_any_element());
                 }
             }
@@ -253,9 +277,8 @@ impl GpuiRoot {
             // ↑ / ↓ expand buttons: built as standalone scene elements so they
             // are siblings of the card (not children), ensuring hit-testing works even
             // though they overlap the circle's edge from outside the card bounds.
-            let (expand_up_el, expand_dn_el) = self.render_tree_node_expand_buttons(
-                node_idx, node, layout, center, &pid, cx,
-            );
+            let (expand_up_el, expand_dn_el) =
+                self.render_tree_node_expand_buttons(node_idx, node, layout, center, &pid, cx);
 
             if self.tree.zoom >= 0.52 {
                 let (btn_row, menu_el) =
@@ -301,18 +324,33 @@ impl GpuiRoot {
             return None;
         }
         let family = self.tree.family_tree.as_ref()?;
-        let all_spouses: Vec<_> = family_level_nodes(family, "spouse").iter().cloned().collect();
+        let all_spouses: Vec<_> = family_level_nodes(family, "spouse")
+            .iter()
+            .cloned()
+            .collect();
         if all_spouses.len() <= 1 {
             return None;
         }
 
         // Position near the active spouse node (or first spouse)
-        let anchor_node = layout.nodes.iter().find(|n| matches!(n.role, NodeRole::Spouse));
+        let zoom_scale = self.tree.zoom.max(0.01);
+        let card_w = CARD_W * zoom_scale;
+        let card_top_offset = CARD_TOP_OFFSET * zoom_scale;
+        let anchor_node = layout
+            .nodes
+            .iter()
+            .find(|n| matches!(n.role, NodeRole::Spouse));
         let menu_x = anchor_node
-            .map(|n| self.world_to_scene(n.center).x.round() - CARD_W / 2.0 + 3.0)
+            .map(|n| {
+                self.world_to_scene(n.center).x.round() - card_w / 2.0
+                    + (3.0 * zoom_scale).clamp(2.0, 8.0)
+            })
             .unwrap_or(80.0);
         let menu_y = anchor_node
-            .map(|n| self.world_to_scene(n.center).y.round() - CARD_TOP_OFFSET + 28.0)
+            .map(|n| {
+                self.world_to_scene(n.center).y.round() - card_top_offset
+                    + (28.0 * zoom_scale).clamp(14.0, 56.0)
+            })
             .unwrap_or(100.0);
 
         let mut menu = div()
@@ -345,7 +383,11 @@ impl GpuiRoot {
                 })
                 .when(all_active, |d| d.bg(theme.tokens.colors.bg.selected))
                 .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                .child(if all_active { format!("✓ {}", t.all_spouses) } else { t.all_spouses.to_string() })
+                .child(if all_active {
+                    format!("✓ {}", t.all_spouses)
+                } else {
+                    t.all_spouses.to_string()
+                })
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.set_active_spouse(None, cx);
                 })),
@@ -353,13 +395,19 @@ impl GpuiRoot {
 
         for (sp_idx, sp) in all_spouses.iter().enumerate() {
             let sp_pid = sp.person_id.clone();
-            let sp_name = sp.name.as_deref()
+            let sp_name = sp
+                .name
+                .as_deref()
                 .map(str::trim)
                 .filter(|n| !n.is_empty())
                 .map(str::to_string)
                 .unwrap_or_else(|| sp.person_id.clone());
             let is_active = self.tree.active_spouse_id.as_deref() == Some(sp_pid.as_str());
-            let label = if is_active { format!("✓ {sp_name}") } else { sp_name };
+            let label = if is_active {
+                format!("✓ {sp_name}")
+            } else {
+                sp_name
+            };
             menu = menu.child(
                 div()
                     .id(("spouse-menu-item", sp_idx))

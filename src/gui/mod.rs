@@ -16,61 +16,59 @@ use familybook::sync::oauth::{OAuthCallback, PkceChallenge, parse_oauth_callback
 use familybook::sync::queue::SyncProgressEvent;
 use familybook::sync::tree_import::TreeImportRequest;
 use gpui::{
-    Context, Entity, FontWeight,
-    MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Render,
-    ScrollDelta, ScrollHandle, ScrollWheelEvent, SharedString,
-    UniformListScrollHandle, Window, actions, div,
-    prelude::*, px, rgb,
+    Context, Entity, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
+    Render, ScrollDelta, ScrollHandle, ScrollWheelEvent, SharedString, UniformListScrollHandle,
+    Window, actions, div, prelude::*, px, rgb,
 };
 
 use tokio_util::sync::CancellationToken;
 
 pub mod app_wiring;
 pub(crate) mod keyboard;
-pub use app_wiring::{run, run_with_error};
 pub(crate) use app_wiring::shared_worker_runtime;
+pub use app_wiring::{run, run_with_error};
+pub(crate) mod backup_import_ops;
+pub(crate) mod backup_ops;
+pub(crate) mod book_dna_ops;
+pub(crate) mod dedupe_ops;
+pub(crate) mod dna_ops;
+pub(crate) mod fs_auth;
+pub(crate) mod fs_auth_events;
+pub(crate) mod fs_config;
+pub(crate) mod fs_settings;
+pub(crate) mod historical_edit_ops;
+pub(crate) mod historical_ops;
 pub(crate) mod i18n;
 pub(crate) mod input;
 pub(crate) mod input_element;
-pub(crate) mod sync_worker;
-pub(crate) mod sync_snapshot_ops;
-pub(crate) mod person_ops;
+pub(crate) mod messages;
+pub(crate) mod people_lookup_ops;
 pub(crate) mod person_edit_ops;
 pub(crate) mod person_link_ops;
-pub(crate) mod historical_ops;
-pub(crate) mod historical_edit_ops;
-pub(crate) mod fs_auth;
-pub(crate) mod fs_auth_events;
-pub(crate) mod fs_settings;
-pub(crate) mod tree_viewport;
+pub(crate) mod person_ops;
+pub(crate) mod render;
+pub(crate) mod state;
+pub(crate) mod status_connection_ops;
+pub(crate) mod sync_snapshot_ops;
+pub(crate) mod sync_worker;
+pub(crate) mod theme_settings_ops;
 pub(crate) mod tree_expansion;
 pub(crate) mod tree_interaction;
-pub(crate) mod ui;
-pub(crate) mod views;
-pub(crate) mod render;
-pub(crate) mod fs_config;
-pub(crate) mod backup_ops;
-pub(crate) mod backup_import_ops;
-pub(crate) mod dna_ops;
-pub(crate) mod people_lookup_ops;
 pub(crate) mod tree_loading_ops;
-pub(crate) mod dedupe_ops;
-pub(crate) mod status_connection_ops;
-pub(crate) mod book_dna_ops;
-pub(crate) mod theme_settings_ops;
-pub(crate) mod messages;
+pub(crate) mod tree_viewport;
+pub(crate) mod ui;
 pub(crate) mod update;
-pub(crate) mod state;
+pub(crate) mod views;
 
 pub(crate) use input::GpuiTextInput;
 
-use views::data::{
-    backup_full_7z_archive, backup_full_zip_archive, ensure_assets_path, import_sqlite_from_7z,
-    import_sqlite_from_zip, restore_full_zip_archive,
-};
 use fs_config::{
     FsConfigForm, FsRuntimeConfig, infer_fs_api_base_url_from_identity_urls,
     read_fs_runtime_config_blocking, write_fs_config_file,
+};
+use views::data::{
+    backup_full_7z_archive, backup_full_zip_archive, ensure_assets_path, import_sqlite_from_7z,
+    import_sqlite_from_zip, restore_full_zip_archive,
 };
 use views::sync::parse_generation_input;
 use views::tree::{NodePoint, family_level_nodes, layout_from_sources, pick_save_path};
@@ -84,7 +82,7 @@ pub(crate) fn is_local_person(pid: &str) -> bool {
 pub(crate) const NODE_RADIUS: f32 = 38.0;
 pub(crate) const H_SPACING: f32 = 230.0;
 pub(crate) const V_SPACING: f32 = 215.0;
-/// Fixed card dimensions (screen pixels, independent of zoom).
+/// Base card dimensions (at zoom=1.0). Rendered size scales with zoom.
 pub(crate) const CARD_W: f32 = 140.0;
 pub(crate) const CARD_H: f32 = 190.0;
 /// Distance from the node's world-center (circle center) to the top of the card.
@@ -121,7 +119,6 @@ actions!(
         MenuRequestFeature
     ]
 );
-
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum NoticeLevel {
@@ -212,13 +209,13 @@ pub(crate) enum FsAuthEvent {
 
 // Re-export state types so sibling modules (which use `use super::*`) can
 // continue to access them without changes.
-pub(crate) use state::sync_state::{FsWorkerMode, SyncLogEntry, SyncViewState};
+pub(crate) use state::connection_state::ConnectionViewState;
 pub(crate) use state::dna_state::DnaViewState;
 pub(crate) use state::historical_state::HistoricalViewState;
-pub(crate) use state::connection_state::ConnectionViewState;
 pub(crate) use state::snapshots::{
     FsSessionSnapshot, PeopleLookupSnapshot, PersonDetailSnapshot, SyncSnapshot, TreeLoadSnapshot,
 };
+pub(crate) use state::sync_state::{FsWorkerMode, SyncLogEntry, SyncViewState};
 
 #[derive(Debug, Clone)]
 pub(crate) struct PendingFsAuth {
@@ -257,7 +254,6 @@ pub(crate) struct PersonEditState {
     pub(crate) validation: PersonEditValidation,
     pub(crate) auto_edit_after_load: bool,
 }
-
 
 /// Sub-struct holding rel-link (link existing person) state.
 #[derive(Debug)]
@@ -401,8 +397,6 @@ impl GpuiRoot {
         this
     }
 
-
-
     fn set_error(&mut self, message: impl Into<String>) {
         self.notice = Some(Notice::error(message));
     }
@@ -410,9 +404,4 @@ impl GpuiRoot {
     fn set_info(&mut self, message: impl Into<String>) {
         self.notice = Some(Notice::info(message));
     }
-
-
-
-
 }
-

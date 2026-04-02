@@ -3,11 +3,11 @@ use std::sync::Arc;
 
 use familybook::db::tree::{FamilyTree, PedigreeTree, PersonSummary};
 
-use crate::gui::{H_SPACING, V_SPACING, CARD_W, CARD_H, CARD_TOP_OFFSET, CARD_BOT_OFFSET};
 use super::tree_helpers::{
-    dedupe_edges, display_name, family_level_nodes, person_year_span, pedigree_slot_x,
+    dedupe_edges, display_name, family_level_nodes, pedigree_slot_x, person_year_span,
 };
 use super::tree_types::{EdgeRole, GraphLayout, NodePoint, NodeRole, VisualEdge, VisualNode};
+use crate::gui::{CARD_BOT_OFFSET, CARD_H, CARD_TOP_OFFSET, CARD_W, H_SPACING, V_SPACING};
 
 pub(crate) fn layout_from_sources(
     pedigree: Option<&Arc<PedigreeTree>>,
@@ -26,6 +26,7 @@ pub(crate) fn layout_from_sources(
     let mut node_index_by_id: HashMap<String, usize> = HashMap::new();
     let mut slot_person_by_id: HashMap<u32, String> = HashMap::new();
     let mut edges = Vec::new();
+    let mut family_brackets: Vec<(usize, usize, Vec<usize>)> = Vec::new();
 
     let root_idx = insert_node(
         &mut nodes,
@@ -37,6 +38,7 @@ pub(crate) fn layout_from_sources(
 
     if let Some(pedigree) = pedigree {
         let max_gen = pedigree.generations;
+        let mut parents_by_child: HashMap<usize, Vec<usize>> = HashMap::new();
         for level in &pedigree.levels {
             for node in level.nodes.iter() {
                 let x = pedigree_slot_x(node.slot, level.generation, max_gen);
@@ -76,18 +78,30 @@ pub(crate) fn layout_from_sources(
                     to: to_idx,
                     role: EdgeRole::Parent,
                 });
+                parents_by_child.entry(to_idx).or_default().push(from_idx);
+            }
+        }
+
+        // Render pedigree parent pairs as explicit family brackets to keep
+        // ancestor branches visually separated by couple.
+        for (child_idx, mut parents) in parents_by_child {
+            parents.sort_by(|a, b| nodes[*a].center.x.total_cmp(&nodes[*b].center.x));
+            parents.dedup();
+            if parents.len() == 2 && parents[0] != parents[1] {
+                family_brackets.push((parents[0], parents[1], vec![child_idx]));
             }
         }
     }
-
-    let mut family_brackets: Vec<(usize, usize, Vec<usize>)> = Vec::new();
     let mut spouse_ids = Vec::new();
     let mut spouse_x_by_id: HashMap<String, f32> = HashMap::new();
     if let Some(family) = family_tree {
         let all_spouses = family_level_nodes(family, "spouse");
         // Show only the active spouse, or all if active_spouse_id is None.
         let spouses: Vec<&PersonSummary> = if let Some(active_id) = active_spouse_id {
-            all_spouses.iter().filter(|s| s.person_id == active_id).collect()
+            all_spouses
+                .iter()
+                .filter(|s| s.person_id == active_id)
+                .collect()
         } else {
             all_spouses.iter().collect()
         };
@@ -228,36 +242,63 @@ pub(crate) fn layout_from_sources(
     }
 
     // Add parent nodes for any person whose ancestors (↑) have been expanded.
-    // We snapshot only existing node indices to avoid reading nodes mutably while inserting.
-    let ancestor_entries: Vec<(String, Vec<PersonSummary>)> = ancestors_map
+    // Use a multi-pass approach: each pass processes entries whose anchor node is
+    // already in the layout (possibly just added by a prior pass). This allows
+    // expanding ancestors multiple levels beyond the pedigree depth.
+    let mut pending_ancestors: Vec<(String, Vec<PersonSummary>)> = ancestors_map
         .iter()
-        .filter(|(pid, _)| node_index_by_id.contains_key(*pid))
         .map(|(pid, list)| (pid.clone(), list.clone()))
         .collect();
-    for (expanded_pid, parent_list) in ancestor_entries {
-        if let Some(&node_idx) = node_index_by_id.get(&expanded_pid) {
-            let center_x = nodes[node_idx].center.x;
-            let center_y = nodes[node_idx].center.y;
-            let total = parent_list.len().max(1);
-            let span = (total.saturating_sub(1) as f32) * H_SPACING;
-            for (i, parent) in parent_list.iter().enumerate() {
-                let x = center_x + i as f32 * H_SPACING - span / 2.0;
-                let y = center_y - V_SPACING;
-                let par_idx = insert_node(
-                    &mut nodes,
-                    &mut node_index_by_id,
-                    parent,
-                    NodePoint::new(x, y),
-                    NodeRole::Ancestor,
-                );
-                if par_idx != node_idx {
-                    edges.push(VisualEdge {
-                        from: node_idx,
-                        to: par_idx,
-                        role: EdgeRole::Parent,
-                    });
+    loop {
+        let mut processed_any = false;
+        let mut still_pending = Vec::new();
+        for (expanded_pid, parent_list) in pending_ancestors {
+            if let Some(&node_idx) = node_index_by_id.get(&expanded_pid) {
+                processed_any = true;
+                let center_x = nodes[node_idx].center.x;
+                let center_y = nodes[node_idx].center.y;
+                let total = parent_list.len().max(1);
+                let span = (total.saturating_sub(1) as f32) * H_SPACING;
+                let mut inserted_parent_indices: Vec<usize> = Vec::new();
+                for (i, parent) in parent_list.iter().enumerate() {
+                    let x = center_x + i as f32 * H_SPACING - span / 2.0;
+                    let y = center_y - V_SPACING;
+                    let par_idx = insert_node(
+                        &mut nodes,
+                        &mut node_index_by_id,
+                        parent,
+                        NodePoint::new(x, y),
+                        NodeRole::Ancestor,
+                    );
+                    if par_idx != node_idx {
+                        edges.push(VisualEdge {
+                            from: node_idx,
+                            to: par_idx,
+                            role: EdgeRole::Parent,
+                        });
+                        inserted_parent_indices.push(par_idx);
+                    }
                 }
+                // When a node has exactly two visible parents, render them as a dedicated
+                // family bracket so each ancestor branch stays visually separated.
+                if inserted_parent_indices.len() == 2 {
+                    inserted_parent_indices
+                        .sort_by(|a, b| nodes[*a].center.x.total_cmp(&nodes[*b].center.x));
+                    if inserted_parent_indices[0] != inserted_parent_indices[1] {
+                        family_brackets.push((
+                            inserted_parent_indices[0],
+                            inserted_parent_indices[1],
+                            vec![node_idx],
+                        ));
+                    }
+                }
+            } else {
+                still_pending.push((expanded_pid, parent_list));
             }
+        }
+        pending_ancestors = still_pending;
+        if !processed_any || pending_ancestors.is_empty() {
+            break;
         }
     }
 
@@ -296,7 +337,11 @@ pub(crate) fn layout_from_sources(
 
     dedupe_edges(&mut edges);
 
-    Some(GraphLayout { nodes, edges, family_brackets })
+    Some(GraphLayout {
+        nodes,
+        edges,
+        family_brackets,
+    })
 }
 
 pub(crate) fn insert_node(
@@ -366,54 +411,74 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
         return;
     }
     let padding_px: f32 = 12.0;
-    let needed_gap_world = (CARD_W + padding_px) / zoom;
-    let needed_v_gap_world = (CARD_H + padding_px) / zoom;
+    // Small extra vertical breathing room to improve separation of distant generations.
+    let vertical_extra_factor: f32 = 1.15;
+    // Cards are now zoom-scaled on screen, so overlap constraints should be kept
+    // in world units (not divided by zoom) to preserve stable geometry while zooming.
+    let needed_gap_world = CARD_W + padding_px;
+    let needed_v_gap_world = (CARD_H + padding_px) * vertical_extra_factor;
 
-    // Group rows by near-equal y to measure row gaps and scale vertically if needed.
-    let y_thresh = V_SPACING * 0.45;
-    let mut rows: Vec<f32> = Vec::new();
-    for n in layout.nodes.iter() {
-        let y = n.center.y;
-        let mut placed = false;
-        for gy in rows.iter_mut() {
-            if (*gy - y).abs() <= y_thresh {
-                // average to stabilize the representative row y
-                *gy = (*gy + y) * 0.5;
-                placed = true;
-                break;
-            }
-        }
-        if !placed {
-            rows.push(y);
-        }
+    // Build generation groups by snapping node y to integer multiples of V_SPACING.
+    let mut gen_map: std::collections::BTreeMap<i32, Vec<usize>> =
+        std::collections::BTreeMap::new();
+    for (i, node) in layout.nodes.iter().enumerate() {
+        let g = (node.center.y / V_SPACING).round() as i32;
+        gen_map.entry(g).or_default().push(i);
     }
 
-    if rows.len() > 1 {
-        rows.sort_by(|a, b| a.total_cmp(b));
-        let mut min_row_gap = f32::INFINITY;
-        for i in 0..(rows.len() - 1) {
-            let gap = rows[i + 1] - rows[i];
-            if gap < min_row_gap {
-                min_row_gap = gap;
-            }
+    if gen_map.len() > 1 {
+        // Sorted generation keys (from top-most row to bottom-most)
+        let gens: Vec<i32> = gen_map.keys().copied().collect();
+        // Original row y positions as exact multiples of V_SPACING
+        let rows: Vec<f32> = gens.iter().map(|g| (*g as f32) * V_SPACING).collect();
+        let center_y = rows.iter().sum::<f32>() / (rows.len() as f32);
+
+        // Per-generation vertical gap scaling
+        const V_GEN_FACTOR: f32 = 0.30; // stronger multiplier for vertical spacing
+        const V_GEN_POW: f32 = 1.25; // non-linear exponent for distant generations
+        const MAX_EFFECTIVE_GEN_MAG: u32 = 512;
+
+        let mut new_rows: Vec<f32> = Vec::with_capacity(rows.len());
+        new_rows.push(rows[0]);
+        for idx in 0..(rows.len() - 1) {
+            let cur = new_rows[idx];
+            let orig_next = rows[idx + 1];
+            // `unsigned_abs` avoids `i32::MIN` panics; clamp to keep malformed
+            // coordinates from exploding the spacing multiplier.
+            let g_cur = gens[idx].unsigned_abs().min(MAX_EFFECTIVE_GEN_MAG) as f32;
+            let g_next = gens[idx + 1].unsigned_abs().min(MAX_EFFECTIVE_GEN_MAG) as f32;
+            let pair_gen = (g_cur + g_next) * 0.5;
+            let gen_scale = pair_gen.max(0.0).powf(V_GEN_POW);
+            let needed_pair_gap = needed_v_gap_world * (1.0 + gen_scale * V_GEN_FACTOR);
+            let candidate_next = cur + needed_pair_gap;
+            let chosen_next = candidate_next.max(orig_next);
+            new_rows.push(chosen_next);
         }
-        if min_row_gap < needed_v_gap_world {
-            // scale rows apart around the vertical center so cards don't overlap vertically
-            let center_y = rows.iter().sum::<f32>() / (rows.len() as f32);
-            let scale = needed_v_gap_world / min_row_gap;
-            for node in layout.nodes.iter_mut() {
-                node.center.y = center_y + (node.center.y - center_y) * scale;
+
+        // Re-center new_rows around the original center to avoid vertical drift
+        let new_center = new_rows.iter().sum::<f32>() / (new_rows.len() as f32);
+        let shift_back = center_y - new_center;
+        for r in new_rows.iter_mut() {
+            *r += shift_back;
+        }
+
+        // Apply new y positions to nodes in each generation
+        for (i, g) in gens.iter().enumerate() {
+            let new_y = new_rows[i];
+            if let Some(members) = gen_map.get(g) {
+                for &idx in members.iter() {
+                    layout.nodes[idx].center.y = new_y;
+                }
             }
         }
     }
-
     // Recompute vertical extents after any vertical scaling
     let n = layout.nodes.len();
     if n <= 1 {
         return;
     }
-    let top_off_world = CARD_TOP_OFFSET / zoom;
-    let bot_off_world = CARD_BOT_OFFSET / zoom;
+    let top_off_world = CARD_TOP_OFFSET;
+    let bot_off_world = CARD_BOT_OFFSET;
     let mut y_top = vec![0.0f32; n];
     let mut y_bot = vec![0.0f32; n];
     for (i, node) in layout.nodes.iter().enumerate() {
@@ -421,7 +486,72 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
         y_bot[i] = node.center.y + bot_off_world;
     }
 
-    // For each connected vertically-overlapping component, spread horizontally if needed
+    // For each connected vertically-overlapping component, spread horizontally if needed.
+    // Treat family_brackets as inseparable groups so their children remain contiguous.
+    // Build group membership from family_brackets first.
+    let mut node_group: Vec<Option<usize>> = vec![None; n];
+    let mut bracket_groups: Vec<Vec<usize>> = Vec::new();
+    for (g_idx, (ri, si, children)) in layout.family_brackets.iter().enumerate() {
+        let mut members: Vec<usize> = Vec::new();
+        members.push(*ri);
+        members.push(*si);
+        for &ci in children.iter() {
+            members.push(ci);
+        }
+        // Deduplicate members
+        members.sort_unstable();
+        members.dedup();
+        for &m in &members {
+            if m < n {
+                node_group[m] = Some(g_idx);
+            }
+        }
+        bracket_groups.push(members);
+    }
+
+    // Build downward adjacency (parent -> child) based on y positions so we can estimate subtree sizes.
+    let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n];
+    for e in &layout.edges {
+        if e.from < n && e.to < n {
+            let from_y = layout.nodes[e.from].center.y;
+            let to_y = layout.nodes[e.to].center.y;
+            if to_y > from_y {
+                adj[e.from].push(e.to);
+            } else if from_y > to_y {
+                adj[e.to].push(e.from);
+            }
+        }
+    }
+
+    // Compute descendant counts per node (simple BFS), capped to avoid oversized weights.
+    let mut desc_count: Vec<usize> = vec![0; n];
+    for i in 0..n {
+        let mut visited_d = vec![false; n];
+        let mut stack = vec![i];
+        visited_d[i] = true;
+        let mut count = 0usize;
+        while let Some(cur) = stack.pop() {
+            for &ch in &adj[cur] {
+                if !visited_d[ch] {
+                    visited_d[ch] = true;
+                    count += 1;
+                    stack.push(ch);
+                }
+            }
+        }
+        desc_count[i] = count;
+    }
+
+    // Weight function: compute a lightweight float weight per node based on descendant count.
+    // Use a small factor so nodes with more descendants get extra space but not whole extra card widths.
+    let max_extra = 6usize;
+    // Keep subtree weighting stable across zoom levels, so zoom behaves like a camera.
+    let weight_factor: f32 = 0.08;
+    let weights: Vec<f32> = desc_count
+        .iter()
+        .map(|&c| 1.0 + (c.min(max_extra) as f32) * weight_factor)
+        .collect();
+
     let mut visited = vec![false; n];
     for i in 0..n {
         if visited[i] {
@@ -445,25 +575,234 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
         if comp.len() <= 1 {
             continue;
         }
-        comp.sort_by(|&a, &b| layout.nodes[a].center.x.total_cmp(&layout.nodes[b].center.x));
-        let mut min_gap = f32::INFINITY;
-        for k in 0..(comp.len() - 1) {
-            let a = comp[k];
-            let b = comp[k + 1];
+
+        // If the current horizontal gaps are already sufficient, skip reflow to avoid
+        // compressing groups/nodes. Compute minimal gap between consecutive nodes.
+        let mut comp_sorted = comp.clone();
+        comp_sorted.sort_by(|&a, &b| {
+            layout.nodes[a]
+                .center
+                .x
+                .total_cmp(&layout.nodes[b].center.x)
+        });
+        let mut current_min_gap = f32::INFINITY;
+        for k in 0..(comp_sorted.len() - 1) {
+            let a = comp_sorted[k];
+            let b = comp_sorted[k + 1];
             let gap = layout.nodes[b].center.x - layout.nodes[a].center.x;
-            if gap < min_gap {
-                min_gap = gap;
+            if gap < current_min_gap {
+                current_min_gap = gap;
             }
         }
-        if min_gap >= needed_gap_world {
+        if current_min_gap >= needed_gap_world {
+            // No spreading needed for this component.
             continue;
         }
-        let k_count = comp.len() as f32;
-        let center_x = comp.iter().map(|&idx| layout.nodes[idx].center.x).sum::<f32>() / k_count;
+
+        // Build ordered groups within this component. Groups are either bracket groups
+        // (multiple node indices) or singletons for nodes not in any bracket.
+        use std::collections::HashSet;
+        let mut seen_groups: HashSet<usize> = HashSet::new();
+        let mut groups_in_comp: Vec<Vec<usize>> = Vec::new();
+        for &node_idx in &comp {
+            if let Some(gid) = node_group[node_idx] {
+                if seen_groups.insert(gid) {
+                    // include the bracket group, but only members that are in this component
+                    let members = bracket_groups[gid]
+                        .iter()
+                        .copied()
+                        .filter(|m| comp.contains(m))
+                        .collect::<Vec<_>>();
+                    if !members.is_empty() {
+                        groups_in_comp.push(members);
+                    }
+                }
+            } else {
+                // singleton group
+                groups_in_comp.push(vec![node_idx]);
+            }
+        }
+
+        // Compute a center x for each group (average) and total weighted slots.
+        let group_centers: Vec<f32> = groups_in_comp
+            .iter()
+            .map(|g| {
+                let sum: f32 = g.iter().map(|&idx| layout.nodes[idx].center.x).sum();
+                sum / (g.len() as f32)
+            })
+            .collect();
+
+        // Sort groups by their center_x to preserve left-to-right order
+        let mut order: Vec<usize> = (0..groups_in_comp.len()).collect();
+        order.sort_by(|&a, &b| group_centers[a].total_cmp(&group_centers[b]));
+
+        // total weighted slots (float)
+        let total_slots: f32 = groups_in_comp
+            .iter()
+            .map(|g| g.iter().map(|&idx| weights[idx]).sum::<f32>())
+            .sum();
+        let k_count = total_slots.max(1.0);
+
+        // component center as average of node centers
+        let center_x = comp
+            .iter()
+            .map(|&idx| layout.nodes[idx].center.x)
+            .sum::<f32>()
+            / (comp.len() as f32);
         let total_span = (k_count - 1.0) * needed_gap_world;
         let start_x = center_x - total_span / 2.0;
-        for (pos, &idx) in comp.iter().enumerate() {
-            layout.nodes[idx].center.x = start_x + pos as f32 * needed_gap_world;
+
+        // Assign positions sequentially for each group in sorted order, keeping group members contiguous
+        // and giving nodes with larger weight multiple slots (centered within their allocated slots).
+        let mut slot_acc = 0.0f32;
+        for &grp_idx in &order {
+            // sort members within group by current x to keep relative order
+            let mut members = groups_in_comp[grp_idx].clone();
+            members.sort_by(|&a, &b| {
+                layout.nodes[a]
+                    .center
+                    .x
+                    .total_cmp(&layout.nodes[b].center.x)
+            });
+            for &idx in &members {
+                let w = weights[idx];
+                // center offset within allocated slots
+                let center_slot = slot_acc + (w - 1.0) / 2.0;
+                layout.nodes[idx].center.x = start_x + center_slot * needed_gap_world;
+                slot_acc += w;
+            }
+        }
+
+        // Second pass: detect horizontal overlaps between groups (blocks) and resolve collisions
+        // while preserving left-to-right order. Use a symmetric push (left/right) instead of
+        // shifting only to the right, and increase required gaps for older generations so
+        // bisabuelos and other distant ancestors get more horizontal breathing room.
+        if groups_in_comp.len() > 1 {
+            // build group bounds in the current order and compute an average generation per group
+            let mut group_bounds: Vec<(f32, f32, Vec<usize>, f32)> = Vec::new();
+            const GEN_GAP_FACTOR: f32 = 0.20; // extra gap per generation (tunable)
+            for &grp_idx in &order {
+                let members = groups_in_comp[grp_idx].clone();
+                let left = members
+                    .iter()
+                    .map(|&idx| layout.nodes[idx].center.x)
+                    .fold(f32::INFINITY, f32::min);
+                let right = members
+                    .iter()
+                    .map(|&idx| layout.nodes[idx].center.x)
+                    .fold(f32::NEG_INFINITY, f32::max);
+                // Estimate generation depth (root row ~= 0), using vertical spacing as baseline.
+                let gen_sum: f32 = members
+                    .iter()
+                    .map(|&idx| {
+                        let g = -layout.nodes[idx].center.y / V_SPACING;
+                        if g.is_finite() && g > 0.0 { g } else { 0.0 }
+                    })
+                    .sum();
+                let gen_avg = if members.is_empty() {
+                    0.0
+                } else {
+                    gen_sum / (members.len() as f32)
+                };
+                group_bounds.push((left, right, members, gen_avg));
+            }
+
+            // Iteratively resolve overlaps by symmetrically pushing groups apart.
+            if group_bounds.len() > 1 {
+                let mut changed = true;
+                let mut iter = 0;
+                while changed && iter < 20 {
+                    changed = false;
+                    iter += 1;
+                    for i in 0..group_bounds.len().saturating_sub(1) {
+                        let right_end = group_bounds[i].1;
+                        let next_left = group_bounds[i + 1].0;
+                        let gap = next_left - right_end;
+                        // scale required gap by generation average for this pair
+                        let pair_gen = (group_bounds[i].3 + group_bounds[i + 1].3) * 0.5;
+                        let needed_gap_pair = needed_gap_world * (1.0 + pair_gen * GEN_GAP_FACTOR);
+                        if gap < needed_gap_pair {
+                            let delta = needed_gap_pair - gap;
+                            // split the delta symmetrically
+                            let left_shift = delta * 0.5;
+                            let right_shift = delta - left_shift;
+                            // move left-side groups left
+                            for j in 0..=i {
+                                let members = &group_bounds[j].2;
+                                for &idx in members.iter() {
+                                    layout.nodes[idx].center.x -= left_shift;
+                                }
+                                group_bounds[j].0 -= left_shift;
+                                group_bounds[j].1 -= left_shift;
+                            }
+                            // move right-side groups right
+                            for j in (i + 1)..group_bounds.len() {
+                                let members = &group_bounds[j].2;
+                                for &idx in members.iter() {
+                                    layout.nodes[idx].center.x += right_shift;
+                                }
+                                group_bounds[j].0 += right_shift;
+                                group_bounds[j].1 += right_shift;
+                            }
+                            changed = true;
+                        }
+                    }
+                }
+
+                // Re-center the whole component around the original center to avoid drift
+                let new_left = group_bounds.first().map(|g| g.0).unwrap_or(0.0);
+                let new_right = group_bounds.last().map(|g| g.1).unwrap_or(0.0);
+                let new_center = (new_left + new_right) * 0.5;
+                let shift_back = center_x - new_center;
+                if shift_back.abs() > 0.0001 {
+                    for grp in &group_bounds {
+                        for &idx in grp.2.iter() {
+                            layout.nodes[idx].center.x += shift_back;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_node(person_id: &str, x: f32, y: f32) -> VisualNode {
+        VisualNode {
+            person_id: person_id.to_string(),
+            name: person_id.to_string(),
+            center: NodePoint::new(x, y),
+            role: NodeRole::Ancestor,
+            is_stub: false,
+            gender: None,
+            has_portrait: false,
+            portrait_url: None,
+            years_label: None,
+            has_parents: false,
+            has_children: false,
+        }
+    }
+
+    #[test]
+    fn reflow_does_not_panic_on_min_generation_bucket() {
+        let mut layout = GraphLayout {
+            nodes: vec![
+                // Large negative Y saturates generation bucketing to i32::MIN.
+                test_node("a", 0.0, -1.0e20),
+                test_node("b", 100.0, 0.0),
+            ],
+            edges: Vec::new(),
+            family_brackets: Vec::new(),
+        };
+
+        reflow_graph_layout(&mut layout, 1.0, 1200.0);
+
+        for node in &layout.nodes {
+            assert!(node.center.x.is_finite());
+            assert!(node.center.y.is_finite());
         }
     }
 }

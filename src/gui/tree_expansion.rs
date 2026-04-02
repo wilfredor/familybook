@@ -32,7 +32,7 @@ impl GpuiRoot {
 
         let db_path = self.db_path.clone();
         let stub_count = stub_ids.len();
-        let _ = cx.spawn(
+        cx.spawn(
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
                 let mut cx = cx.clone();
                 async move {
@@ -57,7 +57,8 @@ impl GpuiRoot {
                         });
                 }
             },
-        );
+        )
+        .detach();
     }
 
     pub(crate) fn toggle_siblings_for_node(&mut self, person_id: String, cx: &mut Context<Self>) {
@@ -76,7 +77,7 @@ impl GpuiRoot {
         } else {
             let db_path = self.db_path.clone();
             let pid = person_id.clone();
-            let _ = cx.spawn(
+            cx.spawn(
                 move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
                     let mut cx = cx.clone();
                     async move {
@@ -128,20 +129,22 @@ impl GpuiRoot {
                         });
                     }
                 },
-            );
+            )
+            .detach();
         }
     }
 
     pub(crate) fn expand_parents_from(&mut self, person_id: String, cx: &mut Context<Self>) {
+        eprintln!("[expand_parents_from] called for person_id={person_id}");
         cx.notify();
         if self.tree.collapsed_ancestors_nodes.contains(&person_id) {
-            // Toggle back on — show currently visible parent branch again.
+            eprintln!("[expand_parents_from] → uncollapsing {person_id}");
             self.tree.collapsed_ancestors_nodes.remove(&person_id);
             cx.notify();
             return;
         }
         if self.tree.expanded_ancestors.contains(&person_id) {
-            // Toggle off — collapse ancestors of this node.
+            eprintln!("[expand_parents_from] → collapsing (toggle off) {person_id}");
             self.tree.expanded_ancestors.remove(&person_id);
             self.tree.ancestors_cache.remove(&person_id);
             self.set_layout_animated(layout_from_sources(
@@ -156,15 +159,15 @@ impl GpuiRoot {
             return;
         }
         if self.node_has_visible_non_root_parent(&person_id) {
-            // Parents are visible above this node and are not the current root;
-            // collapse that visible ancestor branch.
+            eprintln!("[expand_parents_from] → has visible non-root parent, collapsing {person_id}");
             self.tree.collapsed_ancestors_nodes.insert(person_id);
             cx.notify();
             return;
         }
+        eprintln!("[expand_parents_from] → spawning async fetch for parents of {person_id}");
         let db_path = self.db_path.clone();
         let pid = person_id.clone();
-        let _ = cx.spawn(
+        cx.spawn(
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
                 let mut cx = cx.clone();
                 async move {
@@ -179,9 +182,11 @@ impl GpuiRoot {
                     let _ = this.update(&mut cx, |this, cx: &mut gpui::Context<Self>| {
                         match result {
                             Ok(list) if list.is_empty() => {
+                                eprintln!("[expand_parents_from] async result: EMPTY list for {person_id}");
                             }
                             Ok(list) => {
                                 let n = list.len();
+                                eprintln!("[expand_parents_from] async result: {n} parents for {person_id}");
                                 this.tree.expanded_ancestors.insert(person_id.clone());
                                 this.tree.collapsed_ancestors_nodes.remove(&person_id);
                                 this.tree.ancestors_cache.insert(person_id.clone(), list);
@@ -207,6 +212,7 @@ impl GpuiRoot {
                                 let t = i18n::t(this.lang);
                             }
                             Err(err) => {
+                                eprintln!("[expand_parents_from] async ERROR: {err:#}");
                                 this.set_error(format!("Error loading parents: {err:#}"));
                             }
                         }
@@ -214,7 +220,8 @@ impl GpuiRoot {
                     });
                 }
             },
-        );
+        )
+        .detach();
     }
 
     /// Collapse all ancestors connected from the given node (toggleable).
@@ -263,7 +270,7 @@ impl GpuiRoot {
         }
         let db_path = self.db_path.clone();
         let pid = person_id.clone();
-        let _ = cx.spawn(
+        cx.spawn(
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
                 let mut cx = cx.clone();
                 async move {
@@ -313,7 +320,8 @@ impl GpuiRoot {
                     });
                 }
             },
-        );
+        )
+        .detach();
     }
 
     /// Collapse all descendants connected from the given node (toggleable).

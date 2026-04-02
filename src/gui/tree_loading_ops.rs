@@ -9,6 +9,37 @@ impl GpuiRoot {
         self.tree.pedigree = snapshot.pedigree;
         self.tree.active_spouse_id = Self::default_active_spouse_id(self.tree.family_tree.as_ref());
         self.tree.spouse_menu_open = false;
+
+        // Populate initial visible descendants (including root as generation 1).
+        // The UI should initially show 4 generations (counting the root) both
+        // upwards (pedigree_depth already controls ancestors) and downwards.
+        const INITIAL_VISIBLE_GENERATIONS: usize = 4;
+        self.tree.expanded_children_nodes.clear();
+        self.tree.children_cache.clear();
+        if INITIAL_VISIBLE_GENERATIONS > 1 {
+            let conn = db::open_connection(&self.db_path)
+                .with_context(|| format!("open db {}", self.db_path.display()))?;
+            let mut frontier = vec![snapshot.root_person_id.clone()];
+            for _level in 1..INITIAL_VISIBLE_GENERATIONS {
+                let mut next_frontier = Vec::new();
+                for pid in &frontier {
+                    let children = familybook::db::tree::get_person_direct_children(&conn, pid)
+                        .with_context(|| format!("get children for {pid}"))?;
+                    if !children.is_empty() {
+                        self.tree.children_cache.insert(pid.clone(), children.clone());
+                        self.tree.expanded_children_nodes.insert(pid.clone());
+                        for c in &children {
+                            next_frontier.push(c.person_id.clone());
+                        }
+                    }
+                }
+                if next_frontier.is_empty() {
+                    break;
+                }
+                frontier = next_frontier;
+            }
+        }
+
         self.tree.collapsed_ancestors_nodes.clear();
         self.tree.collapsed_children_nodes.clear();
         self.tree.layout = layout_from_sources(
@@ -101,14 +132,46 @@ impl GpuiRoot {
                     let result =
                         cx.background_executor()
                             .spawn(async move {
-                                Self::load_tree_snapshot(&db_path, &root_for_query, depth)
+                                // Load the snapshot (pedigree & family tree) first.
+                                let snapshot = Self::load_tree_snapshot(&db_path, &root_for_query, depth)?;
+                                // Build initial visible descendants cache up to the configured
+                                // initial generations (counting the root). This runs in the
+                                // background so the UI update can apply a layout that
+                                // already includes these descendant nodes.
+                                const INITIAL_VISIBLE_GENERATIONS: usize = 4;
+                                let mut children_cache: std::collections::HashMap<String, Vec<familybook::db::tree::PersonSummary>> = std::collections::HashMap::new();
+                                let mut expanded_children: std::collections::HashSet<String> = std::collections::HashSet::new();
+                                if INITIAL_VISIBLE_GENERATIONS > 1 {
+                                    let conn = db::open_connection(&db_path)
+                                        .with_context(|| format!("open db {}", db_path.display()))?;
+                                    let mut frontier = vec![snapshot.root_person_id.clone()];
+                                    for _level in 1..INITIAL_VISIBLE_GENERATIONS {
+                                        let mut next_frontier = Vec::new();
+                                        for pid in &frontier {
+                                            let children = familybook::db::tree::get_person_direct_children(&conn, pid)
+                                                .with_context(|| format!("get children for {pid}"))?;
+                                            if !children.is_empty() {
+                                                children_cache.insert(pid.clone(), children.clone());
+                                                expanded_children.insert(pid.clone());
+                                                for c in &children {
+                                                    next_frontier.push(c.person_id.clone());
+                                                }
+                                            }
+                                        }
+                                        if next_frontier.is_empty() {
+                                            break;
+                                        }
+                                        frontier = next_frontier;
+                                    }
+                                }
+                                Ok::<_, anyhow::Error>((snapshot, children_cache, expanded_children))
                             })
                             .await;
 
                     this.update(&mut cx, |this, cx| {
                         this.tree.tree_loading = false;
                         match result {
-                            Ok(snapshot) => {
+                            Ok((snapshot, children_cache, expanded_children)) => {
                                 let root = snapshot.root_person_id.clone();
                                 this.tree.family_tree = snapshot.family_tree;
                                 this.tree.pedigree = snapshot.pedigree;
@@ -121,8 +184,9 @@ impl GpuiRoot {
                                 this.tree.siblings_cache.clear();
                                 this.tree.expanded_ancestors.clear();
                                 this.tree.ancestors_cache.clear();
-                                this.tree.expanded_children_nodes.clear();
-                                this.tree.children_cache.clear();
+                                // Apply the pre-fetched children cache & expanded set
+                                this.tree.expanded_children_nodes = expanded_children;
+                                this.tree.children_cache = children_cache;
                                 this.tree.collapsed_ancestors_nodes.clear();
                                 this.tree.collapsed_children_nodes.clear();
                                 this.set_layout_animated(layout_from_sources(

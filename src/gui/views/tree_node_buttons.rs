@@ -1,8 +1,8 @@
 use gpui::{Context, IntoElement, MouseButton, div, prelude::*, px};
 
-use crate::gui::{CARD_BOT_OFFSET, CARD_TOP_OFFSET, GpuiRoot};
-use crate::gui::views::person_form::FormContext;
 use super::tree_types::{EdgeRole, GraphLayout, NodePoint, VisualNode};
+use crate::gui::views::person_form::FormContext;
+use crate::gui::{CARD_BOT_OFFSET, CARD_TOP_OFFSET, GpuiRoot};
 
 impl GpuiRoot {
     /// Builds the ↑ (expand parents) and ↓ (expand children) overlay buttons for a node.
@@ -24,6 +24,12 @@ impl GpuiRoot {
         // Round the provided scene center to integer pixels to avoid sub-pixel placement
         let sx = center.x.round();
         let sy = center.y.round();
+        let zoom_scale = self.tree.zoom.max(0.01);
+        let card_top_offset = CARD_TOP_OFFSET * zoom_scale;
+        let card_bot_offset = CARD_BOT_OFFSET * zoom_scale;
+        let button_size = (18.0 * zoom_scale).clamp(14.0, 34.0);
+        let button_half = button_size * 0.5;
+        let button_text = (10.0 * zoom_scale).clamp(8.0, 18.0);
 
         let node_has_parents = node.has_parents;
         let node_has_children = node.has_children;
@@ -93,10 +99,10 @@ impl GpuiRoot {
                 div()
                     .id(exp_up_id)
                     .absolute()
-                    .left(px(sx - 9.0))
-                    .top(px(sy - CARD_TOP_OFFSET - 9.0))
-                    .w(px(18.0))
-                    .h(px(18.0))
+                    .left(px(sx - button_half))
+                    .top(px(sy - card_top_offset - button_half))
+                    .w(px(button_size))
+                    .h(px(button_size))
                     .rounded_full()
                     .bg(up_bg)
                     .border_1()
@@ -104,7 +110,7 @@ impl GpuiRoot {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_size(px(10.0))
+                    .text_size(px(button_text))
                     .font_weight(gpui::FontWeight::BOLD)
                     .text_color(up_fg)
                     .cursor_pointer()
@@ -113,8 +119,9 @@ impl GpuiRoot {
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
+                            eprintln!("[button] ↑ mouse_down for {}", pid_expand_up);
                             cx.stop_propagation();
-                            this.collapse_ancestors_from(pid_expand_up.clone(), cx);
+                            this.expand_parents_from(pid_expand_up.clone(), cx);
                         }),
                     )
                     .on_click(cx.listener(|_, _, _, cx| {
@@ -145,10 +152,10 @@ impl GpuiRoot {
                 div()
                     .id(exp_dn_id)
                     .absolute()
-                    .left(px(sx - 9.0))
-                    .top(px(sy + CARD_BOT_OFFSET - 9.0))
-                    .w(px(18.0))
-                    .h(px(18.0))
+                    .left(px(sx - button_half))
+                    .top(px(sy + card_bot_offset - button_half))
+                    .w(px(button_size))
+                    .h(px(button_size))
                     .rounded_full()
                     .bg(dn_bg)
                     .border_1()
@@ -156,7 +163,7 @@ impl GpuiRoot {
                     .flex()
                     .items_center()
                     .justify_center()
-                    .text_size(px(10.0))
+                    .text_size(px(button_text))
                     .font_weight(gpui::FontWeight::BOLD)
                     .text_color(dn_fg)
                     .cursor_pointer()
@@ -166,7 +173,7 @@ impl GpuiRoot {
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
                             cx.stop_propagation();
-                            this.collapse_children_from(pid_expand_down.clone(), cx);
+                            this.expand_children_from(pid_expand_down.clone(), cx);
                         }),
                     )
                     .on_click(cx.listener(|_, _, _, cx| {
@@ -228,7 +235,8 @@ impl GpuiRoot {
                 d.child(if is_menu_open { "✕" } else { "+" })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
-                        if this.tree.node_add_menu_open.as_deref() == Some(pid_add_toggle.as_str()) {
+                        if this.tree.node_add_menu_open.as_deref() == Some(pid_add_toggle.as_str())
+                        {
                             this.tree.node_add_menu_open = None;
                         } else {
                             this.tree.node_add_menu_open = Some(pid_add_toggle.clone());
@@ -323,7 +331,10 @@ impl GpuiRoot {
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();
                                 this.tree.node_add_menu_open = None;
-                                this.open_person_form(FormContext::AsDaughterOf(pid_dau.clone()), cx);
+                                this.open_person_form(
+                                    FormContext::AsDaughterOf(pid_dau.clone()),
+                                    cx,
+                                );
                             })),
                     )
                     // + Padre
@@ -386,7 +397,10 @@ impl GpuiRoot {
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 cx.stop_propagation();
                                 this.tree.node_add_menu_open = None;
-                                this.open_person_form(FormContext::AsSpouseOf(pid_spouse.clone()), cx);
+                                this.open_person_form(
+                                    FormContext::AsSpouseOf(pid_spouse.clone()),
+                                    cx,
+                                );
                             })),
                     )
                     .into_any_element(),

@@ -89,7 +89,7 @@ impl TreeState {
             pan_target_x: 0.0,
             pan_target_y: 0.0,
             pan_animating: false,
-            pedigree_depth: 8,
+            pedigree_depth: 4,
             expanded_siblings: std::collections::HashSet::new(),
             siblings_cache: std::collections::HashMap::new(),
             expanded_ancestors: std::collections::HashSet::new(),

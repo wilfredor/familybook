@@ -8,12 +8,8 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) {
         self.apply_zoom(1.12, None);
-        // Animate reflow for layout changes due to zoom
-        if self.tree.layout.is_some() {
-            self.set_layout_animated(self.tree.layout.clone(), cx);
-        } else {
-            cx.notify();
-        }
+        // Zoom should behave like a camera transform over the current layout.
+        cx.notify();
     }
 
     pub(crate) fn on_zoom_out(
@@ -23,12 +19,8 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) {
         self.apply_zoom(0.89, None);
-        // Animate reflow for layout changes due to zoom
-        if self.tree.layout.is_some() {
-            self.set_layout_animated(self.tree.layout.clone(), cx);
-        } else {
-            cx.notify();
-        }
+        // Zoom should behave like a camera transform over the current layout.
+        cx.notify();
     }
 
     pub(crate) fn on_zoom_reset(
@@ -130,16 +122,6 @@ impl GpuiRoot {
                 };
                 let factor = (1.0 - dy * 0.012).clamp(0.80, 1.25);
                 self.apply_zoom(factor, Some(scene_focus));
-                if self.tree.layout.is_some() {
-                    self.set_layout_animated(self.tree.layout.clone(), cx);
-                } else {
-                    cx.notify();
-                }
-                if self.tree.layout.is_some() {
-                    self.set_layout_animated(self.tree.layout.clone(), cx);
-                } else {
-                    cx.notify();
-                }
             } else {
                 self.tree.pan_x -= dx;
                 self.tree.pan_y -= dy;
@@ -211,7 +193,9 @@ impl GpuiRoot {
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.tree.dragging && (self.tree.drag_button.is_none() || self.tree.drag_button == Some(event.button)) {
+        if self.tree.dragging
+            && (self.tree.drag_button.is_none() || self.tree.drag_button == Some(event.button))
+        {
             self.tree.dragging = false;
             self.tree.drag_button = None;
             self.tree.drag_start_cursor = None;
@@ -227,7 +211,11 @@ impl GpuiRoot {
         cx.notify();
     }
 
-    pub(crate) fn set_layout_animated(&mut self, new_layout: Option<crate::gui::views::tree::GraphLayout>, cx: &mut Context<Self>) {
+    pub(crate) fn set_layout_animated(
+        &mut self,
+        new_layout: Option<crate::gui::views::tree::GraphLayout>,
+        cx: &mut Context<Self>,
+    ) {
         // If no layout provided, clear and notify
         if new_layout.is_none() {
             self.tree.layout = None;
@@ -253,42 +241,61 @@ impl GpuiRoot {
 
         let duration_ms: u64 = 220;
         let start_instant = std::time::Instant::now();
-        let _ = cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-            let mut cx = cx.clone();
-            async move {
-                loop {
-                    cx.background_executor().timer(std::time::Duration::from_millis(16)).await;
-                    let elapsed = start_instant.elapsed().as_millis() as u64;
-                    let t_raw = (elapsed as f32) / (duration_ms as f32);
-                    let t = t_raw.clamp(0.0, 1.0);
-                    let ease = 1.0 - (1.0 - t).powf(3.0);
-                    let keep_going = this.update(&mut cx, |this, cx| {
-                        if !this.tree.layout_animating {
-                            return false;
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    loop {
+                        cx.background_executor()
+                            .timer(std::time::Duration::from_millis(16))
+                            .await;
+                        let elapsed = start_instant.elapsed().as_millis() as u64;
+                        let t_raw = (elapsed as f32) / (duration_ms as f32);
+                        let t = t_raw.clamp(0.0, 1.0);
+                        let ease = 1.0 - (1.0 - t).powf(3.0);
+                        let keep_going = this
+                            .update(&mut cx, |this, cx| {
+                                if !this.tree.layout_animating {
+                                    return false;
+                                }
+                                if let (Some(start), Some(target)) = (
+                                    this.tree.layout_prev.as_ref(),
+                                    this.tree.layout_target.as_ref(),
+                                ) {
+                                    this.tree.layout =
+                                        Some(this.interpolate_layout(start, target, ease));
+                                } else {
+                                    this.tree.layout = this.tree.layout_target.clone();
+                                }
+                                if t >= 1.0 {
+                                    this.tree.layout_animating = false;
+                                    this.tree.layout_prev = None;
+                                    this.tree.layout_target = None;
+                                    cx.notify();
+                                    return false;
+                                }
+                                cx.notify();
+                                true
+                            })
+                            .unwrap_or(false);
+                        if !keep_going {
+                            break;
                         }
-                        if let (Some(start), Some(target)) = (this.tree.layout_prev.as_ref(), this.tree.layout_target.as_ref()) {
-                            this.tree.layout = Some(this.interpolate_layout(start, target, ease));
-                        } else {
-                            this.tree.layout = this.tree.layout_target.clone();
-                        }
-                        if t >= 1.0 {
-                            this.tree.layout_animating = false;
-                            this.tree.layout_prev = None;
-                            this.tree.layout_target = None;
-                            cx.notify();
-                            return false;
-                        }
-                        cx.notify();
-                        true
-                    }).unwrap_or(false);
-                    if !keep_going { break; }
+                    }
                 }
-            }
-        });
+            },
+        )
+        .detach();
     }
 
-    fn interpolate_layout(&self, start: &crate::gui::views::tree::GraphLayout, end: &crate::gui::views::tree::GraphLayout, t: f32) -> crate::gui::views::tree::GraphLayout {
-        let mut start_pos: std::collections::HashMap<String, crate::gui::views::tree::NodePoint> = std::collections::HashMap::new();
+    fn interpolate_layout(
+        &self,
+        start: &crate::gui::views::tree::GraphLayout,
+        end: &crate::gui::views::tree::GraphLayout,
+        t: f32,
+    ) -> crate::gui::views::tree::GraphLayout {
+        let mut start_pos: std::collections::HashMap<String, crate::gui::views::tree::NodePoint> =
+            std::collections::HashMap::new();
         for n in &start.nodes {
             start_pos.insert(n.person_id.clone(), n.center);
         }

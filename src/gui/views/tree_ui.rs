@@ -1,8 +1,8 @@
 use gpui::{Context, IntoElement, MouseButton, Window, div, prelude::*, px};
 
-use crate::gui::{GpuiRoot, NODE_RADIUS, SIDEBAR_WIDTH, i18n};
 use super::tree_helpers::find_person_lookup_matches;
 use super::tree_types::format_zoom_percent;
+use crate::gui::{GpuiRoot, NODE_RADIUS, SIDEBAR_WIDTH, i18n};
 
 impl GpuiRoot {
     pub(crate) fn render_tree_view(
@@ -16,7 +16,9 @@ impl GpuiRoot {
         self.tree.tree_w = (f32::from(vp.width) - SIDEBAR_WIDTH).max(100.0);
         self.tree.tree_h = f32::from(vp.height).max(100.0);
 
-        let radius = NODE_RADIUS.clamp(16.0, 72.0);
+        // Zoom should scale the full tree scene (cards, avatars and connectors),
+        // not only edge strokes.
+        let radius = (NODE_RADIUS * self.tree.zoom).clamp(14.0, 120.0);
         let selected_id = self.explorer.selected_person_id.clone();
         let node_stub_color: gpui::Rgba = theme.tokens.colors.bg.hover.into();
         let layout = self.visible_layout();
@@ -51,9 +53,8 @@ impl GpuiRoot {
 
         if let Some(layout) = layout.as_ref() {
             // ── Node cards and overlay elements ─────────────────────────────
-            let node_elements = self.render_tree_node_cards(
-                layout, &selected_id, node_stub_color, radius, cx,
-            );
+            let node_elements =
+                self.render_tree_node_cards(layout, &selected_id, node_stub_color, radius, cx);
             scene = scene.children(node_elements);
 
             // ── Spouse picker popup ──────────────────────────────────────────
@@ -80,7 +81,11 @@ impl GpuiRoot {
     }
 
     /// Builds the centered placeholder shown when there is no tree data to display.
-    pub(crate) fn render_tree_empty_placeholder(&self, tree_w: f32, tree_h: f32) -> gpui::AnyElement {
+    pub(crate) fn render_tree_empty_placeholder(
+        &self,
+        tree_w: f32,
+        tree_h: f32,
+    ) -> gpui::AnyElement {
         let theme = &self.theme;
         div()
             .absolute()
@@ -282,13 +287,11 @@ impl GpuiRoot {
                                 cx.notify();
                             })),
                     ),
-        ).into_any_element()
+            )
+            .into_any_element()
     }
 
-    pub(crate) fn render_tree_search_header(
-        &self,
-        cx: &mut Context<Self>,
-    ) -> gpui::AnyElement {
+    pub(crate) fn render_tree_search_header(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let tree_search_query = self.tree_search_input.read(cx).content().trim().to_string();
@@ -360,26 +363,27 @@ impl GpuiRoot {
         header.into_any_element()
     }
 
-    pub(crate) fn render_tree_selected_info(
-        &self,
-    ) -> gpui::AnyElement {
+    pub(crate) fn render_tree_selected_info(&self) -> gpui::AnyElement {
         let theme = &self.theme;
         // Selected person info panel (bottom left)
         if let Some(pid) = &self.explorer.selected_person_id {
             let person_name = self
-                .explorer.person_detail
+                .explorer
+                .person_detail
                 .as_ref()
                 .filter(|d| &d.person.person_id == pid)
                 .and_then(|d| d.person.name.clone())
                 .or_else(|| {
-                    self.explorer.person_lookup
+                    self.explorer
+                        .person_lookup
                         .iter()
                         .find(|p| &p.person_id == pid)
                         .and_then(|p| p.name.clone())
                 })
                 .unwrap_or_else(|| pid.clone());
             let lifespan = self
-                .explorer.person_detail
+                .explorer
+                .person_detail
                 .as_ref()
                 .filter(|d| &d.person.person_id == pid)
                 .and_then(|d| d.person.lifespan.clone())
