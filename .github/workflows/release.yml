@@ -1,7 +1,12 @@
-name: Multi-platform Release Build
+name: Release Build
 
+# Sólo se activa cuando se publica una versión (tag vX.Y.Z)
+# o manualmente con workflow_dispatch.
+# Para CI diario en push/PR usa ci.yml.
 on:
   push:
+    tags:
+      - 'v*'
   workflow_dispatch:
 
 env:
@@ -68,6 +73,7 @@ jobs:
           APP_BUNDLE="${APP_NAME}.app"
           APP_DIR="dist/${APP_BUNDLE}"
           BIN_PATH="target/${{ matrix.target }}/release/${{ matrix.binary_name }}"
+          VERSION="${{ github.ref_name }}"
 
           mkdir -p dist/icon.iconset
           cp assets/icon_16x16.png dist/icon.iconset/icon_16x16.png
@@ -87,7 +93,7 @@ jobs:
           cp "${BIN_PATH}" "${APP_DIR}/Contents/MacOS/familybook"
           chmod +x "${APP_DIR}/Contents/MacOS/familybook"
           cp dist/FamilyBook.icns "${APP_DIR}/Contents/Resources/FamilyBook.icns"
-          cat > "${APP_DIR}/Contents/Info.plist" <<'PLIST'
+          cat > "${APP_DIR}/Contents/Info.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
@@ -105,9 +111,9 @@ jobs:
               <key>CFBundlePackageType</key>
               <string>APPL</string>
               <key>CFBundleShortVersionString</key>
-              <string>${{ github.run_number }}</string>
+              <string>${VERSION}</string>
               <key>CFBundleVersion</key>
-              <string>${{ github.run_number }}</string>
+              <string>${VERSION}</string>
               <key>LSMinimumSystemVersion</key>
               <string>13.0</string>
             </dict>
@@ -130,7 +136,7 @@ jobs:
           name: ${{ matrix.artifact_name }}
           path: dist/*
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
 
   installers:
     name: Installer ${{ matrix.name }}
@@ -185,11 +191,9 @@ jobs:
       - name: Install cargo-bundle
         run: cargo install cargo-bundle
 
-      # Primero hacemos el build con --locked para asegurar integridad
       - name: Build binary with lockfile
         run: cargo build --locked --release --target ${{ matrix.target }}
 
-      # Luego ejecutamos cargo bundle (eliminada la bandera --locked que fallaba)
       - name: Build installer bundle
         run: cargo bundle --release --target ${{ matrix.target }} --format ${{ matrix.format }}
 
@@ -232,26 +236,22 @@ jobs:
           }
           Copy-Item $artifact.FullName "dist\${{ matrix.artifact_name }}.${{ matrix.extension }}"
 
-      # (Los pasos de firma y notarización se mantienen igual...)
-      # ... [Resto de pasos de firma omitidos por brevedad pero se mantienen] ...
-
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.artifact_name }}
           path: dist/*
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
 
-  publish_snapshot:
-    name: Publish snapshot release
+  publish:
+    name: Publish release ${{ github.ref_name }}
     runs-on: ubuntu-latest
     needs: [build, installers]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     permissions:
       contents: write
     steps:
-      - name: Download built artifacts
+      - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
           path: dist
@@ -266,43 +266,11 @@ jobs:
             | sort -z \
             | xargs -0 sha256sum > SHA256SUMS.txt
 
-      - name: Create GitHub snapshot release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: snapshot-${{ github.run_number }}-${{ github.sha }}
-          name: "Snapshot build #${{ github.run_number }}"
-          prerelease: true
-          make_latest: false
-          files: dist/*
-
-  publish_stable:
-    name: Publish stable release
-    runs-on: ubuntu-latest
-    needs: [build, installers]
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
-    permissions:
-      contents: write
-    steps:
-      - name: Download built artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: dist
-          pattern: familybook-*
-          merge-multiple: true
-
-      - name: Generate SHA256 checksums
-        run: |
-          set -euo pipefail
-          cd dist
-          find . -maxdepth 1 -type f ! -name "SHA256SUMS.txt" -print0 \
-            | sort -z \
-            | xargs -0 sha256sum > SHA256SUMS.txt
-
-      - name: Create GitHub stable release
+      - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_name }}
           name: "FamilyBook ${{ github.ref_name }}"
-          prerelease: false
-          make_latest: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          make_latest: ${{ !contains(github.ref_name, '-') }}
           files: dist/*
