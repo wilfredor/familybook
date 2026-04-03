@@ -5,7 +5,7 @@ use tempfile::tempdir;
 use familybook::db;
 
 #[test]
-fn fresh_database_reaches_schema_v10() -> Result<()> {
+fn fresh_database_reaches_schema_v11() -> Result<()> {
     let temp = tempdir()?;
     let db_path = temp.path().join("fresh.sqlite");
 
@@ -13,7 +13,7 @@ fn fresh_database_reaches_schema_v10() -> Result<()> {
     db::ensure_schema(&mut conn)?;
 
     let schema_version = db::read_schema_version(&conn)?;
-    assert_eq!(schema_version, 10);
+    assert_eq!(schema_version, 11);
 
     for key in [
         "sync_stale_person_hours",
@@ -51,6 +51,7 @@ fn fresh_database_reaches_schema_v10() -> Result<()> {
         "person_facts_v2",
         "relationship_facts",
         "person_external_ids",
+        "dna_snp_annotations",
     ] {
         assert!(table_exists(&conn, table)?, "missing table {table}");
     }
@@ -59,7 +60,7 @@ fn fresh_database_reaches_schema_v10() -> Result<()> {
 }
 
 #[test]
-fn migrates_legacy_schema_v3_to_v10() -> Result<()> {
+fn migrates_legacy_schema_v3_to_v11() -> Result<()> {
     let temp = tempdir()?;
     let db_path = temp.path().join("legacy_v3.sqlite");
     seed_legacy_v3_schema(&db_path)?;
@@ -67,7 +68,7 @@ fn migrates_legacy_schema_v3_to_v10() -> Result<()> {
     let mut conn = db::open_connection(&db_path)?;
     db::ensure_schema(&mut conn)?;
 
-    assert_eq!(db::read_schema_version(&conn)?, 10);
+    assert_eq!(db::read_schema_version(&conn)?, 11);
     assert!(table_has_column(&conn, "media_items", "memory_key")?);
     assert!(table_has_column(&conn, "media_items", "source_key")?);
     assert!(table_has_column(
@@ -87,6 +88,7 @@ fn migrates_legacy_schema_v3_to_v10() -> Result<()> {
     assert!(table_exists(&conn, "person_facts_v2")?);
     assert!(table_exists(&conn, "relationship_facts")?);
     assert!(table_exists(&conn, "person_external_ids")?);
+    assert!(table_exists(&conn, "dna_snp_annotations")?);
 
     Ok(())
 }
@@ -103,7 +105,7 @@ fn ensure_schema_is_idempotent() -> Result<()> {
     {
         let mut conn = db::open_connection(&db_path)?;
         db::ensure_schema(&mut conn)?;
-        assert_eq!(db::read_schema_version(&conn)?, 10);
+        assert_eq!(db::read_schema_version(&conn)?, 11);
     }
 
     Ok(())

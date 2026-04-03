@@ -98,6 +98,7 @@ pub(crate) const SIDEBAR_WIDTH: f32 = 0.0;
 pub(crate) const ZED_UI_FONT: &str = "SF Pro Text";
 pub(crate) const ZED_MONO_FONT: &str = "SF Mono";
 pub(crate) const FS_CONFIG_FILENAME: &str = "env.familysearch.beta";
+#[allow(dead_code)] // used only in fs_config tests
 pub(crate) const FS_CONFIG_LEGACY_FILENAME: &str = ".env.familysearch.beta";
 pub(crate) const FS_DEFAULT_REDIRECT_URI: &str = "http://127.0.0.1:53682/callback";
 actions!(

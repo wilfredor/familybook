@@ -2,27 +2,8 @@ use gpui::{Context, IntoElement, SharedString, div, prelude::*, px};
 
 use crate::gui::messages::AppMessage;
 use crate::gui::{GpuiRoot, i18n};
-use crate::gui::theme::AppTheme;
 use crate::gui::views::tree::find_person_lookup_matches;
 
-pub(crate) fn dna_flag_row(label: &str, value: bool, theme: &AppTheme, t: &'static i18n::Translations) -> impl IntoElement {
-    let (text, color) = if value {
-        (t.dna_available, theme.tokens.colors.status.success)
-    } else {
-        (t.dna_unavailable, theme.tokens.colors.text.secondary)
-    };
-    div()
-        .flex()
-        .gap_2()
-        .text_xs()
-        .child(
-            div()
-                .w(px(180.0))
-                .text_color(theme.tokens.colors.text.muted)
-                .child(label.to_string()),
-        )
-        .child(div().text_color(color).child(text))
-}
 
 impl GpuiRoot {
     pub(crate) fn render_dna(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {

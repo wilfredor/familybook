@@ -209,7 +209,7 @@ impl GpuiRoot {
         let c_accent = theme.tokens.colors.accent.default;
         let bg_app   = theme.tokens.colors.bg.app;
 
-        let mut col = div()
+        let col = div()
             .size_full()
             .flex().flex_col()
             .bg(bg_app);

@@ -107,6 +107,7 @@ pub(crate) fn read_fs_runtime_config_blocking(db_path: &Path) -> Result<FsRuntim
     })
 }
 
+#[allow(dead_code)] // used in tests
 pub(crate) fn resolve_fs_config_path(db_path: &Path) -> PathBuf {
     if let Ok(path) = std::env::var("FAMILYSEARCH_CONFIG_PATH")
         && !path.trim().is_empty()
@@ -132,6 +133,7 @@ pub(crate) fn resolve_fs_config_path(db_path: &Path) -> PathBuf {
     PathBuf::from(FS_CONFIG_FILENAME)
 }
 
+#[allow(dead_code)] // used in tests
 fn resolve_existing_fs_config_in_dir(dir: &Path) -> Option<PathBuf> {
     for file_name in [FS_CONFIG_FILENAME, FS_CONFIG_LEGACY_FILENAME] {
         let candidate = dir.join(file_name);
@@ -297,6 +299,13 @@ mod tests {
         read_fs_runtime_config_blocking, resolve_existing_fs_config_in_dir, resolve_fs_config_path,
     };
     use crate::gui::{FS_CONFIG_FILENAME, FS_CONFIG_LEGACY_FILENAME};
+    use std::sync::{Mutex, OnceLock};
+
+    /// Serializes tests that mutate process-wide env vars to prevent races.
+    fn env_lock() -> std::sync::MutexGuard<'static, ()> {
+        static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
+        LOCK.get_or_init(|| Mutex::new(())).lock().unwrap()
+    }
 
     struct EnvGuard {
         key: &'static str,
@@ -395,6 +404,7 @@ mod tests {
 
     #[test]
     fn resolve_fs_config_path_falls_back_to_legacy_file_if_present() {
+        let _env = env_lock();
         let cwd = std::env::current_dir().expect("current dir");
         // Temporarily backup any existing config files in current dir
         let _backup1 = FileGuard::backup_if_exists(&cwd.join(FS_CONFIG_FILENAME));
@@ -417,12 +427,7 @@ mod tests {
 
     #[test]
     fn read_fs_runtime_config_picks_explicit_api_base_url_from_file_over_inference() {
-        let cwd = std::env::current_dir().expect("current dir");
-        // Temporarily backup any existing config files in current dir
-        let _backup1 = FileGuard::backup_if_exists(&cwd.join(FS_CONFIG_FILENAME));
-        let _backup2 = FileGuard::backup_if_exists(&cwd.join(FS_CONFIG_LEGACY_FILENAME));
-
-        let _guard1 = EnvGuard::unset("FAMILYSEARCH_CONFIG_PATH");
+        let _env = env_lock();
         let _guard2 = EnvGuard::unset("FAMILYSEARCH_API_BASE_URL");
         let temp = tempfile::tempdir().expect("tempdir");
         let project_dir = temp.path();
@@ -430,14 +435,18 @@ mod tests {
         std::fs::create_dir_all(&output_dir).expect("create output dir");
 
         // beta identity URLs would normally infer "https://beta.familysearch.org",
-        // but an explicit FAMILYSEARCH_API_BASE_URL must take priority.
+        // but an explicit FAMILYSEARCH_API_BASE_URL in the config file must take priority.
+        let config_file = project_dir.join(FS_CONFIG_FILENAME);
         std::fs::write(
-            project_dir.join(FS_CONFIG_FILENAME),
+            &config_file,
             "export FAMILYSEARCH_AUTHORIZATION_URL=\"https://identbeta.familysearch.org/cis-web/oauth2/v3/authorization\"\n\
              export FAMILYSEARCH_TOKEN_URL=\"https://identbeta.familysearch.org/cis-web/oauth2/v3/token\"\n\
              export FAMILYSEARCH_API_BASE_URL=\"https://custom-override.familysearch.org\"\n",
         )
         .expect("write config file");
+
+        // Point the runtime to the temp config file via env var (current API).
+        let _guard1 = EnvGuard::set("FAMILYSEARCH_CONFIG_PATH", config_file.to_str().unwrap());
 
         let db_path = output_dir.join("familybook.sqlite");
         let config = read_fs_runtime_config_blocking(&db_path).expect("read config");
@@ -452,6 +461,7 @@ mod tests {
 
     #[test]
     fn read_fs_runtime_config_infers_beta_api_base_url_when_no_explicit_override() {
+        let _env = env_lock();
         let _guard1 = EnvGuard::unset("FAMILYSEARCH_CONFIG_PATH");
         let _guard2 = EnvGuard::unset("FAMILYSEARCH_API_BASE_URL");
         let _guard3 = EnvGuard::unset("FS_BASE_URL");
