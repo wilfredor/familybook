@@ -1,6 +1,6 @@
 use gpui::Context;
 
-use super::GpuiRoot;
+use super::{GpuiRoot, View, i18n};
 use super::messages::AppMessage;
 
 impl GpuiRoot {
@@ -220,6 +220,49 @@ impl GpuiRoot {
                 }
                 cx.notify();
             }
+            AppMessage::OpenFbook => {
+                if let Err(e) = self.import_fbook(cx) {
+                    self.set_error(format!("open fbook: {e:#}"));
+                    cx.notify();
+                }
+            }
+            AppMessage::ShowRecentFbooks => {
+                self.showing_recent_fbooks = true;
+                cx.notify();
+            }
+            AppMessage::OpenRecentFbook(path) => {
+                self.showing_recent_fbooks = false;
+                if let Err(e) = self.open_recent_fbook(path, cx) {
+                    self.set_error(format!("open recent: {e:#}"));
+                    cx.notify();
+                }
+            }
+            AppMessage::SaveProject => {
+                if let Some(path) = self.current_fbook_path.clone() {
+                    self.save_fbook_to_path(path, cx);
+                } else {
+                    self.export_fbook(cx);
+                }
+            }
+            AppMessage::NewProject => {
+                self.confirm_close_project = true;
+                cx.notify();
+            }
+            AppMessage::CloseProject => {
+                self.confirm_close_project = true;
+                cx.notify();
+            }
+            AppMessage::ConfirmCloseProject => {
+                self.confirm_close_project = false;
+                if let Err(e) = self.close_and_new_project(cx) {
+                    self.set_error(format!("nuevo proyecto: {e:#}"));
+                    cx.notify();
+                }
+            }
+            AppMessage::DismissCloseProjectConfirm => {
+                self.confirm_close_project = false;
+                cx.notify();
+            }
             AppMessage::ImportGedcom => {
                 self.import_gedcom_file(cx);
             }
@@ -242,29 +285,53 @@ impl GpuiRoot {
 
             // ─── DNA ─────────────────────────────────────────────────────────────
             AppMessage::SetMatchesFilter(f) => {
-                self.dna.matches_filter   = f;
-                self.dna.matches_page     = 0;
-                self.dna.matches_selected = None;
+                self.dna.matches_ui.filter   = f;
+                self.dna.matches_ui.page     = 0;
+                self.dna.matches_ui.selected = None;
                 cx.notify();
             }
             AppMessage::SetMatchesSort(col) => {
-                if self.dna.matches_sort_col == col {
-                    self.dna.matches_sort_asc = !self.dna.matches_sort_asc;
+                if self.dna.matches_ui.sort_col == col {
+                    self.dna.matches_ui.sort_asc = !self.dna.matches_ui.sort_asc;
                 } else {
-                    self.dna.matches_sort_col = col;
+                    self.dna.matches_ui.sort_col = col;
                     // cM defaults descending; everything else ascending
-                    self.dna.matches_sort_asc = col != 0;
+                    self.dna.matches_ui.sort_asc = col != 0;
                 }
-                self.dna.matches_page     = 0;
-                self.dna.matches_selected = None;
+                self.dna.matches_ui.page     = 0;
+                self.dna.matches_ui.selected = None;
                 cx.notify();
             }
             AppMessage::SetMatchesPage(p) => {
-                self.dna.matches_page = p;
+                self.dna.matches_ui.page = p;
                 cx.notify();
             }
             AppMessage::SelectMatch(name) => {
-                self.dna.matches_selected = name;
+                self.dna.matches_ui.selected = name;
+                cx.notify();
+            }
+            AppMessage::SetMatchesViewMode(mode) => {
+                self.dna.matches_ui.view_mode = mode;
+                cx.notify();
+            }
+            AppMessage::SetChromosomesViewMode(mode) => {
+                self.dna.chr_ui.view_mode = mode;
+                // Auto-load SNP markers when switching to table mode for the first time.
+                if mode == 1 && self.dna.chr_ui.rows.is_empty() && !self.dna.chr_ui.loading {
+                    if self.dna.person_id.is_some() {
+                        self.load_snp_markers(String::new(), 0, cx);
+                    }
+                }
+                cx.notify();
+            }
+            AppMessage::SetAnalysisSubTab(sub) => {
+                self.dna.analysis_ui.sub_tab = sub;
+                // Auto-load ROH on first visit if DNA is loaded.
+                if sub == 2 && !self.dna.analysis_ui.roh_loaded && !self.dna.analysis_ui.roh_loading {
+                    if self.dna.person_id.is_some() {
+                        self.load_roh(cx);
+                    }
+                }
                 cx.notify();
             }
             AppMessage::LoadDnaForPerson(pid) => {
@@ -272,15 +339,19 @@ impl GpuiRoot {
             }
             AppMessage::SetDnaTab(tab) => {
                 self.dna.tab = tab;
-                // Auto-load SNP markers when entering the Markers tab for the first time.
-                if tab == 6 && self.dna.snp_rows.is_empty() && !self.dna.snp_loading {
-                    if self.dna.person_id.is_some() {
-                        self.load_snp_markers(String::new(), 0, cx);
-                    }
-                }
-                // Auto-load trait DB on first visit to Tab 7.
-                if tab == 7 && self.dna.trait_db_rows.is_empty() && !self.dna.trait_db_loading {
+                // SNP markers are now loaded via SetChromosomesViewMode when user switches to
+                // table mode inside the Chromosomes tab (tab 4). No auto-load here.
+                // Auto-load trait DB on first visit to Tab 5.
+                if tab == 5 && self.dna.trait_ui.rows.is_empty() && !self.dna.trait_ui.loading {
                     self.load_trait_db(String::new(), 0, cx);
+                }
+                // Auto-load SNP Library on first visit to Tab 8.
+                if tab == 8 && self.dna.snp_lib_ui.rows.is_empty() && !self.dna.snp_lib_ui.loading {
+                    self.load_snp_library(String::new(), String::new(), 0, cx);
+                }
+                // Refresh haplogroup DB stats when visiting the Origins tab (tab 1).
+                if tab == 1 && self.dna.haplo_ui.y_db_count == 0 && self.dna.haplo_ui.mt_db_count == 0 {
+                    self.refresh_haplo_db_stats(cx);
                 }
                 cx.notify();
             }
@@ -300,11 +371,38 @@ impl GpuiRoot {
                 self.dna.person_picker_open = !self.dna.person_picker_open;
                 cx.notify();
             }
+            AppMessage::ToggleDnaImportMenu => {
+                self.dna.import_menu_open = !self.dna.import_menu_open;
+                self.dna.tab_overflow_open = false;
+                cx.notify();
+            }
+            AppMessage::ToggleDnaTabOverflow => {
+                self.dna.tab_overflow_open = !self.dna.tab_overflow_open;
+                self.dna.import_menu_open = false;
+                self.dna.export_menu_open = false;
+                cx.notify();
+            }
+            AppMessage::OpenDnaImportPicker(import_type) => {
+                self.dna.import_menu_open = false;
+                self.dna.import_picker_open = true;
+                self.dna.import_pending_type = import_type;
+                self.dna.person_search.update(cx, |i, _| i.set_content(""));
+                cx.notify();
+            }
+            AppMessage::DnaImportPickerSelectPerson(pid) => {
+                self.dna.import_picker_open = false;
+                self.dna.person_search.update(cx, |i, _| i.set_content(""));
+                let pending = self.dna.import_pending_type;
+                if let Err(e) = self.run_pending_dna_import(pid, pending, cx) {
+                    self.set_error(format!("Error importando ADN: {e:#}"));
+                }
+                cx.notify();
+            }
             AppMessage::LoadSnpMarkers { filter, page } => {
                 self.load_snp_markers(filter, page, cx);
             }
             AppMessage::SetSnpPage(page) => {
-                let filter = self.dna.snp_filter.clone();
+                let filter = self.dna.chr_ui.filter.clone();
                 self.load_snp_markers(filter, page, cx);
             }
             AppMessage::SelectChromosome(chr_opt) => {
@@ -313,15 +411,15 @@ impl GpuiRoot {
                         self.load_chromosome_detail(chr, cx);
                     }
                     None => {
-                        self.dna.selected_chromosome = None;
-                        self.dna.chr_snps = Vec::new();
-                        self.dna.selected_snp_idx = None;
+                        self.dna.chr_ui.selected_chr = None;
+                        self.dna.chr_ui.chr_snps = Vec::new();
+                        self.dna.chr_ui.selected_snp_idx = None;
                         cx.notify();
                     }
                 }
             }
             AppMessage::SelectSnpRow(idx) => {
-                self.dna.selected_snp_idx = idx;
+                self.dna.chr_ui.selected_snp_idx = idx;
                 cx.notify();
             }
             AppMessage::LoadRoh => {
@@ -331,19 +429,19 @@ impl GpuiRoot {
                 self.load_trait_db(filter, page, cx);
             }
             AppMessage::SetTraitDbPage(page) => {
-                let filter = self.dna.trait_db_filter.clone();
+                let filter = self.dna.trait_ui.filter.clone();
                 self.load_trait_db(filter, page, cx);
             }
             AppMessage::SelectTraitRow(idx) => {
-                self.dna.trait_db_selected = idx;
+                self.dna.trait_ui.selected = idx;
                 cx.notify();
             }
             AppMessage::OpenTraitForm(idx) => {
                 self.open_trait_form(idx, cx);
             }
             AppMessage::CloseTraitForm => {
-                self.dna.trait_form_open = false;
-                self.dna.trait_form_error = None;
+                self.dna.trait_ui.form_open = false;
+                self.dna.trait_ui.form_error = None;
                 cx.notify();
             }
             AppMessage::SaveTraitForm => {
@@ -353,11 +451,11 @@ impl GpuiRoot {
                 self.delete_trait(rsid, category, trait_name, allele, cx);
             }
             AppMessage::SetTraitFormCategory(cat) => {
-                self.dna.trait_form_category = cat;
+                self.dna.trait_ui.form_category = cat;
                 cx.notify();
             }
             AppMessage::SelectKinshipMatch(idx) => {
-                self.dna.kinship_selected = idx;
+                self.dna.analysis_ui.kinship_selected = idx;
                 cx.notify();
             }
             AppMessage::ComputeTriangulation => {
@@ -365,21 +463,21 @@ impl GpuiRoot {
                     let groups = familybook::dna::kinship::find_triangulation_groups(
                         &matches_resp.items,
                     );
-                    self.dna.tri_groups   = groups;
-                    self.dna.tri_computed = true;
-                    self.dna.kinship_show_tri = true;
+                    self.dna.analysis_ui.tri_groups   = groups;
+                    self.dna.analysis_ui.tri_computed = true;
+                    self.dna.analysis_ui.kinship_show_tri = true;
                 }
                 cx.notify();
             }
             AppMessage::ToggleKinshipPanel => {
-                self.dna.kinship_show_tri = !self.dna.kinship_show_tri;
+                self.dna.analysis_ui.kinship_show_tri = !self.dna.analysis_ui.kinship_show_tri;
                 cx.notify();
             }
             AppMessage::ImportTraitsCsv => {
                 self.import_traits_csv(cx);
             }
             AppMessage::DismissTraitImportResult => {
-                self.dna.trait_import_result = None;
+                self.dna.trait_ui.import_result = None;
                 cx.notify();
             }
             AppMessage::LoadSnpGenomeStats => {
@@ -387,38 +485,104 @@ impl GpuiRoot {
             }
             AppMessage::ComputeClusters => {
                 if let Some(ref resp) = self.dna.matches {
-                    let min_match = self.dna.cluster_min_match_cm;
-                    let min_seg   = self.dna.cluster_min_seg_cm;
+                    let min_match = self.dna.analysis_ui.cluster_min_match_cm;
+                    let min_seg   = self.dna.analysis_ui.cluster_min_seg_cm;
                     let (clusters, _stats) =
                         familybook::dna::clustering::compute_clusters(&resp.items, min_match, min_seg);
-                    self.dna.clusters          = clusters;
-                    self.dna.clusters_computed = true;
-                    self.dna.cluster_selected  = None;
+                    self.dna.analysis_ui.clusters          = clusters;
+                    self.dna.analysis_ui.clusters_computed = true;
+                    self.dna.analysis_ui.cluster_selected  = None;
                 }
                 cx.notify();
             }
             AppMessage::SelectCluster(idx) => {
-                self.dna.cluster_selected = idx;
+                self.dna.analysis_ui.cluster_selected = idx;
                 cx.notify();
             }
             AppMessage::ToggleClusterSingletons => {
-                self.dna.cluster_show_singletons = !self.dna.cluster_show_singletons;
+                self.dna.analysis_ui.cluster_show_singletons = !self.dna.analysis_ui.cluster_show_singletons;
                 cx.notify();
             }
             AppMessage::SelectBrowserChromosome(chr) => {
-                self.dna.browser_selected_chr = chr;
+                self.dna.chr_ui.browser_chr = chr;
                 cx.notify();
             }
             AppMessage::DownloadSnpAnnotations => {
                 self.start_snp_annotation_download(cx);
             }
             AppMessage::SnpAnnotationProgress(done, total) => {
-                self.dna.snp_annot_progress = Some((done, total));
+                self.dna.chr_ui.annot_progress = Some((done, total));
                 cx.notify();
             }
             AppMessage::DismissSnpAnnotResult => {
-                self.dna.snp_annot_result   = None;
-                self.dna.snp_annot_progress = None;
+                self.dna.chr_ui.annot_result   = None;
+                self.dna.chr_ui.annot_progress = None;
+                cx.notify();
+            }
+            AppMessage::LoadSnpLibrary { filter, category, page } => {
+                self.load_snp_library(filter, category, page, cx);
+            }
+            AppMessage::SetSnpLibPage(page) => {
+                let filter   = self.dna.snp_lib_ui.filter.clone();
+                let category = self.dna.snp_lib_ui.category.clone();
+                self.load_snp_library(filter, category, page, cx);
+            }
+            AppMessage::SetSnpLibCategory(cat) => {
+                let filter = self.dna.snp_lib_ui.filter.clone();
+                self.dna.snp_lib_ui.category = cat.clone();
+                self.dna.snp_lib_ui.page = 0;
+                self.dna.snp_lib_ui.selected = None;
+                self.load_snp_library(filter, cat, 0, cx);
+            }
+            AppMessage::SelectSnpLibEntry(idx) => {
+                self.dna.snp_lib_ui.selected = idx;
+                cx.notify();
+            }
+            AppMessage::FetchSnpediaPage(rsid) => {
+                self.fetch_snpedia_page(rsid, cx);
+            }
+            AppMessage::SnpediaPageResult { .. } => {
+                // State already patched in book_dna_ops; notify is enough.
+                cx.notify();
+            }
+            AppMessage::ExportDnaCsv => {
+                self.export_dna_csv(cx);
+            }
+            AppMessage::ToggleDnaExportMenu => {
+                self.dna.export_menu_open = !self.dna.export_menu_open;
+                self.dna.import_menu_open = false; // close the other menu
+                cx.notify();
+            }
+            AppMessage::DnaExportDone(_msg) => {
+                // export_result already set in book_dna_ops; just notify.
+                cx.notify();
+            }
+
+            // ─── Haplogroup determination ─────────────────────────────────────────
+            AppMessage::ImportHaplogroupDb(haplo_type) => {
+                self.import_haplo_db(haplo_type, cx);
+            }
+            AppMessage::HaplogroupDbImported(msg) => {
+                self.dna.haplo_ui.db_loading = false;
+                self.dna.haplo_ui.db_result = Some(msg);
+                // Refresh DB counts so UI shows the new size.
+                self.refresh_haplo_db_stats(cx);
+                cx.notify();
+            }
+            AppMessage::ComputeHaplogroups => {
+                self.compute_haplogroups(cx);
+            }
+            AppMessage::HaplogroupsComputed(result) => {
+                self.dna.haplo_ui.computing = false;
+                match result {
+                    Ok(msg) => self.dna.haplo_ui.compute_result = Some(msg),
+                    Err(err) => self.dna.haplo_ui.compute_result = Some(format!("Error: {err}")),
+                }
+                cx.notify();
+            }
+            AppMessage::DismissHaplogroupResult => {
+                self.dna.haplo_ui.compute_result = None;
+                self.dna.haplo_ui.db_result = None;
                 cx.notify();
             }
 
@@ -584,6 +748,38 @@ impl GpuiRoot {
             }
             AppMessage::DismissNotice => {
                 self.notice = None;
+                cx.notify();
+            }
+            AppMessage::ToggleGlobalSearch => {
+                self.global_search_open = !self.global_search_open;
+                if !self.global_search_open {
+                    self.global_search_input.update(cx, |i, _| i.set_content(""));
+                }
+                cx.notify();
+            }
+            AppMessage::GlobalSearchNavigate(pid) => {
+                self.global_search_open = false;
+                self.global_search_input.update(cx, |i, _| i.set_content(""));
+                self.active_view = View::Explorer;
+                self.handle_message(AppMessage::SelectPerson(pid), cx);
+            }
+            AppMessage::ImportDnaMatchesFromFs => {
+                let pid = self.dna.person_id.clone().unwrap_or_default();
+                if pid.is_empty() {
+                    self.set_error(i18n::t(self.lang).status_no_dna_person.to_string());
+                } else if !self.fs.fs_connected {
+                    self.set_error(i18n::t(self.lang).status_connect_fs_first.to_string());
+                } else {
+                    self.import_dna_matches_from_fs(pid, cx);
+                }
+            }
+            AppMessage::HighlightPathInTree(ids) => {
+                self.tree.highlighted_path_ids = ids.into_iter().collect();
+                self.active_view = View::Tree;
+                cx.notify();
+            }
+            AppMessage::ClearTreePathHighlight => {
+                self.tree.highlighted_path_ids.clear();
                 cx.notify();
             }
         }

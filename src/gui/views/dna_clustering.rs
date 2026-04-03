@@ -13,7 +13,7 @@ use gpui::{Context, IntoElement, SharedString, canvas, div, prelude::*, px, rgb}
 
 use familybook::dna::clustering::{MatchCluster, ClusterStats, compute_clusters};
 
-use crate::gui::GpuiRoot;
+use crate::gui::{GpuiRoot, i18n};
 use crate::gui::messages::AppMessage;
 
 // ── Chromosome ordering (used by coverage map) ────────────────────────────────
@@ -45,6 +45,7 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let theme    = &self.theme;
+        let t        = i18n::t(self.lang);
         let bg_app   = theme.tokens.colors.bg.app;
         let c_border = theme.tokens.colors.border.default;
         let c_panel  = theme.tokens.colors.bg.panel;
@@ -58,15 +59,15 @@ impl GpuiRoot {
             return div()
                 .size_full().flex().items_center().justify_center().bg(bg_app)
                 .child(div().text_sm().text_color(c_dis)
-                    .child("Carga los datos ADN de una persona para calcular clusters."))
+                    .child(t.dna_cluster_load_hint))
                 .into_any_element();
         };
 
         let n_items = resp.items.len();
-        let computed  = self.dna.clusters_computed;
-        let min_match = self.dna.cluster_min_match_cm;
-        let min_seg   = self.dna.cluster_min_seg_cm;
-        let show_sing = self.dna.cluster_show_singletons;
+        let computed  = self.dna.analysis_ui.clusters_computed;
+        let min_match = self.dna.analysis_ui.cluster_min_match_cm;
+        let min_seg   = self.dna.analysis_ui.cluster_min_seg_cm;
+        let show_sing = self.dna.analysis_ui.cluster_show_singletons;
 
         // Compute stats for the summary bar (cheap — just count)
         let stats: Option<ClusterStats> = if computed {
@@ -88,7 +89,7 @@ impl GpuiRoot {
                     .bg(c_panel).text_xs().cursor_pointer()
                     .text_color(c_accent)
                     .hover(move |h| h.bg(c_hover))
-                    .child(if computed { "↺ Recalcular" } else { "▶ Calcular clusters" })
+                    .child(if computed { t.dna_cluster_recalc } else { t.dna_cluster_calc })
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.handle_message(AppMessage::ComputeClusters, cx);
                     })),
@@ -96,7 +97,7 @@ impl GpuiRoot {
             // Threshold info
             .child(
                 div().text_xs().text_color(c_muted)
-                    .child(format!("≥{min_match:.0} cM por match · ≥{min_seg:.0} cM por segmento")),
+                    .child(format!("\u{2265}{min_match:.0} cM/match \u{b7} \u{2265}{min_seg:.0} cM/seg")),
             );
 
         if let Some(ref s) = stats {
@@ -116,7 +117,7 @@ impl GpuiRoot {
                     .text_xs().cursor_pointer()
                     .text_color(if show_sing { c_accent } else { c_muted })
                     .hover(move |h| h.bg(c_hover))
-                    .child(if show_sing { "Ocultar singletons" } else { "Mostrar singletons" })
+                    .child(if show_sing { t.dna_cluster_hide_singletons } else { t.dna_cluster_show_singletons })
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.handle_message(AppMessage::ToggleClusterSingletons, cx);
                     })),
@@ -133,15 +134,15 @@ impl GpuiRoot {
                         .child(
                             div().flex().flex_col().items_center().gap_2()
                                 .child(div().text_sm().text_color(c_muted)
-                                    .child(format!("{n_items} coincidencias cargadas.")))
+                                    .child(format!("{n_items} {}", t.cluster_loaded_matches)))
                                 .child(div().text_xs().text_color(c_dis)
-                                    .child("Pulsa «Calcular clusters» para agrupar los matches por segmentos IBD compartidos.")),
+                                    .child(t.dna_cluster_run_hint)),
                         ),
                 )
                 .into_any_element();
         }
 
-        let selected = self.dna.cluster_selected;
+        let selected = self.dna.analysis_ui.cluster_selected;
         let left  = self.render_cluster_list(cx);
         let right = if let Some(idx) = selected {
             self.render_cluster_detail(idx, cx)
@@ -149,7 +150,7 @@ impl GpuiRoot {
             div()
                 .size_full().flex().items_center().justify_center().bg(bg_app)
                 .child(div().text_sm().text_color(c_dis)
-                    .child("← Selecciona un cluster para ver sus matches y segmentos"))
+                    .child(t.dna_cluster_select_hint))
                 .into_any_element()
         };
 
@@ -174,14 +175,15 @@ impl GpuiRoot {
 
     fn render_cluster_list(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme    = &self.theme;
+        let t        = i18n::t(self.lang);
         let bg_app   = theme.tokens.colors.bg.app;
         let c_border = theme.tokens.colors.border.default;
         let c_accent = theme.tokens.colors.accent.default;
         let c_hover  = theme.tokens.colors.bg.hover;
-        let show_sing = self.dna.cluster_show_singletons;
-        let selected  = self.dna.cluster_selected;
+        let show_sing = self.dna.analysis_ui.cluster_show_singletons;
+        let selected  = self.dna.analysis_ui.cluster_selected;
 
-        let clusters: Vec<&MatchCluster> = self.dna.clusters
+        let clusters: Vec<&MatchCluster> = self.dna.analysis_ui.clusters
             .iter()
             .filter(|c| show_sing || c.match_names.len() > 1)
             .collect();
@@ -199,17 +201,17 @@ impl GpuiRoot {
                 .bg(theme.tokens.colors.bg.panel).border_b_1().border_color(c_border)
                 .flex().flex_row().gap_1().text_xs()
                 .text_color(theme.tokens.colors.text.muted)
-                .child(div().w(px(26.0)).child("#"))
-                .child(div().w(px(80.0)).child("Cluster"))
-                .child(div().w(px(50.0)).child("Matches"))
-                .child(div().w(px(60.0)).child("cM total"))
-                .child(div().flex_1().child("Cromosomas")),
+                .child(div().w(px(26.0)).child(t.col_number))
+                .child(div().w(px(80.0)).child(t.col_cluster))
+                .child(div().w(px(50.0)).child(t.col_matches))
+                .child(div().w(px(60.0)).child(t.col_total_cm))
+                .child(div().flex_1().child(t.col_chromosomes)),
         );
 
         if clusters.is_empty() {
             return col.child(
                 div().p_3().text_xs().text_color(theme.tokens.colors.text.disabled)
-                    .child("Sin clusters. Ajusta los umbrales o activa singletons."),
+                    .child(t.dna_cluster_no_results),
             )
             .into_any_element();
         }
@@ -237,7 +239,7 @@ impl GpuiRoot {
                     .cursor_pointer()
                     .hover(move |h| h.bg(c_hover))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        let new = if this.dna.cluster_selected == Some(cid) { None } else { Some(cid) };
+                        let new = if this.dna.analysis_ui.cluster_selected == Some(cid) { None } else { Some(cid) };
                         this.handle_message(AppMessage::SelectCluster(new), cx);
                     }))
                     // Color swatch
@@ -249,7 +251,7 @@ impl GpuiRoot {
                     .child(
                         div().w(px(80.0)).text_xs()
                             .text_color(if is_sel { c_accent } else { theme.tokens.colors.text.primary })
-                            .child(format!("Cluster {}", cid + 1)),
+                            .child(t.cluster_label.replacen("{}", &(cid + 1).to_string(), 1)),
                     )
                     // Match count
                     .child(
@@ -293,6 +295,7 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let theme    = &self.theme;
+        let t        = i18n::t(self.lang);
         let bg_app   = theme.tokens.colors.bg.app;
         let c_border = theme.tokens.colors.border.default;
         let c_panel  = theme.tokens.colors.bg.panel;
@@ -301,8 +304,8 @@ impl GpuiRoot {
         let c_dis    = theme.tokens.colors.text.disabled;
         let c_accent = theme.tokens.colors.accent.default;
 
-        let Some(cluster) = self.dna.clusters.iter().find(|c| c.cluster_id == cluster_id) else {
-            return div().size_full().child(div().text_sm().text_color(c_dis).child("Cluster no encontrado."))
+        let Some(cluster) = self.dna.analysis_ui.clusters.iter().find(|c| c.cluster_id == cluster_id) else {
+            return div().size_full().child(div().text_sm().text_color(c_dis).child(t.dna_cluster_not_found))
                 .into_any_element();
         };
 
@@ -336,11 +339,11 @@ impl GpuiRoot {
             )
             .child(
                 div().text_sm().text_color(theme.tokens.colors.text.primary)
-                    .child(format!("Cluster {} — {} matches · {total_cm:.0} cM", cluster_id + 1, n)),
+                    .child(format!("{} {} — {} matches · {total_cm:.0} cM", t.dna_sub_clusters, cluster_id + 1, n)),
             )
             .child(
                 div().ml_auto().text_xs().text_color(c_muted)
-                    .child(format!("Cromosomas: {}", cluster.chromosomes.join(", "))),
+                    .child(format!("{} {}", t.cluster_chromosomes_label, cluster.chromosomes.join(", "))),
             );
 
         // ── Chromosome coverage map ───────────────────────────────────────────
@@ -364,7 +367,7 @@ impl GpuiRoot {
 
         cov_grid = cov_grid.child(
             div().text_xs().text_color(c_muted).mb_1()
-                .child("Cobertura del cluster (segmentos IBD)"),
+                .child(t.dna_cluster_coverage),
         );
 
         let mut chr_row = div().flex().flex_row().flex_wrap().gap_1();
@@ -432,10 +435,10 @@ impl GpuiRoot {
             div()
                 .px_2().py_1().bg(c_panel).border_b_1().border_color(c_border)
                 .flex().flex_row().gap_1().text_xs().text_color(c_muted)
-                .child(div().flex_1().child("Match"))
-                .child(div().w(px(65.0)).child("Total cM"))
-                .child(div().w(px(55.0)).child("Segmentos"))
-                .child(div().w(px(80.0)).child("Rel. predicha")),
+                .child(div().flex_1().child(t.col_match))
+                .child(div().w(px(65.0)).child(t.col_total_cm))
+                .child(div().w(px(55.0)).child(t.col_segs))
+                .child(div().w(px(80.0)).child(t.col_pred_rel)),
         );
 
         for (row_idx, m) in members.iter().enumerate() {

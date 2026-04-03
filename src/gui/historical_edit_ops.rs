@@ -40,7 +40,7 @@ impl GpuiRoot {
             .to_string();
 
         if title.is_empty() {
-            self.set_error("Event title is required.");
+            self.set_error(i18n::t(self.lang).status_event_title_required);
             cx.notify();
             return;
         }
@@ -48,7 +48,7 @@ impl GpuiRoot {
         let start_year: i64 = match start_str.parse() {
             Ok(v) => v,
             Err(_) => {
-                self.set_error("Invalid start year.");
+                self.set_error(i18n::t(self.lang).status_invalid_start_year);
                 cx.notify();
                 return;
             }
@@ -59,7 +59,7 @@ impl GpuiRoot {
             match end_str.parse() {
                 Ok(v) => v,
                 Err(_) => {
-                    self.set_error("Invalid end year.");
+                    self.set_error(i18n::t(self.lang).status_invalid_end_year);
                     cx.notify();
                     return;
                 }
@@ -108,7 +108,7 @@ impl GpuiRoot {
             .and_then(|conn| db::events::upsert_historical_event(&conn, &params))
         {
             Ok(_) => {
-                self.set_info("Evento guardado correctamente.");
+                self.set_info(i18n::t(self.lang).status_event_saved);
                 self.historical.form_show = false;
                 self.historical.loaded = false;
                 self.load_historical_if_needed(cx);

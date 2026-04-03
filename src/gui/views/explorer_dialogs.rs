@@ -23,7 +23,7 @@ impl GpuiRoot {
                 div()
                     .text_xs()
                     .text_color(theme.tokens.colors.status.error)
-                    .child("Delete this person permanently? This action cannot be undone."),
+                    .child(t.delete_person_confirm),
             )
             .child(
                 div()
@@ -104,7 +104,7 @@ impl GpuiRoot {
                 div()
                     .text_xs()
                     .text_color(theme.tokens.colors.status.warning)
-                    .child(format!("Delete {rtype_label} link with {rel_name}?")),
+                    .child(t.delete_rel_confirm.replacen("{}", rtype_label, 1).replacen("{}", &rel_name, 1)),
             )
             .child(
                 div()

@@ -1,11 +1,14 @@
 pub mod book;
+pub mod haplogroup_db;
 pub mod connection;
 pub mod dedupe;
 pub mod metadata;
 pub mod dna;
+pub mod dna_export;
 pub mod dna_segments;
 pub mod dna_snp_annotations;
 pub mod dna_traits_crud;
+pub mod snp_library;
 pub mod events;
 pub mod export;
 mod export_builder;
@@ -34,7 +37,7 @@ use std::fs;
 use std::path::Path;
 
 use anyhow::{Context, Result};
-use rusqlite::{Connection, OptionalExtension};
+use rusqlite::Connection;
 
 pub fn open_connection(db_path: &Path) -> Result<Connection> {
     let db_dir = db_path.parent().unwrap_or_else(|| Path::new("."));
@@ -45,21 +48,6 @@ pub fn open_connection(db_path: &Path) -> Result<Connection> {
         .with_context(|| format!("failed to open sqlite database {}", db_path.display()))?;
     migrations::configure_connection(&conn).context("configure sqlite connection")?;
     Ok(conn)
-}
-
-pub fn read_schema_version(conn: &Connection) -> Result<i64> {
-    let version_text: Option<String> = conn
-        .query_row(
-            "SELECT value FROM metadata WHERE key='schema_version'",
-            [],
-            |row| row.get(0),
-        )
-        .optional()
-        .context("failed to read metadata.schema_version")?;
-
-    Ok(version_text
-        .and_then(|value| value.parse::<i64>().ok())
-        .unwrap_or(0))
 }
 
 pub fn ensure_schema(conn: &mut Connection) -> Result<()> {

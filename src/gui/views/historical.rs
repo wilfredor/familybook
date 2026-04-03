@@ -211,7 +211,7 @@ impl GpuiRoot {
                     div()
                         .text_xs()
                         .text_color(theme.tokens.colors.text.disabled)
-                        .child("Imports 1 global and 1 local event per year (maximum range: 80 years)."),
+                        .child(t.historical_sync_hint),
                 )
                 .when(sync_loading, |col| {
                     let (processed, total) = sync_progress.unwrap_or((0, 1));
@@ -270,7 +270,7 @@ impl GpuiRoot {
                     div()
                         .text_sm()
                         .text_color(theme.tokens.colors.status.success)
-                        .child("New historical event"),
+                        .child(t.historical_new_event_title),
                 )
                 // Title
                 .child(
@@ -282,7 +282,7 @@ impl GpuiRoot {
                             div()
                                 .text_xs()
                                 .text_color(theme.tokens.colors.text.muted)
-                                .child("Title *"),
+                                .child(t.historical_title_label),
                         )
                         .child(title_input.clone()),
                 )
@@ -301,7 +301,7 @@ impl GpuiRoot {
                                     div()
                                         .text_xs()
                                         .text_color(theme.tokens.colors.text.muted)
-                                        .child("Start year *"),
+                                        .child(t.historical_start_year),
                                 )
                                 .child(start_year_input.clone()),
                         )
@@ -315,7 +315,7 @@ impl GpuiRoot {
                                     div()
                                         .text_xs()
                                         .text_color(theme.tokens.colors.text.muted)
-                                        .child("End year"),
+                                        .child(t.historical_end_year),
                                 )
                                 .child(end_year_input.clone()),
                         ),
@@ -330,7 +330,7 @@ impl GpuiRoot {
                             div()
                                 .text_xs()
                                 .text_color(theme.tokens.colors.text.muted)
-                                .child("Alcance"),
+                                .child(t.historical_scope),
                         )
                         .child(
                             div()
@@ -354,7 +354,7 @@ impl GpuiRoot {
                                                 .text_color(theme.tokens.colors.text.secondary)
                                                 .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                         })
-                                        .child("Global")
+                                        .child(t.historical_global)
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.historical.form_scope = "global".to_string();
                                             cx.notify();
@@ -378,7 +378,7 @@ impl GpuiRoot {
                                                 .text_color(theme.tokens.colors.text.secondary)
                                                 .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                         })
-                                        .child("Local")
+                                        .child(t.historical_local)
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.historical.form_scope = "local".to_string();
                                             cx.notify();
@@ -396,7 +396,7 @@ impl GpuiRoot {
                             div()
                                 .text_xs()
                                 .text_color(theme.tokens.colors.text.muted)
-                                .child("Description"),
+                                .child(t.historical_description),
                         )
                         .child(desc_input.clone()),
                 )
@@ -410,7 +410,7 @@ impl GpuiRoot {
                             div()
                                 .text_xs()
                                 .text_color(theme.tokens.colors.text.muted)
-                                .child("Source URL"),
+                                .child(t.historical_source_url),
                         )
                         .child(source_url_input.clone()),
                 )
@@ -424,7 +424,7 @@ impl GpuiRoot {
                             div()
                                 .text_xs()
                                 .text_color(theme.tokens.colors.text.muted)
-                                .child("Match terms (comma-separated)"),
+                                .child(t.historical_match_terms),
                         )
                         .child(match_terms_input.clone()),
                 )
@@ -444,7 +444,7 @@ impl GpuiRoot {
                                 .text_color(theme.tokens.colors.text.inverse)
                                 .cursor_pointer()
                                 .hover(|h| h.bg(theme.tokens.colors.accent.hover))
-                                .child("Save")
+                                .child(t.save)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.save_historical_form(cx);
                                 })),
@@ -476,7 +476,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Loading historical events..."),
+                    .child(t.historical_loading),
             );
         }
 
@@ -485,7 +485,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("No historical events loaded."),
+                    .child(t.historical_none),
             );
         } else if total > 0 {
             let mut list = div()

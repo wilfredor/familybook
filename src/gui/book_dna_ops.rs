@@ -58,6 +58,10 @@ impl GpuiRoot {
         self.dna.matches = None;
         self.dna.painter = None;
         self.dna.haplogroups = None;
+        // Clear stale haplogroup scores from the previous person.
+        self.dna.haplo_ui.y_scores       = Vec::new();
+        self.dna.haplo_ui.mt_scores      = Vec::new();
+        self.dna.haplo_ui.compute_result = None;
         cx.notify();
 
         let db_path = self.db_path.clone();
@@ -74,13 +78,17 @@ impl GpuiRoot {
                     this.update(&mut cx, |this, cx| {
                         this.dna.loading = false;
                         match result {
-                            Ok((summary, ethnicity, matches, painter, haplogroups, traits)) => {
+                            Ok((summary, ethnicity, matches, painter, haplogroups, traits, y_scores, mt_scores, haplo_stats)) => {
                                 this.dna.summary = Some(summary);
                                 this.dna.ethnicity = Some(ethnicity);
                                 this.dna.matches = Some(matches);
                                 this.dna.painter = Some(painter);
                                 this.dna.haplogroups = Some(haplogroups);
                                 this.dna.traits = Some(traits);
+                                this.dna.haplo_ui.y_scores    = y_scores;
+                                this.dna.haplo_ui.mt_scores   = mt_scores;
+                                this.dna.haplo_ui.y_db_count  = haplo_stats.y_count;
+                                this.dna.haplo_ui.mt_db_count = haplo_stats.mt_count;
                                 this.dna.loaded = true;
                             }
                             Err(err) => {
@@ -107,6 +115,10 @@ impl GpuiRoot {
         familybook::db::dna::DnaPainterResponse,
         familybook::db::dna::DnaHaplogroupsResponse,
         familybook::db::dna::DnaTraitsResponse,
+        // Haplogroup engine extras
+        Vec<familybook::dna::HapScore>,  // cached Y scores
+        Vec<familybook::dna::HapScore>,  // cached MT scores
+        familybook::db::haplogroup_db::HaplogroupDbStats,
     )> {
         let conn = db::open_connection(db_path)
             .with_context(|| format!("open db {}", db_path.display()))?;
@@ -121,7 +133,13 @@ impl GpuiRoot {
         let haplogroups = familybook::db::dna::get_dna_haplogroups(&conn, person_id)
             .context("dna haplogroups")?;
         let traits = familybook::db::dna::get_dna_traits(&conn, person_id).context("dna traits")?;
-        Ok((summary, ethnicity, matches, painter, haplogroups, traits))
+        let y_scores = familybook::db::haplogroup_db::load_haplo_scores(&conn, person_id, "Y")
+            .context("cached Y scores")?;
+        let mt_scores = familybook::db::haplogroup_db::load_haplo_scores(&conn, person_id, "MT")
+            .context("cached MT scores")?;
+        let haplo_stats = familybook::db::haplogroup_db::get_haplo_db_stats(&conn)
+            .context("haplo db stats")?;
+        Ok((summary, ethnicity, matches, painter, haplogroups, traits, y_scores, mt_scores, haplo_stats))
     }
 
     /// Asynchronously loads a page of raw SNPs (with optional filter) plus
@@ -136,9 +154,9 @@ impl GpuiRoot {
         let Some(person_id) = self.dna.person_id.clone() else {
             return;
         };
-        self.dna.snp_loading = true;
-        self.dna.snp_filter = filter.clone();
-        self.dna.snp_page = page;
+        self.dna.chr_ui.loading = true;
+        self.dna.chr_ui.filter = filter.clone();
+        self.dna.chr_ui.page = page;
         cx.notify();
 
         let db_path = self.db_path.clone();
@@ -166,12 +184,12 @@ impl GpuiRoot {
                     .await;
 
                 this.update(&mut cx, |this, cx| {
-                    this.dna.snp_loading = false;
+                    this.dna.chr_ui.loading = false;
                     match result {
                         Ok((rows, total, chr_counts)) => {
-                            this.dna.snp_rows = rows;
-                            this.dna.snp_total = total;
-                            this.dna.snp_chr_counts = chr_counts;
+                            this.dna.chr_ui.rows = rows;
+                            this.dna.chr_ui.total = total;
+                            this.dna.chr_ui.chr_counts = chr_counts;
                         }
                         Err(err) => {
                             this.set_error(format!("load SNP markers: {err:#}"));
@@ -190,11 +208,11 @@ impl GpuiRoot {
         let Some(person_id) = self.dna.person_id.clone() else {
             return;
         };
-        if self.dna.roh_loading {
+        if self.dna.analysis_ui.roh_loading {
             return;
         }
-        self.dna.roh_loading = true;
-        self.dna.roh_loaded = false;
+        self.dna.analysis_ui.roh_loading = true;
+        self.dna.analysis_ui.roh_loaded = false;
         cx.notify();
 
         let db_path = self.db_path.clone();
@@ -213,12 +231,12 @@ impl GpuiRoot {
                     .await;
 
                 this.update(&mut cx, |this, cx| {
-                    this.dna.roh_loading = false;
+                    this.dna.analysis_ui.roh_loading = false;
                     match result {
                         Ok((segments, summary)) => {
-                            this.dna.roh_segments = segments;
-                            this.dna.roh_summary = Some(summary);
-                            this.dna.roh_loaded = true;
+                            this.dna.analysis_ui.roh_segments = segments;
+                            this.dna.analysis_ui.roh_summary = Some(summary);
+                            this.dna.analysis_ui.roh_loaded = true;
                         }
                         Err(err) => {
                             this.set_error(format!("ROH detection: {err:#}"));
@@ -241,10 +259,10 @@ impl GpuiRoot {
         let Some(person_id) = self.dna.person_id.clone() else {
             return;
         };
-        self.dna.selected_chromosome = Some(chromosome.clone());
-        self.dna.chr_snps_loading = true;
-        self.dna.chr_snps = Vec::new();
-        self.dna.selected_snp_idx = None;
+        self.dna.chr_ui.selected_chr = Some(chromosome.clone());
+        self.dna.chr_ui.chr_snps_loading = true;
+        self.dna.chr_ui.chr_snps = Vec::new();
+        self.dna.chr_ui.selected_snp_idx = None;
         cx.notify();
 
         let db_path = self.db_path.clone();
@@ -264,10 +282,10 @@ impl GpuiRoot {
                     .await;
 
                 this.update(&mut cx, |this, cx| {
-                    this.dna.chr_snps_loading = false;
+                    this.dna.chr_ui.chr_snps_loading = false;
                     match result {
                         Ok(snps) => {
-                            this.dna.chr_snps = snps;
+                            this.dna.chr_ui.chr_snps = snps;
                         }
                         Err(err) => {
                             this.set_error(format!("load chromosome detail: {err:#}"));
@@ -290,9 +308,9 @@ impl GpuiRoot {
         page: usize,
         cx: &mut Context<Self>,
     ) {
-        self.dna.trait_db_loading = true;
-        self.dna.trait_db_filter = filter.clone();
-        self.dna.trait_db_page = page;
+        self.dna.trait_ui.loading = true;
+        self.dna.trait_ui.filter = filter.clone();
+        self.dna.trait_ui.page = page;
         cx.notify();
 
         let db_path = self.db_path.clone();
@@ -313,11 +331,11 @@ impl GpuiRoot {
                     .await;
 
                 this.update(&mut cx, |this, cx| {
-                    this.dna.trait_db_loading = false;
+                    this.dna.trait_ui.loading = false;
                     match result {
                         Ok((rows, total)) => {
-                            this.dna.trait_db_rows  = rows;
-                            this.dna.trait_db_total = total;
+                            this.dna.trait_ui.rows  = rows;
+                            this.dna.trait_ui.total = total;
                         }
                         Err(err) => {
                             this.set_error(format!("trait DB: {err:#}"));
@@ -334,49 +352,49 @@ impl GpuiRoot {
     /// Prefill the form from a selected row (Some) or reset it (None).
     pub(crate) fn open_trait_form(&mut self, idx: Option<usize>, cx: &mut Context<Self>) {
         if let Some(i) = idx {
-            if let Some(row) = self.dna.trait_db_rows.get(i) {
+            if let Some(row) = self.dna.trait_ui.rows.get(i) {
                 let row = row.clone();
-                self.dna.trait_form_rsid.update(cx, |inp, _| inp.set_content(row.rsid.clone()));
-                self.dna.trait_form_category = row.category.clone();
-                self.dna.trait_form_name.update(cx, |inp, _| inp.set_content(row.trait_name.clone()));
-                self.dna.trait_form_allele.update(cx, |inp, _| inp.set_content(row.allele.clone()));
-                self.dna.trait_form_effect.update(cx, |inp, _| inp.set_content(row.effect.clone()));
-                self.dna.trait_form_confidence.update(cx, |inp, _| {
+                self.dna.trait_ui.form_rsid.update(cx, |inp, _| inp.set_content(row.rsid.clone()));
+                self.dna.trait_ui.form_category = row.category.clone();
+                self.dna.trait_ui.form_name.update(cx, |inp, _| inp.set_content(row.trait_name.clone()));
+                self.dna.trait_ui.form_allele.update(cx, |inp, _| inp.set_content(row.allele.clone()));
+                self.dna.trait_ui.form_effect.update(cx, |inp, _| inp.set_content(row.effect.clone()));
+                self.dna.trait_ui.form_confidence.update(cx, |inp, _| {
                     inp.set_content(row.confidence.clone().unwrap_or_default())
                 });
-                self.dna.trait_form_source_url.update(cx, |inp, _| {
+                self.dna.trait_ui.form_source_url.update(cx, |inp, _| {
                     inp.set_content(row.source_url.clone().unwrap_or_default())
                 });
-                self.dna.trait_db_selected = Some(i);
+                self.dna.trait_ui.selected = Some(i);
             }
         } else {
             // Reset to blank new-entry form
-            self.dna.trait_form_rsid.update(cx,       |inp, _| inp.set_content(String::new()));
-            self.dna.trait_form_name.update(cx,       |inp, _| inp.set_content(String::new()));
-            self.dna.trait_form_allele.update(cx,     |inp, _| inp.set_content(String::new()));
-            self.dna.trait_form_effect.update(cx,     |inp, _| inp.set_content(String::new()));
-            self.dna.trait_form_confidence.update(cx, |inp, _| inp.set_content(String::new()));
-            self.dna.trait_form_source_url.update(cx, |inp, _| inp.set_content(String::new()));
-            self.dna.trait_form_category   = "health".to_string();
-            self.dna.trait_db_selected     = None;
+            self.dna.trait_ui.form_rsid.update(cx,       |inp, _| inp.set_content(String::new()));
+            self.dna.trait_ui.form_name.update(cx,       |inp, _| inp.set_content(String::new()));
+            self.dna.trait_ui.form_allele.update(cx,     |inp, _| inp.set_content(String::new()));
+            self.dna.trait_ui.form_effect.update(cx,     |inp, _| inp.set_content(String::new()));
+            self.dna.trait_ui.form_confidence.update(cx, |inp, _| inp.set_content(String::new()));
+            self.dna.trait_ui.form_source_url.update(cx, |inp, _| inp.set_content(String::new()));
+            self.dna.trait_ui.form_category   = "health".to_string();
+            self.dna.trait_ui.selected        = None;
         }
-        self.dna.trait_form_error = None;
-        self.dna.trait_form_open  = true;
+        self.dna.trait_ui.form_error = None;
+        self.dna.trait_ui.form_open  = true;
         cx.notify();
     }
 
     /// Validate form fields and upsert into dna_traits.
     pub(crate) fn save_trait_form(&mut self, cx: &mut Context<Self>) {
-        let rsid       = self.dna.trait_form_rsid.read(cx).content().trim().to_string();
-        let trait_name = self.dna.trait_form_name.read(cx).content().trim().to_string();
-        let allele     = self.dna.trait_form_allele.read(cx).content().trim().to_string();
-        let effect     = self.dna.trait_form_effect.read(cx).content().trim().to_string();
-        let confidence = self.dna.trait_form_confidence.read(cx).content().trim().to_string();
-        let source_url = self.dna.trait_form_source_url.read(cx).content().trim().to_string();
-        let category   = self.dna.trait_form_category.clone();
+        let rsid       = self.dna.trait_ui.form_rsid.read(cx).content().trim().to_string();
+        let trait_name = self.dna.trait_ui.form_name.read(cx).content().trim().to_string();
+        let allele     = self.dna.trait_ui.form_allele.read(cx).content().trim().to_string();
+        let effect     = self.dna.trait_ui.form_effect.read(cx).content().trim().to_string();
+        let confidence = self.dna.trait_ui.form_confidence.read(cx).content().trim().to_string();
+        let source_url = self.dna.trait_ui.form_source_url.read(cx).content().trim().to_string();
+        let category   = self.dna.trait_ui.form_category.clone();
 
         if rsid.is_empty() || trait_name.is_empty() || allele.is_empty() || effect.is_empty() {
-            self.dna.trait_form_error = Some("rsID, rasgo, alelo y efecto son obligatorios.".to_string());
+            self.dna.trait_ui.form_error = Some("rsID, rasgo, alelo y efecto son obligatorios.".to_string());
             cx.notify();
             return;
         }
@@ -392,8 +410,8 @@ impl GpuiRoot {
         };
 
         let db_path = self.db_path.clone();
-        let filter  = self.dna.trait_db_filter.clone();
-        let page    = self.dna.trait_db_page;
+        let filter  = self.dna.trait_ui.filter.clone();
+        let page    = self.dna.trait_ui.page;
 
         cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
             let mut cx = cx.clone();
@@ -414,13 +432,13 @@ impl GpuiRoot {
                 this.update(&mut cx, |this, cx| {
                     match result {
                         Ok((rows, total)) => {
-                            this.dna.trait_db_rows  = rows;
-                            this.dna.trait_db_total = total;
-                            this.dna.trait_form_open  = false;
-                            this.dna.trait_form_error = None;
+                            this.dna.trait_ui.rows  = rows;
+                            this.dna.trait_ui.total = total;
+                            this.dna.trait_ui.form_open  = false;
+                            this.dna.trait_ui.form_error = None;
                         }
                         Err(err) => {
-                            this.dna.trait_form_error = Some(format!("{err:#}"));
+                            this.dna.trait_ui.form_error = Some(format!("{err:#}"));
                         }
                     }
                     cx.notify();
@@ -441,8 +459,8 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) {
         let db_path = self.db_path.clone();
-        let filter  = self.dna.trait_db_filter.clone();
-        let page    = self.dna.trait_db_page;
+        let filter  = self.dna.trait_ui.filter.clone();
+        let page    = self.dna.trait_ui.page;
 
         cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
             let mut cx = cx.clone();
@@ -465,9 +483,9 @@ impl GpuiRoot {
                 this.update(&mut cx, |this, cx| {
                     match result {
                         Ok((rows, total)) => {
-                            this.dna.trait_db_rows    = rows;
-                            this.dna.trait_db_total   = total;
-                            this.dna.trait_db_selected = None;
+                            this.dna.trait_ui.rows    = rows;
+                            this.dna.trait_ui.total   = total;
+                            this.dna.trait_ui.selected = None;
                         }
                         Err(err) => {
                             this.set_error(format!("delete trait: {err:#}"));
@@ -485,8 +503,8 @@ impl GpuiRoot {
 
     pub(crate) fn load_snp_genome_stats(&mut self, cx: &mut Context<Self>) {
         let Some(person_id) = self.dna.person_id.clone() else { return; };
-        if self.dna.snp_stats_loading { return; }
-        self.dna.snp_stats_loading = true;
+        if self.dna.chr_ui.stats_loading { return; }
+        self.dna.chr_ui.stats_loading = true;
         cx.notify();
 
         let db_path = self.db_path.clone();
@@ -505,9 +523,9 @@ impl GpuiRoot {
                     .await;
 
                 this.update(&mut cx, |this, cx| {
-                    this.dna.snp_stats_loading = false;
+                    this.dna.chr_ui.stats_loading = false;
                     match result {
-                        Ok(stats) => { this.dna.snp_genome_stats = Some(stats); }
+                        Ok(stats) => { this.dna.chr_ui.genome_stats = Some(stats); }
                         Err(err)  => { this.set_error(format!("SNP stats: {err:#}")); }
                     }
                     cx.notify();
@@ -530,8 +548,8 @@ impl GpuiRoot {
         };
 
         let db_path = self.db_path.clone();
-        let filter  = self.dna.trait_db_filter.clone();
-        let page    = self.dna.trait_db_page;
+        let filter  = self.dna.trait_ui.filter.clone();
+        let page    = self.dna.trait_ui.page;
 
         cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
             let mut cx = cx.clone();
@@ -554,8 +572,8 @@ impl GpuiRoot {
                 this.update(&mut cx, |this, cx| {
                     match result {
                         Ok((res, rows, total)) => {
-                            this.dna.trait_db_rows  = rows;
-                            this.dna.trait_db_total = total;
+                            this.dna.trait_ui.rows  = rows;
+                            this.dna.trait_ui.total = total;
                             let mut msg = format!(
                                 "CSV importado: {} rasgos añadidos/actualizados, {} omitidos.",
                                 res.imported, res.skipped
@@ -566,7 +584,7 @@ impl GpuiRoot {
                                     res.errors.join("; ")
                                 ));
                             }
-                            this.dna.trait_import_result = Some(msg);
+                            this.dna.trait_ui.import_result = Some(msg);
                         }
                         Err(err) => {
                             this.set_error(format!("CSV import: {err:#}"));
@@ -584,11 +602,11 @@ impl GpuiRoot {
 
     pub(crate) fn start_snp_annotation_download(&mut self, cx: &mut Context<Self>) {
         let Some(person_id) = self.dna.person_id.clone() else { return; };
-        if self.dna.snp_annot_loading { return; }
+        if self.dna.chr_ui.annot_loading { return; }
 
-        self.dna.snp_annot_loading  = true;
-        self.dna.snp_annot_progress = Some((0, 0));
-        self.dna.snp_annot_result   = None;
+        self.dna.chr_ui.annot_loading  = true;
+        self.dna.chr_ui.annot_progress = Some((0, 0));
+        self.dna.chr_ui.annot_result   = None;
         cx.notify();
 
         let db_path = self.db_path.clone();
@@ -610,24 +628,422 @@ impl GpuiRoot {
                     .await;
 
                 this.update(&mut cx, |this, cx| {
-                    this.dna.snp_annot_loading = false;
+                    this.dna.chr_ui.annot_loading = false;
                     match result {
                         Ok((annotated, total)) => {
-                            this.dna.snp_annot_progress = Some((total, total));
-                            this.dna.snp_annot_result   = Some(format!(
+                            this.dna.chr_ui.annot_progress = Some((total, total));
+                            this.dna.chr_ui.annot_result   = Some(format!(
                                 "Anotados {annotated} SNPs de {total} consultados desde Ensembl."
                             ));
                             // Reload current SNP page so new annotation columns are visible.
-                            let filter = this.dna.snp_filter.clone();
-                            let page   = this.dna.snp_page;
+                            let filter = this.dna.chr_ui.filter.clone();
+                            let page   = this.dna.chr_ui.page;
                             this.load_snp_markers(filter, page, cx);
                         }
                         Err(err) => {
-                            this.dna.snp_annot_result =
+                            this.dna.chr_ui.annot_result =
                                 Some(format!("Error al descargar anotaciones: {err:#}"));
                         }
                     }
                     cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
+    /// Load the SNP library for tab 12 (global, not person-specific).
+    pub(crate) fn load_snp_library(
+        &mut self,
+        filter: String,
+        category: String,
+        page: usize,
+        cx: &mut Context<Self>,
+    ) {
+        const PAGE_SIZE: usize = 40;
+        self.dna.snp_lib_ui.loading  = true;
+        self.dna.snp_lib_ui.filter   = filter.clone();
+        self.dna.snp_lib_ui.category = category.clone();
+        self.dna.snp_lib_ui.page     = page;
+        cx.notify();
+
+        let db_path = self.db_path.clone();
+        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+            let mut cx = cx.clone();
+            async move {
+                let result = cx
+                    .background_executor()
+                    .spawn(async move {
+                        let conn = db::open_connection(&db_path)?;
+                        db::snp_library::query_snp_library(
+                            &conn, &filter, &category, page, PAGE_SIZE,
+                        )
+                    })
+                    .await;
+
+                this.update(&mut cx, |this, cx| {
+                    this.dna.snp_lib_ui.loading = false;
+                    match result {
+                        Ok((rows, total)) => {
+                            this.dna.snp_lib_ui.rows     = rows;
+                            this.dna.snp_lib_ui.total    = total;
+                            this.dna.snp_lib_ui.selected = None;
+                        }
+                        Err(err) => this.set_error(format!("SNP library: {err:#}")),
+                    }
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
+    // ── SNPedia per-rsid on-demand fetch ──────────────────────────────────────
+
+    /// Fetch the SNPedia summary for `rsid` and cache it in the DB.
+    /// On completion fires `SnpediaPageResult` to update the in-memory row.
+    pub(crate) fn fetch_snpedia_page(&mut self, rsid: String, cx: &mut Context<Self>) {
+        if self.dna.snp_lib_ui.snpedia_loading { return; }
+        self.dna.snp_lib_ui.snpedia_loading = true;
+        cx.notify();
+
+        let db_path = self.db_path.clone();
+        let rsid_clone = rsid.clone();
+
+        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+            let mut cx = cx.clone();
+            async move {
+                let result = cx
+                    .background_executor()
+                    .spawn(async move {
+                        use familybook::sync::snpedia_download::fetch_snpedia_summary;
+                        let client = reqwest::Client::builder()
+                            .user_agent(
+                                "FamilyBook/1.0 (genetic-genealogy; contact@example.com)",
+                            )
+                            .timeout(std::time::Duration::from_secs(15))
+                            .build()?;
+                        let summary = fetch_snpedia_summary(&client, &rsid_clone).await?;
+                        if let Some(ref text) = summary {
+                            if let Ok(mut conn) = rusqlite::Connection::open(&db_path) {
+                                let _ = familybook::db::dna_snp_annotations::upsert_snpedia_summary(
+                                    &mut conn,
+                                    &rsid_clone,
+                                    text,
+                                );
+                            }
+                        }
+                        anyhow::Ok(summary)
+                    })
+                    .await;
+
+                this.update(&mut cx, |this, cx| {
+                    this.dna.snp_lib_ui.snpedia_loading = false;
+                    let summary = result.ok().flatten();
+                    // Patch the in-memory row so the UI reflects the new value
+                    // without requiring a full reload.
+                    if let Some(idx) = this.dna.snp_lib_ui.selected {
+                        if let Some(row) = this.dna.snp_lib_ui.rows.get_mut(idx) {
+                            if row.rsid == rsid {
+                                row.snpedia_summary = summary.clone();
+                            }
+                        }
+                    }
+                    this.handle_message(
+                        crate::gui::messages::AppMessage::SnpediaPageResult {
+                            rsid: rsid.clone(),
+                            summary,
+                        },
+                        cx,
+                    );
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
+    // ── DNA CSV export ────────────────────────────────────────────────────────
+
+    /// Export matches, segments and clusters (if computed) to CSV files.
+    /// Opens a folder picker then writes the files synchronously.
+    pub(crate) fn export_dna_csv(&mut self, cx: &mut Context<Self>) {
+        let Some(person_id) = self.dna.person_id.clone() else {
+            self.set_error(i18n::t(self.lang).status_no_person_loaded.to_string());
+            return;
+        };
+        if self.dna.export_loading { return; }
+
+        // Pick destination folder (blocking native dialog).
+        let Some(out_dir) = rfd::FileDialog::new()
+            .set_title("Elegir carpeta para exportar CSV de ADN")
+            .pick_folder()
+        else {
+            return; // user cancelled
+        };
+
+        self.dna.export_loading = true;
+        self.dna.export_result  = None;
+        cx.notify();
+
+        let db_path   = self.db_path.clone();
+        let clusters  = self.dna.analysis_ui.clusters.clone();
+
+        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+            let mut cx = cx.clone();
+            async move {
+                let result = cx
+                    .background_executor()
+                    .spawn(async move {
+                        let conn = familybook::db::open_connection(&db_path)?;
+                        familybook::db::dna_export::export_all(
+                            &conn,
+                            &person_id,
+                            &clusters,
+                            &out_dir,
+                        )
+                    })
+                    .await;
+
+                this.update(&mut cx, |this, cx| {
+                    this.dna.export_loading  = false;
+                    this.dna.export_menu_open = false;
+                    match result {
+                        Ok(r) => {
+                            let mut msg = format!(
+                                "Exportados {} matches, {} segmentos",
+                                r.matches_count, r.segments_count
+                            );
+                            if let Some((_, n)) = r.clusters {
+                                msg.push_str(&format!(" y {n} filas de clusters"));
+                            }
+                            msg.push('.');
+                            this.dna.export_result = Some(msg.clone());
+                            // Open the folder in Finder/Explorer.
+                            let _ = open::that_detached(r.matches_path.parent().unwrap_or(&r.matches_path));
+                            this.handle_message(
+                                crate::gui::messages::AppMessage::DnaExportDone(msg),
+                                cx,
+                            );
+                        }
+                        Err(err) => {
+                            this.dna.export_result = Some(format!("Error: {err:#}"));
+                        }
+                    }
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
+    // ── Haplogroup determination ───────────────────────────────────────────────
+
+    /// Open a file dialog and import a snipsa-format haplogroup database JSON.
+    ///
+    /// `haplo_type` must be `"Y"` or `"MT"`.  The mutation list is stored in
+    /// the `haplogroup_db` SQLite table, replacing any previous data of that type.
+    pub(crate) fn import_haplo_db(&mut self, haplo_type: String, cx: &mut Context<Self>) {
+        if self.dna.haplo_ui.db_loading { return; }
+
+        let label = if haplo_type == "Y" { "Base Y-ADN (snipsa JSON)" } else { "Base mtADN (snipsa JSON)" };
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter(label, &["txt", "json"])
+            .pick_file()
+        else {
+            return;
+        };
+
+        self.dna.haplo_ui.db_loading = true;
+        self.dna.haplo_ui.db_result  = None;
+        cx.notify();
+
+        let db_path = self.db_path.clone();
+        let ht = haplo_type.clone();
+
+        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+            let mut cx = cx.clone();
+            async move {
+                let result = cx
+                    .background_executor()
+                    .spawn(async move {
+                        let json = std::fs::read_to_string(&path)
+                            .with_context(|| format!("leer {}", path.display()))?;
+
+                        let mutations = if ht == "Y" {
+                            familybook::dna::parse_y_db_json(&json)
+                                .context("parsear JSON Y-DNA")?
+                        } else {
+                            familybook::dna::parse_mt_db_json(&json)
+                                .context("parsear JSON mtDNA")?
+                        };
+
+                        let mut conn = familybook::db::open_connection(&db_path)?;
+                        let n = if ht == "Y" {
+                            familybook::db::haplogroup_db::replace_y_db(&mut conn, &mutations)
+                                .context("guardar mutaciones Y-DNA")?
+                        } else {
+                            familybook::db::haplogroup_db::replace_mt_db(&mut conn, &mutations)
+                                .context("guardar mutaciones mtDNA")?
+                        };
+
+                        let stats = familybook::db::haplogroup_db::get_haplo_db_stats(&conn)?;
+                        Ok::<_, anyhow::Error>((n, stats))
+                    })
+                    .await;
+
+                this.update(&mut cx, |this, cx| {
+                    match result {
+                        Ok((n, stats)) => {
+                            this.dna.haplo_ui.y_db_count  = stats.y_count;
+                            this.dna.haplo_ui.mt_db_count = stats.mt_count;
+                            let msg = format!("{n} mutaciones importadas correctamente.");
+                            this.handle_message(
+                                crate::gui::messages::AppMessage::HaplogroupDbImported(msg),
+                                cx,
+                            );
+                        }
+                        Err(err) => {
+                            this.dna.haplo_ui.db_loading = false;
+                            this.dna.haplo_ui.db_result =
+                                Some(format!("Error importando base: {err:#}"));
+                            cx.notify();
+                        }
+                    }
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
+    /// Refresh the haplogroup DB stats (Y/MT mutation counts) from SQLite.
+    pub(crate) fn refresh_haplo_db_stats(&mut self, cx: &mut Context<Self>) {
+        let db_path = self.db_path.clone();
+        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+            let mut cx = cx.clone();
+            async move {
+                let result = cx
+                    .background_executor()
+                    .spawn(async move {
+                        let conn = familybook::db::open_connection(&db_path)?;
+                        familybook::db::haplogroup_db::get_haplo_db_stats(&conn)
+                    })
+                    .await;
+                this.update(&mut cx, |this, cx| {
+                    if let Ok(stats) = result {
+                        this.dna.haplo_ui.y_db_count  = stats.y_count;
+                        this.dna.haplo_ui.mt_db_count = stats.mt_count;
+                        cx.notify();
+                    }
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
+    /// Run haplogroup scoring for the current person asynchronously.
+    ///
+    /// Loads Y and MT mutation databases, extracts the person's Y and MT SNPs,
+    /// runs the scoring algorithm, caches results in `haplogroup_scores`, and
+    /// also auto-updates `dna_haplogroups` with the best match if the person
+    /// doesn't already have a manually set haplogroup.
+    pub(crate) fn compute_haplogroups(&mut self, cx: &mut Context<Self>) {
+        let Some(person_id) = self.dna.person_id.clone() else {
+            self.set_error(i18n::t(self.lang).status_no_person_loaded.to_string());
+            return;
+        };
+        if self.dna.haplo_ui.computing { return; }
+
+        self.dna.haplo_ui.computing       = true;
+        self.dna.haplo_ui.compute_result  = None;
+        self.dna.haplo_ui.y_scores        = Vec::new();
+        self.dna.haplo_ui.mt_scores       = Vec::new();
+        cx.notify();
+
+        let db_path = self.db_path.clone();
+
+        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+            let mut cx = cx.clone();
+            async move {
+                let result = cx
+                    .background_executor()
+                    .spawn(async move {
+                        let mut conn = familybook::db::open_connection(&db_path)?;
+
+                        // Load mutation databases
+                        let y_muts  = familybook::db::haplogroup_db::load_y_db(&conn)?;
+                        let mt_muts = familybook::db::haplogroup_db::load_mt_db(&conn)?;
+
+                        // Load person's raw SNPs for Y and MT chromosomes
+                        let y_snps = if !y_muts.is_empty() {
+                            familybook::db::dna::get_raw_snps_for_chrom(&conn, &person_id, "Y")?
+                        } else {
+                            Vec::new()
+                        };
+                        let mt_snps = if !mt_muts.is_empty() {
+                            familybook::db::dna::get_raw_snps_for_chrom(&conn, &person_id, "MT")?
+                        } else {
+                            Vec::new()
+                        };
+
+                        // Detect genome build from autosomal fingerprint SNPs
+                        let all_snps_for_build = familybook::db::dna::get_build_fingerprint_snps(&conn, &person_id)?;
+                        let build = familybook::dna::detect_genome_build(&all_snps_for_build);
+
+                        // Build position → genotype maps
+                        let y_map: std::collections::HashMap<i64, String> = y_snps
+                            .into_iter()
+                            .collect();
+                        let mt_map: std::collections::HashMap<i64, String> = mt_snps
+                            .into_iter()
+                            .collect();
+
+                        // Score
+                        const TOP_N: usize = 5;
+                        let y_scores  = familybook::dna::score_y(&y_muts,  &y_map,  build, TOP_N);
+                        let mt_scores = familybook::dna::score_mt(&mt_muts, &mt_map, TOP_N);
+
+                        // Cache results
+                        familybook::db::haplogroup_db::save_haplo_scores(&mut conn, &person_id, "Y",  &y_scores)?;
+                        familybook::db::haplogroup_db::save_haplo_scores(&mut conn, &person_id, "MT", &mt_scores)?;
+
+                        Ok::<_, anyhow::Error>((y_scores, mt_scores))
+                    })
+                    .await;
+
+                this.update(&mut cx, |this, cx| {
+                    match result {
+                        Ok((y_scores, mt_scores)) => {
+                            let y_best = y_scores.first().map(|s| s.name.clone()).unwrap_or_default();
+                            let mt_best = mt_scores.first().map(|s| s.name.clone()).unwrap_or_default();
+                            this.dna.haplo_ui.y_scores  = y_scores;
+                            this.dna.haplo_ui.mt_scores = mt_scores;
+
+                            let msg = format!(
+                                "Calculado — mejor Y: {}, mejor MT: {}",
+                                if y_best.is_empty() { "sin datos" } else { &y_best },
+                                if mt_best.is_empty() { "sin datos" } else { &mt_best },
+                            );
+                            this.handle_message(
+                                crate::gui::messages::AppMessage::HaplogroupsComputed(Ok(msg)),
+                                cx,
+                            );
+                        }
+                        Err(err) => {
+                            this.handle_message(
+                                crate::gui::messages::AppMessage::HaplogroupsComputed(
+                                    Err(format!("{err:#}")),
+                                ),
+                                cx,
+                            );
+                        }
+                    }
                 })
                 .ok();
             }

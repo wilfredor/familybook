@@ -9,6 +9,7 @@
 ///               b) Triangulation groups: chromosome regions covered by ≥ 2 matches.
 use gpui::{Context, IntoElement, SharedString, div, prelude::*, px, rgb};
 
+use crate::gui::i18n;
 use familybook::dna::kinship::{
     compute_kinship_stats, find_triangulation_groups,
     predict_relationship, relationship_color, RELATIONSHIP_TIERS,
@@ -28,6 +29,7 @@ fn chr_sort_key(c: &str) -> u32 {
 impl GpuiRoot {
     pub(crate) fn render_dna_kinship(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme    = &self.theme;
+        let t        = i18n::t(self.lang);
         let bg_app   = theme.tokens.colors.bg.app;
         let c_border = theme.tokens.colors.border.default;
         let c_panel  = theme.tokens.colors.bg.panel;
@@ -35,14 +37,14 @@ impl GpuiRoot {
         let c_dis    = theme.tokens.colors.text.disabled;
         let c_accent = theme.tokens.colors.accent.default;
         let c_hover  = theme.tokens.colors.bg.hover;
-        let show_tri = self.dna.kinship_show_tri;
+        let show_tri = self.dna.analysis_ui.kinship_show_tri;
 
         // Guard: matches must be loaded.
         let Some(ref matches_resp) = self.dna.matches else {
             return div()
                 .size_full().flex().items_center().justify_center().bg(bg_app)
                 .child(div().text_sm().text_color(c_dis)
-                    .child("Carga los datos ADN de una persona para ver el análisis de parentesco."))
+                    .child(t.dna_kinship_load_hint))
                 .into_any_element();
         };
 
@@ -52,32 +54,32 @@ impl GpuiRoot {
             return div()
                 .size_full().flex().items_center().justify_center().bg(bg_app)
                 .child(div().text_sm().text_color(c_dis)
-                    .child("No hay coincidencias de ADN cargadas para esta persona."))
+                    .child(t.dna_kinship_no_matches))
                 .into_any_element();
         }
 
         // Compute triangulation groups lazily (first time tab is viewed or on demand).
-        if !self.dna.tri_computed {
+        if !self.dna.analysis_ui.tri_computed {
             let groups = find_triangulation_groups(items);
-            self.dna.tri_groups   = groups;
-            self.dna.tri_computed = true;
+            self.dna.analysis_ui.tri_groups   = groups;
+            self.dna.analysis_ui.tri_computed = true;
         }
 
-        let stats = compute_kinship_stats(items, &self.dna.tri_groups);
-        let selected = self.dna.kinship_selected;
+        let stats = compute_kinship_stats(items, &self.dna.analysis_ui.tri_groups);
+        let selected = self.dna.analysis_ui.kinship_selected;
 
         // ── Summary bar ───────────────────────────────────────────────────────
         let summary_bar = div()
             .px_3().py_2()
             .bg(c_panel).border_b_1().border_color(c_border)
             .flex().flex_row().flex_wrap().gap_2().items_center()
-            .child(kinship_chip(&stats.total_matches.to_string(), "Coincidencias", c_muted, c_accent))
-            .child(kinship_chip(&format!("{:.0}", stats.total_unique_cm), "cM total", c_muted, c_accent))
-            .child(kinship_chip(&stats.close_matches.to_string(),        "Cercanos ≥553cM", c_muted, rgb(0xEF4444)))
-            .child(kinship_chip(&stats.medium_matches.to_string(),       "Medianos",        c_muted, rgb(0xF59E0B)))
-            .child(kinship_chip(&stats.distant_matches.to_string(),      "Lejanos",         c_muted, rgb(0x22C55E)))
-            .child(kinship_chip(&stats.tri_groups_total.to_string(),     "Grupos tri.",     c_muted, rgb(0x8B5CF6)))
-            .child(kinship_chip(&stats.tri_groups_3plus.to_string(),     "Tri. ≥3",         c_muted, rgb(0x6366F1)))
+            .child(kinship_chip(&stats.total_matches.to_string(),        t.kinship_chip_matches,    c_muted, c_accent))
+            .child(kinship_chip(&format!("{:.0}", stats.total_unique_cm), t.kinship_chip_total_cm,  c_muted, c_accent))
+            .child(kinship_chip(&stats.close_matches.to_string(),         t.kinship_chip_close,      c_muted, rgb(0xEF4444)))
+            .child(kinship_chip(&stats.medium_matches.to_string(),        t.kinship_chip_medium,     c_muted, rgb(0xF59E0B)))
+            .child(kinship_chip(&stats.distant_matches.to_string(),       t.kinship_chip_distant,    c_muted, rgb(0x22C55E)))
+            .child(kinship_chip(&stats.tri_groups_total.to_string(),      t.kinship_chip_tri_groups, c_muted, rgb(0x8B5CF6)))
+            .child(kinship_chip(&stats.tri_groups_3plus.to_string(),      t.kinship_chip_tri_3,      c_muted, rgb(0x6366F1)))
             .child(
                 div()
                     .id("tri_compute_btn")
@@ -85,7 +87,7 @@ impl GpuiRoot {
                     .bg(c_panel).text_xs().cursor_pointer()
                     .text_color(if show_tri { c_accent } else { c_muted })
                     .hover(move |h| h.bg(c_hover))
-                    .child(if show_tri { "← Detalle match" } else { "Grupos triangulación →" })
+                    .child(if show_tri { t.dna_kinship_match_detail } else { t.dna_kinship_triang_groups })
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.handle_message(AppMessage::ToggleKinshipPanel, cx);
                     })),
@@ -120,6 +122,7 @@ impl GpuiRoot {
 
     fn render_match_list(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
+        let t     = i18n::t(self.lang);
         let items = match &self.dna.matches {
             Some(r) => &r.items,
             None    => return div().into_any_element(),
@@ -138,14 +141,14 @@ impl GpuiRoot {
                 .border_color(theme.tokens.colors.border.default)
                 .flex().flex_row().gap_1().text_xs()
                 .text_color(theme.tokens.colors.text.muted)
-                .child(div().flex_1().child("Nombre del match"))
-                .child(div().w(px(65.0)).child("cM total"))
-                .child(div().w(px(35.0)).child("Segs"))
-                .child(div().flex_1().child("Relación estimada")),
+                .child(div().flex_1().child(t.col_name))
+                .child(div().w(px(65.0)).child(t.col_total_cm))
+                .child(div().w(px(35.0)).child(t.col_segs))
+                .child(div().flex_1().child(t.col_est_relation)),
         );
 
         for (i, item) in items.iter().enumerate() {
-            let selected  = self.dna.kinship_selected == Some(i);
+            let selected  = self.dna.analysis_ui.kinship_selected == Some(i);
             let total_cm  = item.total_cm.unwrap_or(0.0);
             let color_hex = relationship_color(total_cm);
             let rel_label = predict_relationship(total_cm);
@@ -175,7 +178,7 @@ impl GpuiRoot {
                     .flex().flex_row().gap_1().items_center()
                     .cursor_pointer().hover(move |h| h.bg(hover_bg))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        let new = if this.dna.kinship_selected == Some(i) { None } else { Some(i) };
+                        let new = if this.dna.analysis_ui.kinship_selected == Some(i) { None } else { Some(i) };
                         this.handle_message(AppMessage::SelectKinshipMatch(new), cx);
                     }))
                     .child(
@@ -214,6 +217,7 @@ impl GpuiRoot {
 
     fn render_match_detail(&self, selected: Option<usize>, _cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
+        let t     = i18n::t(self.lang);
 
         let item = selected
             .and_then(|i| self.dna.matches.as_ref()?.items.get(i));
@@ -222,7 +226,7 @@ impl GpuiRoot {
             return div()
                 .size_full().flex().items_center().justify_center()
                 .child(div().text_sm().text_color(theme.tokens.colors.text.disabled)
-                    .child("Selecciona un match para ver sus segmentos."))
+                    .child(t.dna_select_match_segments))
                 .into_any_element();
         };
 
@@ -254,11 +258,11 @@ impl GpuiRoot {
                 .border_color(theme.tokens.colors.border.default)
                 .flex().flex_row().gap_1().text_xs()
                 .text_color(theme.tokens.colors.text.muted)
-                .child(div().w(px(30.0)).child("Chr"))
-                .child(div().w(px(90.0)).child("Inicio"))
-                .child(div().w(px(90.0)).child("Fin"))
-                .child(div().w(px(55.0)).child("cM"))
-                .child(div().flex_1().child("Lado")),
+                .child(div().w(px(30.0)).child(t.col_chr))
+                .child(div().w(px(90.0)).child(t.col_start))
+                .child(div().w(px(90.0)).child(t.col_end))
+                .child(div().w(px(55.0)).child(t.col_cm))
+                .child(div().flex_1().child(t.col_side)),
         );
 
         for seg in &sorted_segs {
@@ -290,22 +294,22 @@ impl GpuiRoot {
                         .text_xs().text_color(rgb(0xFFFFFF)).child(rel_label))
                     .when_some(item.side.clone(), |d, side| {
                         d.child(div().text_xs().text_color(theme.tokens.colors.text.muted)
-                            .child(format!("Lado: {side}")))
+                            .child(format!("{} {side}", t.kinship_side_label)))
                     }),
             )
             // Stats chips
             .child(
                 div().flex().flex_row().flex_wrap().gap_1()
-                    .child(detail_chip(&format!("{:.1} cM", total_cm), "cM totales", theme))
-                    .child(detail_chip(&seg_count.to_string(), "Segmentos", theme))
+                    .child(detail_chip(&format!("{:.1} cM", total_cm), t.kinship_total_cm_chip, theme))
+                    .child(detail_chip(&seg_count.to_string(), t.dna_roh_segments, theme))
                     .when_some(
                         item.segments.iter().filter_map(|s| s.centimorgans).reduce(f64::max),
-                        |d, max_cm| d.child(detail_chip(&format!("{max_cm:.2}"), "Seg. más largo (cM)", theme)),
+                        |d, max_cm| d.child(detail_chip(&format!("{max_cm:.2}"), t.kinship_longest_seg, theme)),
                     )
-                    .child(detail_chip(&chr_list.len().to_string(), "Cromosomas", theme)),
+                    .child(detail_chip(&chr_list.len().to_string(), t.col_chromosomes, theme)),
             )
             // Chromosome coverage
-            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Cobertura por cromosoma:"))
+            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(t.dna_chr_coverage))
             .child(
                 div().flex().flex_row().flex_wrap().gap_1()
                     .children(chr_list.iter().map(|(chr, _)| {
@@ -315,7 +319,7 @@ impl GpuiRoot {
                     }))
             )
             // Segment table
-            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Segmentos compartidos:"))
+            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(t.dna_shared_segments))
             .child(segs_col)
             .into_any_element()
     }
@@ -324,15 +328,16 @@ impl GpuiRoot {
 
     fn render_triangulation_panel(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme  = &self.theme;
-        let groups = &self.dna.tri_groups;
+        let t      = i18n::t(self.lang);
+        let groups = &self.dna.analysis_ui.tri_groups;
 
         if groups.is_empty() {
             return div()
                 .size_full().flex().flex_col().items_center().justify_center().gap_2()
                 .child(div().text_sm().text_color(theme.tokens.colors.text.disabled)
-                    .child("No se encontraron grupos de triangulación."))
+                    .child(t.dna_no_triang))
                 .child(div().text_xs().text_color(theme.tokens.colors.text.disabled)
-                    .child("Se requieren ≥ 2 matches con segmentos solapantes en el mismo cromosoma."))
+                    .child(t.dna_triang_hint))
                 .into_any_element();
         }
 
@@ -352,7 +357,7 @@ impl GpuiRoot {
                 .border_color(theme.tokens.colors.border.default)
                 .flex().flex_col().gap_1()
                 .child(div().text_sm().text_color(theme.tokens.colors.text.secondary)
-                    .child("Grupos de triangulación IBD"))
+                    .child(t.dna_triang_groups_title))
                 .child(
                     div().flex().flex_row().gap_2().flex_wrap()
                         .child(detail_chip(&groups.len().to_string(), "Grupos totales", theme))
@@ -361,9 +366,7 @@ impl GpuiRoot {
                 )
                 .child(
                     div().text_xs().text_color(theme.tokens.colors.text.disabled)
-                        .child("Un grupo es una región cromosómica cubierta por ≥ 2 matches. \
-                                Grupos de ≥ 3 son candidatos a triangulación verdadera: \
-                                todos comparten ADN IBD de un ancestro común."),
+                        .child(t.dna_triang_desc),
                 ),
         );
 
@@ -375,12 +378,12 @@ impl GpuiRoot {
                 .border_color(theme.tokens.colors.border.default)
                 .flex().flex_row().gap_1().text_xs()
                 .text_color(theme.tokens.colors.text.muted)
-                .child(div().w(px(30.0)).child("Chr"))
-                .child(div().w(px(80.0)).child("Inicio (Mbp)"))
-                .child(div().w(px(80.0)).child("Fin (Mbp)"))
-                .child(div().w(px(55.0)).child("Mbp"))
-                .child(div().w(px(30.0)).child("N"))
-                .child(div().flex_1().child("Matches")),
+                .child(div().w(px(30.0)).child(t.col_chr))
+                .child(div().w(px(80.0)).child(t.col_start_mbp))
+                .child(div().w(px(80.0)).child(t.col_end_mbp))
+                .child(div().w(px(55.0)).child(t.col_mbp))
+                .child(div().w(px(30.0)).child(t.col_n))
+                .child(div().flex_1().child(t.col_matches)),
         );
 
         for (i, group) in groups.iter().enumerate() {
@@ -431,7 +434,7 @@ impl GpuiRoot {
                 .border_1().border_color(theme.tokens.colors.border.default)
                 .flex().flex_col().gap_1()
                 .child(div().text_xs().text_color(theme.tokens.colors.text.secondary)
-                    .child("Tabla de referencia — Shared cM Project v4.0 (2020)"))
+                    .child(t.dna_shared_cm_ref))
                 .children(RELATIONSHIP_TIERS.iter().map(|tier| {
                     div().flex().flex_row().gap_2().items_center()
                         .child(div().w(px(8.0)).h(px(8.0)).rounded_full().bg(rgb(tier.color_hex)))
@@ -444,7 +447,7 @@ impl GpuiRoot {
                             }))
                 }))
                 .child(div().mt_1().text_xs().text_color(theme.tokens.colors.text.disabled)
-                    .child("Fuente: Blaine Bettinger, thednageek.com/the-shared-cm-project"))
+                    .child(t.dna_shared_cm_source))
         );
 
         let _ = cx;

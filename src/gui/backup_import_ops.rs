@@ -87,6 +87,92 @@ impl GpuiRoot {
         cx.notify();
     }
 
+    /// Open a specific .fbook file directly (like ImportFbook but with path given).
+    pub(crate) fn open_recent_fbook(&mut self, path: std::path::PathBuf, cx: &mut Context<GpuiRoot>) -> anyhow::Result<()> {
+        let src_path = path;
+        if !src_path.exists() {
+            anyhow::bail!("El archivo ya no existe: {}", src_path.display());
+        }
+        let db_path = self.db_path.clone();
+        let assets_path = self.assets_path.clone();
+
+        self.fbook_busy = true;
+        self.set_info(format!("Abriendo {}...", src_path.file_name().and_then(|n| n.to_str()).unwrap_or("proyecto")));
+        cx.notify();
+
+        cx.spawn(move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+            let mut cx = cx.clone();
+            async move {
+                let src = src_path.clone();
+                let result: anyhow::Result<()> = cx
+                    .background_executor()
+                    .spawn(async move {
+                        if let Err(e) = backup_before_fbook_import(&db_path, &assets_path) {
+                            log::warn!("pre-import backup failed (continuing): {e:#}");
+                        }
+                        import_fbook_file(&src, &db_path, &assets_path)
+                    })
+                    .await;
+
+                this.update(&mut cx, |this: &mut GpuiRoot, cx: &mut Context<GpuiRoot>| {
+                    this.fbook_busy = false;
+                    if let Err(e) = result {
+                        this.set_error(format!("abrir reciente: {e:#}"));
+                        cx.notify();
+                        return;
+                    }
+                    recent_files::add_recent(&src_path);
+                    this.current_fbook_path = Some(src_path.clone());
+                    this.reset_in_memory_state();
+                    if let Err(e) = this.reload_after_import() {
+                        this.set_error(format!("reload: {e:#}"));
+                        cx.notify();
+                        return;
+                    }
+                    this.set_info(format!("Proyecto abierto: {}", src_path.display()));
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+        Ok(())
+    }
+
+    /// Delete the current project data and create a fresh empty database.
+    pub(crate) fn close_and_new_project(&mut self, cx: &mut Context<GpuiRoot>) -> anyhow::Result<()> {
+        // Backup current data before wiping
+        if let Err(e) = backup_before_fbook_import(&self.db_path, &self.assets_path) {
+            log::warn!("backup before new project failed: {e:#}");
+        }
+        // Delete existing DB
+        if self.db_path.exists() {
+            std::fs::remove_file(&self.db_path)
+                .with_context(|| format!("borrar base de datos {}", self.db_path.display()))?;
+        }
+        // Create parent dirs if needed
+        if let Some(parent) = self.db_path.parent() {
+            if !parent.as_os_str().is_empty() {
+                std::fs::create_dir_all(parent)
+                    .with_context(|| format!("crear directorio {}", parent.display()))?;
+            }
+        }
+        // Re-create empty schema
+        {
+            let mut conn = db::open_connection(&self.db_path)
+                .with_context(|| "abrir nueva base de datos vacía")?;
+            db::ensure_schema(&mut conn)
+                .with_context(|| "crear esquema vacío")?;
+        }
+        self.reset_in_memory_state();
+        if let Err(e) = self.reload_after_import() {
+            log::warn!("reload after new project: {e:#}");
+        }
+        self.set_info("Proyecto nuevo creado.".to_string());
+        cx.notify();
+        Ok(())
+    }
+
     pub(crate) fn import_fbook(&mut self, cx: &mut Context<GpuiRoot>) -> Result<()> {
         let Some(src_path) = rfd::FileDialog::new()
             .add_filter("FamilyBook Project", &["fbook"])
@@ -124,6 +210,8 @@ impl GpuiRoot {
                         return;
                     }
 
+                    recent_files::add_recent(&src_path);
+                    this.current_fbook_path = Some(src_path.clone());
                     this.reset_in_memory_state();
                     if let Err(e) = this.reload_after_import() {
                         this.set_error(format!("reload after import: {e:#}"));

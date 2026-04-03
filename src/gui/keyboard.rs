@@ -42,6 +42,11 @@ impl GpuiRoot {
 
         if key == "escape" || key == "esc" {
             let mut handled = false;
+            if self.global_search_open {
+                self.global_search_open = false;
+                self.global_search_input.update(cx, |i, _| i.set_content(""));
+                handled = true;
+            }
             if self.notice.is_some() {
                 self.notice = None;
                 handled = true;
@@ -112,6 +117,17 @@ impl GpuiRoot {
                 self.on_navigate_to(View::Explorer, window, cx);
                 let handle = self.search_input.read(cx).focus_handle.clone();
                 window.focus(&handle);
+                cx.stop_propagation();
+            }
+            "k" => {
+                self.global_search_open = !self.global_search_open;
+                if !self.global_search_open {
+                    self.global_search_input.update(cx, |i, _| i.set_content(""));
+                } else {
+                    let handle = self.global_search_input.read(cx).focus_handle.clone();
+                    window.focus(&handle);
+                }
+                cx.notify();
                 cx.stop_propagation();
             }
             "=" | "+" => {

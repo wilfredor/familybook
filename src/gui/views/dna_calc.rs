@@ -5,7 +5,7 @@
 ///   Right 45% — Reference table: all relationships with min / mean / max ranges
 use gpui::{Context, IntoElement, div, prelude::*, px, rgb};
 
-use crate::gui::GpuiRoot;
+use crate::gui::{GpuiRoot, i18n};
 use familybook::dna::relationship_calc::{RELATIONSHIPS, calc_probabilities};
 
 // ── colour helpers ─────────────────────────────────────────────────────────────
@@ -28,6 +28,7 @@ fn gen_color(g: u8) -> u32 {
 impl GpuiRoot {
     pub(crate) fn render_dna_calc(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme    = &self.theme;
+        let t = i18n::t(self.lang);
         let c_border  = theme.tokens.colors.border.default;
         let c_panel   = theme.tokens.colors.bg.panel;
         let c_muted   = theme.tokens.colors.text.muted;
@@ -56,7 +57,7 @@ impl GpuiRoot {
                 .flex().flex_row().items_center().gap_2()
                 .child(
                     div().text_xs().text_color(c_muted).w(px(100.0))
-                        .child("cM compartidos:"),
+                        .child(t.calc_shared_cm),
                 )
                 .child(
                     div().flex_1().max_w(px(140.0)).child(calc_input),
@@ -67,7 +68,7 @@ impl GpuiRoot {
                         .px_2().py_1().border_1().border_color(c_border)
                         .bg(c_panel).text_xs().cursor_pointer()
                         .text_color(c_accent).hover(move |h| h.bg(c_panel))
-                        .child("Calcular")
+                        .child(t.calc_calculate)
                         // button is decorative: we compute inline on each render
                 )
                 .child(
@@ -84,7 +85,7 @@ impl GpuiRoot {
                 left = left.child(
                     div().flex_grow().flex().items_center().justify_center()
                         .child(div().text_sm().text_color(c_dis)
-                            .child("Sin resultados para ese valor.")),
+                            .child(t.calc_no_results)),
                 );
             } else {
                 // Header
@@ -93,10 +94,10 @@ impl GpuiRoot {
                     .bg(c_panel).border_b_1().border_color(c_border)
                     .flex().flex_row().gap_1().text_xs().text_color(c_muted)
                     .child(div().w(px(30.0)).child("#"))
-                    .child(div().flex_1().child("Relación probable"))
-                    .child(div().w(px(65.0)).child("Probabilidad"))
-                    .child(div().w(px(55.0)).child("Rango cM"))
-                    .child(div().w(px(40.0)).child("Gen."));
+                    .child(div().flex_1().child(t.calc_likely_relation))
+                    .child(div().w(px(65.0)).child(t.calc_probability))
+                    .child(div().w(px(55.0)).child(t.calc_cm_range))
+                    .child(div().w(px(40.0)).child(t.calc_gen));
 
                 let mut results_col = div()
                     .id("calc_results_scroll")
@@ -169,15 +170,15 @@ impl GpuiRoot {
                         div().flex().flex_col().gap_2().items_center()
                             .child(
                                 div().text_sm().text_color(c_muted)
-                                    .child("Introduce un valor en cM para obtener"),
+                                    .child(t.calc_intro),
                             )
                             .child(
                                 div().text_sm().text_color(c_muted)
-                                    .child("las relaciones genealógicas probables."),
+                                    .child(t.calc_intro_cont),
                             )
                             .child(
                                 div().text_xs().text_color(c_dis).mt_2()
-                                    .child("Ejemplo: 866 = 1er primo/a"),
+                                    .child(t.calc_example),
                             ),
                     ),
             );
@@ -189,11 +190,11 @@ impl GpuiRoot {
             .px_2().py_1()
             .bg(c_panel).border_b_1().border_color(c_border)
             .flex().flex_row().gap_1().text_xs().text_color(c_muted)
-            .child(div().flex_1().child("Relación"))
-            .child(div().w(px(50.0)).child("Mín cM"))
-            .child(div().w(px(55.0)).child("Media cM"))
-            .child(div().w(px(55.0)).child("Máx cM"))
-            .child(div().w(px(35.0)).child("Gen."));
+            .child(div().flex_1().child(t.calc_relation))
+            .child(div().w(px(50.0)).child(t.calc_min_cm))
+            .child(div().w(px(55.0)).child(t.calc_avg_cm))
+            .child(div().w(px(55.0)).child(t.calc_max_cm))
+            .child(div().w(px(35.0)).child(t.calc_gen));
 
         let mut ref_col = div()
             .id("calc_ref_scroll")
@@ -256,7 +257,7 @@ impl GpuiRoot {
             .px_3().py_1()
             .bg(c_panel).border_t_1().border_color(c_border)
             .flex().flex_row().flex_wrap().gap_2().items_center()
-            .child(div().text_xs().text_color(c_muted).child("Gen:"))
+            .child(div().text_xs().text_color(c_muted).child(t.calc_gen_label))
             .child(legend_dot(0, "Gemelo",     theme))
             .child(legend_dot(1, "Padre/Hijo", theme))
             .child(legend_dot(2, "Abuelo/Hno", theme))

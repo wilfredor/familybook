@@ -115,7 +115,7 @@ impl GpuiRoot {
     ) {
         let normalized_root = root_id.trim().to_uppercase();
         if normalized_root.is_empty() {
-            self.set_error("Invalid root ID: empty.");
+            self.set_error(i18n::t(self.lang).status_invalid_root_empty);
             cx.notify();
             return;
         }
@@ -257,7 +257,7 @@ impl GpuiRoot {
             .trim()
             .to_uppercase();
         if requested_root.is_empty() {
-            self.set_error("Invalid root ID: enter a Person ID.");
+            self.set_error(i18n::t(self.lang).status_invalid_root_enter);
             cx.notify();
             return;
         }
@@ -276,7 +276,7 @@ impl GpuiRoot {
 
         self.explorer.selected_person_id = Some(requested_root.clone());
         self.load_tree_for_root_async(requested_root.clone(), true, cx);
-        self.set_info(format!("Changing tree root to {requested_root}..."));
+        self.set_info(i18n::t(self.lang).status_changing_root.replace("{}", &requested_root));
         cx.notify();
     }
 }

@@ -36,7 +36,22 @@ impl GpuiRoot {
             .overflow_hidden()
             .track_scroll(&self.scroll_handle)
             .bg(theme.tokens.colors.bg.panel)
-            .child(canvas_layer)
+            .child(
+                div()
+                    .id((
+                        "tree_canvas_mode",
+                        if self.tree.curved_edges {
+                            1usize
+                        } else {
+                            0usize
+                        },
+                    ))
+                    .absolute()
+                    .top(px(0.0))
+                    .left(px(0.0))
+                    .size_full()
+                    .child(canvas_layer),
+            )
             .on_scroll_wheel(cx.listener(Self::on_tree_scroll))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_tree_mouse_down))
             .on_mouse_down(MouseButton::Middle, cx.listener(Self::on_tree_mouse_down))
@@ -86,6 +101,7 @@ impl GpuiRoot {
         tree_h: f32,
     ) -> gpui::AnyElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         div()
             .absolute()
             .top(px(tree_h * 0.5 - 14.0))
@@ -94,7 +110,7 @@ impl GpuiRoot {
             .text_center()
             .text_sm()
             .text_color(theme.tokens.colors.text.muted)
-            .child("No tree data to display")
+            .child(t.tree_no_data)
             .into_any_element()
     }
 

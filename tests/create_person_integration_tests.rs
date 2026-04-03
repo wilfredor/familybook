@@ -14,7 +14,7 @@ use familybook::use_cases::{attach_source, create_person, create_relationship, f
 // ---------------------------------------------------------------------------
 
 fn open_test_db() -> rusqlite::Connection {
-    let path = tempdir().expect("tempdir").into_path().join("test.sqlite");
+    let path = tempdir().expect("tempdir").keep().join("test.sqlite");
     let mut conn = db::open_connection(&path).expect("open_connection");
     db::ensure_schema(&mut conn).expect("ensure_schema");
     conn

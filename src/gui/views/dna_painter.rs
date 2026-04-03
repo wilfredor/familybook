@@ -1,10 +1,11 @@
 use gpui::{IntoElement, canvas, div, prelude::*, px, rgb};
 
-use crate::gui::GpuiRoot;
+use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
     pub(crate) fn render_dna_painter(&self) -> impl IntoElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let Some(painter) = self.dna.painter.as_ref() else {
             return div()
                 .p_3()
@@ -12,7 +13,7 @@ impl GpuiRoot {
                     div()
                         .text_sm()
                         .text_color(theme.tokens.colors.text.disabled)
-                        .child("No segment data."),
+                        .child(t.painter_no_segments),
                 )
                 .into_any_element();
         };
@@ -24,7 +25,7 @@ impl GpuiRoot {
                     div()
                         .text_sm()
                         .text_color(theme.tokens.colors.text.disabled)
-                        .child("No DNA segments to render."),
+                        .child(t.painter_no_dna),
                 )
                 .into_any_element();
         }

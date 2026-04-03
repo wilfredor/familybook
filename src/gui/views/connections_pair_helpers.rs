@@ -43,19 +43,23 @@ pub(super) fn render_pair_result(
     loading: bool,
     people_loading: bool,
     result: Option<&familybook::db::connection::ConnectionView>,
+    pair_searching: &'static str,
+    pair_loading: &'static str,
+    pair_select_hint: &'static str,
+    pair_not_found: &'static str,
 ) -> gpui::AnyElement {
     if loading {
         return div()
             .text_xs()
             .text_color(theme.tokens.colors.text.disabled)
-            .child("Searching relationship...")
+            .child(pair_searching)
             .into_any_element();
     }
     if people_loading {
         return div()
             .text_xs()
             .text_color(theme.tokens.colors.text.disabled)
-            .child("Loading people for relationship...")
+            .child(pair_loading)
             .into_any_element();
     }
 
@@ -63,7 +67,7 @@ pub(super) fn render_pair_result(
         return div()
             .text_xs()
             .text_color(theme.tokens.colors.text.disabled)
-            .child("Select source and target, then click Find relationship.")
+            .child(pair_select_hint)
             .into_any_element();
     };
 
@@ -82,7 +86,7 @@ pub(super) fn render_pair_result(
                     .bg(theme.tokens.colors.bg.panel)
                     .text_sm()
                     .text_color(theme.tokens.colors.status.warning)
-                    .child("No relationship found between these people."),
+                    .child(pair_not_found),
             )
             .into_any_element();
     }

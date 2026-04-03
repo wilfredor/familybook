@@ -69,7 +69,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child("Optional. You can also import from GEDCOM or from a backup in the Data section."),
+                            .child(t.fs_optional_hint),
                     ),
             )
             .child(
@@ -93,22 +93,22 @@ impl GpuiRoot {
                             .child(format!("Config: {fs_config_path}")),
                     ),
             )
-            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Client ID"))
+            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(t.fs_client_id))
             .child(fs_client_input.clone())
             .child(
                 div()
                     .text_xs()
                     .text_color(theme.tokens.colors.text.muted)
-                    .child("Authorization URL"),
+                    .child(t.fs_auth_url),
             )
             .child(fs_authorization_input.clone())
-            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Token URL"))
+            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(t.fs_token_url))
             .child(fs_token_input.clone())
             .child(
                 div()
                     .text_xs()
                     .text_color(theme.tokens.colors.text.muted)
-                    .child("Redirect URI"),
+                    .child(t.fs_redirect_uri),
             )
             .child(fs_redirect_input.clone())
             .when(fs_auth_pending, |section| {
@@ -117,16 +117,14 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
-                            .child("Callback manual"),
+                            .child(t.fs_callback_manual),
                     )
                     .child(fs_callback_input.clone())
                     .child(
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child(
-                                "Paste the final browser URL or only the query with code and state; if the browser shows an error after redirecting, still copy the URL from the address bar.",
-                            ),
+                            .child(t.fs_callback_hint),
                     )
             })
             .child(
@@ -136,7 +134,7 @@ impl GpuiRoot {
                     .child(
                         button(
                             theme,
-                            "Reload",
+                            t.fs_reload,
                             ButtonVariant::Secondary,
                             ControlSize::Sm,
                             false,
@@ -150,7 +148,7 @@ impl GpuiRoot {
                     .child(
                         button(
                             theme,
-                            "Save settings",
+                            t.fs_save_settings,
                             ButtonVariant::Primary,
                             ControlSize::Sm,
                             false,
@@ -197,9 +195,9 @@ impl GpuiRoot {
                             button(
                                 theme,
                                 if fs_auth_in_progress {
-                                    "Procesando callback..."
+                                    t.fs_processing_callback
                                 } else {
-                                    "Complete authentication"
+                                    t.fs_complete_auth
                                 },
                                 ButtonVariant::Primary,
                                 ControlSize::Sm,
@@ -221,7 +219,7 @@ impl GpuiRoot {
                         .child(
                             button(
                                 theme,
-                                "Cancel auth",
+                                t.fs_cancel_auth,
                                 ButtonVariant::Subtle,
                                 ControlSize::Sm,
                                 fs_auth_in_progress,

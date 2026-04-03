@@ -266,6 +266,6 @@ impl GpuiRoot {
         self.fs.fs_input_callback_url.update(cx, |input, _| {
             input.clear();
         });
-        self.set_info("FamilySearch authentication canceled.".to_string());
+        self.set_info(i18n::t(self.lang).status_fs_auth_canceled.to_string());
     }
 }

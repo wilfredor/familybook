@@ -257,7 +257,7 @@ impl GpuiRoot {
                                                 );
                                             }))
                                     })
-                                    .child("Ignorar par"),
+                                    .child(t.ignore_pair),
                             ),
                         ),
                 );

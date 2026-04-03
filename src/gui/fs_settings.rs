@@ -133,7 +133,7 @@ impl GpuiRoot {
         self.fs.fs_input_callback_url.update(cx, |input, _| {
             input.clear();
         });
-        self.set_info("Sesion FamilySearch desconectada.".to_string());
+        self.set_info(i18n::t(self.lang).status_fs_disconnected.to_string());
         Ok(())
     }
 }

@@ -150,7 +150,7 @@ impl GpuiRoot {
                                             .rounded(px(3.0))
                                             .bg(theme.tokens.colors.bg.selected)
                                             .text_color(theme.tokens.colors.accent.default)
-                                            .child("FamilySearch"),
+                                            .child(t.col_fs_label),
                                     )
                                 })
                                 .when(is_stub, |d| {

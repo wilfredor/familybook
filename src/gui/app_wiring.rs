@@ -4,11 +4,15 @@ use std::sync::OnceLock;
 
 use anyhow::{Context as AnyhowContext, Result, anyhow};
 use gpui::{
-    App, Application, AssetSource, Bounds, Menu, MenuItem, SharedString, SystemMenuType,
+    App, Application, AssetSource, Bounds, Menu, MenuItem, SharedString,
     WindowBounds, WindowOptions, prelude::*, px, size,
 };
+#[cfg(target_os = "macos")]
+use gpui::SystemMenuType;
 
 use super::*;
+use super::i18n::{self, Lang};
+use super::messages::AppMessage;
 
 /// Asset source that maps `/assets/<rel>` virtual paths to real files under `assets_path`.
 /// Used by GPUI's `img()` to load local portrait and media images.
@@ -96,7 +100,87 @@ fn navigate_active_window_to(view: View, cx: &mut App) {
     });
 }
 
-pub(crate) fn setup_native_app_menu(cx: &mut App) {
+fn dispatch_message(msg: AppMessage, cx: &mut App) {
+    let target = cx
+        .active_window()
+        .or_else(|| cx.window_stack().and_then(|stack| stack.into_iter().next()))
+        .or_else(|| cx.windows().into_iter().next());
+    let Some(window_handle) = target else { return; };
+    cx.defer(move |cx| {
+        let _ = cx.update_window(window_handle, |root_view, _window, cx| {
+            if let Ok(root) = root_view.downcast::<GpuiRoot>() {
+                root.update(cx, |root, cx| {
+                    root.handle_message(msg, cx);
+                });
+            }
+        });
+    });
+}
+
+/// Builds the native menu bar using the given language.
+/// Call this at startup and again whenever the language changes.
+pub(crate) fn build_menus(lang: Lang) -> Vec<Menu> {
+    let t = i18n::t(lang);
+    vec![
+        Menu {
+            name: "FamilyBook".into(),
+            items: vec![
+                MenuItem::action(t.menu_settings, MenuGoSettings),
+                MenuItem::separator(),
+                #[cfg(target_os = "macos")]
+                MenuItem::os_submenu("Services", SystemMenuType::Services),
+                #[cfg(target_os = "macos")]
+                MenuItem::separator(),
+                MenuItem::action(t.menu_quit, MenuQuit),
+            ],
+        },
+        Menu {
+            name: t.menu_file.into(),
+            items: vec![
+                MenuItem::action(t.menu_new_project, MenuNewProject),
+                MenuItem::separator(),
+                MenuItem::action(t.menu_open_project, MenuOpenFbook),
+                MenuItem::action(t.menu_recent_projects, MenuRecentFbooks),
+                MenuItem::separator(),
+                MenuItem::action(t.menu_save, MenuSaveProject),
+                MenuItem::action(t.menu_save_as, MenuSaveFbook),
+                MenuItem::separator(),
+                MenuItem::action(t.menu_close_project, MenuCloseProject),
+                MenuItem::separator(),
+                MenuItem::action(t.menu_book, MenuGoBook),
+                MenuItem::action(t.menu_data, MenuGoData),
+            ],
+        },
+        Menu {
+            name: t.menu_goto.into(),
+            items: vec![
+                MenuItem::action(t.menu_people, MenuGoExplorer),
+                MenuItem::action(t.menu_tree, MenuGoTree),
+                MenuItem::action(t.menu_relationship, MenuGoConnections),
+                MenuItem::action(t.menu_events, MenuGoHistorical),
+                MenuItem::action(t.menu_dna, MenuGoDna),
+            ],
+        },
+        Menu {
+            name: t.menu_tools.into(),
+            items: vec![
+                MenuItem::action(t.menu_sync, MenuGoSync),
+                MenuItem::action(t.menu_duplicates, MenuGoDedupe),
+            ],
+        },
+        Menu {
+            name: t.menu_help.into(),
+            items: vec![
+                MenuItem::action(t.menu_report_bug, MenuReportBug),
+                MenuItem::action(t.menu_request_feature, MenuRequestFeature),
+                MenuItem::separator(),
+                MenuItem::action(t.menu_info, MenuGoInfo),
+            ],
+        },
+    ]
+}
+
+pub(crate) fn setup_native_app_menu(cx: &mut App, lang: Lang) {
     cx.on_action(|_: &MenuQuit, cx| cx.quit());
     cx.on_action(|_: &MenuGoExplorer, cx| navigate_active_window_to(View::Explorer, cx));
     cx.on_action(|_: &MenuGoTree, cx| navigate_active_window_to(View::Tree, cx));
@@ -115,52 +199,14 @@ pub(crate) fn setup_native_app_menu(cx: &mut App) {
     cx.on_action(|_: &MenuRequestFeature, cx| {
         cx.open_url("https://github.com/wilfredor/familybook/issues/new?labels=enhancement&title=Feature%3A+");
     });
+    cx.on_action(|_: &MenuOpenFbook, cx| dispatch_message(AppMessage::OpenFbook, cx));
+    cx.on_action(|_: &MenuSaveFbook, cx| dispatch_message(AppMessage::ExportFbook, cx));
+    cx.on_action(|_: &MenuSaveProject, cx| dispatch_message(AppMessage::SaveProject, cx));
+    cx.on_action(|_: &MenuNewProject, cx| dispatch_message(AppMessage::NewProject, cx));
+    cx.on_action(|_: &MenuCloseProject, cx| dispatch_message(AppMessage::CloseProject, cx));
+    cx.on_action(|_: &MenuRecentFbooks, cx| dispatch_message(AppMessage::ShowRecentFbooks, cx));
 
-    cx.set_menus(vec![
-        Menu {
-            name: "FamilyBook".into(),
-            items: vec![
-                MenuItem::action("Settings", MenuGoSettings),
-                MenuItem::separator(),
-                MenuItem::os_submenu("Services", SystemMenuType::Services),
-                MenuItem::separator(),
-                MenuItem::action("Quit FamilyBook", MenuQuit),
-            ],
-        },
-        Menu {
-            name: "File".into(),
-            items: vec![
-                MenuItem::action("Book", MenuGoBook),
-                MenuItem::action("Data", MenuGoData),
-            ],
-        },
-        Menu {
-            name: "Go".into(),
-            items: vec![
-                MenuItem::action("People", MenuGoExplorer),
-                MenuItem::action("Tree", MenuGoTree),
-                MenuItem::action("Relationship", MenuGoConnections),
-                MenuItem::action("Events", MenuGoHistorical),
-                MenuItem::action("DNA", MenuGoDna),
-            ],
-        },
-        Menu {
-            name: "Tools".into(),
-            items: vec![
-                MenuItem::action("Sync", MenuGoSync),
-                MenuItem::action("Duplicates", MenuGoDedupe),
-            ],
-        },
-        Menu {
-            name: "Help".into(),
-            items: vec![
-                MenuItem::action("Report a bug", MenuReportBug),
-                MenuItem::action("Request a feature", MenuRequestFeature),
-                MenuItem::separator(),
-                MenuItem::action("Information", MenuGoInfo),
-            ],
-        },
-    ]);
+    cx.set_menus(build_menus(lang));
 }
 
 fn run_inner(db_path: PathBuf, assets_path: PathBuf, startup_error: Option<String>) -> Result<()> {
@@ -169,7 +215,15 @@ fn run_inner(db_path: PathBuf, assets_path: PathBuf, startup_error: Option<Strin
             base: assets_path.clone(),
         })
         .run(move |cx: &mut App| {
-            setup_native_app_menu(cx);
+            cx.bind_keys(super::actions::default_key_bindings());
+            // Load language preference from DB before building the menu so
+            // it appears in the correct language from the very first frame.
+            let initial_lang = familybook::db::open_connection(&db_path)
+                .ok()
+                .and_then(|conn| familybook::db::metadata::get(&conn, "ui_lang").ok().flatten())
+                .map(|code| i18n::Lang::from_code(&code))
+                .unwrap_or_default();
+            setup_native_app_menu(cx, initial_lang);
             let bounds = Bounds::centered(None, size(px(1360.0), px(860.0)), cx);
             let db_for_window = db_path.clone();
             let assets_for_window = assets_path.clone();

@@ -7,7 +7,8 @@ pub use crate::dna::analysis::{
     DnaPainterSegment, DnaPainterSummary, DnaSummary, DnaTraitCategories, DnaTraitDisclaimers,
     DnaTraitItem, DnaTraitSummary, DnaTraitsResponse, GenerationBreakdown,
     get_dna_ethnicity, get_dna_haplogroups, get_dna_matches, get_dna_painter, get_dna_summary,
-    get_dna_traits, get_raw_snps_filtered, get_snp_chromosome_counts, get_snps_for_chromosome,
+    get_dna_traits, get_raw_snps_filtered, get_raw_snps_for_chrom, get_build_fingerprint_snps,
+    get_snp_chromosome_counts, get_snps_for_chromosome,
     DnaChromosomeCount, DnaChromosomeSnp, DnaSnpRow,
     SnpGenomeStats, get_snp_genome_stats,
 };

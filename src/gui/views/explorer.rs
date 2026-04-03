@@ -18,6 +18,7 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) -> gpui::Div {
         let theme = &self.theme;
+        let t = crate::gui::i18n::t(self.lang);
         let pid = person_id.into();
         let key = tooltip_key.into();
         if self.person_id_tooltip.as_deref() != Some(key.as_str()) {
@@ -120,7 +121,7 @@ impl GpuiRoot {
                     .child(
                         div()
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child("ID"),
+                            .child(t.col_id),
                     )
                     .child(
                         div()
@@ -455,7 +456,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
-                            .child("Click \"+ New\" to add the first person"),
+                            .child(t.explorer_click_new),
                     )
                     .child(
                         div().flex().mt_2().child(

@@ -25,8 +25,8 @@ impl GpuiRoot {
                     });
                     self.fs.fs_connected = true;
                     self.fs.fs_username = username.clone();
-                    self.push_sync_log("FamilySearch authentication completed.".to_string());
-                    self.set_info("FamilySearch authentication completed.".to_string());
+                    self.push_sync_log(i18n::t(self.lang).status_fs_auth_completed.to_string());
+                    self.set_info(i18n::t(self.lang).status_fs_auth_completed.to_string());
                     self.sync.loading = false;
                     self.sync.loaded = false;
                     self.load_sync_snapshot_async(cx);
@@ -154,7 +154,7 @@ impl GpuiRoot {
 
                     // Validate state
                     if callback.state != pending.pkce.state {
-                        self.set_error("OAuth state mismatch in automatic callback".to_string());
+                        self.set_error(i18n::t(self.lang).status_fs_oauth_mismatch.to_string());
                         return;
                     }
 
@@ -183,7 +183,7 @@ impl GpuiRoot {
                     self.fs.fs_callback_rx = None;
                     self.fs.fs_pending_auth = None;
                     self.fs.fs_pending_auth_started = None;
-                    self.set_info("The callback server disconnected. Please paste the callback URL or try connecting again.".to_string());
+                    self.set_info(i18n::t(self.lang).status_fs_callback_disconnected.to_string());
                     return;
                 }
             }

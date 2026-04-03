@@ -1102,3 +1102,63 @@ pub fn get_dna_painter(conn: &Connection, person_id: &str) -> Result<DnaPainterR
         },
     })
 }
+
+// ─── Haplogroup helper queries ────────────────────────────────────────────────
+
+/// Returns `(position, genotype)` pairs for all SNPs on the given chromosome
+/// (e.g. `"Y"`, `"MT"`, `"X"`) for a person.  Used by the haplogroup scoring
+/// engine to build the position→genotype lookup map.
+pub fn get_raw_snps_for_chrom(
+    conn: &Connection,
+    person_id: &str,
+    chromosome: &str,
+) -> Result<Vec<(i64, String)>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT position, genotype
+             FROM dna_raw_snps
+             WHERE person_id = ?1 AND chromosome = ?2
+             ORDER BY position",
+        )
+        .context("prepare get_raw_snps_for_chrom")?;
+
+    let rows = stmt
+        .query_map(params![person_id, chromosome], |row| {
+            Ok((row.get::<_, i64>(0)?, row.get::<_, String>(1)?))
+        })
+        .context("query get_raw_snps_for_chrom")?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .context("collect get_raw_snps_for_chrom")?;
+
+    Ok(rows)
+}
+
+/// Returns `(rsid, position)` pairs for the fingerprint RSIDs used to detect
+/// the genome build (b36 vs b37 vs b38).  Only the four known fingerprint RSIDs
+/// are returned; missing ones are simply absent from the result.
+pub fn get_build_fingerprint_snps(
+    conn: &Connection,
+    person_id: &str,
+) -> Result<Vec<(String, i64)>> {
+    // The four fingerprint RSIDs from snipsa's detect_file_format().
+    const FINGERPRINTS: &[&str] = &[
+        "rs6681049", "rs3131972", "rs3934834", "rs11260549",
+    ];
+    let mut result = Vec::with_capacity(4);
+    for rsid in FINGERPRINTS {
+        let row: Option<i64> = conn
+            .query_row(
+                "SELECT position FROM dna_raw_snps
+                 WHERE person_id = ?1 AND rsid = ?2
+                 LIMIT 1",
+                params![person_id, rsid],
+                |r| r.get(0),
+            )
+            .optional()
+            .with_context(|| format!("fingerprint query for {rsid}"))?;
+        if let Some(pos) = row {
+            result.push((rsid.to_string(), pos));
+        }
+    }
+    Ok(result)
+}

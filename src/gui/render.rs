@@ -1,5 +1,5 @@
 use super::*;
-use crate::gui::messages::AppMessage;
+use crate::gui::{i18n, messages::AppMessage};
 
 impl Render for GpuiRoot {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -77,6 +77,19 @@ impl Render for GpuiRoot {
             root = root.child(modal);
         }
 
+        if self.showing_recent_fbooks {
+            root = root.child(self.render_recent_fbooks_modal(cx));
+        }
+
+        if self.confirm_close_project {
+            root = root.child(self.render_confirm_close_modal(cx));
+        }
+
+        // Global search palette (Cmd+K)
+        if self.global_search_open {
+            root = root.child(self.render_global_search_palette(cx));
+        }
+
         if let Some(notice) = self.notice.clone() {
             let (border, bg) = if notice.level == NoticeLevel::Error {
                 (rgb(0xE06C75), rgb(0x2C1E22))
@@ -109,7 +122,7 @@ impl Render for GpuiRoot {
                             .bg(rgb(0x21252B))
                             .cursor_pointer()
                             .hover(|h| h.bg(rgb(0x2C313C)))
-                            .child("Close")
+                            .child(i18n::t(self.lang).modal_close)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.handle_message(AppMessage::DismissNotice, cx);
                             })),
@@ -353,10 +366,282 @@ impl GpuiRoot {
                     .text_color(t.tokens.colors.status.error)
                     .cursor_pointer()
                     .hover(|h| h.bg(t.tokens.colors.status.error.opacity(0.20)))
-                    .child("■ Detener")
+                    .child(i18n::t(self.lang).stop_process_btn)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.handle_message(AppMessage::CancelSync, cx);
                     })),
             )
+    }
+
+    pub(crate) fn render_recent_fbooks_modal(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        use crate::gui::recent_files;
+        let theme = &self.theme;
+        let tr = i18n::t(self.lang);
+        let recents = recent_files::load_recent();
+
+        let mut list = div()
+            .flex()
+            .flex_col()
+            .gap_1();
+
+        if recents.is_empty() {
+            list = list.child(
+                div()
+                    .px_4()
+                    .py_3()
+                    .text_sm()
+                    .text_color(theme.tokens.colors.text.muted)
+                    .child(tr.no_recent_projects),
+            );
+        } else {
+            for path in &recents {
+                let path_clone = path.clone();
+                let name = path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("proyecto.fbook")
+                    .to_string();
+                let dir = path
+                    .parent()
+                    .and_then(|p| p.to_str())
+                    .unwrap_or("")
+                    .to_string();
+                list = list.child(
+                    div()
+                        .id(gpui::SharedString::from(format!("recent-{}", path.display())))
+                        .px_3()
+                        .py_2()
+                        .rounded(px(4.0))
+                        .cursor_pointer()
+                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_weight(gpui::FontWeight::MEDIUM)
+                                .text_color(theme.tokens.colors.text.primary)
+                                .child(name),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.muted)
+                                .child(dir),
+                        )
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.handle_message(
+                                AppMessage::OpenRecentFbook(path_clone.clone()),
+                                cx,
+                            );
+                        })),
+                );
+            }
+        }
+
+        let panel = div()
+            .absolute()
+            .top(px(80.0))
+            .left_1_2()
+            .w(px(480.0))
+            .ml(px(-240.0))
+            .bg(theme.tokens.colors.bg.app)
+            .border_1()
+            .border_color(theme.tokens.colors.border.default)
+            .rounded(px(8.0))
+            .shadow_lg()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .child(
+                // Header
+                div()
+                    .px_4()
+                    .py_3()
+                    .border_b_1()
+                    .border_color(theme.tokens.colors.border.default)
+                    .flex()
+                    .justify_between()
+                    .items_center()
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(gpui::FontWeight::BOLD)
+                            .text_color(theme.tokens.colors.text.primary)
+                            .child(tr.recent_projects_title),
+                    )
+                    .child(
+                        div()
+                            .id("close-recent-modal")
+                            .px_2()
+                            .py_0p5()
+                            .rounded(px(4.0))
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .child("✕")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.showing_recent_fbooks = false;
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .flex_grow()
+                    .overflow_hidden()
+                    .p_2()
+                    .child(list),
+            )
+            .child(
+                // Footer: "Abrir otro archivo..."
+                div()
+                    .px_3()
+                    .py_2()
+                    .border_t_1()
+                    .border_color(theme.tokens.colors.border.default)
+                    .child(
+                        div()
+                            .id("open-other-fbook")
+                            .px_3()
+                            .py_1p5()
+                            .rounded(px(4.0))
+                            .text_xs()
+                            .text_color(theme.tokens.colors.accent.default)
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .child(tr.open_other_fbook)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.showing_recent_fbooks = false;
+                                this.handle_message(AppMessage::OpenFbook, cx);
+                            })),
+                    ),
+            );
+
+        div()
+            .absolute()
+            .inset_0()
+            .id("recent-fbooks-backdrop")
+            .child(
+                div()
+                    .absolute()
+                    .inset_0()
+                    .bg(gpui::rgba(0x00000080)),
+            )
+            .child(panel)
+            .on_mouse_down(
+                gpui::MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    this.showing_recent_fbooks = false;
+                    cx.notify();
+                }),
+            )
+            .into_any_element()
+    }
+
+    fn render_confirm_close_modal(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let theme = &self.theme;
+        let tr = i18n::t(self.lang);
+
+        div()
+            .absolute()
+            .inset_0()
+            .id("confirm-close-backdrop")
+            .bg(gpui::rgba(0x00000088))
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .w(px(380.0))
+                    .bg(theme.tokens.colors.bg.app)
+                    .border_1()
+                    .border_color(theme.tokens.colors.status.warning)
+                    .rounded(px(8.0))
+                    .shadow_lg()
+                    .flex()
+                    .flex_col()
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .px_4()
+                            .py_3()
+                            .border_b_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .text_sm()
+                            .font_weight(gpui::FontWeight::BOLD)
+                            .text_color(theme.tokens.colors.status.warning)
+                            .child(tr.close_without_saving_title),
+                    )
+                    .child(
+                        div()
+                            .px_4()
+                            .py_3()
+                            .text_sm()
+                            .text_color(theme.tokens.colors.text.secondary)
+                            .child(tr.close_without_saving_msg),
+                    )
+                    .child(
+                        div()
+                            .px_4()
+                            .py_3()
+                            .flex()
+                            .gap_2()
+                            .justify_end()
+                            .child(
+                                div()
+                                    .id("close-proj-cancel")
+                                    .px_3()
+                                    .py_1p5()
+                                    .rounded(px(4.0))
+                                    .border_1()
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .bg(theme.tokens.colors.bg.panel)
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.secondary)
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                    .child(tr.cancel)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.handle_message(AppMessage::DismissCloseProjectConfirm, cx);
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .id("close-proj-save")
+                                    .px_3()
+                                    .py_1p5()
+                                    .rounded(px(4.0))
+                                    .bg(theme.tokens.colors.accent.default)
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.inverse)
+                                    .cursor_pointer()
+                                    .hover(|h| h.opacity(0.85))
+                                    .child(tr.save_first)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.handle_message(AppMessage::DismissCloseProjectConfirm, cx);
+                                        this.handle_message(AppMessage::ExportFbook, cx);
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .id("close-proj-confirm")
+                                    .px_3()
+                                    .py_1p5()
+                                    .rounded(px(4.0))
+                                    .bg(theme.tokens.colors.status.error)
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.inverse)
+                                    .cursor_pointer()
+                                    .hover(|h| h.opacity(0.85))
+                                    .child(tr.close_without_saving_btn)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.handle_message(AppMessage::ConfirmCloseProject, cx);
+                                    })),
+                            ),
+                    ),
+            )
+            .into_any_element()
     }
 }

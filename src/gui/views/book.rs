@@ -115,9 +115,8 @@ impl GpuiRoot {
                                             };
                                             let pandoc = "/opt/homebrew/bin/pandoc";
                                             if !std::path::Path::new(pandoc).exists() {
-                                                this.set_error(
-                                                    "pandoc no disponible en /opt/homebrew/bin/pandoc",
-                                                );
+                                                let t2 = crate::gui::i18n::t(this.lang);
+                                                this.set_error(t2.book_pandoc_missing);
                                                 cx.notify();
                                                 return;
                                             }
@@ -147,8 +146,10 @@ impl GpuiRoot {
                                             match child.wait() {
                                                 Ok(status) if status.success() => {
                                                     let _ = open::that_detached(&path);
+                                                    let t3 = crate::gui::i18n::t(this.lang);
                                                     this.set_info(format!(
-                                                        "PDF guardado: {}",
+                                                        "{}: {}",
+                                                        t3.book_pdf_saved,
                                                         path.display()
                                                     ));
                                                 }

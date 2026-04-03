@@ -3,8 +3,8 @@ use std::collections::HashSet;
 use familybook::db::people::PersonLookupRow;
 use familybook::db::tree::{FamilyTree, PersonSummary};
 
+use super::tree_types::{EdgeRole, GenderTone, NodePoint, NodeRole, VisualEdge};
 use crate::gui::{NAME_LINE_CHARS, NAME_MAX_CHARS};
-use super::tree_types::{EdgeRole, GenderTone, NodeRole, NodePoint, VisualEdge};
 
 use gpui::rgb;
 
@@ -317,19 +317,29 @@ pub(crate) fn edge_points(
                 } else {
                     (p0_y - ctrl, p3_y + ctrl)
                 };
+                let dx = to_center.x - from_center.x;
+                // If the edge is perfectly vertical, add a subtle horizontal bow
+                // so curved mode never looks like a straight segment.
+                let (p1_x, p2_x) = if dx.abs() < 1.0 {
+                    let bow = (card_half_w * 0.28).clamp(6.0, 18.0);
+                    let side = if from_center.x <= 0.0 { -1.0 } else { 1.0 };
+                    (from_center.x + bow * side, to_center.x + bow * side)
+                } else {
+                    (from_center.x, to_center.x)
+                };
                 const STEPS: usize = 8;
                 let mut pts = Vec::with_capacity(STEPS + 1);
                 for i in 0..=STEPS {
                     let t = i as f32 / STEPS as f32;
                     let u = 1.0 - t;
-                    let x = u*u*u * from_center.x
-                        + 3.0*u*u*t * from_center.x
-                        + 3.0*u*t*t * to_center.x
-                        + t*t*t * to_center.x;
-                    let y = u*u*u * p0_y
-                        + 3.0*u*u*t * p1_y
-                        + 3.0*u*t*t * p2_y
-                        + t*t*t * p3_y;
+                    let x = u * u * u * from_center.x
+                        + 3.0 * u * u * t * p1_x
+                        + 3.0 * u * t * t * p2_x
+                        + t * t * t * to_center.x;
+                    let y = u * u * u * p0_y
+                        + 3.0 * u * u * t * p1_y
+                        + 3.0 * u * t * t * p2_y
+                        + t * t * t * p3_y;
                     pts.push(NodePoint::new(x, y));
                 }
                 pts

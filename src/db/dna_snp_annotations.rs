@@ -21,6 +21,7 @@ pub struct SnpAnnotationRow {
     pub clinical_significance: Option<String>,
     pub source:                Option<String>,
     pub fetched_at:            Option<String>,
+    pub snpedia_summary:       Option<String>,
 }
 
 // ── Write ─────────────────────────────────────────────────────────────────────
@@ -65,7 +66,7 @@ pub fn upsert_batch(conn: &mut Connection, items: &[SnpAnnotation]) -> Result<()
 pub fn get_annotation(conn: &Connection, rsid: &str) -> Result<Option<SnpAnnotationRow>> {
     let mut stmt = conn.prepare_cached(
         "SELECT rsid, gene, consequence, maf, minor_allele,
-                clinical_significance, source, fetched_at
+                clinical_significance, source, fetched_at, snpedia_summary
          FROM dna_snp_annotations WHERE rsid = ?1",
     )?;
     let row = stmt
@@ -79,10 +80,24 @@ pub fn get_annotation(conn: &Connection, rsid: &str) -> Result<Option<SnpAnnotat
                 clinical_significance: r.get(5)?,
                 source:                r.get(6)?,
                 fetched_at:            r.get(7)?,
+                snpedia_summary:       r.get(8)?,
             })
         })
         .optional()?;
     Ok(row)
+}
+
+/// Upsert only the `snpedia_summary` column for a single RSID.
+/// If the row does not exist yet, inserts a minimal stub.
+pub fn upsert_snpedia_summary(conn: &mut Connection, rsid: &str, summary: &str) -> Result<()> {
+    conn.execute(
+        "INSERT INTO dna_snp_annotations (rsid, snpedia_summary)
+         VALUES (?1, ?2)
+         ON CONFLICT(rsid) DO UPDATE SET snpedia_summary = excluded.snpedia_summary",
+        params![rsid, summary],
+    )
+    .context("upsert snpedia_summary")?;
+    Ok(())
 }
 
 pub fn count_annotations(conn: &Connection) -> Result<usize> {

@@ -260,7 +260,7 @@ impl GpuiRoot {
                                 div()
                                     .text_xs()
                                     .text_color(theme.tokens.colors.text.muted)
-                                    .child("Find new media/documents and download pending items"),
+                                    .child(t.media_find_download),
                             ),
                     );
                 } else {
@@ -268,7 +268,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
-                            .child("Connect FamilySearch to check and fetch missing media"),
+                            .child(t.media_connect_fs),
                     );
                 }
             }

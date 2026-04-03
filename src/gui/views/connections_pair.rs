@@ -126,7 +126,7 @@ impl GpuiRoot {
                     div()
                         .text_xs()
                         .text_color(theme.tokens.colors.text.secondary)
-                        .child("Destino"),
+                        .child(t.conn_destination),
                 )
                 .when(tgt_total_pages > 1, |d| {
                     d.child(
@@ -196,11 +196,11 @@ impl GpuiRoot {
         let find_btn = button(
             theme,
             if loading {
-                "Searching..."
+                t.conn_searching
             } else if people_loading {
-                "Loading people..."
+                t.conn_loading_people
             } else {
-                "Find relationship"
+                t.conn_find_btn
             },
             ButtonVariant::Primary,
             ControlSize::Sm,
@@ -219,7 +219,51 @@ impl GpuiRoot {
         }));
 
         // ── Result panel ──────────────────────────────────────────────────
-        let result_panel = render_pair_result(theme, loading, people_loading, self.conn.result.as_deref());
+        let result_panel = render_pair_result(theme, loading, people_loading, self.conn.result.as_deref(), t.pair_searching, t.pair_loading, t.pair_select_hint, t.pair_not_found);
+
+        // ── "Ver en árbol" button — only when a path was found ─────────────
+        let path_ids: Vec<String> = self.conn.result.as_ref()
+            .filter(|r| r.found && !r.paths.is_empty())
+            .map(|r| {
+                r.paths[0].steps.iter()
+                    .map(|s| s.person.person_id.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let has_path = !path_ids.is_empty();
+        let show_tree_btn = has_path;
+
+        let tree_btn_row: gpui::AnyElement = if show_tree_btn {
+            let theme2 = &self.theme;
+            let already_highlighted = !self.tree.highlighted_path_ids.is_empty();
+            div()
+                .flex().flex_row().gap_2().items_center()
+                .child(
+                    button(theme2, t.conn_view_tree, ButtonVariant::Subtle, ControlSize::Sm, false)
+                        .id("conn_view_in_tree_btn")
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.handle_message(
+                                crate::gui::messages::AppMessage::HighlightPathInTree(path_ids.clone()),
+                                cx,
+                            );
+                        })),
+                )
+                .when(already_highlighted, |d| {
+                    d.child(
+                        button(theme2, t.conn_clear_highlight, ButtonVariant::Subtle, ControlSize::Xs, false)
+                            .id("conn_clear_highlight_btn")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.handle_message(
+                                    crate::gui::messages::AppMessage::ClearTreePathHighlight,
+                                    cx,
+                                );
+                            })),
+                    )
+                })
+                .into_any_element()
+        } else {
+            div().into_any_element()
+        };
 
         div()
             .size_full()
@@ -238,7 +282,7 @@ impl GpuiRoot {
                         div()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.primary)
-                            .child("Find relationship between two people"),
+                            .child(t.conn_find_hint),
                     )
                     .child(
                         div()
@@ -250,7 +294,8 @@ impl GpuiRoot {
                             .child(tgt_col),
                     )
                     .child(find_btn)
-                    .child(result_panel),
+                    .child(result_panel)
+                    .child(tree_btn_row),
             )
     }
 }

@@ -9,76 +9,111 @@ impl GpuiRoot {
     pub(crate) fn render_dna(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        let loaded = self.dna.loaded;
-        let loading = self.dna.loading;
-        let picker_open = self.dna.person_picker_open;
-        let can_load = self.explorer.person_detail.is_some();
+        let loaded   = self.dna.loaded;
+        let loading  = self.dna.loading;
+        let tab      = self.dna.tab;
+
+        let picker_open        = self.dna.person_picker_open;
+        let import_picker_open = self.dna.import_picker_open;
+        let import_menu_open   = self.dna.import_menu_open;
+        let export_menu_open   = self.dna.export_menu_open;
+        let tab_overflow_open  = self.dna.tab_overflow_open;
+        let export_loading     = self.dna.export_loading;
+        let export_result      = self.dna.export_result.clone();
+
         let person_name = self
-            .dna.person_id
-            .as_ref()
+            .dna.person_id.as_ref()
             .and_then(|pid| self.explorer.person_lookup.iter().find(|p| &p.person_id == pid))
             .and_then(|p| p.name.clone())
             .or_else(|| self.dna.person_id.clone())
-            .unwrap_or_else(|| "None".to_string());
+            .unwrap_or_default();
 
-        // Living-only lookup for picker
-        let living_people: Vec<_> = self
-            .explorer.person_lookup
-            .iter()
+        // Person switcher: only living people
+        let living_people: Vec<_> = self.explorer.person_lookup.iter()
             .filter(|p| p.death_date.is_none())
-            .cloned()
-            .collect();
+            .cloned().collect();
+
+        // Import picker: alive or died >= 2000
+        let importable_people: Vec<_> = self.explorer.person_lookup.iter()
+            .filter(|p| match &p.death_date {
+                None    => true,
+                Some(d) => d.get(..4).and_then(|y| y.parse::<i32>().ok()).map_or(true, |y| y >= 2000),
+            })
+            .cloned().collect();
 
         let search_query = self.dna.person_search.read(cx).content().trim().to_string();
         let search_matches = if picker_open && !search_query.is_empty() {
             find_person_lookup_matches(&living_people, &search_query, 8)
+        } else if import_picker_open && !search_query.is_empty() {
+            find_person_lookup_matches(&importable_people, &search_query, 8)
         } else {
             Vec::new()
         };
         let dna_search_input = self.dna.person_search.clone();
 
-        let mut header_col = div()
-            .p_3()
-            .bg(theme.tokens.colors.bg.panel)
-            .border_color(theme.tokens.colors.border.default)
-            .flex()
-            .flex_col()
-            .gap_2();
+        // ── Color tokens ──────────────────────────────────────────────────────
+        let c_border   = theme.tokens.colors.border.default;
+        let c_bg_panel = theme.tokens.colors.bg.panel;
+        let c_bg_app   = theme.tokens.colors.bg.app;
+        let c_bg_hover = theme.tokens.colors.bg.hover;
+        let c_accent   = theme.tokens.colors.accent.default;
+        let c_inverse  = theme.tokens.colors.text.inverse;
+        let c_primary  = theme.tokens.colors.text.primary;
+        let c_muted    = theme.tokens.colors.text.muted;
+        let c_dim      = theme.tokens.colors.text.disabled;
 
-        // Top row: label + current name + Cambiar button
-        header_col = header_col.child(
+        // ── Shared helper: dropdown menu item ─────────────────────────────────
+        let make_import_item = |id: &'static str,
+                                label: &'static str,
+                                enabled: bool| {
             div()
-                .flex()
-                .items_center()
-                .gap_2()
+                .id(id)
+                .px_3().py_1()
+                .text_xs()
+                .cursor_pointer()
+                .border_b_1().border_color(c_border)
+                .when(enabled,  move |d| d.text_color(c_accent).hover(move |h| h.bg(c_bg_hover)))
+                .when(!enabled, |d| d.text_color(c_dim))
+                .child(label)
+        };
+
+        // ── TOP BAR ───────────────────────────────────────────────────────────
+        // Single compact row: [ADN · persona  Cambiar] ──── [↑ Importar ▾] [↓ Exportar ▾]
+        let import_arrow = if import_menu_open { "▴" } else { "▾" };
+        let export_arrow = if export_menu_open { "▴" } else { "▾" };
+
+        let mut top_bar = div()
+            .flex().flex_row().items_center()
+            .px_3().py_1p5()
+            .gap_2()
+            .bg(c_bg_panel)
+            .border_b_1().border_color(c_border);
+
+        // Left: section label
+        top_bar = top_bar.child(
+            div().text_xs().text_color(c_dim).child(t.dna_section_label),
+        );
+
+        // Separator dot
+        top_bar = top_bar.child(
+            div().text_size(px(8.0)).text_color(c_dim).child("·"),
+        );
+
+        // Person name (or placeholder when not loaded)
+        if loaded && !person_name.is_empty() {
+            top_bar = top_bar
                 .child(
-                    div()
-                        .text_sm()
-                        .text_color(theme.tokens.colors.text.muted)
-                        .child(t.dna_person),
-                )
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(theme.tokens.colors.text.primary)
-                        .child(person_name),
+                    div().text_xs().text_color(c_primary).child(person_name),
                 )
                 .child(
                     div()
                         .id("dna_change_person_btn")
-                        .px_2()
-                        .py_1()
-                        .border_1()
-                        .border_color(theme.tokens.colors.border.default)
-                        .bg(if picker_open {
-                            theme.tokens.colors.bg.hover
-                        } else {
-                            theme.tokens.colors.bg.panel
-                        })
-                        .text_xs()
-                        .text_color(theme.tokens.colors.accent.default)
+                        .px_1p5().py_0p5()
+                        .border_1().border_color(c_border)
+                        .bg(if picker_open { c_bg_hover } else { c_bg_panel })
+                        .text_size(px(9.0)).text_color(c_accent)
                         .cursor_pointer()
-                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                        .hover(|h| h.bg(c_bg_hover))
                         .child(if picker_open { "✕" } else { t.dna_change })
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.handle_message(AppMessage::ToggleDnaPersonPicker, cx);
@@ -86,56 +121,84 @@ impl GpuiRoot {
                                 this.dna.person_search.update(cx, |i, _| i.set_content(""));
                             }
                         })),
-                ),
+                );
+        } else if !loaded {
+            top_bar = top_bar.child(
+                div().text_xs().text_color(c_dim).child(t.dna_no_data_short),
+            );
+        }
+
+        // Spacer
+        top_bar = top_bar.child(div().flex_1());
+
+        // Import button
+        top_bar = top_bar.child(
+            div()
+                .id("dna_import_menu_btn")
+                .px_2().py_1()
+                .border_1().border_color(c_border)
+                .bg(if import_menu_open { c_bg_hover } else { c_bg_panel })
+                .text_xs().text_color(c_accent)
+                .cursor_pointer()
+                .hover(move |h| h.bg(c_bg_hover))
+                .child(format!("{} {import_arrow}", t.dna_import_btn))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.handle_message(AppMessage::ToggleDnaImportMenu, cx);
+                })),
         );
 
-        // Picker panel (only when open)
+        // Export button (only when loaded)
+        if loaded {
+            top_bar = top_bar.child(
+                div()
+                    .id("dna_export_menu_btn")
+                    .px_2().py_1()
+                    .border_1().border_color(c_border)
+                    .bg(if export_menu_open { c_bg_hover } else { c_bg_panel })
+                    .text_xs()
+                    .text_color(if export_loading { c_dim } else { c_accent })
+                    .cursor_pointer()
+                    .hover(move |h| h.bg(c_bg_hover))
+                    .child(if export_loading { t.dna_exporting.to_string() } else { format!("{} {export_arrow}", t.dna_export_btn) })
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.handle_message(AppMessage::ToggleDnaExportMenu, cx);
+                    })),
+            );
+        }
+
+        // ── TOP SECTION (bar + dropdowns + picker) ────────────────────────────
+        let mut top_section = div().flex().flex_col().child(top_bar);
+
+        // Person switcher picker (when loaded, Cambiar was clicked)
         if picker_open {
             let mut picker = div()
-                .flex()
-                .flex_col()
-                .gap_1()
-                .p_2()
-                .bg(theme.tokens.colors.bg.app)
-                .border_1()
-                .border_color(theme.tokens.colors.border.default)
+                .mx_3().mt_1().mb_1()
+                .flex().flex_col().gap_1().p_2()
+                .bg(c_bg_app)
+                .border_1().border_color(c_border)
                 .rounded(px(4.0))
                 .child(dna_search_input.clone());
 
             if search_query.is_empty() {
                 picker = picker.child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.tokens.colors.text.disabled)
-                        .child("Type a name to search living people..."),
+                    div().text_xs().text_color(c_dim)
+                        .child(t.dna_search_living),
                 );
             } else if search_matches.is_empty() {
                 picker = picker.child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.tokens.colors.text.disabled)
-                        .child(t.dna_no_matches),
+                    div().text_xs().text_color(c_dim).child(t.dna_no_matches),
                 );
             } else {
                 for (i, candidate) in search_matches.iter().enumerate() {
-                    let cname = candidate
-                        .name
-                        .clone()
-                        .unwrap_or_else(|| candidate.person_id.clone());
-                    let cpid = candidate.person_id.clone();
+                    let cname = candidate.name.clone().unwrap_or_else(|| candidate.person_id.clone());
+                    let cpid  = candidate.person_id.clone();
                     picker = picker.child(
                         div()
                             .id(SharedString::from(format!("dna_pick_{i}")))
-                            .px_2()
-                            .py_1()
-                            .rounded(px(3.0))
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.primary)
+                            .px_2().py_1().rounded(px(3.0))
+                            .text_xs().text_color(c_primary)
                             .cursor_pointer()
-                            .hover(|h| {
-                                h.bg(theme.tokens.colors.bg.hover)
-                                    .text_color(theme.tokens.colors.accent.default)
-                            })
+                            .hover(move |h| h.bg(c_bg_hover).text_color(c_accent))
                             .child(cname)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.dna.person_picker_open = false;
@@ -145,266 +208,345 @@ impl GpuiRoot {
                     );
                 }
             }
-
-            header_col = header_col.child(picker);
+            top_section = top_section.child(picker);
         }
 
-        let header = header_col;
+        // Import dropdown
+        if import_menu_open {
+            let mut dropdown = div()
+                .mx_3().mb_1()
+                .border_1().border_color(c_border)
+                .bg(c_bg_panel).rounded(px(4.0))
+                .flex().flex_col().w(px(260.0));
 
-        let import_row = div()
-            .px_3()
-            .py_2()
-            .bg(theme.tokens.colors.bg.panel)
-            .border_color(theme.tokens.colors.border.default)
-            .flex()
-            .flex_row()
-            .flex_wrap()
-            .gap_1()
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.tokens.colors.text.muted)
-                    .child(t.dna_import),
-            )
-            .child(
-                div()
-                    .id("dna_import_segments_btn")
-                    .px_2()
-                    .py_1()
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
-                    .bg(theme.tokens.colors.bg.panel)
-                    .text_xs()
-                    .cursor_pointer()
-                    .when(!can_load || loading, |d| {
-                        d.text_color(theme.tokens.colors.text.disabled)
-                    })
-                    .when(can_load && !loading, |d| {
-                        d.text_color(theme.tokens.colors.accent.default)
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    })
-                    .child("Segmentos")
+            dropdown = dropdown
+                .child(
+                    div().px_3().py_1()
+                        .text_size(px(9.0)).text_color(c_dim)
+                        .child(t.dna_by_person),
+                )
+                .child(
+                    make_import_item("dna_import_file_btn",
+                        "↑ ADN en bruto (23andMe, FTDNA, Ancestry…)", !loading)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna.loading || this.explorer.person_detail.is_none() {
-                            return;
-                        }
-                        if let Err(err) = this.import_dna_segments(cx) {
-                            this.set_error(format!("import DNA segments: {err:#}"));
-                        }
-                        cx.notify();
+                        if this.dna.loading { return; }
+                        this.handle_message(AppMessage::OpenDnaImportPicker(0), cx);
                     })),
-            )
-            .child(
-                div()
-                    .id("dna_import_raw_btn")
-                    .px_2()
-                    .py_1()
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
-                    .bg(theme.tokens.colors.bg.panel)
-                    .text_xs()
-                    .cursor_pointer()
-                    .when(!can_load || loading, |d| {
-                        d.text_color(theme.tokens.colors.text.disabled)
-                    })
-                    .when(can_load && !loading, |d| {
-                        d.text_color(theme.tokens.colors.accent.default)
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    })
-                    .child("SNPs raw")
+                )
+                .child(
+                    make_import_item("dna_import_matches_btn",
+                        "↑ Lista de matches (CSV)", !loading)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna.loading || this.explorer.person_detail.is_none() {
-                            return;
-                        }
-                        if let Err(err) = this.import_dna_raw_snps(cx) {
-                            this.set_error(format!("importar SNPs raw: {err:#}"));
-                        }
-                        cx.notify();
+                        if this.dna.loading { return; }
+                        this.handle_message(AppMessage::OpenDnaImportPicker(2), cx);
                     })),
-            )
-            .child(
-                div()
-                    .id("dna_import_ethnicity_btn")
-                    .px_2()
-                    .py_1()
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
-                    .bg(theme.tokens.colors.bg.panel)
-                    .text_xs()
-                    .cursor_pointer()
-                    .when(!can_load || loading, |d| {
-                        d.text_color(theme.tokens.colors.text.disabled)
-                    })
-                    .when(can_load && !loading, |d| {
-                        d.text_color(theme.tokens.colors.accent.default)
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    })
-                    .child(t.dna_ethnicity_section)
+                )
+                .child(
+                    make_import_item("dna_import_segments_btn",
+                        "↑ Segmentos IBD (CSV)", !loading)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna.loading || this.explorer.person_detail.is_none() {
-                            return;
-                        }
-                        if let Err(err) = this.import_dna_ethnicity(cx) {
-                            this.set_error(format!("import DNA ethnicity: {err:#}"));
-                        }
-                        cx.notify();
+                        if this.dna.loading { return; }
+                        this.handle_message(AppMessage::OpenDnaImportPicker(1), cx);
                     })),
-            )
-            .child(
-                div()
-                    .id("dna_import_haplogroups_btn")
-                    .px_2()
-                    .py_1()
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
-                    .bg(theme.tokens.colors.bg.panel)
-                    .text_xs()
-                    .cursor_pointer()
-                    .when(!can_load || loading, |d| {
-                        d.text_color(theme.tokens.colors.text.disabled)
-                    })
-                    .when(can_load && !loading, |d| {
-                        d.text_color(theme.tokens.colors.accent.default)
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    })
-                    .child("Haplogrupos")
+                )
+                .child(
+                    div().px_3().py_1()
+                        .text_size(px(9.0)).text_color(c_dim)
+                        .border_t_1().border_color(c_border)
+                        .child("FamilySearch"),
+                )
+                .child({
+                    let fs_ok = self.fs.fs_connected && loaded && !loading;
+                    make_import_item("dna_import_fs_matches_btn",
+                        "↑ Matches desde FamilySearch", fs_ok)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna.loading || this.explorer.person_detail.is_none() {
-                            return;
-                        }
-                        if let Err(err) = this.import_dna_haplogroups(cx) {
-                            this.set_error(format!("import DNA haplogroups: {err:#}"));
-                        }
-                        cx.notify();
+                        if !this.fs.fs_connected || this.dna.loading { return; }
+                        this.dna.import_menu_open = false;
+                        this.handle_message(AppMessage::ImportDnaMatchesFromFs, cx);
+                    }))
+                })
+                .child(
+                    div().px_3().py_1()
+                        .text_size(px(9.0)).text_color(c_dim)
+                        .border_t_1().border_color(c_border)
+                        .child(t.dna_global_ref),
+                )
+                .child(
+                    make_import_item("dna_import_traits_csv_btn",
+                        "↑ Rasgos / Traits (CSV)", true)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.dna.import_menu_open = false;
+                        this.handle_message(AppMessage::ImportTraitsCsv, cx);
                     })),
-            )
-            .child(
+                );
+
+            top_section = top_section.child(dropdown);
+        }
+
+        // Export dropdown
+        if export_menu_open {
+            let export_enabled = loaded && !export_loading;
+            let export_dropdown = div()
+                .mx_3().mb_1()
+                .border_1().border_color(c_border)
+                .bg(c_bg_panel).rounded(px(4.0))
+                .flex().flex_col().w(px(260.0))
+                .child(
+                    div()
+                        .id("dna_export_csv_btn")
+                        .px_3().py_1().text_xs().cursor_pointer()
+                        .border_b_1().border_color(c_border)
+                        .when(export_enabled,  move |d| d.text_color(c_accent).hover(move |h| h.bg(c_bg_hover)))
+                        .when(!export_enabled, |d| d.text_color(c_dim))
+                        .child(t.dna_export_csv_btn)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.dna.export_menu_open = false;
+                            if !this.dna.loaded || this.dna.export_loading { return; }
+                            this.handle_message(AppMessage::ExportDnaCsv, cx);
+                        })),
+                );
+            top_section = top_section.child(export_dropdown);
+        }
+
+        // Export result banner
+        if let Some(ref msg) = export_result {
+            let msg = msg.clone();
+            top_section = top_section.child(
                 div()
-                    .id("dna_import_matches_btn")
-                    .px_2()
-                    .py_1()
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
-                    .bg(theme.tokens.colors.bg.panel)
-                    .text_xs()
+                    .mx_3().mb_1().px_3().py_1p5()
+                    .rounded(px(4.0)).bg(c_bg_panel)
+                    .border_1().border_color(c_border)
+                    .flex().flex_row().items_center().gap_2()
+                    .child(div().text_xs().text_color(c_accent).child(msg))
+                    .child(
+                        div()
+                            .id("dna_export_dismiss_btn")
+                            .px_2().py_0p5()
+                            .text_size(px(10.0)).text_color(c_muted)
+                            .cursor_pointer()
+                            .hover(move |h| h.bg(c_bg_hover))
+                            .child("✕")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.dna.export_result = None;
+                                cx.notify();
+                            })),
+                    ),
+            );
+        }
+
+        // Import person picker
+        if import_picker_open {
+            let dna_search_input = self.dna.person_search.clone();
+            let mut picker = div()
+                .mx_3().mb_1()
+                .flex().flex_col().gap_1().p_2()
+                .bg(c_bg_app)
+                .border_1().border_color(c_border)
+                .rounded(px(4.0))
+                .child(
+                    div().text_size(px(9.0)).text_color(c_muted).mb_1()
+                        .child(t.dna_who_is_file),
+                )
+                .child(dna_search_input);
+
+            if search_query.is_empty() {
+                picker = picker.child(
+                    div().text_xs().text_color(c_dim).child(t.dna_search_name),
+                );
+            } else if search_matches.is_empty() {
+                picker = picker.child(
+                    div().text_xs().text_color(c_dim).child(t.dna_no_matches),
+                );
+            } else {
+                for (i, candidate) in search_matches.iter().enumerate() {
+                    let cname = candidate.name.clone().unwrap_or_else(|| candidate.person_id.clone());
+                    let cpid  = candidate.person_id.clone();
+                    picker = picker.child(
+                        div()
+                            .id(SharedString::from(format!("dna_import_pick_{i}")))
+                            .px_2().py_1().rounded(px(3.0))
+                            .text_xs().text_color(c_accent)
+                            .cursor_pointer()
+                            .hover(move |h| h.bg(c_bg_hover))
+                            .child(cname)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.handle_message(
+                                    AppMessage::DnaImportPickerSelectPerson(cpid.clone()), cx,
+                                );
+                            })),
+                    );
+                }
+            }
+
+            picker = picker.child(
+                div()
+                    .id("dna_import_picker_cancel")
+                    .mt_1().pt_1()
+                    .border_t_1().border_color(c_border)
+                    .text_size(px(9.0)).text_color(c_muted)
                     .cursor_pointer()
-                    .when(!can_load || loading, |d| {
-                        d.text_color(theme.tokens.colors.text.disabled)
-                    })
-                    .when(can_load && !loading, |d| {
-                        d.text_color(theme.tokens.colors.accent.default)
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    })
-                    .child("Matches")
+                    .hover(move |h| h.text_color(c_accent))
+                    .child(t.cancel)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna.loading || this.explorer.person_detail.is_none() {
-                            return;
-                        }
-                        if let Err(err) = this.import_dna_matches(cx) {
-                            this.set_error(format!("importar matches ADN: {err:#}"));
-                        }
+                        this.dna.import_picker_open = false;
+                        this.dna.person_search.update(cx, |i, _| i.set_content(""));
                         cx.notify();
                     })),
             );
 
+            top_section = top_section.child(picker);
+        }
+
+        // ── Not-loaded state ──────────────────────────────────────────────────
         if !loaded {
             return div()
-                .size_full()
-                .flex()
-                .flex_col()
-                .bg(theme.tokens.colors.bg.app)
-                .child(header)
-                .child(import_row)
+                .size_full().flex().flex_col().bg(c_bg_app)
+                .child(top_section)
                 .child(
                     div()
-                        .flex_grow()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(div().text_sm().text_color(theme.tokens.colors.text.disabled).child(if loading {
-                            "Loading DNA data..."
-                        } else {
-                            "No DNA data loaded. Select a person in People and click 'Load DNA'."
-                        })),
+                        .flex_grow().flex().items_center().justify_center()
+                        .child(
+                            div().text_sm().text_color(c_dim)
+                                .child(if loading {
+                                    "Cargando datos ADN…"
+                                } else {
+                                    "Importa el ADN de una persona para comenzar."
+                                }),
+                        ),
                 )
                 .into_any_element();
         }
 
-        let tab = self.dna.tab;
-        let tabs: [(u8, &str); 12] = [
-            (0u8, t.dna_tab_summary),
-            (1u8, t.dna_tab_ethnicity),
-            (2u8, t.dna_tab_matches),
-            (3u8, t.dna_tab_painter),
-            (4u8, t.dna_tab_haplogroups),
-            (5u8, t.dna_tab_traits),
-            (6u8, t.dna_tab_markers),
-            (7u8, t.dna_tab_trait_db),
-            (8u8, t.dna_tab_kinship),
-            (9u8, t.dna_tab_chr_browser),
-            (10u8, t.dna_tab_clusters),
-            (11u8, t.dna_tab_calc),
+        // ── TAB BAR (5 primary + ··· overflow) ───────────────────────────────
+        // Primary tabs: Resumen, Orígenes, Matches, Traits, Cromosomas (0–4)
+        // Secondary tabs: Base Rasgos, Análisis, Calculadora, Bib. SNP (5–8)
+        let primary_tabs: [(u8, &str); 5] = [
+            (0, t.dna_tab_summary),
+            (1, t.dna_tab_origins),
+            (2, t.dna_tab_matches),
+            (3, t.dna_tab_traits),
+            (4, t.dna_tab_chromosomes),
         ];
+        let secondary_tabs: [(u8, &str); 4] = [
+            (5, t.dna_tab_trait_db),
+            (6, t.dna_tab_analysis),
+            (7, t.dna_tab_calc),
+            (8, t.dna_tab_snp_library),
+        ];
+
+        let secondary_active = tab >= 5;
+        let overflow_label: &str = if secondary_active {
+            secondary_tabs.iter().find(|(i, _)| *i == tab).map(|(_, l)| *l).unwrap_or("···")
+        } else {
+            "···"
+        };
+
         let mut tab_bar = div()
-            .flex()
-            .flex_row()
-            .gap_1()
-            .px_3()
-            .py_1()
-            .bg(theme.tokens.colors.bg.app)
-            .border_color(theme.tokens.colors.border.default);
-        for (idx, label) in tabs {
+            .flex().flex_row().items_center()
+            .gap_1().px_3().py_1()
+            .bg(c_bg_panel)
+            .border_b_1().border_color(c_border);
+
+        for (idx, label) in primary_tabs {
             let is_active = tab == idx;
             tab_bar = tab_bar.child(
                 div()
                     .id(("dna_tab", idx as usize))
-                    .px_3()
-                    .py_1()
-                    .text_xs()
-                    .cursor_pointer()
+                    .px_2().py_0p5()
+                    .text_xs().cursor_pointer()
+                    .rounded(px(3.0))
                     .when(is_active, |d| {
-                        d.bg(theme.tokens.colors.accent.default)
-                            .text_color(theme.tokens.colors.text.inverse)
+                        d.bg(c_accent).text_color(c_inverse)
                     })
                     .when(!is_active, |d| {
-                        d.bg(theme.tokens.colors.bg.panel)
-                            .text_color(theme.tokens.colors.text.secondary)
-                            .border_1()
-                            .border_color(theme.tokens.colors.border.default)
+                        d.text_color(c_muted)
+                            .hover(move |h| h.bg(c_bg_hover).text_color(c_primary))
                     })
                     .child(label)
                     .on_click(cx.listener(move |this, _, _, cx| {
+                        this.dna.tab_overflow_open = false;
                         this.handle_message(AppMessage::SetDnaTab(idx), cx);
                     })),
             );
         }
 
-        // Save color before the mutable-borrow match so the `theme` borrow ends here.
-        let bg_app = theme.tokens.colors.bg.app;
+        // Separator
+        tab_bar = tab_bar.child(
+            div().w(px(1.0)).h(px(14.0)).bg(c_border).mx_1(),
+        );
 
-        let content: gpui::AnyElement = match self.dna.tab {
+        // Overflow button: shows active secondary tab name or "···"
+        tab_bar = tab_bar.child(
+            div()
+                .id("dna_tab_overflow_btn")
+                .px_2().py_0p5()
+                .text_xs().cursor_pointer()
+                .rounded(px(3.0))
+                .when(secondary_active || tab_overflow_open, move |d| {
+                    d.bg(c_accent).text_color(c_inverse)
+                })
+                .when(!secondary_active && !tab_overflow_open, move |d| {
+                    d.text_color(c_muted)
+                        .hover(move |h| h.bg(c_bg_hover).text_color(c_primary))
+                })
+                .child(overflow_label)
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.handle_message(AppMessage::ToggleDnaTabOverflow, cx);
+                })),
+        );
+
+        // Overflow dropdown
+        if tab_overflow_open {
+            let mut overflow_dropdown = div()
+                .absolute()
+                .right(px(12.0))
+                .mt(px(28.0))  // push below the tab bar
+                .border_1().border_color(c_border)
+                .bg(c_bg_panel).rounded(px(4.0))
+                .flex().flex_col()
+                .w(px(160.0))
+                .shadow_md();
+
+            for (idx, label) in secondary_tabs {
+                let is_active = tab == idx;
+                overflow_dropdown = overflow_dropdown.child(
+                    div()
+                        .id(("dna_overflow_tab", idx as usize))
+                        .px_3().py_1()
+                        .text_xs().cursor_pointer()
+                        .border_b_1().border_color(c_border)
+                        .when(is_active, move |d| d.text_color(c_accent))
+                        .when(!is_active, move |d| {
+                            d.text_color(c_muted)
+                                .hover(move |h| h.bg(c_bg_hover).text_color(c_primary))
+                        })
+                        .child(label)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.dna.tab_overflow_open = false;
+                            this.handle_message(AppMessage::SetDnaTab(idx), cx);
+                        })),
+                );
+            }
+            tab_bar = tab_bar.child(overflow_dropdown);
+        }
+
+        // ── Content ───────────────────────────────────────────────────────────
+        let content: gpui::AnyElement = match tab {
             0 => self.render_dna_summary_dashboard(cx),
-            1 => self.render_dna_ethnicity().into_any_element(),
+            1 => self.render_dna_origins(cx),
             2 => self.render_dna_matches_view(cx),
-            3 => self.render_dna_painter().into_any_element(),
-            4 => self.render_dna_haplogroups().into_any_element(),
-            5 => self.render_dna_traits().into_any_element(),
-            6 => self.render_dna_markers(cx),
-            7 => self.render_dna_trait_db(cx),
-            8 => self.render_dna_kinship(cx),
-            9 => self.render_dna_chr_browser(cx),
-            10 => self.render_dna_clustering(cx),
-            11 => self.render_dna_calc(cx),
+            3 => self.render_dna_traits().into_any_element(),
+            4 => self.render_dna_chromosomes(cx),
+            5 => self.render_dna_trait_db(cx),
+            6 => self.render_dna_analysis(cx),
+            7 => self.render_dna_calc(cx),
+            8 => self.render_dna_snp_library(cx),
             _ => div().into_any_element(),
         };
 
         div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .bg(bg_app)
-            .child(header)
-            .child(import_row)
+            .size_full().flex().flex_col().bg(c_bg_app)
+            .child(top_section)
             .child(tab_bar)
             .child(div().flex_grow().overflow_hidden().child(content))
             .into_any_element()

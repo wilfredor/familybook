@@ -7,7 +7,7 @@
 use gpui::{Context, IntoElement, SharedString, div, prelude::*, px, rgb};
 
 use crate::gui::messages::AppMessage;
-use crate::gui::GpuiRoot;
+use crate::gui::{GpuiRoot, i18n};
 use familybook::dna::analysis::DnaMatchItem;
 
 const PAGE_SIZE: usize = 50;
@@ -117,18 +117,65 @@ impl GpuiRoot {
         let c_dis     = theme.tokens.colors.text.disabled;
         let c_accent  = theme.tokens.colors.accent.default;
         let c_inv     = theme.tokens.colors.text.inverse;
+        let c_hover   = theme.tokens.colors.bg.hover;
         let bg_app    = theme.tokens.colors.bg.app;
 
-        let search_input   = self.dna.matches_search.clone();
-        let filter         = self.dna.matches_filter.clone();
-        let sort_col       = self.dna.matches_sort_col;
-        let sort_asc       = self.dna.matches_sort_asc;
-        let page           = self.dna.matches_page;
-        let selected_name  = self.dna.matches_selected.clone();
+        let t             = i18n::t(self.lang);
+        let view_mode     = self.dna.matches_ui.view_mode;
+        let search_input  = self.dna.matches_ui.search.clone();
+        let filter        = self.dna.matches_ui.filter.clone();
+        let sort_col      = self.dna.matches_ui.sort_col;
+        let sort_asc      = self.dna.matches_ui.sort_asc;
+        let page          = self.dna.matches_ui.page;
+        let selected_name = self.dna.matches_ui.selected.clone();
+
+        // ── View-mode toggle strip ────────────────────────────────────────────
+        let mode_strip = div()
+            .px_3().py_1()
+            .bg(c_panel).border_b_1().border_color(c_border)
+            .flex().flex_row().gap_1()
+            .child(
+                div()
+                    .id("matches_mode_table")
+                    .px_2().py_1().rounded(px(3.0)).text_xs().cursor_pointer()
+                    .when(view_mode == 0, |d| d.bg(c_accent).text_color(c_inv))
+                    .when(view_mode != 0, |d| d.border_1().border_color(c_border)
+                        .text_color(c_muted).hover(move |h| h.bg(c_hover)))
+                    .child(t.dna_view_table)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.handle_message(AppMessage::SetMatchesViewMode(0), cx);
+                    })),
+            )
+            .child(
+                div()
+                    .id("matches_mode_painter")
+                    .px_2().py_1().rounded(px(3.0)).text_xs().cursor_pointer()
+                    .when(view_mode == 1, |d| d.bg(c_accent).text_color(c_inv))
+                    .when(view_mode != 1, |d| d.border_1().border_color(c_border)
+                        .text_color(c_muted).hover(move |h| h.bg(c_hover)))
+                    .child(t.dna_view_painter)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.handle_message(AppMessage::SetMatchesViewMode(1), cx);
+                    })),
+            );
+
+        // ── Painter mode: render chromosome painter below the toggle ──────────
+        if view_mode == 1 {
+            let painter_content = self.render_dna_painter().into_any_element();
+            return div()
+                .size_full().flex().flex_col().bg(bg_app)
+                .child(mode_strip)
+                .child(div().flex_grow().overflow_hidden().child(painter_content))
+                .into_any_element();
+        }
 
         let Some(resp) = self.dna.matches.as_ref() else {
-            return div().size_full().flex().items_center().justify_center()
-                .child(div().text_sm().text_color(c_dis).child("No hay datos de matches cargados."))
+            return div().size_full().flex().flex_col().bg(bg_app)
+                .child(mode_strip)
+                .child(
+                    div().flex_grow().flex().items_center().justify_center()
+                        .child(div().text_sm().text_color(c_dis).child(t.dna_no_matches_data))
+                )
                 .into_any_element();
         };
 
@@ -165,9 +212,9 @@ impl GpuiRoot {
                             .bg(c_panel).text_xs().cursor_pointer()
                             .text_color(c_accent)
                             .hover(move |h| h.bg(c_panel))
-                            .child("Filtrar")
+                            .child(t.dna_filter_label)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                let q = this.dna.matches_search.read(cx).content().trim().to_string();
+                                let q = this.dna.matches_ui.search.read(cx).content().trim().to_string();
                                 this.handle_message(AppMessage::SetMatchesFilter(q), cx);
                             })),
                     )
@@ -182,12 +229,12 @@ impl GpuiRoot {
             // Row 2: sort chips
             .child(
                 div().flex().flex_row().gap_1().items_center()
-                    .child(div().text_xs().text_color(c_dis).child("Orden:"))
-                    .child(sort_chip("cM", 0, sort_col, sort_asc, theme, cx))
-                    .child(sort_chip("Nombre", 1, sort_col, sort_asc, theme, cx))
-                    .child(sort_chip("Segs", 2, sort_col, sort_asc, theme, cx))
-                    .child(sort_chip("Relación", 3, sort_col, sort_asc, theme, cx))
-                    .child(sort_chip("Lado", 4, sort_col, sort_asc, theme, cx)),
+                    .child(div().text_xs().text_color(c_dis).child(t.dna_sort_label))
+                    .child(sort_chip(t.dna_sort_cm, 0, sort_col, sort_asc, theme, cx))
+                    .child(sort_chip(t.dna_sort_name, 1, sort_col, sort_asc, theme, cx))
+                    .child(sort_chip(t.dna_sort_segs, 2, sort_col, sort_asc, theme, cx))
+                    .child(sort_chip(t.dna_sort_relation, 3, sort_col, sort_asc, theme, cx))
+                    .child(sort_chip(t.dna_sort_side, 4, sort_col, sort_asc, theme, cx)),
             );
 
         // ── Table ─────────────────────────────────────────────────────────────
@@ -195,12 +242,12 @@ impl GpuiRoot {
             .px_2().py_1()
             .bg(c_panel).border_b_1().border_color(c_border)
             .flex().flex_row().gap_1().text_xs().text_color(c_muted)
-            .child(div().w(px(28.0)).child("#"))
-            .child(div().flex_1().child("Nombre"))
-            .child(div().w(px(62.0)).child("cM"))
-            .child(div().w(px(42.0)).child("Segs"))
-            .child(div().w(px(95.0)).child("Relación"))
-            .child(div().w(px(36.0)).child("Lado"));
+            .child(div().w(px(28.0)).child(t.col_number))
+            .child(div().flex_1().child(t.col_name))
+            .child(div().w(px(62.0)).child(t.col_cm))
+            .child(div().w(px(42.0)).child(t.col_segs))
+            .child(div().w(px(95.0)).child(t.col_relation))
+            .child(div().w(px(36.0)).child(t.col_side));
 
         let mut tbl_body = div()
             .id("matches_tbl_scroll")
@@ -212,7 +259,7 @@ impl GpuiRoot {
             tbl_body = tbl_body.child(
                 div().p_4().flex().items_center().justify_center()
                     .child(div().text_xs().text_color(c_dis)
-                        .child("Sin resultados para el filtro actual.")),
+                        .child(t.dna_no_filter_results)),
             );
         }
 
@@ -294,7 +341,7 @@ impl GpuiRoot {
                 .on_click({
                     let name_key = name_str.clone();
                     cx.listener(move |this, _, _, cx| {
-                        let new_sel = if this.dna.matches_selected.as_deref() == Some(&name_key) {
+                        let new_sel = if this.dna.matches_ui.selected.as_deref() == Some(&name_key) {
                             None
                         } else {
                             Some(name_key.clone())
@@ -319,9 +366,9 @@ impl GpuiRoot {
                     .text_color(if page == 0 { c_dis } else { c_accent })
                     .child("←")
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        if this.dna.matches_page > 0 {
+                        if this.dna.matches_ui.page > 0 {
                             this.handle_message(
-                                AppMessage::SetMatchesPage(this.dna.matches_page - 1), cx,
+                                AppMessage::SetMatchesPage(this.dna.matches_ui.page - 1), cx,
                             );
                         }
                     })),
@@ -342,7 +389,7 @@ impl GpuiRoot {
                     .text_color(if page + 1 >= total_pages { c_dis } else { c_accent })
                     .child("→")
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        let cur = this.dna.matches_page;
+                        let cur = this.dna.matches_ui.page;
                         if cur + 1 < total_pages {
                             this.handle_message(AppMessage::SetMatchesPage(cur + 1), cx);
                         }
@@ -364,14 +411,14 @@ impl GpuiRoot {
                 self.render_match_detail_panel(m, cx)
             } else {
                 div().flex_grow().flex().items_center().justify_center()
-                    .child(div().text_xs().text_color(c_dis).child("Match no encontrado."))
+                    .child(div().text_xs().text_color(c_dis).child(t.dna_match_not_found))
                     .into_any_element()
             }
         } else {
             div().flex_grow().flex().items_center().justify_center().flex_col().gap_2()
-                .child(div().text_sm().text_color(c_muted).child("Selecciona un match"))
+                .child(div().text_sm().text_color(c_muted).child(t.dna_select_match))
                 .child(div().text_xs().text_color(c_dis)
-                    .child("para ver sus segmentos y detalles"))
+                    .child(t.dna_select_match_hint))
                 .into_any_element()
         };
 
@@ -382,6 +429,7 @@ impl GpuiRoot {
 
         div()
             .size_full().flex().flex_col().bg(bg_app)
+            .child(mode_strip)
             .child(toolbar)
             .child(
                 div().flex_grow().overflow_hidden().flex().flex_row()
@@ -399,6 +447,7 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let theme    = &self.theme;
+        let t        = i18n::t(self.lang);
         let c_border  = theme.tokens.colors.border.default;
         let c_panel   = theme.tokens.colors.bg.panel;
         let c_muted   = theme.tokens.colors.text.muted;
@@ -448,11 +497,11 @@ impl GpuiRoot {
             .px_2().py_1()
             .bg(c_panel).border_b_1().border_color(c_border)
             .flex().flex_row().gap_1().text_xs().text_color(c_muted)
-            .child(div().w(px(28.0)).child("Chr"))
-            .child(div().w(px(72.0)).child("Inicio"))
-            .child(div().w(px(72.0)).child("Fin"))
-            .child(div().w(px(52.0)).child("cM"))
-            .child(div().flex_1().child("Ancestría"));
+            .child(div().w(px(28.0)).child(t.col_chr))
+            .child(div().w(px(72.0)).child(t.col_start))
+            .child(div().w(px(72.0)).child(t.col_end))
+            .child(div().w(px(52.0)).child(t.col_cm))
+            .child(div().flex_1().child(t.col_ancestry));
 
         let mut seg_body = div()
             .id("match_detail_segs_scroll")
@@ -463,7 +512,7 @@ impl GpuiRoot {
         if m.segments.is_empty() {
             seg_body = seg_body.child(
                 div().p_3().text_xs().text_color(c_dis)
-                    .child("Sin datos de segmentos."),
+                    .child(t.dna_no_segments),
             );
         }
 
@@ -505,9 +554,11 @@ impl GpuiRoot {
                     .bg(c_panel).text_xs().cursor_pointer()
                     .text_color(c_accent)
                     .hover(move |h| h.bg(c_panel))
-                    .child("Ver en Kinship →")
+                    .child(t.dna_view_kinship)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::SetDnaTab(8), cx);
+                        // Tab 6 = Análisis, sub_tab 0 = Parentesco / Kinship
+                        this.handle_message(AppMessage::SetDnaTab(6), cx);
+                        this.handle_message(AppMessage::SetAnalysisSubTab(0), cx);
                     })),
             )
             .child(
@@ -517,9 +568,11 @@ impl GpuiRoot {
                     .bg(c_panel).text_xs().cursor_pointer()
                     .text_color(c_muted)
                     .hover(move |h| h.bg(c_panel))
-                    .child("Ver en Clusters →")
+                    .child(t.dna_view_clusters)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::SetDnaTab(10), cx);
+                        // Tab 6 = Análisis, sub_tab 1 = Clusters
+                        this.handle_message(AppMessage::SetDnaTab(6), cx);
+                        this.handle_message(AppMessage::SetAnalysisSubTab(1), cx);
                     })),
             );
 

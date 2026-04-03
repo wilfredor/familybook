@@ -175,6 +175,7 @@ pub(crate) fn render_form_footer(
     save_success: bool,
     save_label: &'static str,
     saving_label: &'static str,
+    find_dups_label: &'static str,
     cx: &mut Context<GpuiRoot>,
 ) -> AnyElement {
     div()
@@ -218,7 +219,7 @@ pub(crate) fn render_form_footer(
                             .bg(theme.tokens.colors.bg.panel)
                             .text_color(theme.tokens.colors.status.warning)
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                            .child("Find duplicates")
+                            .child(find_dups_label)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.person_form_search_duplicates(cx);
                             })),

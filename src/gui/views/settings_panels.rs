@@ -133,7 +133,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
-                            .child("Root Person ID (persistent)"),
+                            .child(t.root_person_id_label),
                     )
                     .child(settings_root_input.clone())
                     .child(
@@ -178,9 +178,9 @@ impl GpuiRoot {
                 button(
                     theme,
                     if people_lookup_loading {
-                        "Reloading people..."
+                        t.reloading_people
                     } else {
-                        "Reload people list"
+                        t.reload_people_list
                     },
                     ButtonVariant::Secondary,
                     ControlSize::Sm,
@@ -192,7 +192,8 @@ impl GpuiRoot {
                         return;
                     }
                     this.load_people_lookup_async(false, cx);
-                    this.set_info("Reloading people list...");
+                    let t2 = crate::gui::i18n::t(this.lang);
+                    this.set_info(t2.reloading_people);
                     cx.notify();
                 })),
             )

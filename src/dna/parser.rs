@@ -1,4 +1,6 @@
 use std::collections::BTreeMap;
+use std::io::Read as IoRead;
+use std::path::Path;
 
 use anyhow::{Context, Result, anyhow};
 use serde::{Deserialize, Serialize};
@@ -12,7 +14,11 @@ use crate::db::dna::{
 pub enum DnaFormat {
     TwentyThreeAndMe,
     AncestryDna,
+    /// FamilyTreeDNA segments format (position1/position2 columns).
     Ftdna,
+    /// MyHeritage raw DNA — also matches FamilyTreeDNA raw download
+    /// (both use RSID,CHROMOSOME,POSITION,RESULT).
+    MyHeritage,
     Unknown,
 }
 
@@ -34,10 +40,24 @@ pub struct DnaHaplogroupsInput {
     pub notes: Option<Value>,
 }
 
+/// Detects DNA provider format from a column header line.
 #[must_use]
 pub fn detect_format(header: &str) -> DnaFormat {
     let normalized = normalize_header(header);
 
+    // MyHeritage raw (and FamilyTreeDNA raw): RSID, CHROMOSOME, POSITION, RESULT
+    // Must be checked before 23andMe because both have rsid/chromosome/position.
+    if normalized.contains("rsid")
+        && normalized.contains("chromosome")
+        && normalized.contains("position")
+        && normalized.contains("result")
+        && !normalized.contains("allele")
+        && !normalized.contains("genotype")
+    {
+        return DnaFormat::MyHeritage;
+    }
+
+    // 23andMe: rsid, chromosome, position, genotype
     if normalized.contains("rsid")
         && normalized.contains("chromosome")
         && normalized.contains("position")
@@ -46,6 +66,7 @@ pub fn detect_format(header: &str) -> DnaFormat {
         return DnaFormat::TwentyThreeAndMe;
     }
 
+    // AncestryDNA: rsid, chromosome, position, allele1, allele2
     if normalized.contains("rsid")
         && normalized.contains("chromosome")
         && normalized.contains("position")
@@ -55,6 +76,7 @@ pub fn detect_format(header: &str) -> DnaFormat {
         return DnaFormat::AncestryDna;
     }
 
+    // FamilyTreeDNA segments: chromosome, position1, position2, genotype
     if normalized.contains("chromosome")
         && normalized.contains("position1")
         && normalized.contains("position2")
@@ -64,6 +86,45 @@ pub fn detect_format(header: &str) -> DnaFormat {
     }
 
     DnaFormat::Unknown
+}
+
+/// Detects DNA provider by scanning `#` comment lines first (more reliable),
+/// then falling back to column-header detection.
+///
+/// MyHeritage and FamilyTreeDNA share the same column schema
+/// (`RSID,CHROMOSOME,POSITION,RESULT`); the provider is only distinguishable
+/// from the comment header.  Both are valid and parse identically.
+#[must_use]
+pub fn detect_raw_format(text: &str) -> DnaFormat {
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if !trimmed.starts_with('#') {
+            break; // reached first data / header line
+        }
+        let lower = trimmed.to_ascii_lowercase();
+        if lower.contains("myheritage") {
+            return DnaFormat::MyHeritage;
+        }
+        if lower.contains("familytree") || lower.contains("family tree dna") {
+            return DnaFormat::Ftdna;
+        }
+        if lower.contains("ancestry") {
+            return DnaFormat::AncestryDna;
+        }
+        if lower.contains("23andme") {
+            return DnaFormat::TwentyThreeAndMe;
+        }
+    }
+    // Fall back to column-header detection.
+    let header = text
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty() && !l.starts_with('#'))
+        .unwrap_or("");
+    detect_format(header)
 }
 
 pub fn parse_dna_csv(bytes: &[u8]) -> Result<(DnaFormat, Vec<DnaSegment>)> {
@@ -102,6 +163,24 @@ pub fn parse_dna_csv(bytes: &[u8]) -> Result<(DnaFormat, Vec<DnaSegment>)> {
         }
 
         match format {
+            DnaFormat::MyHeritage => {
+                // MyHeritage raw and FamilyTreeDNA raw: RSID,CHROMOSOME,POSITION,RESULT
+                let rsid       = value_for(&columns, &values, "rsid").unwrap_or_default();
+                let chromosome = value_for(&columns, &values, "chromosome").unwrap_or_default();
+                let position   = value_for(&columns, &values, "position").unwrap_or_default();
+                let genotype   = value_for(&columns, &values, "result").unwrap_or_default();
+
+                let Some(position_num) = parse_i64(&position) else { continue };
+                if rsid.is_empty() || chromosome.is_empty() { continue; }
+
+                segments.push(DnaSegment {
+                    rsid,
+                    chromosome,
+                    position: position_num,
+                    end_position: None,
+                    genotype: genotype.to_ascii_uppercase(),
+                });
+            }
             DnaFormat::TwentyThreeAndMe => {
                 let rsid = value_for(&columns, &values, "rsid").unwrap_or_default();
                 let chromosome = value_for(&columns, &values, "chromosome").unwrap_or_default();
@@ -175,6 +254,86 @@ pub fn parse_dna_csv(bytes: &[u8]) -> Result<(DnaFormat, Vec<DnaSegment>)> {
     }
 
     Ok((format, segments))
+}
+
+// ── File loader (handles plain text + ZIP) ───────────────────────────────────
+
+/// Load raw DNA bytes from `path`, transparently decompressing ZIP archives.
+///
+/// For ZIP files the function scans entries and returns the content of the
+/// first entry whose name ends in `.txt` or `.csv` and whose content looks
+/// like a DNA file (has a header with "rsid" or "chromosome").  If no
+/// suitable entry is found, the first non-empty entry is used.
+///
+/// Returns `(display_name, text)` where `display_name` is the original file
+/// name (or the inner entry name for ZIPs).
+pub fn load_dna_bytes(path: &Path) -> Result<(String, Vec<u8>)> {
+    let display = path.file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("file")
+        .to_string();
+
+    let raw = std::fs::read(path)
+        .with_context(|| format!("read {}", path.display()))?;
+
+    // Detect ZIP by magic bytes: PK\x03\x04
+    if raw.starts_with(b"PK\x03\x04") {
+        let cursor = std::io::Cursor::new(&raw);
+        let mut archive = zip::ZipArchive::new(cursor)
+            .context("abrir archivo ZIP")?;
+
+        // Score each entry: prefer entries named *.txt or *.csv whose
+        // first non-comment line contains "rsid" or "chromosome".
+        let mut best: Option<(usize, String, Vec<u8>)> = None; // (score, name, bytes)
+
+        for i in 0..archive.len() {
+            let mut entry = archive.by_index(i)
+                .with_context(|| format!("leer entrada ZIP #{i}"))?;
+
+            if entry.is_dir() { continue; }
+
+            let name = entry.name().to_string();
+            let name_lower = name.to_ascii_lowercase();
+
+            // Skip known non-data files
+            if name_lower.contains("macos") || name_lower.starts_with('.') ||
+               name_lower.ends_with(".json") || name_lower.ends_with(".xml") ||
+               name_lower.ends_with(".pdf")  || name_lower.ends_with(".png")
+            {
+                continue;
+            }
+
+            let is_text_ext = name_lower.ends_with(".txt") || name_lower.ends_with(".csv");
+
+            let mut buf = Vec::new();
+            entry.read_to_end(&mut buf).ok();
+            if buf.is_empty() { continue; }
+
+            // Quick heuristic: does the content look like a DNA file?
+            let preview = String::from_utf8_lossy(&buf[..buf.len().min(2048)]);
+            let has_rsid = preview.to_ascii_lowercase().contains("rsid")
+                || preview.to_ascii_lowercase().contains("chromosome");
+
+            let score = match (is_text_ext, has_rsid) {
+                (true,  true)  => 3,
+                (false, true)  => 2,
+                (true,  false) => 1,
+                (false, false) => 0,
+            };
+
+            if best.as_ref().map_or(true, |(s, _, _)| score > *s) {
+                best = Some((score, name, buf));
+            }
+        }
+
+        if let Some((_, inner_name, bytes)) = best {
+            return Ok((inner_name, bytes));
+        }
+
+        anyhow::bail!("No se encontró archivo de ADN reconocible dentro del ZIP");
+    }
+
+    Ok((display, raw))
 }
 
 pub fn parse_dna_segments_payload(bytes: &[u8]) -> Result<(String, Vec<DnaSegmentInput>)> {
@@ -259,7 +418,14 @@ pub fn parse_dna_segments_payload(bytes: &[u8]) -> Result<(String, Vec<DnaSegmen
     Ok((source.to_string(), segments))
 }
 
+/// Parses a raw SNP file from one of the four supported providers:
+/// **MyHeritage**, **AncestryDNA**, **23andMe**, **FamilyTreeDNA**.
+///
+/// The format is detected automatically (comment headers + column headers).
+/// An unsupported file returns an error — the caller should surface this to the
+/// user without exposing internal details.
 pub fn parse_dna_raw_snps_payload(text: &str) -> Result<Vec<DnaRawSnpInput>> {
+    // JSON export (format-agnostic, already in our internal schema)
     if let Some(payload) = parse_json_payload(text) {
         let rows = json_rows(&payload);
         if !rows.is_empty() {
@@ -267,74 +433,60 @@ pub fn parse_dna_raw_snps_payload(text: &str) -> Result<Vec<DnaRawSnpInput>> {
         }
     }
 
-    let lines = collect_data_lines(text);
-    if lines.is_empty() {
+    // Empty or comment-only files → nothing to import, not an error
+    let has_data = text.lines()
+        .any(|l| { let t = l.trim(); !t.is_empty() && !t.starts_with('#') });
+    if !has_data {
         return Ok(Vec::new());
     }
 
-    let mut snps = Vec::<DnaRawSnpInput>::new();
-    let first = lines.first().map(String::as_str).unwrap_or_default();
-    let first_norm = first.to_ascii_lowercase();
-
-    if first_norm.starts_with("rsid") || first_norm.contains("chromosome") {
-        let Some((columns, rows)) = parse_table(text) else {
-            return Ok(Vec::new());
-        };
-        let rsid_col = find_col(&columns, &["rsid"]);
-        let chr_col = find_col(&columns, &["chromosome", "chrom"]);
-        let pos_col = find_col(&columns, &["position", "pos"]);
-        let genotype_col = find_col(&columns, &["genotype"]);
-
-        for row in rows {
-            let rsid = value_at(&row, rsid_col).unwrap_or_default();
-            let chromosome = value_at(&row, chr_col).unwrap_or_default();
-            let position = value_at(&row, pos_col).and_then(|value| parse_i64(&value));
-            let genotype = value_at(&row, genotype_col)
-                .map(|value| value.to_ascii_uppercase())
-                .unwrap_or_default();
-            if let Some(position) = position
-                && !rsid.is_empty()
-                && !chromosome.is_empty()
-                && !genotype.is_empty()
-            {
-                snps.push(DnaRawSnpInput {
-                    rsid,
-                    chromosome,
-                    position,
-                    genotype,
-                });
-            }
-        }
-
-        return Ok(snps);
+    // Detect provider from comment headers + column header
+    let format = detect_raw_format(text);
+    if format == DnaFormat::Unknown {
+        return Err(anyhow!(
+            "Formato de ADN no reconocido. \
+             Formatos válidos: MyHeritage, AncestryDNA, 23andMe, FamilyTreeDNA."
+        ));
     }
 
-    for line in lines {
-        let parts: Vec<&str> = line
-            .split(|ch: char| ch == '\t' || ch == ',' || ch.is_ascii_whitespace())
-            .filter(|value| !value.trim().is_empty())
-            .collect();
-        if parts.len() < 4 {
+    let Some((columns, rows)) = parse_table(text) else {
+        return Ok(Vec::new());
+    };
+
+    let rsid_col     = find_col(&columns, &["rsid"]);
+    let chr_col      = find_col(&columns, &["chromosome", "chrom"]);
+    let pos_col      = find_col(&columns, &["position", "pos"]);
+    // 23andMe uses "genotype"; MyHeritage/FTDNA raw use "result"; Ancestry uses "allele1"+"allele2"
+    let genotype_col = find_col(&columns, &["genotype", "result"]);
+    let allele1_col  = find_col(&columns, &["allele1"]);
+    let allele2_col  = find_col(&columns, &["allele2"]);
+
+    let mut snps = Vec::<DnaRawSnpInput>::new();
+
+    for row in rows {
+        let rsid       = value_at(&row, rsid_col).unwrap_or_default();
+        let chromosome = value_at(&row, chr_col).unwrap_or_default();
+        let position   = value_at(&row, pos_col).and_then(|v| parse_i64(&v));
+
+        if rsid.is_empty() || chromosome.is_empty() {
+            continue;
+        }
+        let Some(position) = position else { continue };
+
+        // Normalize genotype: prefer combined column, then allele1+allele2 (AncestryDNA)
+        let genotype = if let Some(gt) = value_at(&row, genotype_col) {
+            gt.to_ascii_uppercase()
+        } else {
+            let a1 = value_at(&row, allele1_col).unwrap_or_default();
+            let a2 = value_at(&row, allele2_col).unwrap_or_default();
+            format!("{}{}", a1.trim(), a2.trim()).to_ascii_uppercase()
+        };
+
+        if genotype.is_empty() {
             continue;
         }
 
-        let rsid = parts[0].trim();
-        let chromosome = parts[1].trim();
-        let position = parse_i64(parts[2]);
-        let genotype = parts[3].trim().to_ascii_uppercase();
-
-        if let Some(position) = position
-            && !rsid.is_empty()
-            && !chromosome.is_empty()
-            && !genotype.is_empty()
-        {
-            snps.push(DnaRawSnpInput {
-                rsid: rsid.to_string(),
-                chromosome: chromosome.to_string(),
-                position,
-                genotype,
-            });
-        }
+        snps.push(DnaRawSnpInput { rsid, chromosome, position, genotype });
     }
 
     Ok(snps)

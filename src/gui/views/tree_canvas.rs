@@ -104,17 +104,30 @@ impl GpuiRoot {
                         to_bot,
                         curved_edges,
                     );
-                    let mut builder = PathBuilder::stroke(px(stroke_width));
-                    for (idx, p) in points.iter().enumerate() {
-                        let gp = point(px(p.x), px(p.y));
-                        if idx == 0 {
-                            builder.move_to(gp);
-                        } else {
-                            builder.line_to(gp);
+                    if !curved_edges && points.len() > 2 {
+                        // Draw orthogonal segments independently so "Rectas"
+                        // doesn't inherit rounded polyline joins.
+                        for seg in points.windows(2) {
+                            let mut builder = PathBuilder::stroke(px(stroke_width));
+                            builder.move_to(point(px(seg[0].x), px(seg[0].y)));
+                            builder.line_to(point(px(seg[1].x), px(seg[1].y)));
+                            if let Ok(path) = builder.build() {
+                                window.paint_path(path, stroke_color);
+                            }
                         }
-                    }
-                    if let Ok(path) = builder.build() {
-                        window.paint_path(path, stroke_color);
+                    } else {
+                        let mut builder = PathBuilder::stroke(px(stroke_width));
+                        for (idx, p) in points.iter().enumerate() {
+                            let gp = point(px(p.x), px(p.y));
+                            if idx == 0 {
+                                builder.move_to(gp);
+                            } else {
+                                builder.line_to(gp);
+                            }
+                        }
+                        if let Ok(path) = builder.build() {
+                            window.paint_path(path, stroke_color);
+                        }
                     }
                 }
 
@@ -160,6 +173,20 @@ impl GpuiRoot {
                         }
                         if let Ok(path) = builder.build() {
                             window.paint_path(path, color);
+                        }
+                    };
+                let paint_segments =
+                    |pts: &[NodePoint], color: gpui::Rgba, width: f32, window: &mut Window| {
+                        if pts.len() < 2 {
+                            return;
+                        }
+                        for seg in pts.windows(2) {
+                            let mut builder = PathBuilder::stroke(px(width));
+                            builder.move_to(point(px(seg[0].x), px(seg[0].y)));
+                            builder.line_to(point(px(seg[1].x), px(seg[1].y)));
+                            if let Ok(path) = builder.build() {
+                                window.paint_path(path, color);
+                            }
                         }
                     };
 
@@ -379,9 +406,18 @@ impl GpuiRoot {
                             item.mid_x - (bus_y - parent_bottom) * 0.18,
                             bracket_y - (bus_y - parent_bottom) * 0.12,
                         );
-                        let left_curve =
-                            sample_cubic(p_root, p_root_ctrl, p_mid_ctrl_left, p_mid, 10);
-                        paint_polyline(&left_curve, edge_spouse_color, bracket_w, window);
+                        if curved_edges {
+                            let left_curve =
+                                sample_cubic(p_root, p_root_ctrl, p_mid_ctrl_left, p_mid, 10);
+                            paint_polyline(&left_curve, edge_spouse_color, bracket_w, window);
+                        } else {
+                            let left_poly = vec![
+                                NodePoint::new(item.rx, item.root_bottom),
+                                NodePoint::new(item.rx, bracket_y),
+                                NodePoint::new(item.mid_x, bracket_y),
+                            ];
+                            paint_segments(&left_poly, edge_spouse_color, bracket_w, window);
+                        }
 
                         // Points for right side (spouse -> midpoint)
                         let p_spouse = NodePoint::new(item.sx, item.spouse_bottom);
@@ -393,72 +429,166 @@ impl GpuiRoot {
                             item.mid_x + (bus_y - parent_bottom) * 0.18,
                             bracket_y - (bus_y - parent_bottom) * 0.12,
                         );
-                        let right_curve =
-                            sample_cubic(p_spouse, p_spouse_ctrl, p_mid_ctrl_right, p_mid, 10);
-                        paint_polyline(&right_curve, edge_spouse_color, bracket_w, window);
+                        if curved_edges {
+                            let right_curve =
+                                sample_cubic(p_spouse, p_spouse_ctrl, p_mid_ctrl_right, p_mid, 10);
+                            paint_polyline(&right_curve, edge_spouse_color, bracket_w, window);
+                        } else {
+                            let right_poly = vec![
+                                NodePoint::new(item.sx, item.spouse_bottom),
+                                NodePoint::new(item.sx, bracket_y),
+                                NodePoint::new(item.mid_x, bracket_y),
+                            ];
+                            paint_segments(&right_poly, edge_spouse_color, bracket_w, window);
+                        }
 
                         // Curved drop from midpoint to bus
-                        let mid_to_bus = sample_cubic(
-                            NodePoint::new(item.mid_x, bracket_y),
-                            NodePoint::new(item.mid_x, bracket_y + (bus_y - parent_bottom) * 0.12),
-                            NodePoint::new(item.mid_x, bus_y - (bus_y - parent_bottom) * 0.08),
-                            NodePoint::new(item.mid_x, bus_y),
-                            6,
-                        );
-                        paint_polyline(&mid_to_bus, edge_spouse_child_color, bracket_w, window);
+                        if curved_edges {
+                            let mid_to_bus = sample_cubic(
+                                NodePoint::new(item.mid_x, bracket_y),
+                                NodePoint::new(
+                                    item.mid_x,
+                                    bracket_y + (bus_y - parent_bottom) * 0.12,
+                                ),
+                                NodePoint::new(item.mid_x, bus_y - (bus_y - parent_bottom) * 0.08),
+                                NodePoint::new(item.mid_x, bus_y),
+                                6,
+                            );
+                            paint_polyline(&mid_to_bus, edge_spouse_child_color, bracket_w, window);
+                        } else {
+                            let mid_to_bus = vec![
+                                NodePoint::new(item.mid_x, bracket_y),
+                                NodePoint::new(item.mid_x, bus_y),
+                            ];
+                            paint_segments(&mid_to_bus, edge_spouse_child_color, bracket_w, window);
+                        }
 
                         // Child connectors.
                         // For single-child families, connect directly from the midpoint to
                         // the child to avoid detached stems.
                         if item.child_xs.len() == 1 {
                             let cx = item.child_xs[0];
-                            let single_drop = sample_cubic(
-                                NodePoint::new(item.mid_x, bus_y),
-                                NodePoint::new(item.mid_x, bus_y + (bus_y - parent_bottom) * 0.12),
-                                NodePoint::new(cx, item.child_top - (bus_y - parent_bottom) * 0.12),
-                                NodePoint::new(cx, item.child_top),
-                                8,
-                            );
-                            paint_polyline(
-                                &single_drop,
-                                edge_spouse_child_color,
-                                bracket_w,
-                                window,
-                            );
+                            if curved_edges {
+                                let vertical_span = (item.child_top - bus_y).abs().max(1.0);
+                                let dx = cx - item.mid_x;
+                                let bow = if dx.abs() < 12.0 {
+                                    0.0
+                                } else {
+                                    dx.signum() * (dx.abs() * 0.18).clamp(2.0, 6.0)
+                                };
+                                let single_drop = sample_cubic(
+                                    NodePoint::new(item.mid_x, bus_y),
+                                    NodePoint::new(item.mid_x + bow, bus_y + vertical_span * 0.38),
+                                    NodePoint::new(cx, item.child_top - vertical_span * 0.28),
+                                    NodePoint::new(cx, item.child_top),
+                                    8,
+                                );
+                                paint_polyline(
+                                    &single_drop,
+                                    edge_spouse_child_color,
+                                    bracket_w,
+                                    window,
+                                );
+                            } else {
+                                let single_drop = vec![
+                                    NodePoint::new(item.mid_x, bus_y),
+                                    NodePoint::new(cx, bus_y),
+                                    NodePoint::new(cx, item.child_top),
+                                ];
+                                paint_segments(
+                                    &single_drop,
+                                    edge_spouse_child_color,
+                                    bracket_w,
+                                    window,
+                                );
+                            }
                         } else {
-                            // For multiple children keep each connector inside the bracket domain.
-                            for &cx in &item.child_xs {
-                                let mut domain_left = item.left_x + 4.0;
-                                let mut domain_right = item.right_x - 4.0;
-                                if domain_left > domain_right {
-                                    let collapsed = (domain_left + domain_right) * 0.5;
-                                    domain_left = collapsed;
-                                    domain_right = collapsed;
-                                }
-                                let bus_x = cx.clamp(domain_left, domain_right);
-                                if (bus_x - item.mid_x).abs() > 0.5 {
-                                    let seg = vec![
-                                        NodePoint::new(item.mid_x, bus_y),
+                            // For multiple children use a shared horizontal bus and
+                            // drop one connector per child. This is visually cleaner
+                            // than drawing one branch from midpoint to each child.
+                            let child_min_x =
+                                item.child_xs.iter().cloned().fold(f32::INFINITY, f32::min);
+                            let child_max_x = item
+                                .child_xs
+                                .iter()
+                                .cloned()
+                                .fold(f32::NEG_INFINITY, f32::max);
+                            // Use child span as canonical bus domain. Mid-domain clamps can
+                            // clip outer children and create irregular fan-out lines.
+                            let mut domain_left = child_min_x - 10.0;
+                            let mut domain_right = child_max_x + 10.0;
+                            if domain_left > domain_right {
+                                let collapsed = (domain_left + domain_right) * 0.5;
+                                domain_left = collapsed;
+                                domain_right = collapsed;
+                            }
+                            // Keep the bus connected to the midpoint trunk.
+                            domain_left = domain_left.min(item.mid_x);
+                            domain_right = domain_right.max(item.mid_x);
+
+                            // Use per-child anchors directly (clamped to domain) to keep
+                            // sibling connectors visually ordered and predictable.
+                            let bus_anchor_by_child_idx: Vec<f32> = item
+                                .child_xs
+                                .iter()
+                                .map(|&cx| cx.clamp(domain_left, domain_right))
+                                .collect();
+
+                            let mut bus_left = item.mid_x;
+                            let mut bus_right = item.mid_x;
+                            for &ax in &bus_anchor_by_child_idx {
+                                bus_left = bus_left.min(ax);
+                                bus_right = bus_right.max(ax);
+                            }
+                            let bus = vec![
+                                NodePoint::new(bus_left, bus_y),
+                                NodePoint::new(bus_right, bus_y),
+                            ];
+                            paint_segments(&bus, edge_spouse_child_color, bracket_w, window);
+
+                            for (child_idx, &cx) in item.child_xs.iter().enumerate() {
+                                let bus_x = bus_anchor_by_child_idx[child_idx];
+                                if curved_edges {
+                                    let vertical_span = (item.child_top - bus_y).abs().max(1.0);
+                                    let dx = cx - bus_x;
+                                    let bow = if dx.abs() < 10.0 {
+                                        0.0
+                                    } else {
+                                        dx.signum() * (dx.abs() * 0.20).clamp(1.8, 5.5)
+                                    };
+                                    let drop = sample_cubic(
                                         NodePoint::new(bus_x, bus_y),
-                                    ];
+                                        NodePoint::new(bus_x + bow, bus_y + vertical_span * 0.38),
+                                        NodePoint::new(cx, item.child_top - vertical_span * 0.28),
+                                        NodePoint::new(cx, item.child_top),
+                                        6,
+                                    );
                                     paint_polyline(
-                                        &seg,
+                                        &drop,
+                                        edge_spouse_child_color,
+                                        bracket_w,
+                                        window,
+                                    );
+                                } else {
+                                    let drop = if (bus_x - cx).abs() <= 0.5 {
+                                        vec![
+                                            NodePoint::new(bus_x, bus_y),
+                                            NodePoint::new(cx, item.child_top),
+                                        ]
+                                    } else {
+                                        vec![
+                                            NodePoint::new(bus_x, bus_y),
+                                            NodePoint::new(bus_x, item.child_top),
+                                            NodePoint::new(cx, item.child_top),
+                                        ]
+                                    };
+                                    paint_segments(
+                                        &drop,
                                         edge_spouse_child_color,
                                         bracket_w,
                                         window,
                                     );
                                 }
-                                let drop = sample_cubic(
-                                    NodePoint::new(bus_x, bus_y),
-                                    NodePoint::new(bus_x, bus_y + (bus_y - parent_bottom) * 0.12),
-                                    NodePoint::new(
-                                        cx,
-                                        item.child_top - (bus_y - parent_bottom) * 0.12,
-                                    ),
-                                    NodePoint::new(cx, item.child_top),
-                                    6,
-                                );
-                                paint_polyline(&drop, edge_spouse_child_color, bracket_w, window);
                             }
                         }
                     }

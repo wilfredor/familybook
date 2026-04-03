@@ -8,7 +8,7 @@
 /// This table is the backbone of the per-person "Rasgos" (Traits) tab.
 use gpui::{Context, IntoElement, SharedString, div, prelude::*, px, rgb};
 
-use crate::gui::GpuiRoot;
+use crate::gui::{GpuiRoot, i18n};
 use crate::gui::messages::AppMessage;
 
 const PAGE_SIZE: usize = 80;
@@ -34,11 +34,12 @@ fn category_label(cat: &str) -> &'static str {
 impl GpuiRoot {
     pub(crate) fn render_dna_trait_db(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme     = &self.theme;
-        let total     = self.dna.trait_db_total;
-        let page      = self.dna.trait_db_page;
-        let loading   = self.dna.trait_db_loading;
-        let has_rows  = !self.dna.trait_db_rows.is_empty();
-        let form_open = self.dna.trait_form_open;
+        let t         = i18n::t(self.lang);
+        let total     = self.dna.trait_ui.total;
+        let page      = self.dna.trait_ui.page;
+        let loading   = self.dna.trait_ui.loading;
+        let has_rows  = !self.dna.trait_ui.rows.is_empty();
+        let form_open = self.dna.trait_ui.form_open;
 
         let total_pages = if total == 0 { 1 } else { total.div_ceil(PAGE_SIZE) };
         let page_label  = format!("pág {} / {}", page + 1, total_pages);
@@ -56,7 +57,7 @@ impl GpuiRoot {
         let c_disabled = theme.tokens.colors.text.disabled;
         let bg_app     = theme.tokens.colors.bg.app;
 
-        let search_input = self.dna.trait_db_search.clone();
+        let search_input = self.dna.trait_ui.search.clone();
 
         // ── Toolbar ───────────────────────────────────────────────────────────
         let mut toolbar = div()
@@ -70,10 +71,10 @@ impl GpuiRoot {
                     .px_2().py_1().border_1().border_color(c_border)
                     .bg(c_bg_panel).text_xs().cursor_pointer()
                     .text_color(c_accent).hover(move |h| h.bg(c_bg_hover))
-                    .child("Buscar")
+                    .child(t.dna_trait_db_search)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna.trait_db_loading { return; }
-                        let q = this.dna.trait_db_search.read(cx).content().trim().to_string();
+                        if this.dna.trait_ui.loading { return; }
+                        let q = this.dna.trait_ui.search.read(cx).content().trim().to_string();
                         this.handle_message(AppMessage::LoadTraitDb { filter: q, page: 0 }, cx);
                     })),
             )
@@ -84,7 +85,7 @@ impl GpuiRoot {
                     .px_2().py_1().border_1().border_color(c_border)
                     .bg(c_bg_panel).text_xs().cursor_pointer()
                     .text_color(c_accent).hover(move |h| h.bg(c_bg_hover))
-                    .child("+ Nuevo")
+                    .child(t.dna_trait_db_new)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.handle_message(AppMessage::OpenTraitForm(None), cx);
                     })),
@@ -95,7 +96,7 @@ impl GpuiRoot {
                     .px_2().py_1().border_1().border_color(c_border)
                     .bg(c_bg_panel).text_xs().cursor_pointer()
                     .text_color(c_muted).hover(move |h| h.bg(c_bg_hover))
-                    .child("↑ Importar CSV")
+                    .child(t.dna_trait_db_import_csv)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.handle_message(AppMessage::ImportTraitsCsv, cx);
                     })),
@@ -111,8 +112,8 @@ impl GpuiRoot {
                             .bg(c_bg_panel).text_xs().cursor_pointer()
                             .text_color(if page == 0 || loading { c_disabled } else { c_accent })
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                if this.dna.trait_db_page == 0 || this.dna.trait_db_loading { return; }
-                                this.handle_message(AppMessage::SetTraitDbPage(this.dna.trait_db_page - 1), cx);
+                                if this.dna.trait_ui.page == 0 || this.dna.trait_ui.loading { return; }
+                                this.handle_message(AppMessage::SetTraitDbPage(this.dna.trait_ui.page - 1), cx);
                             }))
                             .child("←"),
                     )
@@ -124,8 +125,8 @@ impl GpuiRoot {
                             .bg(c_bg_panel).text_xs().cursor_pointer()
                             .text_color(if page + 1 >= total_pages || loading { c_disabled } else { c_accent })
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                if this.dna.trait_db_page + 1 >= total_pages || this.dna.trait_db_loading { return; }
-                                this.handle_message(AppMessage::SetTraitDbPage(this.dna.trait_db_page + 1), cx);
+                                if this.dna.trait_ui.page + 1 >= total_pages || this.dna.trait_ui.loading { return; }
+                                this.handle_message(AppMessage::SetTraitDbPage(this.dna.trait_ui.page + 1), cx);
                             }))
                             .child("→"),
                     ),
@@ -143,9 +144,9 @@ impl GpuiRoot {
                         .child(
                             div().flex().flex_col().items_center().gap_2()
                                 .child(div().text_sm().text_color(c_disabled)
-                                    .child("Base de datos de rasgos vacía."))
+                                    .child(t.dna_trait_db_empty))
                                 .child(div().text_xs().text_color(c_disabled)
-                                    .child("Pulsa «Buscar» para cargar o «+ Nuevo» para añadir una definición.")),
+                                    .child(t.dna_trait_db_empty_hint)),
                         ),
                 )
                 .into_any_element();
@@ -153,7 +154,7 @@ impl GpuiRoot {
 
         // ── Import result banner ──────────────────────────────────────────────
         let import_banner: Option<gpui::AnyElement> =
-            self.dna.trait_import_result.clone().map(|msg| {
+            self.dna.trait_ui.import_result.clone().map(|msg| {
                 div()
                     .px_3().py_1()
                     .bg(gpui::rgb(0xD1FAE5)).border_b_1().border_color(gpui::rgb(0x6EE7B7))
@@ -205,20 +206,21 @@ impl GpuiRoot {
 
     fn render_trait_table(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
+        let t     = i18n::t(self.lang);
 
-        if self.dna.trait_db_loading {
+        if self.dna.trait_ui.loading {
             return div()
                 .size_full().id("trait_loading").p_3()
                 .child(div().text_xs().text_color(theme.tokens.colors.text.disabled)
-                    .child("Cargando definiciones..."))
+                    .child(t.dna_trait_db_loading))
                 .into_any_element();
         }
 
-        if self.dna.trait_db_rows.is_empty() {
+        if self.dna.trait_ui.rows.is_empty() {
             return div()
                 .size_full().id("trait_empty").p_3()
                 .child(div().text_xs().text_color(theme.tokens.colors.text.disabled)
-                    .child("Sin resultados."))
+                    .child(t.dna_trait_db_no_results))
                 .into_any_element();
         }
 
@@ -235,17 +237,17 @@ impl GpuiRoot {
                 .border_color(theme.tokens.colors.border.default)
                 .flex().flex_row().gap_1().text_xs()
                 .text_color(theme.tokens.colors.text.muted)
-                .child(div().w(px(110.0)).child("rsID"))
-                .child(div().w(px(65.0)).child("Categoría"))
-                .child(div().w(px(160.0)).child("Rasgo"))
-                .child(div().w(px(30.0)).child("Alelo"))
-                .child(div().flex_1().child("Efecto"))
-                .child(div().w(px(55.0)).child("Confianza"))
-                .child(div().w(px(50.0)).child("Acciones")),
+                .child(div().w(px(110.0)).child(t.col_rsid))
+                .child(div().w(px(65.0)).child(t.col_category))
+                .child(div().w(px(160.0)).child(t.col_trait))
+                .child(div().w(px(30.0)).child(t.col_allele))
+                .child(div().flex_1().child(t.col_effect))
+                .child(div().w(px(55.0)).child(t.col_confidence))
+                .child(div().w(px(50.0)).child(t.col_actions)),
         );
 
-        for (i, row) in self.dna.trait_db_rows.iter().enumerate() {
-            let selected = self.dna.trait_db_selected == Some(i);
+        for (i, row) in self.dna.trait_ui.rows.iter().enumerate() {
+            let selected = self.dna.trait_ui.selected == Some(i);
             let row_bg = if selected {
                 theme.tokens.colors.bg.hover
             } else if i % 2 == 0 {
@@ -283,7 +285,7 @@ impl GpuiRoot {
                     .cursor_pointer()
                     .hover(move |h| h.bg(hover_bg))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        let new = if this.dna.trait_db_selected == Some(i) { None } else { Some(i) };
+                        let new = if this.dna.trait_ui.selected == Some(i) { None } else { Some(i) };
                         this.handle_message(AppMessage::SelectTraitRow(new), cx);
                     }))
                     // rsID
@@ -355,14 +357,15 @@ impl GpuiRoot {
     // ── Add / Edit form ───────────────────────────────────────────────────────
 
     fn render_trait_form_or_info(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        if !self.dna.trait_form_open {
+        if !self.dna.trait_ui.form_open {
             return div().into_any_element();
         }
 
         let theme     = &self.theme;
-        let category  = self.dna.trait_form_category.clone();
-        let is_edit   = self.dna.trait_db_selected.is_some();
-        let form_err  = self.dna.trait_form_error.clone();
+        let t         = i18n::t(self.lang);
+        let category  = self.dna.trait_ui.form_category.clone();
+        let is_edit   = self.dna.trait_ui.selected.is_some();
+        let form_err  = self.dna.trait_ui.form_error.clone();
 
         let c_border   = theme.tokens.colors.border.default;
         let c_bg_panel = theme.tokens.colors.bg.panel;
@@ -371,14 +374,14 @@ impl GpuiRoot {
         let c_muted    = theme.tokens.colors.text.muted;
         let c_err      = theme.tokens.colors.status.error;
 
-        let rsid_inp    = self.dna.trait_form_rsid.clone();
-        let name_inp    = self.dna.trait_form_name.clone();
-        let allele_inp  = self.dna.trait_form_allele.clone();
-        let effect_inp  = self.dna.trait_form_effect.clone();
-        let conf_inp    = self.dna.trait_form_confidence.clone();
-        let url_inp     = self.dna.trait_form_source_url.clone();
+        let rsid_inp    = self.dna.trait_ui.form_rsid.clone();
+        let name_inp    = self.dna.trait_ui.form_name.clone();
+        let allele_inp  = self.dna.trait_ui.form_allele.clone();
+        let effect_inp  = self.dna.trait_ui.form_effect.clone();
+        let conf_inp    = self.dna.trait_ui.form_confidence.clone();
+        let url_inp     = self.dna.trait_ui.form_source_url.clone();
 
-        let title = if is_edit { "Editar definición" } else { "Nueva definición de rasgo" };
+        let title = if is_edit { t.dna_trait_edit_title } else { t.dna_trait_new_title };
 
         let form_field = |label: &str, input: gpui::Entity<crate::gui::GpuiTextInput>, theme: &crate::gui::theme::AppTheme| {
             div().flex().flex_col().gap_0p5()
@@ -424,7 +427,7 @@ impl GpuiRoot {
             // Category selector
             .child(
                 div().flex().flex_col().gap_0p5()
-                    .child(div().text_xs().text_color(c_muted).child("Categoría *"))
+                    .child(div().text_xs().text_color(c_muted).child(t.dna_trait_category_label))
                     .child(
                         div().flex().flex_row().gap_1()
                             .child(
@@ -433,7 +436,7 @@ impl GpuiRoot {
                                     .bg(if cat_active_health { c_accent } else { c_bg_panel })
                                     .text_color(if cat_active_health { gpui::Hsla::from(rgb(0xFFFFFF)) } else { c_accent })
                                     .hover(move |h| h.bg(c_bg_hover))
-                                    .child("Salud")
+                                    .child(t.trait_cat_health)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.handle_message(AppMessage::SetTraitFormCategory("health".to_string()), cx);
                                     })),
@@ -444,7 +447,7 @@ impl GpuiRoot {
                                     .bg(if cat_active_physical { c_accent } else { c_bg_panel })
                                     .text_color(if cat_active_physical { gpui::Hsla::from(rgb(0xFFFFFF)) } else { c_accent })
                                     .hover(move |h| h.bg(c_bg_hover))
-                                    .child("Físico")
+                                    .child(t.trait_cat_physical)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.handle_message(AppMessage::SetTraitFormCategory("physical".to_string()), cx);
                                     })),
@@ -455,7 +458,7 @@ impl GpuiRoot {
                                     .bg(if cat_active_behavior { c_accent } else { c_bg_panel })
                                     .text_color(if cat_active_behavior { gpui::Hsla::from(rgb(0xFFFFFF)) } else { c_accent })
                                     .hover(move |h| h.bg(c_bg_hover))
-                                    .child("Conducta")
+                                    .child(t.trait_cat_behavior)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.handle_message(AppMessage::SetTraitFormCategory("behavior".to_string()), cx);
                                     })),
@@ -469,7 +472,7 @@ impl GpuiRoot {
             // Effect
             .child(form_field("Efecto *", effect_inp, theme))
             // Confidence
-            .child(form_field("Confianza  (high/moderate/low)", conf_inp, theme))
+            .child(form_field(t.dna_trait_confidence_label, conf_inp, theme))
             // Source URL
             .child(form_field("URL de fuente", url_inp, theme))
             // Save / Cancel buttons
@@ -482,7 +485,7 @@ impl GpuiRoot {
                             .bg(c_accent).text_xs().cursor_pointer()
                             .text_color(rgb(0xFFFFFF))
                             .hover(move |h| h.bg(c_bg_hover))
-                            .child(if is_edit { "Guardar cambios" } else { "Añadir rasgo" })
+                            .child(if is_edit { t.dna_trait_save } else { t.dna_trait_add })
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.handle_message(AppMessage::SaveTraitForm, cx);
                             })),
@@ -494,7 +497,7 @@ impl GpuiRoot {
                             .bg(c_bg_panel).text_xs().cursor_pointer()
                             .text_color(c_muted)
                             .hover(move |h| h.bg(c_bg_hover))
-                            .child("Cancelar")
+                            .child(t.cancel)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.handle_message(AppMessage::CloseTraitForm, cx);
                             })),
@@ -506,16 +509,15 @@ impl GpuiRoot {
                     .bg(c_bg_panel).border_1().border_color(c_border)
                     .flex().flex_col().gap_1()
                     .child(div().text_xs().text_color(theme.tokens.colors.text.secondary)
-                        .child("Guía de categorías"))
+                        .child(t.dna_trait_guide))
                     .child(div().text_xs().text_color(c_muted)
-                        .child("health — riesgo de enfermedades, metabolismo, farmacogenómica."))
+                        .child(t.trait_guide_health))
                     .child(div().text_xs().text_color(c_muted)
-                        .child("physical — color de ojos/pelo, morfología, rasgos físicos."))
+                        .child(t.trait_guide_physical))
                     .child(div().text_xs().text_color(c_muted)
-                        .child("behavior — personalidad, predisposiciones de conducta."))
+                        .child(t.trait_guide_behavior))
                     .child(div().text_xs().text_color(c_muted).mt_1()
-                        .child("La clave primaria es (rsid, category, trait_name, allele): \
-                                el mismo rsID puede tener múltiples efectos.")),
+                        .child(t.trait_guide_pk)),
             )
             .into_any_element()
     }

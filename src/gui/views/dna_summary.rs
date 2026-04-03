@@ -6,7 +6,7 @@
 use gpui::{Context, IntoElement, div, prelude::*, px, rgb};
 
 use crate::gui::messages::AppMessage;
-use crate::gui::GpuiRoot;
+use crate::gui::{GpuiRoot, i18n};
 
 // ── colour helpers ────────────────────────────────────────────────────────────
 
@@ -80,6 +80,7 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let theme    = &self.theme;
+        let t        = i18n::t(self.lang);
         let c_border  = theme.tokens.colors.border.default;
         let c_panel   = theme.tokens.colors.bg.panel;
         let c_muted   = theme.tokens.colors.text.muted;
@@ -105,16 +106,16 @@ impl GpuiRoot {
         let y_haplo  = haplogroups.and_then(|h| h.y_haplogroup.as_deref()).unwrap_or("—");
         let mt_haplo = haplogroups.and_then(|h| h.mt_haplogroup.as_deref()).unwrap_or("—");
 
-        let snp_total   = self.dna.snp_total;
-        let snp_annot   = self.dna.snp_genome_stats.as_ref().map(|s| s.annotated_snps).unwrap_or(0);
-        let het_rate    = self.dna.snp_genome_stats.as_ref().map(|s| s.het_rate);
+        let snp_total   = self.dna.chr_ui.total;
+        let snp_annot   = self.dna.chr_ui.genome_stats.as_ref().map(|s| s.annotated_snps).unwrap_or(0);
+        let het_rate    = self.dna.chr_ui.genome_stats.as_ref().map(|s| s.het_rate);
 
-        let roh_count   = self.dna.roh_segments.len();
-        let roh_mbp     = self.dna.roh_summary.as_ref().map(|s| s.total_roh_mbp).unwrap_or(0.0);
-        let roh_auto    = self.dna.roh_summary.as_ref().map(|s| s.autozygosity_pct).unwrap_or(0.0);
+        let roh_count   = self.dna.analysis_ui.roh_segments.len();
+        let roh_mbp     = self.dna.analysis_ui.roh_summary.as_ref().map(|s| s.total_roh_mbp).unwrap_or(0.0);
+        let roh_auto    = self.dna.analysis_ui.roh_summary.as_ref().map(|s| s.autozygosity_pct).unwrap_or(0.0);
 
-        let cluster_count = self.dna.clusters.len();
-        let largest_cl    = self.dna.clusters.iter().map(|c| c.match_names.len()).max().unwrap_or(0);
+        let cluster_count = self.dna.analysis_ui.clusters.len();
+        let largest_cl    = self.dna.analysis_ui.clusters.iter().map(|c| c.match_names.len()).max().unwrap_or(0);
 
         let source_str = summary
             .and_then(|s| s.source.as_deref())
@@ -127,11 +128,11 @@ impl GpuiRoot {
             .flex().flex_row().items_center().gap_3()
             .child(
                 div().text_sm().text_color(c_primary)
-                    .child("Resumen de ADN"),
+                    .child(t.dna_summary_title),
             )
             .child(
                 div().text_xs().text_color(c_muted)
-                    .child(format!("Fuente: {source_str}")),
+                    .child(format!("{} {source_str}", t.dna_source_prefix)),
             )
             .child({
                 let person_label = self.dna.person_id.as_deref()
@@ -152,7 +153,7 @@ impl GpuiRoot {
         let avail_row = div()
             .px_3().py_2().bg(bg_app).border_b_1().border_color(c_border)
             .flex().flex_row().flex_wrap().gap_3().items_center()
-            .child(div().text_xs().text_color(c_muted).child("Datos:"))
+            .child(div().text_xs().text_color(c_muted).child(t.dna_data_label))
             .child(avail_badge("Segmentos IBD",  has_seg,          theme))
             .child(avail_badge("SNPs raw",        has_snp,          theme))
             .child(avail_badge("Etnicidad",       has_eth,          theme))
@@ -211,7 +212,7 @@ impl GpuiRoot {
         top_matches_col = top_matches_col.child(
             div().px_3().py_1().bg(c_panel).border_b_1().border_color(c_border)
                 .text_xs().text_color(c_muted)
-                .child("Top coincidencias (clic → Tab Matches)"),
+                .child(t.dna_top_matches_hint),
         );
 
         if let Some(resp) = self.dna.matches.as_ref() {
@@ -260,7 +261,7 @@ impl GpuiRoot {
         } else {
             top_matches_col = top_matches_col.child(
                 div().px_3().py_4().text_xs().text_color(c_dis)
-                    .child("Sin matches cargados."),
+                    .child(t.dna_no_matches_loaded),
             );
         }
 
@@ -272,7 +273,7 @@ impl GpuiRoot {
         right_col = right_col.child(
             div().px_3().py_1().bg(c_panel).border_b_1().border_color(c_border)
                 .text_xs().text_color(c_muted)
-                .child("Composición étnica (clic → Tab Etnicidad)"),
+                .child(t.dna_ethnicity_hint),
         );
 
         if let Some(eth) = self.dna.ethnicity.as_ref() {
@@ -310,7 +311,7 @@ impl GpuiRoot {
         } else {
             right_col = right_col.child(
                 div().px_3().py_4().text_xs().text_color(c_dis)
-                    .child("Sin datos de etnicidad."),
+                    .child(t.dna_no_ethnicity),
             );
         }
 
@@ -319,10 +320,10 @@ impl GpuiRoot {
             .px_3().py_2()
             .bg(c_panel).border_t_1().border_color(c_border)
             .flex().flex_row().flex_wrap().gap_4().items_center()
-            .child(div().text_xs().text_color(c_muted).child("Haplogrupos:"))
+            .child(div().text_xs().text_color(c_muted).child(t.dna_haplogroups_label))
             .child(
                 div().flex().flex_row().items_center().gap_1()
-                    .child(div().text_xs().text_color(c_dis).child("Y (paterno)"))
+                    .child(div().text_xs().text_color(c_dis).child(t.dna_y_paternal))
                     .child(
                         div().px_2().py_0p5().rounded(px(3.0))
                             .bg(gpui::Rgba::from(rgb(0x3B82F6u32)))
@@ -332,7 +333,7 @@ impl GpuiRoot {
             )
             .child(
                 div().flex().flex_row().items_center().gap_1()
-                    .child(div().text_xs().text_color(c_dis).child("mtDNA (materno)"))
+                    .child(div().text_xs().text_color(c_dis).child(t.dna_mt_maternal))
                     .child(
                         div().px_2().py_0p5().rounded(px(3.0))
                             .bg(gpui::Rgba::from(rgb(0xEC4899u32)))
@@ -343,7 +344,7 @@ impl GpuiRoot {
             .when(snp_annot > 0, move |d| {
                 d.child(
                     div().ml_auto().text_xs().text_color(c_dis)
-                        .child(format!("{} SNPs anotados", fmt_count(snp_annot as usize))),
+                        .child(format!("{} {}", fmt_count(snp_annot as usize), t.dna_snps_annotated)),
                 )
             });
 

@@ -19,7 +19,7 @@ impl GpuiRoot {
         let keep = keep_id.trim().to_uppercase();
         let drop = drop_id.trim().to_uppercase();
         if keep.is_empty() || drop.is_empty() || keep == drop {
-            self.set_error("Invalid pair for merge.");
+            self.set_error(i18n::t(self.lang).status_invalid_pair);
             cx.notify();
             return;
         }
@@ -164,7 +164,7 @@ impl GpuiRoot {
         let left = left_person_id.trim().to_uppercase();
         let right = right_person_id.trim().to_uppercase();
         if left.is_empty() || right.is_empty() || left == right {
-            self.set_error("Par invalido para ignorar.");
+            self.set_error(i18n::t(self.lang).status_invalid_pair_ignore);
             cx.notify();
             return;
         }

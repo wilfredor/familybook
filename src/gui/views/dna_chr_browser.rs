@@ -8,7 +8,7 @@
 ///               Triangulation groups are highlighted with a background band.
 use gpui::{Context, IntoElement, SharedString, canvas, div, prelude::*, px, rgb};
 
-use crate::gui::GpuiRoot;
+use crate::gui::{GpuiRoot, i18n};
 use crate::gui::messages::AppMessage;
 
 // ── hg38 reference constants (duplicated from dna_markers for independence) ──
@@ -75,6 +75,7 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let theme    = &self.theme;
+        let t        = i18n::t(self.lang);
         let bg_app   = theme.tokens.colors.bg.app;
         let c_border = theme.tokens.colors.border.default;
         let c_panel  = theme.tokens.colors.bg.panel;
@@ -86,7 +87,7 @@ impl GpuiRoot {
             return div()
                 .size_full().flex().items_center().justify_center().bg(bg_app)
                 .child(div().text_sm().text_color(c_dis)
-                    .child("Carga los datos ADN de una persona para ver el explorador cromosómico."))
+                    .child(t.chr_browser_load_hint))
                 .into_any_element();
         };
 
@@ -95,11 +96,11 @@ impl GpuiRoot {
             return div()
                 .size_full().flex().items_center().justify_center().bg(bg_app)
                 .child(div().text_sm().text_color(c_dis)
-                    .child("No hay coincidencias de ADN cargadas."))
+                    .child(t.chr_browser_no_matches))
                 .into_any_element();
         }
 
-        let selected_chr = self.dna.browser_selected_chr.clone();
+        let selected_chr = self.dna.chr_ui.browser_chr.clone();
 
         // ── Summary bar ───────────────────────────────────────────────────────
         let n_matches   = items.len();
@@ -113,14 +114,14 @@ impl GpuiRoot {
         let summary = div()
             .px_3().py_2().bg(c_panel).border_b_1().border_color(c_border)
             .flex().flex_row().flex_wrap().gap_3().items_center()
-            .child(browser_chip(&n_matches.to_string(),   "Coincidencias",      c_muted, theme))
-            .child(browser_chip(&n_with_segs.to_string(), "Con segmentos",      c_muted, theme))
-            .child(browser_chip(&total_segs.to_string(),  "Segmentos totales",  c_muted, theme))
-            .child(browser_chip(&format!("{total_cm:.0}"), "cM sumados",        c_muted, theme))
+            .child(browser_chip(&n_matches.to_string(),   t.chr_browser_total_matches,   c_muted, theme))
+            .child(browser_chip(&n_with_segs.to_string(), t.chr_browser_with_segments,   c_muted, theme))
+            .child(browser_chip(&total_segs.to_string(),  t.chr_browser_total_segments,  c_muted, theme))
+            .child(browser_chip(&format!("{total_cm:.0}"), t.chr_browser_total_cm,       c_muted, theme))
             .child(
                 div()
                     .ml_auto().text_xs().text_color(c_muted)
-                    .child("Pulsa un cromosoma para detalles →"),
+                    .child(t.chr_browser_select_hint),
             );
 
         // ── Panels ────────────────────────────────────────────────────────────
@@ -132,7 +133,7 @@ impl GpuiRoot {
                 .size_full().flex().items_center().justify_center()
                 .bg(bg_app)
                 .child(div().text_sm().text_color(c_dis)
-                    .child("← Selecciona un cromosoma del panel izquierdo"))
+                    .child(t.chr_browser_select_chr))
                 .into_any_element()
         };
 
@@ -160,7 +161,7 @@ impl GpuiRoot {
         let bg_app   = theme.tokens.colors.bg.app;
         let c_border = theme.tokens.colors.border.default;
         let c_hover  = theme.tokens.colors.bg.hover;
-        let selected_chr = self.dna.browser_selected_chr.clone();
+        let selected_chr = self.dna.chr_ui.browser_chr.clone();
 
         // Collect segment data per chromosome
         let mut chr_segments: [Vec<(f64, i64, i64, f64)>; 23] =
@@ -189,9 +190,10 @@ impl GpuiRoot {
             .flex().flex_col().p_2().gap_1()
             .bg(bg_app);
 
+        let t = i18n::t(self.lang);
         col = col.child(
             div().text_xs().text_color(theme.tokens.colors.text.muted).mb_1()
-                .child("Cromosomas con segmentos compartidos"),
+                .child(t.chr_browser_shared_chrs),
         );
 
         // Compact vertical list — one row per chromosome, with a segment heat bar.
@@ -277,7 +279,7 @@ impl GpuiRoot {
                     .cursor_pointer()
                     .hover(move |h| h.bg(c_hover))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        let new = if this.dna.browser_selected_chr.as_deref() == Some(chr_name) {
+                        let new = if this.dna.chr_ui.browser_chr.as_deref() == Some(chr_name) {
                             None
                         } else {
                             Some(chr_name.to_string())
@@ -311,6 +313,7 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let theme    = &self.theme;
+        let t        = i18n::t(self.lang);
         let bg_app   = theme.tokens.colors.bg.app;
         let c_border = theme.tokens.colors.border.default;
         let c_panel  = theme.tokens.colors.bg.panel;
@@ -322,7 +325,7 @@ impl GpuiRoot {
             Some(i) => i,
             None => {
                 return div().size_full().child(
-                    div().text_sm().text_color(c_dis).child("Cromosoma desconocido."),
+                    div().text_sm().text_color(c_dis).child(t.chr_browser_unknown),
                 )
                 .into_any_element();
             }
@@ -359,7 +362,7 @@ impl GpuiRoot {
         }
 
         // Collect triangulation group intervals for this chromosome.
-        for grp in &self.dna.tri_groups {
+        for grp in &self.dna.analysis_ui.tri_groups {
             if grp.chromosome == chr {
                 tri_intervals.push((
                     grp.start_bp as f64 / 1_000_000.0,
@@ -386,7 +389,7 @@ impl GpuiRoot {
                     .px_2().py_1().border_1().border_color(c_border)
                     .text_xs().cursor_pointer().text_color(c_accent)
                     .hover(move |h| h.bg(c_panel))
-                    .child("← Todos")
+                    .child(t.chr_browser_back)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.handle_message(AppMessage::SelectBrowserChromosome(None), cx);
                     })),
@@ -500,15 +503,15 @@ impl GpuiRoot {
                 .bg(c_panel).border_b_1().border_color(c_border)
                 .flex().flex_row().gap_1().text_xs()
                 .text_color(c_muted)
-                .child(div().w(px(180.0)).child("Match"))
-                .child(div().w(px(55.0)).child("Total cM"))
+                .child(div().w(px(180.0)).child(t.col_match))
+                .child(div().w(px(55.0)).child(t.col_total_cm))
                 .child(div().flex_1().child(format!("Segmentos en chr{chr}"))),
         );
 
         if rows.is_empty() {
             match_col = match_col.child(
                 div().p_3().text_xs().text_color(c_dis)
-                    .child("No hay segmentos para este cromosoma."),
+                    .child(t.chr_browser_no_segments),
             );
         }
 

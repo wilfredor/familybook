@@ -11,7 +11,7 @@
 use gpui::{Context, IntoElement, SharedString, canvas, div, prelude::*, px, rgb};
 
 use crate::gui::messages::AppMessage;
-use crate::gui::GpuiRoot;
+use crate::gui::{GpuiRoot, i18n};
 
 // ── hg38 centromere reference data ──────────────────────────────────────────
 // (cen_start_mbp, cen_end_mbp, chr_total_mbp)  – UCSC GRCh38/hg38 cytoBand.txt
@@ -127,30 +127,35 @@ const PAGE_SIZE: usize = 100;
 impl GpuiRoot {
     pub(crate) fn render_dna_markers(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
+        let t     = i18n::t(self.lang);
 
-        let _q          = self.dna.markers_search.read(cx).content().trim().to_string();
-        let snp_total   = self.dna.snp_total;
-        let snp_page    = self.dna.snp_page;
-        let snp_loading = self.dna.snp_loading;
-        let has_rows    = !self.dna.snp_rows.is_empty();
-        let selected_chr= self.dna.selected_chromosome.clone();
-        let roh_loaded   = self.dna.roh_loaded;
-        let roh_loading  = self.dna.roh_loading;
-        let roh_count    = self.dna.roh_segments.len();
-        let stats_opt     = self.dna.snp_genome_stats.clone();
-        let stats_loading = self.dna.snp_stats_loading;
-        let annot_loading = self.dna.snp_annot_loading;
-        let annot_progress= self.dna.snp_annot_progress;
-        let annot_result  = self.dna.snp_annot_result.clone();
+        let _q          = self.dna.chr_ui.search.read(cx).content().trim().to_string();
+        let snp_total   = self.dna.chr_ui.total;
+        let snp_page    = self.dna.chr_ui.page;
+        let snp_loading = self.dna.chr_ui.loading;
+        let has_rows    = !self.dna.chr_ui.rows.is_empty();
+        let selected_chr= self.dna.chr_ui.selected_chr.clone();
+        let roh_loaded   = self.dna.analysis_ui.roh_loaded;
+        let roh_loading  = self.dna.analysis_ui.roh_loading;
+        let roh_count    = self.dna.analysis_ui.roh_segments.len();
+        let stats_opt     = self.dna.chr_ui.genome_stats.clone();
+        let stats_loading = self.dna.chr_ui.stats_loading;
+        let annot_loading = self.dna.chr_ui.annot_loading;
+        let annot_progress= self.dna.chr_ui.annot_progress;
+        let annot_result  = self.dna.chr_ui.annot_result.clone();
 
         let total_pages = if snp_total == 0 { 1 } else { snp_total.div_ceil(PAGE_SIZE) };
-        let page_label  = format!("pág {} / {}", snp_page + 1, total_pages);
+        let page_label  = t.markers_page_label
+            .replacen("{}", &(snp_page + 1).to_string(), 1)
+            .replacen("{}", &total_pages.to_string(), 1);
         let count_label = if snp_loading {
-            "Cargando...".to_string()
+            t.loading.to_string()
         } else if let Some(ref c) = selected_chr {
-            format!("{} SNPs · chr{c}", self.dna.chr_snps.len())
+            t.markers_snps_chr
+                .replacen("{}", &self.dna.chr_ui.chr_snps.len().to_string(), 1)
+                .replacen("{}", c, 1)
         } else {
-            format!("{snp_total} marcadores")
+            t.markers_count.replacen("{}", &snp_total.to_string(), 1)
         };
 
         // Colour tokens (Copy)
@@ -162,7 +167,7 @@ impl GpuiRoot {
         let c_disabled = theme.tokens.colors.text.disabled;
         let bg_app     = theme.tokens.colors.bg.app;
 
-        let search_input = self.dna.markers_search.clone();
+        let search_input = self.dna.chr_ui.search.clone();
 
         // ── Toolbar ───────────────────────────────────────────────────────────
         let mut toolbar = div()
@@ -176,10 +181,10 @@ impl GpuiRoot {
                     .px_2().py_1().border_1().border_color(c_border)
                     .bg(c_bg_panel).text_xs().cursor_pointer()
                     .text_color(c_accent).hover(move |h| h.bg(c_bg_hover))
-                    .child("Buscar")
+                    .child(t.dna_markers_search)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        if this.dna.snp_loading { return; }
-                        let q = this.dna.markers_search.read(cx).content().trim().to_string();
+                        if this.dna.chr_ui.loading { return; }
+                        let q = this.dna.chr_ui.search.read(cx).content().trim().to_string();
                         this.handle_message(
                             AppMessage::LoadSnpMarkers { filter: q, page: 0 }, cx,
                         );
@@ -194,14 +199,14 @@ impl GpuiRoot {
                     .text_color(if roh_loading { c_disabled } else if roh_loaded { c_accent } else { c_muted })
                     .hover(move |h| h.bg(c_bg_hover))
                     .child(if roh_loading {
-                        "ROH…".to_string()
+                        "ROH\u{2026}".to_string()
                     } else if roh_loaded {
-                        format!("ROH: {roh_count} segm.")
+                        t.markers_roh_progress.replacen("{}", &roh_count.to_string(), 1)
                     } else {
-                        "Calcular ROH".to_string()
+                        t.dna_markers_calc_roh.to_string()
                     })
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if !this.dna.roh_loading {
+                        if !this.dna.analysis_ui.roh_loading {
                             this.handle_message(AppMessage::LoadRoh, cx);
                         }
                     })),
@@ -213,9 +218,9 @@ impl GpuiRoot {
                     .bg(c_bg_panel).text_xs().cursor_pointer()
                     .text_color(if stats_loading { c_disabled } else if stats_opt.is_some() { c_accent } else { c_muted })
                     .hover(move |h| h.bg(c_bg_hover))
-                    .child(if stats_loading { "QC…".to_string() } else { "QC Stats".to_string() })
+                    .child(if stats_loading { "QC…".to_string() } else { t.dna_markers_qc_stats.to_string() })
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if !this.dna.snp_stats_loading {
+                        if !this.dna.chr_ui.stats_loading {
                             this.handle_message(AppMessage::LoadSnpGenomeStats, cx);
                         }
                     })),
@@ -225,15 +230,17 @@ impl GpuiRoot {
                 let label = if annot_loading {
                     if let Some((done, total)) = annot_progress {
                         if total > 0 {
-                            format!("Ensembl {done}/{total}…")
+                            t.markers_ensembl_progress
+                                .replacen("{}", &done.to_string(), 1)
+                                .replacen("{}", &total.to_string(), 1)
                         } else {
-                            "Ensembl…".to_string()
+                            "Ensembl\u{2026}".to_string()
                         }
                     } else {
-                        "Ensembl…".to_string()
+                        "Ensembl\u{2026}".to_string()
                     }
                 } else {
-                    "↓ Anotar SNPs".to_string()
+                    t.dna_markers_annotate.to_string()
                 };
                 div()
                     .id("snp_download_annot_btn")
@@ -243,7 +250,7 @@ impl GpuiRoot {
                     .hover(move |h| h.bg(c_bg_hover))
                     .child(label)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if !this.dna.snp_annot_loading {
+                        if !this.dna.chr_ui.annot_loading {
                             this.handle_message(AppMessage::DownloadSnpAnnotations, cx);
                         }
                     }))
@@ -256,7 +263,7 @@ impl GpuiRoot {
                     .px_2().py_1().border_1().border_color(c_border)
                     .bg(c_bg_panel).text_xs().cursor_pointer()
                     .text_color(c_accent).hover(move |h| h.bg(c_bg_hover))
-                    .child("← Todos los cromosomas")
+                    .child(t.dna_markers_back_all)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.handle_message(AppMessage::SelectChromosome(None), cx);
                     })),
@@ -272,8 +279,8 @@ impl GpuiRoot {
                                 .bg(c_bg_panel).text_xs().cursor_pointer()
                                 .text_color(if snp_page == 0 || snp_loading { c_disabled } else { c_accent })
                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                    if this.dna.snp_page == 0 || this.dna.snp_loading { return; }
-                                    this.handle_message(AppMessage::SetSnpPage(this.dna.snp_page - 1), cx);
+                                    if this.dna.chr_ui.page == 0 || this.dna.chr_ui.loading { return; }
+                                    this.handle_message(AppMessage::SetSnpPage(this.dna.chr_ui.page - 1), cx);
                                 }))
                                 .child("←"),
                         )
@@ -285,8 +292,8 @@ impl GpuiRoot {
                                 .bg(c_bg_panel).text_xs().cursor_pointer()
                                 .text_color(if snp_page + 1 >= total_pages || snp_loading { c_disabled } else { c_accent })
                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                    if this.dna.snp_page + 1 >= total_pages || this.dna.snp_loading { return; }
-                                    this.handle_message(AppMessage::SetSnpPage(this.dna.snp_page + 1), cx);
+                                    if this.dna.chr_ui.page + 1 >= total_pages || this.dna.chr_ui.loading { return; }
+                                    this.handle_message(AppMessage::SetSnpPage(this.dna.chr_ui.page + 1), cx);
                                 }))
                                 .child("→"),
                         ),
@@ -304,7 +311,7 @@ impl GpuiRoot {
                         .flex_grow().flex().items_center().justify_center()
                         .child(
                             div().text_sm().text_color(c_disabled)
-                                .child("Pulsa «Buscar» para cargar los marcadores SNP."),
+                                .child(t.dna_markers_load_hint),
                         ),
                 )
                 .into_any_element();
@@ -316,13 +323,13 @@ impl GpuiRoot {
                 .px_3().py_1()
                 .bg(c_bg_panel).border_b_1().border_color(c_border)
                 .flex().flex_row().flex_wrap().gap_2().items_center()
-                .child(div().text_xs().text_color(c_muted).child("QC:"))
-                .child(qc_chip(&format!("{}", s.total_snps), "SNPs totales", theme))
-                .child(qc_chip(&format!("{:.2}%", s.typing_rate * 100.0), "Tipificados", theme))
-                .child(qc_chip(&format!("{:.2}%", s.het_rate * 100.0), "Heterocig.", theme))
-                .child(qc_chip(&format!("{}", s.missing_snps), "No-llamados", theme))
-                .child(qc_chip(&format!("{}", s.chromosomes_with_data), "Cromosomas", theme))
-                .child(qc_chip(&format!("{}", s.annotated_snps), "Con rasgo", theme))
+                .child(div().text_xs().text_color(c_muted).child(t.markers_qc_label))
+                .child(qc_chip(&format!("{}", s.total_snps), t.markers_qc_total, theme))
+                .child(qc_chip(&format!("{:.2}%", s.typing_rate * 100.0), t.markers_qc_called, theme))
+                .child(qc_chip(&format!("{:.2}%", s.het_rate * 100.0), t.markers_qc_het, theme))
+                .child(qc_chip(&format!("{}", s.missing_snps), t.markers_qc_nocall, theme))
+                .child(qc_chip(&format!("{}", s.chromosomes_with_data), t.markers_qc_chrs, theme))
+                .child(qc_chip(&format!("{}", s.annotated_snps), t.markers_qc_with_trait, theme))
                 .into_any_element()
         });
 
@@ -337,8 +344,8 @@ impl GpuiRoot {
         // ── Annotation download progress / result strip ───────────────────────
         let annot_strip: Option<gpui::AnyElement> = if annot_loading {
             let pct = annot_progress
-                .filter(|(_, t)| *t > 0)
-                .map(|(d, t)| d as f32 / t as f32)
+                .filter(|(_, tot)| *tot > 0)
+                .map(|(done, tot)| done as f32 / tot as f32)
                 .unwrap_or(0.0);
             Some(
                 div()
@@ -347,8 +354,10 @@ impl GpuiRoot {
                     .child(
                         div().text_xs().text_color(c_muted).child(
                             annot_progress
-                                .map(|(d, t)| format!("Descargando anotaciones Ensembl… {d} / {t} RSIDs"))
-                                .unwrap_or_else(|| "Iniciando descarga desde Ensembl…".to_string()),
+                                .map(|(done, tot)| t.markers_ensembl_downloading
+                                    .replacen("{}", &done.to_string(), 1)
+                                    .replacen("{}", &tot.to_string(), 1))
+                                .unwrap_or_else(|| "Ensembl\u{2026}".to_string()),
                         ),
                     )
                     .child(
@@ -421,12 +430,13 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
 
-        if self.dna.snp_loading {
+        if self.dna.chr_ui.loading {
             return div()
                 .size_full().id("snp_loading").p_3()
                 .child(div().text_xs().text_color(theme.tokens.colors.text.disabled)
-                    .child("Cargando marcadores..."))
+                    .child(t.dna_markers_loading))
                 .into_any_element();
         }
 
@@ -435,11 +445,11 @@ impl GpuiRoot {
             return self.render_chr_snp_list(chr, cx);
         }
 
-        if self.dna.snp_rows.is_empty() {
+        if self.dna.chr_ui.rows.is_empty() {
             return div()
                 .size_full().id("snp_empty").p_3()
                 .child(div().text_xs().text_color(theme.tokens.colors.text.disabled)
-                    .child("Sin resultados."))
+                    .child(t.dna_markers_no_results))
                 .into_any_element();
         }
 
@@ -456,17 +466,17 @@ impl GpuiRoot {
                 .border_color(theme.tokens.colors.border.default)
                 .flex().flex_row().gap_1().text_xs()
                 .text_color(theme.tokens.colors.text.muted)
-                .child(div().w(px(110.0)).child("rsID"))
-                .child(div().w(px(30.0)).child("Chr"))
-                .child(div().w(px(80.0)).child("Posición"))
-                .child(div().w(px(50.0)).child("Genotipo"))
-                .child(div().w(px(70.0)).child("Gen"))
-                .child(div().w(px(50.0)).child("MAF"))
-                .child(div().flex_1().child("Consecuencia / Rasgo")),
+                .child(div().w(px(110.0)).child(t.col_rsid))
+                .child(div().w(px(30.0)).child(t.col_chr))
+                .child(div().w(px(80.0)).child(t.col_position))
+                .child(div().w(px(50.0)).child(t.col_genotype))
+                .child(div().w(px(70.0)).child(t.col_gene))
+                .child(div().w(px(50.0)).child(t.col_maf))
+                .child(div().flex_1().child(t.col_consequence_trait)),
         );
 
-        for (i, snp) in self.dna.snp_rows.iter().enumerate() {
-            let selected = self.dna.selected_snp_idx == Some(i);
+        for (i, snp) in self.dna.chr_ui.rows.iter().enumerate() {
+            let selected = self.dna.chr_ui.selected_snp_idx == Some(i);
             let row_bg = if selected {
                 theme.tokens.colors.bg.hover
             } else if i % 2 == 0 {
@@ -533,7 +543,7 @@ impl GpuiRoot {
                     .cursor_pointer()
                     .hover(move |h| h.bg(hover_bg))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        let new_idx = if this.dna.selected_snp_idx == Some(i) { None } else { Some(i) };
+                        let new_idx = if this.dna.chr_ui.selected_snp_idx == Some(i) { None } else { Some(i) };
                         this.handle_message(AppMessage::SelectSnpRow(new_idx), cx);
                     }))
                     .child(div().w(px(110.0)).text_xs().text_color(theme.tokens.colors.accent.default).child(snp.rsid.clone()))
@@ -562,19 +572,20 @@ impl GpuiRoot {
     ) -> gpui::AnyElement {
         let theme = &self.theme;
 
-        if self.dna.chr_snps_loading {
+        let t = i18n::t(self.lang);
+        if self.dna.chr_ui.chr_snps_loading {
             return div()
                 .size_full().id("chr_loading").p_3()
                 .child(div().text_xs().text_color(theme.tokens.colors.text.disabled)
-                    .child(format!("Cargando chr{chr}...")))
+                    .child(t.markers_chr_loading.replacen("{}", chr, 1)))
                 .into_any_element();
         }
 
-        if self.dna.chr_snps.is_empty() {
+        if self.dna.chr_ui.chr_snps.is_empty() {
             return div()
                 .size_full().id("chr_empty").p_3()
                 .child(div().text_xs().text_color(theme.tokens.colors.text.disabled)
-                    .child(format!("Sin SNPs en cromosoma {chr}.")))
+                    .child(t.markers_chr_no_snps.replacen("{}", chr, 1)))
                 .into_any_element();
         }
 
@@ -590,14 +601,14 @@ impl GpuiRoot {
                 .border_color(theme.tokens.colors.border.default)
                 .flex().flex_row().gap_1().text_xs()
                 .text_color(theme.tokens.colors.text.muted)
-                .child(div().w(px(110.0)).child("rsID"))
-                .child(div().w(px(85.0)).child("Posición"))
-                .child(div().w(px(55.0)).child("Genotipo"))
-                .child(div().flex_1().child("Rasgo")),
+                .child(div().w(px(110.0)).child(t.col_rsid_short))
+                .child(div().w(px(85.0)).child(t.col_pos_bp))
+                .child(div().w(px(55.0)).child(t.col_genotype))
+                .child(div().flex_1().child(t.col_trait)),
         );
 
-        for (i, snp) in self.dna.chr_snps.iter().enumerate() {
-            let selected = self.dna.selected_snp_idx == Some(i);
+        for (i, snp) in self.dna.chr_ui.chr_snps.iter().enumerate() {
+            let selected = self.dna.chr_ui.selected_snp_idx == Some(i);
             let row_bg = if selected {
                 theme.tokens.colors.bg.hover
             } else if i % 2 == 0 {
@@ -618,7 +629,7 @@ impl GpuiRoot {
                     .flex().flex_row().gap_1().items_center()
                     .cursor_pointer().hover(move |h| h.bg(hover_bg))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        let new_idx = if this.dna.selected_snp_idx == Some(i) { None } else { Some(i) };
+                        let new_idx = if this.dna.chr_ui.selected_snp_idx == Some(i) { None } else { Some(i) };
                         this.handle_message(AppMessage::SelectSnpRow(new_idx), cx);
                     }))
                     .child(div().w(px(110.0)).text_xs().text_color(theme.tokens.colors.accent.default).child(snp.rsid.clone()))
@@ -640,8 +651,9 @@ impl GpuiRoot {
     fn render_ideogram_overview(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
 
+        let t = i18n::t(self.lang);
         let chr_counts: std::collections::HashMap<&str, i64> = self
-            .dna.snp_chr_counts.iter()
+            .dna.chr_ui.chr_counts.iter()
             .map(|c| (c.chromosome.as_str(), c.snp_count))
             .collect();
 
@@ -655,7 +667,7 @@ impl GpuiRoot {
         // ROH segments: (y0_px, height_px, color_hex) per chromosome index
         let roh_by_ci: Vec<Vec<(f32, f32, u32)>> = {
             let mut map: Vec<Vec<(f32, f32, u32)>> = vec![Vec::new(); 23];
-            for seg in &self.dna.roh_segments {
+            for seg in &self.dna.analysis_ui.roh_segments {
                 if let Some(ci) = chrom_index(&seg.chromosome) {
                     let y0 = seg.start_pos as f32 / 1_000_000.0 * SCALE;
                     let y1 = seg.end_pos   as f32 / 1_000_000.0 * SCALE;
@@ -664,7 +676,7 @@ impl GpuiRoot {
             }
             map
         };
-        let roh_summary_opt = self.dna.roh_summary.clone();
+        let roh_summary_opt = self.dna.analysis_ui.roh_summary.clone();
 
         let c_arm_p   = 0xD1D5DBu32; // light gray
         let c_arm_q   = 0xE5E7EBu32; // slightly lighter
@@ -686,7 +698,7 @@ impl GpuiRoot {
 
         grid = grid.child(
             div().text_sm().text_color(theme.tokens.colors.text.secondary).mb_2()
-                .child("Ideograma cromosómico (hg38) — pulsa un cromosoma para detalles"),
+                .child(t.markers_ideogram_title),
         );
 
         let mut cards_row = div().flex().flex_row().flex_wrap().gap_1();
@@ -839,7 +851,7 @@ impl GpuiRoot {
         );
         grid = grid.child(
             div().mt_1().text_xs().text_color(theme.tokens.colors.text.disabled)
-                .child("Datos: GRCh38/hg38 · Bandas oscuras principales representadas. ROH = barras izquierda de cada cromosoma."),
+                .child(t.markers_ideogram_legend),
         );
 
         // ROH summary card (shown when ROH has been computed)
@@ -854,7 +866,7 @@ impl GpuiRoot {
                     .rounded(px(4.0))
                     .flex().flex_col().gap_1()
                     .child(div().text_sm().text_color(theme.tokens.colors.text.secondary)
-                        .child("Runs of Homozygosity (ROH) — resumen genómico"))
+                        .child(t.markers_roh_summary_title))
                     .child(
                         div().flex().flex_row().flex_wrap().gap_1()
                             .child(stat_chip_fn(&autozygosity,       "Autozigosidad",  theme))
@@ -879,15 +891,16 @@ impl GpuiRoot {
 
     fn render_chromosome_detail(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
-        let Some(ref chr) = self.dna.selected_chromosome else {
+        let t = i18n::t(self.lang);
+        let Some(ref chr) = self.dna.chr_ui.selected_chr else {
             return div().into_any_element();
         };
         let chr = chr.clone();
 
-        if self.dna.chr_snps_loading {
+        if self.dna.chr_ui.chr_snps_loading {
             return div().p_3()
                 .child(div().text_xs().text_color(theme.tokens.colors.text.disabled)
-                    .child(format!("Cargando chr{chr}...")))
+                    .child(t.markers_chr_loading.replacen("{}", &chr, 1)))
                 .into_any_element();
         }
 
@@ -895,11 +908,11 @@ impl GpuiRoot {
             Some(i) => i,
             None => return div().p_3()
                 .child(div().text_sm().text_color(theme.tokens.colors.text.disabled)
-                    .child(format!("Cromosoma {chr} desconocido.")))
+                    .child(t.chr_browser_unknown))
                 .into_any_element(),
         };
 
-        let snps = &self.dna.chr_snps;
+        let snps = &self.dna.chr_ui.chr_snps;
         let (cen_start, cen_end, total_mbp) = CEN[ci];
         let acro = ACROCENTRIC[ci];
 
@@ -940,7 +953,7 @@ impl GpuiRoot {
         let c_dark    = 0x6B7280u32;
 
         // ROH segments for this chromosome (for canvas overlay + stats)
-        let roh_segs_detail: Vec<(f32, f32, u32)> = self.dna.roh_segments.iter()
+        let roh_segs_detail: Vec<(f32, f32, u32)> = self.dna.analysis_ui.roh_segments.iter()
             .filter(|s| s.chromosome == chr)
             .map(|s| {
                 let y0 = s.start_pos as f32 / 1_000_000.0 * scale;
@@ -948,7 +961,7 @@ impl GpuiRoot {
                 (y0, (y1 - y0).max(3.0), s.category.color_hex())
             })
             .collect();
-        let roh_total_mbp: f64 = self.dna.roh_segments.iter()
+        let roh_total_mbp: f64 = self.dna.analysis_ui.roh_segments.iter()
             .filter(|s| s.chromosome == chr)
             .map(|s| s.length_mbp)
             .sum();
@@ -1047,8 +1060,8 @@ impl GpuiRoot {
         }
 
         // Selected SNP detail card
-        let detail_card = self.dna.selected_snp_idx
-            .and_then(|idx| self.dna.chr_snps.get(idx))
+        let detail_card = self.dna.chr_ui.selected_snp_idx
+            .and_then(|idx| self.dna.chr_ui.chr_snps.get(idx))
             .map(|snp| {
                 let gt_color  = genotype_color(&snp.genotype);
                 let pos_full  = format!("{} bp  ({:.4} Mbp)", snp.position, snp.position as f64 / 1_000_000.0);
@@ -1100,7 +1113,7 @@ impl GpuiRoot {
                     .child(stat_chip_fn(&hom_ct.to_string(), "Homocigotos", theme))
                     .child(stat_chip_fn(&trait_ct.to_string(), "Con rasgo", theme))
                     .child(stat_chip_fn(&format!("{:.1} Mbp", total_mbp), "Tamaño", theme))
-                    .when(self.dna.roh_loaded, |d| {
+                    .when(self.dna.analysis_ui.roh_loaded, |d| {
                         d.child(stat_chip_fn(&roh_count_chr.to_string(), "ROH segs.", theme))
                          .child(stat_chip_fn(&format!("{:.1} Mbp", roh_total_mbp), "ROH total", theme))
                          .child(stat_chip_fn(&format!("{:.1}%", roh_pct), "ROH %", theme))
@@ -1126,7 +1139,7 @@ impl GpuiRoot {
             .when_some(detail_card, |d, card| d.child(card))
             .child(
                 div().text_xs().text_color(theme.tokens.colors.text.disabled)
-                    .child("Pulsa un marcador en la tabla para ver sus detalles."),
+                    .child(t.markers_detail_hint),
             )
             .into_any_element()
     }

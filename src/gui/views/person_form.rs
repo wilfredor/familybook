@@ -104,7 +104,7 @@ impl GpuiRoot {
             cx,
         );
         let save_feedback = render_save_feedback(&self.theme, &save_state);
-        let footer = render_form_footer(&self.theme, is_saving, save_success, t.save, t.saving, cx);
+        let footer = render_form_footer(&self.theme, is_saving, save_success, t.save, t.saving, t.find_duplicates, cx);
         let header = self.render_pf_modal_header(cx, &header_label, context_person_name);
 
         let basic_section = div()
@@ -117,7 +117,7 @@ impl GpuiRoot {
                     .text_xs()
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(text_disabled)
-                    .child("BASIC INFO"),
+                    .child(t.section_basic_info),
             )
             .child(living_row)
             .child(gender_row)
@@ -127,7 +127,7 @@ impl GpuiRoot {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(div().text_xs().text_color(text_muted).child("Given name(s)"))
+                    .child(div().text_xs().text_color(text_muted).child(t.given_names_label))
                     .child(given_name_input),
             )
             .child(
@@ -136,7 +136,7 @@ impl GpuiRoot {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(div().text_xs().text_color(text_muted).child("Surname(s)"))
+                    .child(div().text_xs().text_color(text_muted).child(t.surnames_label))
                     .child(surname_input),
             );
 
@@ -259,6 +259,7 @@ impl GpuiRoot {
 
     fn render_pf_gender_row(&mut self, cx: &mut Context<Self>, gender: &str) -> gpui::AnyElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let gender_m = gender == "M";
         let gender_f = gender == "F";
         let gender_u = gender == "U";
@@ -290,7 +291,7 @@ impl GpuiRoot {
                     } else {
                         theme.tokens.colors.text.muted
                     })
-                    .child("Male")
+                    .child(t.male)
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(s) = &mut this.explorer.person_form {
                             s.gender = "M".to_string();
@@ -322,7 +323,7 @@ impl GpuiRoot {
                     } else {
                         theme.tokens.colors.text.muted
                     })
-                    .child("Female")
+                    .child(t.female)
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(s) = &mut this.explorer.person_form {
                             s.gender = "F".to_string();
@@ -354,7 +355,7 @@ impl GpuiRoot {
                     } else {
                         theme.tokens.colors.text.muted
                     })
-                    .child("Unknown")
+                    .child(t.gender_unknown)
                     .on_click(cx.listener(|this, _, _, cx| {
                         if let Some(s) = &mut this.explorer.person_form {
                             s.gender = "U".to_string();

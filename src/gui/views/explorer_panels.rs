@@ -33,60 +33,120 @@ impl GpuiRoot {
     }
 
     pub(crate) fn render_timeline_section(&self) -> gpui::AnyElement {
-            let theme = &self.theme;
-            let t = i18n::t(self.lang);
-    if !self.explorer.person_timeline.is_empty() {        let mut tcol = div()
+        let theme = &self.theme;
+        let t = i18n::t(self.lang);
+        let entries = &self.explorer.person_timeline;
+        if entries.is_empty() {
+            return div().into_any_element();
+        }
+
+        let c_bg     = theme.tokens.colors.bg.panel;
+        let c_border = theme.tokens.colors.border.default;
+        let c_muted  = theme.tokens.colors.text.muted;
+        let c_dim    = theme.tokens.colors.text.disabled;
+        let c_primary = theme.tokens.colors.text.primary;
+        let c_secondary = theme.tokens.colors.text.secondary;
+        let c_accent = theme.tokens.colors.accent.default;
+        let c_success = theme.tokens.colors.status.success;
+        let c_warn   = theme.tokens.colors.status.warning;
+
+        let mut col = div()
             .p_3()
-            .bg(theme.tokens.colors.bg.panel)
-            .border_color(theme.tokens.colors.border.default)
+            .bg(c_bg)
+            .border_color(c_border)
             .mb_2()
             .flex()
             .flex_col()
-            .gap_1();
-        tcol = tcol.child(
+            .gap_0p5();
+
+        // Header: label + count
+        col = col.child(
             div()
-                .text_sm()
-                .text_color(theme.tokens.colors.text.muted)
-                .child(t.timeline_tab),
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_2()
+                .mb_1()
+                .child(div().text_sm().text_color(c_muted).child(t.timeline_tab))
+                .child(
+                    div()
+                        .text_size(gpui::px(9.0))
+                        .text_color(c_dim)
+                        .child(format!("{} {}", entries.len(), t.timeline_event_label)),
+                ),
         );
-        for entry in self.explorer.person_timeline.iter().take(20) {
-            let badge_color = if entry.entry_type == "historical_event" {
-                theme.tokens.colors.accent.default
-            } else {
-                theme.tokens.colors.status.success
+
+        for entry in entries.iter() {
+            // Per-type: dot color + label
+            let (dot_color, type_label): (gpui::Hsla, &str) = match entry.entry_type.as_str() {
+                "person_life"      => (c_success, t.event_type_life),
+                "person_fact"      => (c_accent,  t.event_type_fact),
+                "family_event"     => (c_warn,    t.event_type_family),
+                "historical_event" => (c_dim,     t.event_type_history),
+                _                  => (c_dim,     "—"),
             };
-            tcol = tcol.child(
+
+            let mut row = div()
+                .flex()
+                .flex_row()
+                .gap_2()
+                .items_start()
+                .py_0p5()
+                .border_l_2()
+                .border_color(dot_color);
+
+            // Year badge
+            row = row.child(
                 div()
-                    .flex()
-                    .gap_2()
-                    .items_start()
-                    .text_xs()
-                    .py_0p5()
-                    .child(
-                        div()
-                            .text_color(theme.tokens.colors.text.disabled)
-                            .w(gpui::px(40.0))
-                            .child(entry.year_label.clone()),
-                    )
-                    .child(div().text_color(badge_color).w(gpui::px(60.0)).child(
-                        if entry.entry_type == "historical_event" {
-                            "Historical"
-                        } else {
-                            "Personal"
-                        },
-                    ))
-                    .child(
-                        div()
-                            .text_color(theme.tokens.colors.text.primary)
-                            .flex_1()
-                            .child(entry.title.clone()),
-                    ),
+                    .ml_2()
+                    .w(gpui::px(36.0))
+                    .text_size(gpui::px(9.0))
+                    .text_color(c_dim)
+                    .child(entry.year_label.clone()),
             );
+
+            // Type chip
+            row = row.child(
+                div()
+                    .w(gpui::px(46.0))
+                    .text_size(gpui::px(9.0))
+                    .text_color(dot_color)
+                    .child(type_label),
+            );
+
+            // Title + optional description + optional place
+            let mut content = div().flex().flex_col().gap_0p5().flex_1();
+            content = content.child(
+                div()
+                    .text_xs()
+                    .text_color(c_primary)
+                    .child(entry.title.clone()),
+            );
+            if let Some(desc) = &entry.description {
+                if !desc.trim().is_empty() {
+                    content = content.child(
+                        div()
+                            .text_size(gpui::px(9.0))
+                            .text_color(c_secondary)
+                            .child(desc.chars().take(120).collect::<String>()),
+                    );
+                }
+            }
+            if let Some(place) = &entry.place {
+                if !place.trim().is_empty() {
+                    content = content.child(
+                        div()
+                            .text_size(gpui::px(9.0))
+                            .text_color(c_dim)
+                            .child(format!("📍 {place}")),
+                    );
+                }
+            }
+            row = row.child(content);
+            col = col.child(row);
         }
-        tcol.into_any_element()
-    } else {
-        div().into_any_element()
-    }
+
+        col.into_any_element()
     }
 
     pub(crate) fn render_notes_section(&self) -> gpui::AnyElement {

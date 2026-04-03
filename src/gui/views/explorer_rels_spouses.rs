@@ -186,7 +186,7 @@ impl GpuiRoot {
                     .text_color(theme.tokens.colors.text.disabled)
                     .cursor_pointer()
                     .hover(|h| h.text_color(theme.tokens.colors.status.error))
-                    .child("Cancel")
+                    .child(t.cancel)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.handle_message(AppMessage::CloseRelLinkMode, cx);
                     })),

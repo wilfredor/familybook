@@ -12,7 +12,7 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let theme = &self.theme;
-        let _t = i18n::t(self.lang);
+        let t = i18n::t(self.lang);
         let people_loading = self.explorer.people_lookup_loading;
         let hub_loading = self.conn.hub_loading;
         let hub_id = self.conn.hub_id.clone();
@@ -206,7 +206,7 @@ impl GpuiRoot {
                             .hover(|h| {
                                 h.text_color(theme.tokens.colors.status.error.opacity(0.8))
                             })
-                            .child("Limpiar")
+                            .child(t.hub_clear)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.conn.hub_people.clear();
                                 this.conn.hub_result = None;
@@ -224,7 +224,7 @@ impl GpuiRoot {
                     .py_2()
                     .text_xs()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("No person added"),
+                    .child(t.hub_no_person),
             );
         } else {
             for (idx, pid) in hub_people.iter().enumerate() {
@@ -296,7 +296,7 @@ impl GpuiRoot {
         }));
 
         // Result panel
-        let result_panel = render_hub_result(theme, hub_loading, &hub_id, &self.explorer.person_lookup, self.conn.hub_result.clone());
+        let result_panel = render_hub_result(theme, hub_loading, &hub_id, &self.explorer.person_lookup, self.conn.hub_result.clone(), t.hub_searching, t.hub_search_hint);
 
         div()
             .size_full()
@@ -318,7 +318,7 @@ impl GpuiRoot {
                         div()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.primary)
-                            .child("Relationships of multiple people relative to a hub"),
+                            .child(t.hub_hint),
                     )
                     .child(
                         div()

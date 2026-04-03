@@ -1,4 +1,10 @@
 use gpui::{KeyBinding, actions};
+use super::{
+    MenuCloseProject, MenuGoDedupe, MenuGoDna, MenuGoBook, MenuGoConnections,
+    MenuGoData, MenuGoExplorer, MenuGoHistorical, MenuGoSettings, MenuGoSync,
+    MenuGoTree, MenuNewProject, MenuOpenFbook, MenuQuit, MenuRecentFbooks,
+    MenuSaveFbook, MenuSaveProject,
+};
 
 actions!(
     familybook_workspace,
@@ -39,24 +45,26 @@ pub fn default_key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("ctrl-shift-tab", NavigatePrevView, Some("Workspace")),
         KeyBinding::new("cmd-tab", NavigateNextView, Some("Workspace")),
         KeyBinding::new("cmd-shift-tab", NavigatePrevView, Some("Workspace")),
-        KeyBinding::new("cmd-1", GoExplorer, Some("Workspace")),
-        KeyBinding::new("cmd-2", GoTree, Some("Workspace")),
-        KeyBinding::new("cmd-3", GoConnections, Some("Workspace")),
-        KeyBinding::new("cmd-4", GoDna, Some("Workspace")),
-        KeyBinding::new("cmd-5", GoHistorical, Some("Workspace")),
-        KeyBinding::new("cmd-6", GoDedupe, Some("Workspace")),
-        KeyBinding::new("cmd-7", GoSync, Some("Workspace")),
-        KeyBinding::new("cmd-8", GoData, Some("Workspace")),
-        KeyBinding::new("cmd-9", GoBook, Some("Workspace")),
+        // Navigation — cmd variant: wired to MenuGo* so shortcuts appear in menus
+        KeyBinding::new("cmd-1", MenuGoExplorer, Some("Workspace")),
+        KeyBinding::new("cmd-2", MenuGoTree, Some("Workspace")),
+        KeyBinding::new("cmd-3", MenuGoConnections, Some("Workspace")),
+        KeyBinding::new("cmd-4", MenuGoHistorical, Some("Workspace")),
+        KeyBinding::new("cmd-5", MenuGoDna, Some("Workspace")),
+        KeyBinding::new("cmd-6", MenuGoBook, Some("Workspace")),
+        KeyBinding::new("cmd-7", MenuGoSync, Some("Workspace")),
+        KeyBinding::new("cmd-8", MenuGoData, Some("Workspace")),
+        KeyBinding::new("cmd-9", MenuGoDedupe, Some("Workspace")),
+        // Navigation — ctrl variant (Linux/Windows alt, keeps Go* internal actions)
         KeyBinding::new("ctrl-1", GoExplorer, Some("Workspace")),
         KeyBinding::new("ctrl-2", GoTree, Some("Workspace")),
         KeyBinding::new("ctrl-3", GoConnections, Some("Workspace")),
-        KeyBinding::new("ctrl-4", GoDna, Some("Workspace")),
-        KeyBinding::new("ctrl-5", GoHistorical, Some("Workspace")),
-        KeyBinding::new("ctrl-6", GoDedupe, Some("Workspace")),
+        KeyBinding::new("ctrl-4", GoHistorical, Some("Workspace")),
+        KeyBinding::new("ctrl-5", GoDna, Some("Workspace")),
+        KeyBinding::new("ctrl-6", GoBook, Some("Workspace")),
         KeyBinding::new("ctrl-7", GoSync, Some("Workspace")),
         KeyBinding::new("ctrl-8", GoData, Some("Workspace")),
-        KeyBinding::new("ctrl-9", GoBook, Some("Workspace")),
+        KeyBinding::new("ctrl-9", GoDedupe, Some("Workspace")),
         KeyBinding::new("/", FocusSearch, Some("Workspace")),
         KeyBinding::new("up", ListMoveUp, Some("ExplorerList")),
         KeyBinding::new("down", ListMoveDown, Some("ExplorerList")),
@@ -74,5 +82,15 @@ pub fn default_key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-x", TextCut, Some("TextInput")),
         KeyBinding::new("ctrl-x", TextCut, Some("TextInput")),
         KeyBinding::new("cmd-a", TextSelectAll, Some("TextInput")),
+        // File menu shortcuts
+        KeyBinding::new("cmd-n", MenuNewProject, Some("Workspace")),
+        KeyBinding::new("cmd-o", MenuOpenFbook, Some("Workspace")),
+        KeyBinding::new("cmd-shift-o", MenuRecentFbooks, Some("Workspace")),
+        KeyBinding::new("cmd-s", MenuSaveProject, Some("Workspace")),
+        KeyBinding::new("cmd-shift-s", MenuSaveFbook, Some("Workspace")),
+        KeyBinding::new("cmd-w", MenuCloseProject, Some("Workspace")),
+        // App menu shortcuts
+        KeyBinding::new("cmd-,", MenuGoSettings, Some("Workspace")),
+        KeyBinding::new("cmd-q", MenuQuit, Some("Workspace")),
     ]
 }

@@ -1,7 +1,7 @@
 use gpui::{Context, IntoElement, Window, div, prelude::*, px};
 
-use crate::gui::{GpuiRoot, i18n};
 use super::tree_types::format_zoom_percent;
+use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
     pub(crate) fn render_tree_controls(
@@ -97,7 +97,7 @@ impl GpuiRoot {
                             .cursor_pointer()
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .text_xs()
-                            .child("Mano")
+                            .child(t.tree_hand_tool)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.tree.hand_tool_enabled = !this.tree.hand_tool_enabled;
                                 if !this.tree.hand_tool_enabled {
@@ -124,7 +124,11 @@ impl GpuiRoot {
                             .cursor_pointer()
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .text_xs()
-                            .child(if self.tree.curved_edges { "Curvas" } else { "Rectas" })
+                            .child(if self.tree.curved_edges {
+                                t.tree_curves
+                            } else {
+                                t.tree_straight
+                            })
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.tree.curved_edges = !this.tree.curved_edges;
                                 cx.notify();
@@ -148,6 +152,41 @@ impl GpuiRoot {
                             })
                             .on_click(cx.listener(|_, _, window, cx| {
                                 window.toggle_fullscreen();
+                                cx.notify();
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap_1()
+                    .items_center()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .child(format!("{} {}", t.tree_anc_prefix, self.tree.pedigree_depth)),
+                    )
+                    .child(
+                        div()
+                            .id("pedigree_plus")
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .bg(theme.tokens.colors.bg.panel)
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .text_xs()
+                            .child(t.tree_add_anc)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.tree.pedigree_depth < 10 {
+                                    this.tree.pedigree_depth += 1;
+                                    let root = this.explorer.root_person_id.clone();
+                                    if !root.is_empty() {
+                                        this.load_tree_for_root_async(root, false, cx);
+                                    }
+                                }
                                 cx.notify();
                             })),
                     ),
@@ -187,7 +226,7 @@ impl GpuiRoot {
                             .cursor_pointer()
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .text_xs()
-                            .child("Save SVG")
+                            .child(t.tree_save_svg)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Err(err) = this.export_svg() {
                                     this.set_error(format!("exportar svg: {err:#}"));
@@ -206,7 +245,7 @@ impl GpuiRoot {
                             .cursor_pointer()
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .text_xs()
-                            .child("Save PDF")
+                            .child(t.tree_save_pdf)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if let Err(err) = this.export_pdf() {
                                     this.set_error(format!("exportar pdf: {err:#}"));
@@ -214,6 +253,40 @@ impl GpuiRoot {
                                 cx.notify();
                             })),
                     ),
-        ).into_any_element()
+            )
+            // Path highlight indicator
+            .when(!self.tree.highlighted_path_ids.is_empty(), |d| {
+                let count = self.tree.highlighted_path_ids.len();
+                d.child(
+                    div()
+                        .flex()
+                        .gap_1()
+                        .items_center()
+                        .child(
+                            div()
+                                .text_size(px(9.0))
+                                .text_color(gpui::Hsla::from(gpui::rgb(0xF0C040)))
+                                .child(format!("● {count} {}", t.tree_on_path)),
+                        )
+                        .child(
+                            div()
+                                .id("clear_path_highlight")
+                                .px_2()
+                                .py_1()
+                                .border_1()
+                                .border_color(theme.tokens.colors.border.default)
+                                .bg(theme.tokens.colors.bg.panel)
+                                .cursor_pointer()
+                                .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                .text_xs()
+                                .child(t.tree_clear)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.tree.highlighted_path_ids.clear();
+                                    cx.notify();
+                                })),
+                        ),
+                )
+            })
+            .into_any_element()
     }
 }

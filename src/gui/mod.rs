@@ -24,6 +24,7 @@ use gpui::{
 use tokio_util::sync::CancellationToken;
 
 pub mod app_wiring;
+pub(crate) mod actions;
 pub(crate) mod keyboard;
 pub(crate) use app_wiring::shared_worker_runtime;
 pub use app_wiring::{run, run_with_error};
@@ -57,6 +58,7 @@ pub(crate) mod tree_interaction;
 pub(crate) mod tree_loading_ops;
 pub(crate) mod tree_viewport;
 pub(crate) mod ui;
+pub(crate) mod recent_files;
 pub(crate) mod update;
 pub(crate) mod views;
 
@@ -117,7 +119,13 @@ actions!(
         MenuGoInfo,
         MenuGoSettings,
         MenuReportBug,
-        MenuRequestFeature
+        MenuRequestFeature,
+        MenuOpenFbook,
+        MenuSaveFbook,
+        MenuSaveProject,
+        MenuNewProject,
+        MenuCloseProject,
+        MenuRecentFbooks
     ]
 );
 
@@ -274,6 +282,8 @@ pub(crate) struct GpuiRoot {
     pub(crate) active_view: View,
     pub(crate) search_input: Entity<GpuiTextInput>,
     pub(crate) tree_search_input: Entity<GpuiTextInput>,
+    pub(crate) global_search_open: bool,
+    pub(crate) global_search_input: Entity<GpuiTextInput>,
     pub(crate) auto_backup_restore_confirm: Option<PathBuf>,
 
     // ─── Feature-area sub-structs ────────────────────────────────────────────
@@ -307,6 +317,7 @@ pub(crate) struct GpuiRoot {
 
     // ─── FBook I/O ───────────────────────────────────────────────────────────
     pub(crate) fbook_busy: bool,
+    pub(crate) current_fbook_path: Option<std::path::PathBuf>,
 
     // ─── Theme ───────────────────────────────────────────────────────────────
     pub(crate) theme: crate::gui::theme::AppTheme,
@@ -319,6 +330,10 @@ pub(crate) struct GpuiRoot {
     // ─── Person ID tooltip ───────────────────────────────────────────────────
     pub(crate) person_id_tooltip: Option<String>,
     pub(crate) person_id_tooltip_copied: Option<String>,
+
+    // ─── Recent projects modal ───────────────────────────────────────────────
+    pub(crate) showing_recent_fbooks: bool,
+    pub(crate) confirm_close_project: bool,
 }
 
 impl GpuiRoot {
@@ -337,6 +352,7 @@ impl GpuiRoot {
 
         let search_input = cx.new(|cx| GpuiTextInput::new(cx, "Search person..."));
         let tree_search_input = cx.new(|cx| GpuiTextInput::new(cx, "Search root by name or ID"));
+        let global_search_input = cx.new(|cx| GpuiTextInput::new(cx, "Buscar persona…"));
 
         let explorer = state::explorer_state::ExplorerState::new(cx);
         let fs = state::fs_state::FsState::new(cx);
@@ -354,6 +370,8 @@ impl GpuiRoot {
             active_view: View::Explorer,
             search_input,
             tree_search_input,
+            global_search_open: false,
+            global_search_input,
             auto_backup_restore_confirm: None,
             tree: state::tree_state::TreeState::new(),
             explorer,
@@ -376,12 +394,15 @@ impl GpuiRoot {
             book_loaded: false,
             book_loading: false,
             fbook_busy: false,
+            current_fbook_path: None,
             theme: crate::gui::theme::AppTheme::new(crate::gui::theme::ThemeMode::Dark),
             theme_combo_open: false,
             lang: initial_lang,
             lang_combo_open: false,
             person_id_tooltip: None,
             person_id_tooltip_copied: None,
+            showing_recent_fbooks: false,
+            confirm_close_project: false,
         };
 
         cx.set_global(crate::gui::theme::ThemeMode::Dark);

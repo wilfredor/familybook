@@ -5,6 +5,7 @@ use crate::gui::{GpuiRoot, i18n};
 impl GpuiRoot {
     pub(crate) fn render_dna_haplogroups(&self) -> impl IntoElement {
         let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let mut col = div()
             .size_full()
             .id("dna_haplo_scroll")
@@ -20,7 +21,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("No haplogroup data."),
+                    .child(t.dna_no_haplogroup),
             );
         };
 
@@ -47,7 +48,7 @@ impl GpuiRoot {
                         div()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.secondary)
-                            .child("Y haplogroup (paternal line)"),
+                            .child(t.dna_y_hap_label),
                     )
                     .child(
                         div()
@@ -69,7 +70,7 @@ impl GpuiRoot {
                         div()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.secondary)
-                            .child("mt haplogroup (maternal line)"),
+                            .child(t.dna_mt_hap_label),
                     )
                     .child(
                         div()
@@ -109,7 +110,7 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("No genetic trait data."),
+                    .child(t.dna_no_genetic_traits),
             );
         };
 
@@ -201,6 +202,7 @@ impl GpuiRoot {
         use super::dna_summary::region_color;
 
         let theme   = &self.theme;
+        let t = i18n::t(self.lang);
         let c_border = theme.tokens.colors.border.default;
         let c_panel  = theme.tokens.colors.bg.panel;
         let c_muted  = theme.tokens.colors.text.muted;
@@ -217,14 +219,14 @@ impl GpuiRoot {
         let Some(eth) = self.dna.ethnicity.as_ref() else {
             return col.child(
                 div().flex_grow().flex().items_center().justify_center()
-                    .child(div().text_sm().text_color(c_dis).child("Sin datos de etnicidad.")),
+                    .child(div().text_sm().text_color(c_dis).child(t.dna_no_ethnicity_data)),
             );
         };
 
         if eth.items.is_empty() {
             return col.child(
                 div().flex_grow().flex().items_center().justify_center()
-                    .child(div().text_sm().text_color(c_dis).child("Sin datos de etnicidad.")),
+                    .child(div().text_sm().text_color(c_dis).child(t.dna_no_ethnicity_data)),
             );
         }
 
@@ -244,10 +246,10 @@ impl GpuiRoot {
         let header = div()
             .px_3().py_1().bg(c_panel).border_b_1().border_color(c_border)
             .flex().flex_row().gap_2().text_xs().text_color(c_muted)
-            .child(div().flex_1().child("Región"))
-            .child(div().w(gpui::px(200.0)).child("Composición"))
+            .child(div().flex_1().child(t.col_region))
+            .child(div().w(gpui::px(200.0)).child(t.col_composition))
             .child(div().w(gpui::px(50.0)).child("%"))
-            .child(div().w(gpui::px(60.0)).child("Referencia"));
+            .child(div().w(gpui::px(60.0)).child(t.col_reference));
 
         // ── Rows ──────────────────────────────────────────────────────────────
         let max_pct = eth.items.iter()

@@ -4,7 +4,7 @@ use super::tree_helpers::{family_level_nodes, node_fill, wrap_name_lines};
 use super::tree_types::NodePoint;
 use super::tree_types::initials_from_name;
 use super::tree_types::{GraphLayout, NodeRole};
-use crate::gui::{CARD_H, CARD_TOP_OFFSET, CARD_W, GpuiRoot};
+use crate::gui::{CARD_BOT_OFFSET, CARD_H, CARD_TOP_OFFSET, CARD_W, GpuiRoot};
 
 impl GpuiRoot {
     /// Builds the portrait or initials circle element for a single node card.
@@ -19,11 +19,13 @@ impl GpuiRoot {
         zoom_scale: f32,
     ) -> gpui::AnyElement {
         let theme = &self.theme;
-        // Use rounded integer pixel sizes to avoid sub-pixel differences that can
-        // produce visually non-square dimensions after layout/rounding.
-        let outer_px = (radius * 2.0).round();
-        let inner_radius = (radius - border_width).max(0.0);
-        let inner_px = (inner_radius * 2.0).round();
+        // Round radius to nearest integer before doubling → diameter is always even,
+        // so rounded_full() gets an exact integer corner radius and renders a true circle.
+        // Also round border_width to integer pixels so inner_px matches the content area
+        // exactly (avoids sub-pixel gaps that can deform the portrait mask).
+        let outer_px = radius.round() * 2.0;
+        let bw = border_width.round().max(1.0);
+        let inner_px = (outer_px - 2.0 * bw).max(0.0);
 
         let initials_text_px = (13.0 * zoom_scale).clamp(10.0, 24.0);
 
@@ -37,9 +39,12 @@ impl GpuiRoot {
                 .w(px(outer_px))
                 .h(px(outer_px))
                 .rounded_full()
-                .border(px(border_width))
+                .border(px(bw))
                 .border_color(border_color)
                 .flex_shrink_0()
+                .flex()
+                .justify_center()
+                .items_center()
                 .child(
                     gpui::img(arc_path)
                         .w(px(inner_px))
@@ -54,8 +59,9 @@ impl GpuiRoot {
                 .h(px(outer_px))
                 .rounded_full()
                 .bg(role_fill)
-                .border(px(border_width))
+                .border(px(bw))
                 .border_color(border_color)
+                .flex_shrink_0()
                 .flex()
                 .justify_center()
                 .items_center()
@@ -98,6 +104,8 @@ impl GpuiRoot {
             let is_selected = selected_id
                 .as_deref()
                 .is_some_and(|selected| selected == node.person_id.as_str());
+            let is_path_highlighted = !self.tree.highlighted_path_ids.is_empty()
+                && self.tree.highlighted_path_ids.contains(&node.person_id);
             let gender_border_color = match node.gender.as_deref() {
                 Some("F") | Some("f") => gpui::rgb(0xe879a8),
                 Some("M") | Some("m") => gpui::rgb(0x5a9fd4),
@@ -106,10 +114,12 @@ impl GpuiRoot {
             let is_root = matches!(node.role, NodeRole::Root);
             let border_color: gpui::Hsla = if is_selected {
                 theme.tokens.colors.accent.default
+            } else if is_path_highlighted {
+                gpui::rgb(0xF0C040).into()
             } else {
                 gender_border_color.into()
             };
-            let base_border_width = if is_selected { 3.0_f32 } else { 2.0_f32 };
+            let base_border_width = if is_selected || is_path_highlighted { 3.0_f32 } else { 2.0_f32 };
             let border_width = (base_border_width * zoom_scale).clamp(1.0, 4.0);
             let initials = initials_from_name(&node.name);
             let lines = wrap_name_lines(&node.name);
@@ -141,6 +151,8 @@ impl GpuiRoot {
             // Card: screen-scaled with zoom, with accent bar at top.
             let card_border_color: gpui::Hsla = if is_root {
                 gpui::rgb(0xC8A84B).into()
+            } else if is_path_highlighted {
+                gpui::rgb(0xF0C040).into()
             } else {
                 border_color
             };
@@ -163,6 +175,7 @@ impl GpuiRoot {
                 .border_color(card_border_color)
                 .bg(theme.tokens.colors.bg.panel)
                 .shadow_sm()
+                .overflow_hidden()
                 .child(accent_bar)
                 .child(div().h(px(spacer_h)))
                 .child(circle);
@@ -277,6 +290,59 @@ impl GpuiRoot {
                 }
             }
 
+            // ♥ on root card — shows when there are multiple spouses
+            if is_root {
+                let all_spouses_count = self
+                    .tree
+                    .family_tree
+                    .as_ref()
+                    .map(|f| family_level_nodes(f, "spouse").len())
+                    .unwrap_or(0);
+                if all_spouses_count > 1 {
+                    let menu_open_now = self.tree.spouse_menu_open;
+                    let heart_size = (18.0 * zoom_scale).clamp(14.0, 34.0);
+                    let btn_x = center.x + card_w / 2.0 - heart_size / 2.0;
+                    let btn_y = center.y - card_top_offset + (7.0 * zoom_scale).clamp(3.0, 14.0);
+                    let heart_id = gpui::SharedString::from(format!("root-heart-{node_idx}"));
+                    let heart = div()
+                        .id(heart_id)
+                        .absolute()
+                        .left(px(btn_x))
+                        .top(px(btn_y))
+                        .w(px(heart_size))
+                        .h(px(heart_size))
+                        .rounded_full()
+                        .border_1()
+                        .border_color(theme.tokens.colors.accent.default)
+                        .bg(if menu_open_now {
+                            theme.tokens.colors.accent.default
+                        } else {
+                            theme.tokens.colors.bg.panel
+                        })
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .text_size(px((10.0 * zoom_scale).clamp(8.0, 18.0)))
+                        .text_color(if menu_open_now {
+                            theme.tokens.colors.text.inverse
+                        } else {
+                            theme.tokens.colors.accent.default
+                        })
+                        .cursor_pointer()
+                        .hover(|h| h.opacity(0.8))
+                        .child("♥")
+                        .on_mouse_down(
+                            MouseButton::Left,
+                            cx.listener(move |this, _, _, cx| {
+                                cx.stop_propagation();
+                                this.tree.spouse_menu_open = !this.tree.spouse_menu_open;
+                                cx.notify();
+                            }),
+                        );
+                    node_elements.push(heart.into_any_element());
+                }
+            }
+
             // Action buttons — visible at zoom >= 0.52
             let is_menu_open = self.tree.node_add_menu_open.as_deref() == Some(pid.as_str());
 
@@ -286,20 +352,31 @@ impl GpuiRoot {
             let (expand_up_el, expand_dn_el) =
                 self.render_tree_node_expand_buttons(node_idx, node, layout, center, &pid, cx);
 
+            // Always push the card to node_elements (no special z-ordering needed since menu is standalone)
+            node_elements.push(card.into_any_element());
+
+            // Standalone action buttons and menu (outside the card, as absolute scene elements)
             if self.tree.zoom >= 0.52 {
-                let (btn_row, menu_el) =
-                    self.render_tree_node_action_row(node_idx, node, &pid, is_menu_open, cx);
-                card = card.child(btn_row);
-                if let Some(menu) = menu_el {
-                    card = card.child(menu);
+                let (plus_el, sib_el, menu_el) = self.render_tree_node_action_buttons(
+                    node_idx,
+                    node,
+                    &pid,
+                    is_menu_open,
+                    center,
+                    card_w,
+                    card_top_offset,
+                    CARD_BOT_OFFSET * zoom_scale,
+                    cx,
+                );
+                node_elements.push(plus_el);
+                if let Some(el) = sib_el {
+                    node_elements.push(el);
+                }
+                if let Some(el) = menu_el {
+                    open_menu_element = Some(el);
                 }
             }
 
-            if is_menu_open {
-                open_menu_element = Some(card.into_any_element());
-            } else {
-                node_elements.push(card.into_any_element());
-            }
             // Push expand buttons as independent scene elements so they are not
             // clipped by the card's hit-test bounds.
             if let Some(el) = expand_up_el {

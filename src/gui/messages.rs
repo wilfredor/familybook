@@ -8,6 +8,7 @@ use std::path::PathBuf;
 use crate::gui::View;
 
 #[derive(Debug, Clone)]
+#[allow(dead_code)]
 pub(crate) enum AppMessage {
     // ─── Navigation ────────────────────────────────────────────────────────────
     /// Switch to a different top-level view.
@@ -82,6 +83,12 @@ pub(crate) enum AppMessage {
     SetMatchesPage(usize),
     /// Select a match by name for the detail panel (None = deselect).
     SelectMatch(Option<String>),
+    /// Switch the matches view between table (0) and painter (1).
+    SetMatchesViewMode(u8),
+    /// Switch the Cromosomas tab between ideogram (0) and SNP table (1).
+    SetChromosomesViewMode(u8),
+    /// Switch the Análisis tab sub-nav: 0=Parentesco, 1=Clusters, 2=ROH.
+    SetAnalysisSubTab(u8),
 
     // ─── Tree ───────────────────────────────────────────────────────────────────
     /// Load tree for a new root person ID.
@@ -123,6 +130,24 @@ pub(crate) enum AppMessage {
     /// Select a media item by key.
     SelectMedia(Option<String>),
 
+    // ─── Project management ─────────────────────────────────────────────────
+    /// Quick save to current_fbook_path, or picker if none
+    SaveProject,
+    /// New project with confirmation dialog
+    NewProject,
+    /// Open a .fbook file (shows file picker, then imports)
+    OpenFbook,
+    /// Show the "recent projects" modal overlay
+    ShowRecentFbooks,
+    /// Open a specific .fbook file from the recent list
+    OpenRecentFbook(PathBuf),
+    /// Show confirmation dialog before closing without saving
+    CloseProject,
+    /// User confirmed: proceed with close/new project
+    ConfirmCloseProject,
+    /// User cancelled the close confirmation
+    DismissCloseProjectConfirm,
+
     // ─── Backup / Data ─────────────────────────────────────────────────────────
     /// Back up DB as a SQLite file.
     BackupSqlite,
@@ -158,6 +183,14 @@ pub(crate) enum AppMessage {
     ImportDnaRawSnps,
     /// Toggle the DNA person picker.
     ToggleDnaPersonPicker,
+    /// Toggle the DNA import dropdown menu.
+    ToggleDnaImportMenu,
+    /// Toggle the secondary-tabs overflow dropdown.
+    ToggleDnaTabOverflow,
+    /// Open the inline person picker for DNA import (0 = raw SNPs, 1 = segments).
+    OpenDnaImportPicker(u8),
+    /// A person was selected from the DNA import picker — run the pending import.
+    DnaImportPickerSelectPerson(String),
     /// Load the SNP markers list for the Markers tab (filter + page).
     LoadSnpMarkers { filter: String, page: usize },
     /// Navigate to a specific SNP page (keeps current filter).
@@ -210,6 +243,37 @@ pub(crate) enum AppMessage {
     SnpAnnotationProgress(usize, usize),
     /// Dismiss the SNP annotation download result banner.
     DismissSnpAnnotResult,
+    /// Load / refresh the SNP library (global trait reference, tab 12).
+    LoadSnpLibrary { filter: String, category: String, page: usize },
+    /// Navigate to a SNP library page (keeps current filter + category).
+    SetSnpLibPage(usize),
+    /// Set the category filter for the SNP library.
+    SetSnpLibCategory(String),
+    /// Select a SNP library row by index (None = deselect).
+    SelectSnpLibEntry(Option<usize>),
+    /// Fetch the SNPedia summary for a single RSID (on-demand, from the detail panel).
+    FetchSnpediaPage(String),
+    /// Received result from a SNPedia fetch: (rsid, summary or None if not found).
+    SnpediaPageResult { rsid: String, summary: Option<String> },
+    /// Export DNA data (matches + segments + clusters) to CSV files in `dir`.
+    ExportDnaCsv,
+    /// Toggle the DNA export dropdown menu.
+    ToggleDnaExportMenu,
+    /// Export completed: show result message.
+    DnaExportDone(String),
+
+    // ─── Haplogroup determination (snipsa engine) ────────────────────────────
+    /// Import a Y-DNA or mtDNA mutation database JSON file (snipsa format).
+    /// The string is `"Y"` or `"MT"`.
+    ImportHaplogroupDb(String),
+    /// DB import finished; carries a result/error description.
+    HaplogroupDbImported(String),
+    /// Run haplogroup scoring for the current person.
+    ComputeHaplogroups,
+    /// Computation finished; carries (y_scores_json, mt_scores_json) or an error.
+    HaplogroupsComputed(Result<String, String>),
+    /// Dismiss the haplogroup result banner.
+    DismissHaplogroupResult,
 
     // ─── Dedupe ─────────────────────────────────────────────────────────────────
     /// Merge two duplicate person records.
@@ -298,4 +362,14 @@ pub(crate) enum AppMessage {
     ToggleLangCombo,
     /// Dismiss the current notice banner.
     DismissNotice,
+    /// Open/close the global search palette (Cmd+K).
+    ToggleGlobalSearch,
+    /// Navigate to a person from the global search palette.
+    GlobalSearchNavigate(String),
+    /// Fetch DNA matches from FamilySearch for the currently loaded DNA person.
+    ImportDnaMatchesFromFs,
+    /// Highlight a set of person IDs in the tree and navigate to Tree view.
+    HighlightPathInTree(Vec<String>),
+    /// Clear the current path highlight in the tree.
+    ClearTreePathHighlight,
 }

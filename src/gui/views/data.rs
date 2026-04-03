@@ -48,7 +48,7 @@ impl GpuiRoot {
                 div()
                     .text_xs()
                     .text_color(theme.tokens.colors.text.muted)
-                    .child("Import or export FamilyBook data."),
+                    .child(t.data_export_hint),
             )
             .child(
                 div()
@@ -69,7 +69,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child("Generate export and backup files to save or move information."),
+                            .child(t.data_generate_hint),
                     )
                     .child(
                         div()
@@ -156,9 +156,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child(
-                                "Select a backup to replace the current database and reload the app.",
-                            ),
+                            .child(t.data_import_backup_hint),
                     )
                     .child(
                         div()
@@ -201,7 +199,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child("Import a .ged file from GEDCOM 5.5.1. Add people and families without overwriting existing data."),
+                            .child(t.data_import_gedcom_hint),
                     )
                     .child(
                         div().flex().child(
@@ -281,7 +279,7 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
             div()
                 .text_xs()
                 .text_color(theme.tokens.colors.text.disabled)
-                .child("Restore a recent automatic backup (DB + assets)."),
+                .child(t.data_restore_hint),
         );
 
     if root.auto_backup_restore_confirm.is_some() {
@@ -294,7 +292,7 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
                 .border_color(theme.tokens.colors.status.warning.opacity(0.5))
                 .text_xs()
                 .text_color(theme.tokens.colors.text.secondary)
-                .child("Warning: confirming will replace the current database and assets."),
+                .child(t.data_restore_warning),
         );
     }
 
@@ -304,7 +302,7 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
             div()
                 .text_xs()
                 .text_color(theme.tokens.colors.text.muted)
-                .child("No automatic backups available."),
+                .child(t.data_no_auto_backups),
         );
     } else {
         for backup in backups.iter().take(12) {
@@ -329,7 +327,7 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
                     .child(
                         button(
                             theme,
-                            "Confirmar",
+                            t.data_confirm,
                             ButtonVariant::Danger,
                             ControlSize::Xs,
                             false,
@@ -346,7 +344,7 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
                     .child(
                         button(
                             theme,
-                            "Cancel",
+                            t.cancel,
                             ButtonVariant::Subtle,
                             ControlSize::Xs,
                             false,
@@ -364,7 +362,7 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
                 let pick_path = path.clone();
                 button(
                     theme,
-                    "Restaurar",
+                    t.data_restore_btn,
                     ButtonVariant::Secondary,
                     ControlSize::Xs,
                     false,
@@ -375,7 +373,8 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
                 )))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.handle_message(AppMessage::RestoreAutoBackup(pick_path.clone()), cx);
-                    this.set_info("Confirm restoration of the selected automatic backup.");
+                    let t2 = crate::gui::i18n::t(this.lang);
+                    this.set_info(t2.data_confirm_restore_hint);
                 }))
                 .into_any_element()
             };

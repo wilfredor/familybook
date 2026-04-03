@@ -62,6 +62,9 @@ pub(crate) struct TreeState {
     // Node inline add menu
     pub(crate) node_add_menu_open: Option<String>,
 
+    // Path highlight (from Connections view)
+    pub(crate) highlighted_path_ids: std::collections::HashSet<String>,
+
     // Loading / data
     pub(crate) tree_loading: bool,
     pub(crate) family_tree: Option<Arc<FamilyTree>>,
@@ -106,6 +109,7 @@ impl TreeState {
             spouse_menu_open: false,
             last_auto_enriched_root: None,
             node_add_menu_open: None,
+            highlighted_path_ids: std::collections::HashSet::new(),
             tree_loading: false,
             family_tree: None,
             pedigree: None,

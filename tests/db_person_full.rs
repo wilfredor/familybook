@@ -16,7 +16,7 @@ use familybook::domain::relationship::{
 
 fn open_test_db() -> rusqlite::Connection {
     let temp = tempdir().expect("tempdir");
-    let path = temp.into_path().join("test.sqlite");
+    let path = temp.keep().join("test.sqlite");
     let mut conn = db::open_connection(&path).expect("open_connection");
     db::ensure_schema(&mut conn).expect("ensure_schema");
     conn

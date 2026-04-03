@@ -174,6 +174,74 @@ impl FamilySearchClient {
             .collect())
     }
 
+    /// Fetch DNA matches for a person from FamilySearch.
+    /// Endpoint: `GET /platform/dna/persons/{pid}/matches`
+    /// Requires the DNA scope in the OAuth token. Returns a list of `DnaMatchInput`
+    /// records ready to be stored with `replace_dna_matches`.
+    pub async fn get_dna_matches(
+        &self,
+        pid: &str,
+    ) -> Result<Vec<crate::db::dna_segments::DnaMatchInput>> {
+        let path = format!("/platform/dna/persons/{pid}/matches");
+        let raw = self.get_json_with_retry(&path).await
+            .with_context(|| format!("fetch FS DNA matches for {pid}"))?;
+
+        // FS DNA matches response: { "dnaMatches": [ { ... }, ... ] }
+        let items = extract_array(&raw, &["dnaMatches", "entries"]);
+        let mut out = Vec::with_capacity(items.len());
+
+        for item in &items {
+            // Name: nested under matchedPerson or person
+            let name: String = item
+                .pointer("/matchedPerson/names/0/nameForms/0/fullText")
+                .or_else(|| item.pointer("/person/names/0/nameForms/0/fullText"))
+                .and_then(Value::as_str)
+                .filter(|s| !s.trim().is_empty())
+                .unwrap_or("Unknown")
+                .to_string();
+
+            // Shared cM
+            let total_cm: Option<f64> = item
+                .pointer("/sharedDna/centiMorgans")
+                .or_else(|| item.pointer("/metrics/sharedDNA"))
+                .or_else(|| item.pointer("/totalCentimorgans"))
+                .and_then(Value::as_f64);
+
+            // Shared segments
+            let segments_count: Option<i64> = item
+                .pointer("/sharedDna/segments")
+                .or_else(|| item.pointer("/metrics/sharedSegments"))
+                .or_else(|| item.pointer("/segmentCount"))
+                .and_then(Value::as_i64);
+
+            // Predicted relationship
+            let predicted_relationship: Option<String> = item
+                .pointer("/relationship/label")
+                .or_else(|| item.pointer("/predictedRelationship"))
+                .or_else(|| item.pointer("/relationship"))
+                .and_then(Value::as_str)
+                .map(str::to_string);
+
+            // Side (paternal/maternal)
+            let side: Option<String> = item
+                .pointer("/side")
+                .and_then(Value::as_str)
+                .map(str::to_string);
+
+            out.push(crate::db::dna_segments::DnaMatchInput {
+                match_name: name,
+                total_cm,
+                segments_count,
+                predicted_relationship,
+                side,
+                notes: serde_json::json!({"source": "familysearch"}),
+                segments: Vec::new(),
+            });
+        }
+
+        Ok(out)
+    }
+
     pub async fn get_current_user_name(&self) -> Result<Option<String>> {
         let raw = self.get_json_with_retry("/platform/users/current").await?;
 

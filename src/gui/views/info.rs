@@ -143,68 +143,69 @@ impl GpuiRoot {
             .child(stat_card(format_count(sync_count),   "Sincron.", 0xF59E0B, theme));
 
         // ── Birth decade bar chart ────────────────────────────────────────────
-        // Pre-compute bar rectangles (x, y, w, h) in pixels for the canvas.
-        // Chart area: CHART_W × CHART_H pixels with top/bottom padding.
-        const CHART_W: f32 = 560.0;
+        // Bar positions are computed inside the canvas using actual bounds width
+        // so the chart is fully responsive.
         const CHART_H: f32 = 80.0;
         const PAD_T: f32   = 4.0;
         const BAR_GAP: f32 = 2.0;
-        let n_bars   = decades.len().max(1);
-        let bar_w_px = ((CHART_W / n_bars as f32) - BAR_GAP).max(4.0);
-        let max_c    = max_count as f32;
+        let max_c = max_count as f32;
 
-        let bar_rects: Vec<(f32, f32, f32, f32)> = decades.iter().enumerate().map(|(i, (_, count))| {
-            let bh = (*count as f32 / max_c) * CHART_H;
-            let x  = i as f32 * (bar_w_px + BAR_GAP);
-            let y  = PAD_T + CHART_H - bh;
-            (x, y, bar_w_px, bh)
-        }).collect();
+        // Pass (decade, count) pairs into the canvas closure
+        let decades_for_canvas: Vec<(i32, usize)> = decades.clone();
 
         let chart_element: gpui::AnyElement = if decades.is_empty() {
             div().h(px(CHART_H + PAD_T + 4.0)).flex().items_center().justify_center()
                 .child(div().text_xs().text_color(c_dis)
-                    .child("Sin fechas de nacimiento registradas."))
+                    .child(t.info_no_births))
                 .into_any_element()
         } else {
             let accent_color = c_accent;
-            let rects = bar_rects.clone();
 
             canvas(
                 move |_, _, _| {},
-                move |_bounds, _, window: &mut gpui::Window, _| {
-                    for (x, y, bw, bh) in &rects {
-                        if *bh < 0.5 { continue; }
+                move |bounds, _, window: &mut gpui::Window, _| {
+                    let origin_x = f32::from(bounds.origin.x);
+                    let origin_y = f32::from(bounds.origin.y);
+                    let chart_w  = f32::from(bounds.size.width);
+                    let n_bars   = decades_for_canvas.len().max(1);
+                    let bar_w_px = ((chart_w / n_bars as f32) - BAR_GAP).max(4.0);
+
+                    for (i, (_, count)) in decades_for_canvas.iter().enumerate() {
+                        let bh = (*count as f32 / max_c) * CHART_H;
+                        if bh < 0.5 { continue; }
+                        let x = i as f32 * (bar_w_px + BAR_GAP);
+                        let y = PAD_T + CHART_H - bh;
                         window.paint_quad(gpui::fill(
                             gpui::Bounds::new(
-                                gpui::point(px(*x), px(*y)),
-                                gpui::size(px(*bw), px(*bh)),
+                                gpui::point(px(origin_x + x), px(origin_y + y)),
+                                gpui::size(px(bar_w_px), px(bh)),
                             ),
                             accent_color,
                         ));
                     }
                 },
             )
-            .w(px(CHART_W))
+            .w_full()
             .h(px(CHART_H + PAD_T + 4.0))
             .into_any_element()
         };
 
         // Decade label row (below chart — text elements since canvas can't render fonts)
         let label_row: gpui::AnyElement = if !decades.is_empty() {
-            let n     = decades.len();
-            let mut row = div().flex().flex_row().px_2();
-            for (i, (decade, count)) in decades.iter().enumerate() {
-                // Flex spacer to match bar positions approximately
-                let grow = if i == 0 || i == n - 1 { 1.0 } else { 1.0 };
-                let _ = grow;
-                let label = format!("{}'s\n{}", decade, count);
+            let mut row = div().flex().flex_row();
+            for (decade, count) in decades.iter() {
                 row = row.child(
                     div()
                         .flex_1()
-                        .text_color(c_muted)
-                        .text_xs()
-                        .text_center()
-                        .child(label),
+                        .flex().flex_col().items_center().gap_0p5()
+                        .child(
+                            div().text_xs().text_color(c_muted).text_center()
+                                .child(format!("{}'s", decade)),
+                        )
+                        .child(
+                            div().text_size(px(9.0)).text_color(c_dis).text_center()
+                                .child(count.to_string()),
+                        ),
                 );
             }
             row.into_any_element()
@@ -219,7 +220,7 @@ impl GpuiRoot {
             .flex().flex_col().gap_1()
             .child(
                 div().text_xs().text_color(c_muted)
-                    .child("Distribución de nacimientos por década"),
+                    .child(t.info_births_chart),
             )
             .child(chart_element)
             .child(label_row);
@@ -259,7 +260,7 @@ impl GpuiRoot {
             .flex().flex_col().gap_1()
             .child(
                 div().text_xs().text_color(c_muted).mb_1()
-                    .child("Tablas de la base de datos"),
+                    .child(t.info_db_tables),
             )
             .child(db_counts);
 
@@ -291,7 +292,7 @@ impl GpuiRoot {
             .flex().flex_col().gap_1()
             .child(
                 div().text_xs().text_color(c_muted).mb_1()
-                    .child("Estadísticas de personas"),
+                    .child(t.info_people_stats),
             )
             .child(analytics_row("Con fecha de nacimiento",
                 format_count(with_birth), pct(with_birth), theme))
@@ -301,7 +302,7 @@ impl GpuiRoot {
                 format_count(with_fs), pct(with_fs), theme))
             .child(
                 div().flex().flex_row().gap_2().text_xs().mt_1()
-                    .child(div().flex_1().text_color(c_muted).child("Nacimiento más antiguo"))
+                    .child(div().flex_1().text_color(c_muted).child(t.info_oldest_birth))
                     .child(
                         div().w(px(100.0)).text_color(c_primary)
                             .child(earliest_birth.map(|y| y.to_string()).unwrap_or_else(|| "—".to_string())),
@@ -309,7 +310,7 @@ impl GpuiRoot {
             )
             .child(
                 div().flex().flex_row().gap_2().text_xs()
-                    .child(div().flex_1().text_color(c_muted).child("Nacimiento más reciente"))
+                    .child(div().flex_1().text_color(c_muted).child(t.info_newest_birth))
                     .child(
                         div().w(px(100.0)).text_color(c_primary)
                             .child(latest_birth.map(|y| y.to_string()).unwrap_or_else(|| "—".to_string())),
@@ -324,7 +325,7 @@ impl GpuiRoot {
                 )
                 .child(
                     div().flex().flex_row().gap_2().text_xs()
-                        .child(div().flex_1().text_color(c_muted).child("Matches ADN"))
+                        .child(div().flex_1().text_color(c_muted).child(t.info_dna_matches))
                         .child(
                             div().w(px(100.0)).text_color(c_primary).child(
                                 self.dna.matches.as_ref()
@@ -335,10 +336,10 @@ impl GpuiRoot {
                 )
                 .child(
                     div().flex().flex_row().gap_2().text_xs()
-                        .child(div().flex_1().text_color(c_muted).child("SNPs cargados"))
+                        .child(div().flex_1().text_color(c_muted).child(t.info_snps_loaded))
                         .child(
                             div().w(px(100.0)).text_color(c_primary)
-                                .child(format_count(self.dna.snp_total)),
+                                .child(format_count(self.dna.chr_ui.total)),
                         ),
                 )
             });
@@ -354,7 +355,7 @@ impl GpuiRoot {
             .border_t_1().border_color(c_border)
             .flex().flex_row().gap_2().items_center()
             .child(
-                div().text_xs().text_color(c_muted).child("Base de datos:"),
+                div().text_xs().text_color(c_muted).child(t.info_database_label),
             )
             .child(
                 div().flex_1().text_xs().text_color(c_dis)

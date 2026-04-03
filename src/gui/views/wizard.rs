@@ -8,6 +8,7 @@ impl GpuiRoot {
     /// Shown when the tree is empty and fully loaded (no persons in DB).
     pub(crate) fn render_empty_wizard(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
+        let t = crate::gui::i18n::t(self.lang);
         div()
             .size_full()
             .flex()
@@ -32,7 +33,7 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.disabled)
-                            .child("The family tree is empty. How would you like to start?"),
+                            .child(t.wizard_empty_tree),
                     ),
             )
             .child(
@@ -48,6 +49,7 @@ impl GpuiRoot {
 
     fn wizard_card_gedcom(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
+        let t = crate::gui::i18n::t(self.lang);
         div()
             .w(px(210.0))
             .p_4()
@@ -61,13 +63,13 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.primary)
-                    .child("Import GEDCOM"),
+                    .child(t.import_gedcom),
             )
             .child(
                 div()
                     .text_xs()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Load a .ged file exported from another genealogy program."),
+                    .child(t.wizard_import_gedcom_desc),
             )
             .child(
                 div()
@@ -132,6 +134,7 @@ impl GpuiRoot {
 
     fn wizard_card_familysearch(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
+        let t = crate::gui::i18n::t(self.lang);
         div()
             .w(px(210.0))
             .p_4()
@@ -145,10 +148,10 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.primary)
-                    .child("Import from FamilySearch"),
+                    .child(t.wizard_import_fs),
             )
             .child(div().text_xs().text_color(theme.tokens.colors.text.disabled).child(
-                "Connect to FamilySearch and import your tree starting from a central person.",
+                t.wizard_import_fs_desc,
             ))
             .child(
                 div()
@@ -162,7 +165,7 @@ impl GpuiRoot {
                     .text_xs()
                     .cursor_pointer()
                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    .child("Go to Sync →")
+                    .child(t.wizard_goto_sync)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.handle_message(AppMessage::NavigateTo(View::Sync), cx);
                     })),
@@ -171,6 +174,7 @@ impl GpuiRoot {
 
     fn wizard_card_scratch(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
+        let t = crate::gui::i18n::t(self.lang);
         div()
             .w(px(210.0))
             .p_4()
@@ -184,13 +188,13 @@ impl GpuiRoot {
                 div()
                     .text_sm()
                     .text_color(theme.tokens.colors.text.primary)
-                    .child("Create tree from scratch"),
+                    .child(t.wizard_create_scratch),
             )
             .child(
                 div()
                     .text_xs()
                     .text_color(theme.tokens.colors.text.disabled)
-                    .child("Start with an empty person and build the tree manually from the People section."),
+                    .child(t.wizard_create_scratch_desc),
             )
             .child(
                 div()
@@ -204,7 +208,7 @@ impl GpuiRoot {
                     .text_xs()
                     .cursor_pointer()
                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    .child("Go to People →")
+                    .child(t.wizard_goto_people)
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.handle_message(AppMessage::NavigateTo(View::Explorer), cx);
                     })),

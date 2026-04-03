@@ -99,12 +99,14 @@ pub(super) fn render_hub_result(
     hub_id: &Option<String>,
     person_lookup: &[PersonLookupRow],
     hub_result: Option<std::sync::Arc<Vec<familybook::db::connection::MultiConnectionEntry>>>,
+    hub_searching: &'static str,
+    hub_search_hint: &'static str,
 ) -> gpui::AnyElement {
     if hub_loading {
         return div()
             .text_xs()
             .text_color(theme.tokens.colors.text.disabled)
-            .child("Searching relationships...")
+            .child(hub_searching)
             .into_any_element();
     }
 
@@ -112,7 +114,7 @@ pub(super) fn render_hub_result(
         return div()
             .text_xs()
             .text_color(theme.tokens.colors.text.disabled)
-            .child("Select a hub person, add people, and click Search.")
+            .child(hub_search_hint)
             .into_any_element();
     };
 
