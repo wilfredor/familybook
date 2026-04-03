@@ -234,8 +234,18 @@ fn replace_dna_raw_snps_stores_and_replaces() -> Result<()> {
     insert_person(&conn, "P-001")?;
 
     let snps = vec![
-        DnaRawSnpInput { rsid: "rs1".into(), chromosome: "1".into(), position: 100, genotype: "AA".into() },
-        DnaRawSnpInput { rsid: "rs2".into(), chromosome: "1".into(), position: 200, genotype: "GG".into() },
+        DnaRawSnpInput {
+            rsid: "rs1".into(),
+            chromosome: "1".into(),
+            position: 100,
+            genotype: "AA".into(),
+        },
+        DnaRawSnpInput {
+            rsid: "rs2".into(),
+            chromosome: "1".into(),
+            position: 200,
+            genotype: "GG".into(),
+        },
     ];
     let stored = replace_dna_raw_snps(&conn, "P-001", &snps)?;
     assert_eq!(stored, 2);
@@ -247,7 +257,9 @@ fn replace_dna_raw_snps_stores_and_replaces() -> Result<()> {
     let stored2 = replace_dna_raw_snps(&conn, "P-001", &snps[..1])?;
     assert_eq!(stored2, 1);
     let count: i64 = conn.query_row(
-        "SELECT COUNT(*) FROM dna_raw_snps WHERE person_id='P-001'", [], |r| r.get(0),
+        "SELECT COUNT(*) FROM dna_raw_snps WHERE person_id='P-001'",
+        [],
+        |r| r.get(0),
     )?;
     assert_eq!(count, 1);
     Ok(())
@@ -302,7 +314,15 @@ fn upsert_dna_haplogroups_stores_and_retrieves() -> Result<()> {
     let (_tmp, conn) = setup_db()?;
     insert_person(&conn, "P-001")?;
 
-    upsert_dna_haplogroups(&conn, "P-001", Some("R1b1a2"), Some("H1c"), None, None, None)?;
+    upsert_dna_haplogroups(
+        &conn,
+        "P-001",
+        Some("R1b1a2"),
+        Some("H1c"),
+        None,
+        None,
+        None,
+    )?;
 
     let haplo = get_dna_haplogroups(&conn, "P-001")?;
     assert_eq!(haplo.y_haplogroup.as_deref(), Some("R1b1a2"));
@@ -341,19 +361,17 @@ fn replace_dna_matches_stores_with_segments() -> Result<()> {
         predicted_relationship: Some("2C".into()),
         side: Some("paternal".into()),
         notes: Value::Null,
-        segments: vec![
-            DnaMatchSegmentInput {
-                source: None,
-                chromosome: "3".into(),
-                start_pos: 1000,
-                end_pos: 5000,
-                centimorgans: Some(45.0),
-                ancestry: None,
-                branch_side: None,
-                branch_label: None,
-                ancestor_person_id: None,
-            },
-        ],
+        segments: vec![DnaMatchSegmentInput {
+            source: None,
+            chromosome: "3".into(),
+            start_pos: 1000,
+            end_pos: 5000,
+            centimorgans: Some(45.0),
+            ancestry: None,
+            branch_side: None,
+            branch_label: None,
+            ancestor_person_id: None,
+        }],
     }];
 
     let stored = replace_dna_matches(&conn, "P-001", &matches)?;

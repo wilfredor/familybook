@@ -1,45 +1,62 @@
 use gpui::{Context, IntoElement, SharedString, div, prelude::*, px};
 
 use crate::gui::messages::AppMessage;
-use crate::gui::{GpuiRoot, i18n};
 use crate::gui::views::tree::find_person_lookup_matches;
-
+use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
     pub(crate) fn render_dna(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        let loaded   = self.dna.loaded;
-        let loading  = self.dna.loading;
-        let tab      = self.dna.tab;
+        let loaded = self.dna.loaded;
+        let loading = self.dna.loading;
+        let tab = self.dna.tab;
 
-        let picker_open        = self.dna.person_picker_open;
+        let picker_open = self.dna.person_picker_open;
         let import_picker_open = self.dna.import_picker_open;
-        let import_menu_open   = self.dna.import_menu_open;
-        let export_menu_open   = self.dna.export_menu_open;
-        let tab_overflow_open  = self.dna.tab_overflow_open;
-        let export_loading     = self.dna.export_loading;
-        let export_result      = self.dna.export_result.clone();
+        let import_menu_open = self.dna.import_menu_open;
+        let export_menu_open = self.dna.export_menu_open;
+        let tab_overflow_open = self.dna.tab_overflow_open;
+        let export_loading = self.dna.export_loading;
+        let export_result = self.dna.export_result.clone();
 
         let person_name = self
-            .dna.person_id.as_ref()
-            .and_then(|pid| self.explorer.person_lookup.iter().find(|p| &p.person_id == pid))
+            .dna
+            .person_id
+            .as_ref()
+            .and_then(|pid| {
+                self.explorer
+                    .person_lookup
+                    .iter()
+                    .find(|p| &p.person_id == pid)
+            })
             .and_then(|p| p.name.clone())
             .or_else(|| self.dna.person_id.clone())
             .unwrap_or_default();
 
         // Person switcher: only living people
-        let living_people: Vec<_> = self.explorer.person_lookup.iter()
+        let living_people: Vec<_> = self
+            .explorer
+            .person_lookup
+            .iter()
             .filter(|p| p.death_date.is_none())
-            .cloned().collect();
+            .cloned()
+            .collect();
 
         // Import picker: alive or died >= 2000
-        let importable_people: Vec<_> = self.explorer.person_lookup.iter()
+        let importable_people: Vec<_> = self
+            .explorer
+            .person_lookup
+            .iter()
             .filter(|p| match &p.death_date {
-                None    => true,
-                Some(d) => d.get(..4).and_then(|y| y.parse::<i32>().ok()).map_or(true, |y| y >= 2000),
+                None => true,
+                Some(d) => d
+                    .get(..4)
+                    .and_then(|y| y.parse::<i32>().ok())
+                    .map_or(true, |y| y >= 2000),
             })
-            .cloned().collect();
+            .cloned()
+            .collect();
 
         let search_query = self.dna.person_search.read(cx).content().trim().to_string();
         let search_matches = if picker_open && !search_query.is_empty() {
@@ -52,27 +69,29 @@ impl GpuiRoot {
         let dna_search_input = self.dna.person_search.clone();
 
         // ── Color tokens ──────────────────────────────────────────────────────
-        let c_border   = theme.tokens.colors.border.default;
+        let c_border = theme.tokens.colors.border.default;
         let c_bg_panel = theme.tokens.colors.bg.panel;
-        let c_bg_app   = theme.tokens.colors.bg.app;
+        let c_bg_app = theme.tokens.colors.bg.app;
         let c_bg_hover = theme.tokens.colors.bg.hover;
-        let c_accent   = theme.tokens.colors.accent.default;
-        let c_inverse  = theme.tokens.colors.text.inverse;
-        let c_primary  = theme.tokens.colors.text.primary;
-        let c_muted    = theme.tokens.colors.text.muted;
-        let c_dim      = theme.tokens.colors.text.disabled;
+        let c_accent = theme.tokens.colors.accent.default;
+        let c_inverse = theme.tokens.colors.text.inverse;
+        let c_primary = theme.tokens.colors.text.primary;
+        let c_muted = theme.tokens.colors.text.muted;
+        let c_dim = theme.tokens.colors.text.disabled;
 
         // ── Shared helper: dropdown menu item ─────────────────────────────────
-        let make_import_item = |id: &'static str,
-                                label: &'static str,
-                                enabled: bool| {
+        let make_import_item = |id: &'static str, label: &'static str, enabled: bool| {
             div()
                 .id(id)
-                .px_3().py_1()
+                .px_3()
+                .py_1()
                 .text_xs()
                 .cursor_pointer()
-                .border_b_1().border_color(c_border)
-                .when(enabled,  move |d| d.text_color(c_accent).hover(move |h| h.bg(c_bg_hover)))
+                .border_b_1()
+                .border_color(c_border)
+                .when(enabled, move |d| {
+                    d.text_color(c_accent).hover(move |h| h.bg(c_bg_hover))
+                })
                 .when(!enabled, |d| d.text_color(c_dim))
                 .child(label)
         };
@@ -83,35 +102,36 @@ impl GpuiRoot {
         let export_arrow = if export_menu_open { "▴" } else { "▾" };
 
         let mut top_bar = div()
-            .flex().flex_row().items_center()
-            .px_3().py_1p5()
+            .flex()
+            .flex_row()
+            .items_center()
+            .px_3()
+            .py_1p5()
             .gap_2()
             .bg(c_bg_panel)
-            .border_b_1().border_color(c_border);
+            .border_b_1()
+            .border_color(c_border);
 
         // Left: section label
-        top_bar = top_bar.child(
-            div().text_xs().text_color(c_dim).child(t.dna_section_label),
-        );
+        top_bar = top_bar.child(div().text_xs().text_color(c_dim).child(t.dna_section_label));
 
         // Separator dot
-        top_bar = top_bar.child(
-            div().text_size(px(8.0)).text_color(c_dim).child("·"),
-        );
+        top_bar = top_bar.child(div().text_size(px(8.0)).text_color(c_dim).child("·"));
 
         // Person name (or placeholder when not loaded)
         if loaded && !person_name.is_empty() {
             top_bar = top_bar
-                .child(
-                    div().text_xs().text_color(c_primary).child(person_name),
-                )
+                .child(div().text_xs().text_color(c_primary).child(person_name))
                 .child(
                     div()
                         .id("dna_change_person_btn")
-                        .px_1p5().py_0p5()
-                        .border_1().border_color(c_border)
+                        .px_1p5()
+                        .py_0p5()
+                        .border_1()
+                        .border_color(c_border)
                         .bg(if picker_open { c_bg_hover } else { c_bg_panel })
-                        .text_size(px(9.0)).text_color(c_accent)
+                        .text_size(px(9.0))
+                        .text_color(c_accent)
                         .cursor_pointer()
                         .hover(|h| h.bg(c_bg_hover))
                         .child(if picker_open { "✕" } else { t.dna_change })
@@ -123,9 +143,7 @@ impl GpuiRoot {
                         })),
                 );
         } else if !loaded {
-            top_bar = top_bar.child(
-                div().text_xs().text_color(c_dim).child(t.dna_no_data_short),
-            );
+            top_bar = top_bar.child(div().text_xs().text_color(c_dim).child(t.dna_no_data_short));
         }
 
         // Spacer
@@ -135,10 +153,17 @@ impl GpuiRoot {
         top_bar = top_bar.child(
             div()
                 .id("dna_import_menu_btn")
-                .px_2().py_1()
-                .border_1().border_color(c_border)
-                .bg(if import_menu_open { c_bg_hover } else { c_bg_panel })
-                .text_xs().text_color(c_accent)
+                .px_2()
+                .py_1()
+                .border_1()
+                .border_color(c_border)
+                .bg(if import_menu_open {
+                    c_bg_hover
+                } else {
+                    c_bg_panel
+                })
+                .text_xs()
+                .text_color(c_accent)
                 .cursor_pointer()
                 .hover(move |h| h.bg(c_bg_hover))
                 .child(format!("{} {import_arrow}", t.dna_import_btn))
@@ -152,14 +177,24 @@ impl GpuiRoot {
             top_bar = top_bar.child(
                 div()
                     .id("dna_export_menu_btn")
-                    .px_2().py_1()
-                    .border_1().border_color(c_border)
-                    .bg(if export_menu_open { c_bg_hover } else { c_bg_panel })
+                    .px_2()
+                    .py_1()
+                    .border_1()
+                    .border_color(c_border)
+                    .bg(if export_menu_open {
+                        c_bg_hover
+                    } else {
+                        c_bg_panel
+                    })
                     .text_xs()
                     .text_color(if export_loading { c_dim } else { c_accent })
                     .cursor_pointer()
                     .hover(move |h| h.bg(c_bg_hover))
-                    .child(if export_loading { t.dna_exporting.to_string() } else { format!("{} {export_arrow}", t.dna_export_btn) })
+                    .child(if export_loading {
+                        t.dna_exporting.to_string()
+                    } else {
+                        format!("{} {export_arrow}", t.dna_export_btn)
+                    })
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.handle_message(AppMessage::ToggleDnaExportMenu, cx);
                     })),
@@ -172,31 +207,38 @@ impl GpuiRoot {
         // Person switcher picker (when loaded, Cambiar was clicked)
         if picker_open {
             let mut picker = div()
-                .mx_3().mt_1().mb_1()
-                .flex().flex_col().gap_1().p_2()
+                .mx_3()
+                .mt_1()
+                .mb_1()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .p_2()
                 .bg(c_bg_app)
-                .border_1().border_color(c_border)
+                .border_1()
+                .border_color(c_border)
                 .rounded(px(4.0))
                 .child(dna_search_input.clone());
 
             if search_query.is_empty() {
-                picker = picker.child(
-                    div().text_xs().text_color(c_dim)
-                        .child(t.dna_search_living),
-                );
+                picker = picker.child(div().text_xs().text_color(c_dim).child(t.dna_search_living));
             } else if search_matches.is_empty() {
-                picker = picker.child(
-                    div().text_xs().text_color(c_dim).child(t.dna_no_matches),
-                );
+                picker = picker.child(div().text_xs().text_color(c_dim).child(t.dna_no_matches));
             } else {
                 for (i, candidate) in search_matches.iter().enumerate() {
-                    let cname = candidate.name.clone().unwrap_or_else(|| candidate.person_id.clone());
-                    let cpid  = candidate.person_id.clone();
+                    let cname = candidate
+                        .name
+                        .clone()
+                        .unwrap_or_else(|| candidate.person_id.clone());
+                    let cpid = candidate.person_id.clone();
                     picker = picker.child(
                         div()
                             .id(SharedString::from(format!("dna_pick_{i}")))
-                            .px_2().py_1().rounded(px(3.0))
-                            .text_xs().text_color(c_primary)
+                            .px_2()
+                            .py_1()
+                            .rounded(px(3.0))
+                            .text_xs()
+                            .text_color(c_primary)
                             .cursor_pointer()
                             .hover(move |h| h.bg(c_bg_hover).text_color(c_accent))
                             .child(cname)
@@ -214,70 +256,101 @@ impl GpuiRoot {
         // Import dropdown
         if import_menu_open {
             let mut dropdown = div()
-                .mx_3().mb_1()
-                .border_1().border_color(c_border)
-                .bg(c_bg_panel).rounded(px(4.0))
-                .flex().flex_col().w(px(260.0));
+                .mx_3()
+                .mb_1()
+                .border_1()
+                .border_color(c_border)
+                .bg(c_bg_panel)
+                .rounded(px(4.0))
+                .flex()
+                .flex_col()
+                .w(px(260.0));
 
             dropdown = dropdown
                 .child(
-                    div().px_3().py_1()
-                        .text_size(px(9.0)).text_color(c_dim)
+                    div()
+                        .px_3()
+                        .py_1()
+                        .text_size(px(9.0))
+                        .text_color(c_dim)
                         .child(t.dna_by_person),
                 )
                 .child(
-                    make_import_item("dna_import_file_btn",
-                        "↑ ADN en bruto (23andMe, FTDNA, Ancestry…)", !loading)
+                    make_import_item(
+                        "dna_import_file_btn",
+                        "↑ ADN en bruto (23andMe, FTDNA, Ancestry…)",
+                        !loading,
+                    )
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna.loading { return; }
+                        if this.dna.loading {
+                            return;
+                        }
                         this.handle_message(AppMessage::OpenDnaImportPicker(0), cx);
                     })),
                 )
                 .child(
-                    make_import_item("dna_import_matches_btn",
-                        "↑ Lista de matches (CSV)", !loading)
+                    make_import_item(
+                        "dna_import_matches_btn",
+                        "↑ Lista de matches (CSV)",
+                        !loading,
+                    )
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna.loading { return; }
+                        if this.dna.loading {
+                            return;
+                        }
                         this.handle_message(AppMessage::OpenDnaImportPicker(2), cx);
                     })),
                 )
                 .child(
-                    make_import_item("dna_import_segments_btn",
-                        "↑ Segmentos IBD (CSV)", !loading)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        if this.dna.loading { return; }
-                        this.handle_message(AppMessage::OpenDnaImportPicker(1), cx);
-                    })),
+                    make_import_item("dna_import_segments_btn", "↑ Segmentos IBD (CSV)", !loading)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if this.dna.loading {
+                                return;
+                            }
+                            this.handle_message(AppMessage::OpenDnaImportPicker(1), cx);
+                        })),
                 )
                 .child(
-                    div().px_3().py_1()
-                        .text_size(px(9.0)).text_color(c_dim)
-                        .border_t_1().border_color(c_border)
+                    div()
+                        .px_3()
+                        .py_1()
+                        .text_size(px(9.0))
+                        .text_color(c_dim)
+                        .border_t_1()
+                        .border_color(c_border)
                         .child("FamilySearch"),
                 )
                 .child({
                     let fs_ok = self.fs.fs_connected && loaded && !loading;
-                    make_import_item("dna_import_fs_matches_btn",
-                        "↑ Matches desde FamilySearch", fs_ok)
+                    make_import_item(
+                        "dna_import_fs_matches_btn",
+                        "↑ Matches desde FamilySearch",
+                        fs_ok,
+                    )
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if !this.fs.fs_connected || this.dna.loading { return; }
+                        if !this.fs.fs_connected || this.dna.loading {
+                            return;
+                        }
                         this.dna.import_menu_open = false;
                         this.handle_message(AppMessage::ImportDnaMatchesFromFs, cx);
                     }))
                 })
                 .child(
-                    div().px_3().py_1()
-                        .text_size(px(9.0)).text_color(c_dim)
-                        .border_t_1().border_color(c_border)
+                    div()
+                        .px_3()
+                        .py_1()
+                        .text_size(px(9.0))
+                        .text_color(c_dim)
+                        .border_t_1()
+                        .border_color(c_border)
                         .child(t.dna_global_ref),
                 )
                 .child(
-                    make_import_item("dna_import_traits_csv_btn",
-                        "↑ Rasgos / Traits (CSV)", true)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.dna.import_menu_open = false;
-                        this.handle_message(AppMessage::ImportTraitsCsv, cx);
-                    })),
+                    make_import_item("dna_import_traits_csv_btn", "↑ Rasgos / Traits (CSV)", true)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.dna.import_menu_open = false;
+                            this.handle_message(AppMessage::ImportTraitsCsv, cx);
+                        })),
                 );
 
             top_section = top_section.child(dropdown);
@@ -287,21 +360,34 @@ impl GpuiRoot {
         if export_menu_open {
             let export_enabled = loaded && !export_loading;
             let export_dropdown = div()
-                .mx_3().mb_1()
-                .border_1().border_color(c_border)
-                .bg(c_bg_panel).rounded(px(4.0))
-                .flex().flex_col().w(px(260.0))
+                .mx_3()
+                .mb_1()
+                .border_1()
+                .border_color(c_border)
+                .bg(c_bg_panel)
+                .rounded(px(4.0))
+                .flex()
+                .flex_col()
+                .w(px(260.0))
                 .child(
                     div()
                         .id("dna_export_csv_btn")
-                        .px_3().py_1().text_xs().cursor_pointer()
-                        .border_b_1().border_color(c_border)
-                        .when(export_enabled,  move |d| d.text_color(c_accent).hover(move |h| h.bg(c_bg_hover)))
+                        .px_3()
+                        .py_1()
+                        .text_xs()
+                        .cursor_pointer()
+                        .border_b_1()
+                        .border_color(c_border)
+                        .when(export_enabled, move |d| {
+                            d.text_color(c_accent).hover(move |h| h.bg(c_bg_hover))
+                        })
                         .when(!export_enabled, |d| d.text_color(c_dim))
                         .child(t.dna_export_csv_btn)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.dna.export_menu_open = false;
-                            if !this.dna.loaded || this.dna.export_loading { return; }
+                            if !this.dna.loaded || this.dna.export_loading {
+                                return;
+                            }
                             this.handle_message(AppMessage::ExportDnaCsv, cx);
                         })),
                 );
@@ -313,16 +399,26 @@ impl GpuiRoot {
             let msg = msg.clone();
             top_section = top_section.child(
                 div()
-                    .mx_3().mb_1().px_3().py_1p5()
-                    .rounded(px(4.0)).bg(c_bg_panel)
-                    .border_1().border_color(c_border)
-                    .flex().flex_row().items_center().gap_2()
+                    .mx_3()
+                    .mb_1()
+                    .px_3()
+                    .py_1p5()
+                    .rounded(px(4.0))
+                    .bg(c_bg_panel)
+                    .border_1()
+                    .border_color(c_border)
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap_2()
                     .child(div().text_xs().text_color(c_accent).child(msg))
                     .child(
                         div()
                             .id("dna_export_dismiss_btn")
-                            .px_2().py_0p5()
-                            .text_size(px(10.0)).text_color(c_muted)
+                            .px_2()
+                            .py_0p5()
+                            .text_size(px(10.0))
+                            .text_color(c_muted)
                             .cursor_pointer()
                             .hover(move |h| h.bg(c_bg_hover))
                             .child("✕")
@@ -338,40 +434,51 @@ impl GpuiRoot {
         if import_picker_open {
             let dna_search_input = self.dna.person_search.clone();
             let mut picker = div()
-                .mx_3().mb_1()
-                .flex().flex_col().gap_1().p_2()
+                .mx_3()
+                .mb_1()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .p_2()
                 .bg(c_bg_app)
-                .border_1().border_color(c_border)
+                .border_1()
+                .border_color(c_border)
                 .rounded(px(4.0))
                 .child(
-                    div().text_size(px(9.0)).text_color(c_muted).mb_1()
+                    div()
+                        .text_size(px(9.0))
+                        .text_color(c_muted)
+                        .mb_1()
                         .child(t.dna_who_is_file),
                 )
                 .child(dna_search_input);
 
             if search_query.is_empty() {
-                picker = picker.child(
-                    div().text_xs().text_color(c_dim).child(t.dna_search_name),
-                );
+                picker = picker.child(div().text_xs().text_color(c_dim).child(t.dna_search_name));
             } else if search_matches.is_empty() {
-                picker = picker.child(
-                    div().text_xs().text_color(c_dim).child(t.dna_no_matches),
-                );
+                picker = picker.child(div().text_xs().text_color(c_dim).child(t.dna_no_matches));
             } else {
                 for (i, candidate) in search_matches.iter().enumerate() {
-                    let cname = candidate.name.clone().unwrap_or_else(|| candidate.person_id.clone());
-                    let cpid  = candidate.person_id.clone();
+                    let cname = candidate
+                        .name
+                        .clone()
+                        .unwrap_or_else(|| candidate.person_id.clone());
+                    let cpid = candidate.person_id.clone();
                     picker = picker.child(
                         div()
                             .id(SharedString::from(format!("dna_import_pick_{i}")))
-                            .px_2().py_1().rounded(px(3.0))
-                            .text_xs().text_color(c_accent)
+                            .px_2()
+                            .py_1()
+                            .rounded(px(3.0))
+                            .text_xs()
+                            .text_color(c_accent)
                             .cursor_pointer()
                             .hover(move |h| h.bg(c_bg_hover))
                             .child(cname)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.handle_message(
-                                    AppMessage::DnaImportPickerSelectPerson(cpid.clone()), cx,
+                                    AppMessage::DnaImportPickerSelectPerson(cpid.clone()),
+                                    cx,
                                 );
                             })),
                     );
@@ -381,9 +488,12 @@ impl GpuiRoot {
             picker = picker.child(
                 div()
                     .id("dna_import_picker_cancel")
-                    .mt_1().pt_1()
-                    .border_t_1().border_color(c_border)
-                    .text_size(px(9.0)).text_color(c_muted)
+                    .mt_1()
+                    .pt_1()
+                    .border_t_1()
+                    .border_color(c_border)
+                    .text_size(px(9.0))
+                    .text_color(c_muted)
                     .cursor_pointer()
                     .hover(move |h| h.text_color(c_accent))
                     .child(t.cancel)
@@ -400,19 +510,22 @@ impl GpuiRoot {
         // ── Not-loaded state ──────────────────────────────────────────────────
         if !loaded {
             return div()
-                .size_full().flex().flex_col().bg(c_bg_app)
+                .size_full()
+                .flex()
+                .flex_col()
+                .bg(c_bg_app)
                 .child(top_section)
                 .child(
                     div()
-                        .flex_grow().flex().items_center().justify_center()
-                        .child(
-                            div().text_sm().text_color(c_dim)
-                                .child(if loading {
-                                    "Cargando datos ADN…"
-                                } else {
-                                    "Importa el ADN de una persona para comenzar."
-                                }),
-                        ),
+                        .flex_grow()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(div().text_sm().text_color(c_dim).child(if loading {
+                            "Cargando datos ADN…"
+                        } else {
+                            "Importa el ADN de una persona para comenzar."
+                        })),
                 )
                 .into_any_element();
         }
@@ -436,28 +549,37 @@ impl GpuiRoot {
 
         let secondary_active = tab >= 5;
         let overflow_label: &str = if secondary_active {
-            secondary_tabs.iter().find(|(i, _)| *i == tab).map(|(_, l)| *l).unwrap_or("···")
+            secondary_tabs
+                .iter()
+                .find(|(i, _)| *i == tab)
+                .map(|(_, l)| *l)
+                .unwrap_or("···")
         } else {
             "···"
         };
 
         let mut tab_bar = div()
-            .flex().flex_row().items_center()
-            .gap_1().px_3().py_1()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap_1()
+            .px_3()
+            .py_1()
             .bg(c_bg_panel)
-            .border_b_1().border_color(c_border);
+            .border_b_1()
+            .border_color(c_border);
 
         for (idx, label) in primary_tabs {
             let is_active = tab == idx;
             tab_bar = tab_bar.child(
                 div()
                     .id(("dna_tab", idx as usize))
-                    .px_2().py_0p5()
-                    .text_xs().cursor_pointer()
+                    .px_2()
+                    .py_0p5()
+                    .text_xs()
+                    .cursor_pointer()
                     .rounded(px(3.0))
-                    .when(is_active, |d| {
-                        d.bg(c_accent).text_color(c_inverse)
-                    })
+                    .when(is_active, |d| d.bg(c_accent).text_color(c_inverse))
                     .when(!is_active, |d| {
                         d.text_color(c_muted)
                             .hover(move |h| h.bg(c_bg_hover).text_color(c_primary))
@@ -471,16 +593,16 @@ impl GpuiRoot {
         }
 
         // Separator
-        tab_bar = tab_bar.child(
-            div().w(px(1.0)).h(px(14.0)).bg(c_border).mx_1(),
-        );
+        tab_bar = tab_bar.child(div().w(px(1.0)).h(px(14.0)).bg(c_border).mx_1());
 
         // Overflow button: shows active secondary tab name or "···"
         tab_bar = tab_bar.child(
             div()
                 .id("dna_tab_overflow_btn")
-                .px_2().py_0p5()
-                .text_xs().cursor_pointer()
+                .px_2()
+                .py_0p5()
+                .text_xs()
+                .cursor_pointer()
                 .rounded(px(3.0))
                 .when(secondary_active || tab_overflow_open, move |d| {
                     d.bg(c_accent).text_color(c_inverse)
@@ -500,10 +622,13 @@ impl GpuiRoot {
             let mut overflow_dropdown = div()
                 .absolute()
                 .right(px(12.0))
-                .mt(px(28.0))  // push below the tab bar
-                .border_1().border_color(c_border)
-                .bg(c_bg_panel).rounded(px(4.0))
-                .flex().flex_col()
+                .mt(px(28.0)) // push below the tab bar
+                .border_1()
+                .border_color(c_border)
+                .bg(c_bg_panel)
+                .rounded(px(4.0))
+                .flex()
+                .flex_col()
                 .w(px(160.0))
                 .shadow_md();
 
@@ -512,9 +637,12 @@ impl GpuiRoot {
                 overflow_dropdown = overflow_dropdown.child(
                     div()
                         .id(("dna_overflow_tab", idx as usize))
-                        .px_3().py_1()
-                        .text_xs().cursor_pointer()
-                        .border_b_1().border_color(c_border)
+                        .px_3()
+                        .py_1()
+                        .text_xs()
+                        .cursor_pointer()
+                        .border_b_1()
+                        .border_color(c_border)
                         .when(is_active, move |d| d.text_color(c_accent))
                         .when(!is_active, move |d| {
                             d.text_color(c_muted)
@@ -545,11 +673,13 @@ impl GpuiRoot {
         };
 
         div()
-            .size_full().flex().flex_col().bg(c_bg_app)
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(c_bg_app)
             .child(top_section)
             .child(tab_bar)
             .child(div().flex_grow().overflow_hidden().child(content))
             .into_any_element()
     }
-
 }

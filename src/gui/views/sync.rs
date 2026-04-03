@@ -69,7 +69,8 @@ impl GpuiRoot {
             format!(
                 "{}{}",
                 t.fs_connected_prefix,
-                self.fs.fs_username
+                self.fs
+                    .fs_username
                     .as_deref()
                     .map(|name| format!(" ({name})"))
                     .unwrap_or_default()
@@ -442,45 +443,41 @@ impl GpuiRoot {
                 .scroll_to_item(usize::MAX, gpui::ScrollStrategy::Bottom);
         }
 
-        let log_list = uniform_list(
-            "sync_log_list",
-            entry_count,
-            move |range, _window, _cx| {
-                let theme = &theme_clone;
-                range
-                    .map(|i| {
-                        let entry = &entries[i];
-                        let text_color = if entry.summary.contains("Error")
-                            || entry.summary.contains("error")
-                            || entry.summary.contains("⚠")
-                            || entry.summary.contains("ADVERTENCIA")
-                        {
-                            theme.tokens.colors.status.error
-                        } else if entry.summary.contains("✓")
-                            || entry.summary.contains("imported")
-                            || entry.summary.contains("completed")
-                            || entry.summary.contains("confirmada")
-                        {
-                            theme.tokens.colors.status.success
-                        } else if entry.summary.contains("Discovering")
-                            || entry.summary.contains("Downloading")
-                            || entry.summary.contains("Preparando")
-                        {
-                            theme.tokens.colors.accent.default
-                        } else {
-                            theme.tokens.colors.text.secondary
-                        };
-                        div()
-                            .px_2()
-                            .py_0p5()
-                            .text_size(theme.text_xs())
-                            .font_family(theme.tokens.typography.family.mono)
-                            .text_color(text_color)
-                            .child(format!("[{:>4}] {}", entry.id, entry.summary))
-                    })
-                    .collect()
-            },
-        )
+        let log_list = uniform_list("sync_log_list", entry_count, move |range, _window, _cx| {
+            let theme = &theme_clone;
+            range
+                .map(|i| {
+                    let entry = &entries[i];
+                    let text_color = if entry.summary.contains("Error")
+                        || entry.summary.contains("error")
+                        || entry.summary.contains("⚠")
+                        || entry.summary.contains("ADVERTENCIA")
+                    {
+                        theme.tokens.colors.status.error
+                    } else if entry.summary.contains("✓")
+                        || entry.summary.contains("imported")
+                        || entry.summary.contains("completed")
+                        || entry.summary.contains("confirmada")
+                    {
+                        theme.tokens.colors.status.success
+                    } else if entry.summary.contains("Discovering")
+                        || entry.summary.contains("Downloading")
+                        || entry.summary.contains("Preparando")
+                    {
+                        theme.tokens.colors.accent.default
+                    } else {
+                        theme.tokens.colors.text.secondary
+                    };
+                    div()
+                        .px_2()
+                        .py_0p5()
+                        .text_size(theme.text_xs())
+                        .font_family(theme.tokens.typography.family.mono)
+                        .text_color(text_color)
+                        .child(format!("[{:>4}] {}", entry.id, entry.summary))
+                })
+                .collect()
+        })
         .track_scroll(self.sync_log_scroll_handle.clone())
         // Igual que Zed: scroll del usuario desactiva autoscroll
         .on_scroll_wheel(cx.listener(|this, _ev, _window, cx| {

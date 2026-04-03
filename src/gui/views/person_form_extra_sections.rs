@@ -3,9 +3,9 @@
 use gpui::{AnyElement, Context, FontWeight, IntoElement, Styled, div, prelude::*, px};
 
 use crate::gui::GpuiRoot;
+use crate::gui::ZED_MONO_FONT;
 use crate::gui::theme::AppTheme;
 use crate::gui::views::person_form_types::{DupSearchState, FormSaveState};
-use crate::gui::ZED_MONO_FONT;
 
 // ---------------------------------------------------------------------------
 // Duplicates section

@@ -9,7 +9,11 @@ pub(super) fn filter_by_name(list: &[PersonLookupRow], filter: &str) -> Vec<Pers
     } else {
         list.iter()
             .filter(|p| {
-                p.name.as_deref().unwrap_or("").to_lowercase().contains(filter)
+                p.name
+                    .as_deref()
+                    .unwrap_or("")
+                    .to_lowercase()
+                    .contains(filter)
                     || p.person_id.to_lowercase().contains(filter)
             })
             .cloned()
@@ -77,7 +81,12 @@ pub(super) fn render_pair_result(
             .flex_row()
             .gap_2()
             .items_start()
-            .child(div().w(px(2.0)).h_full().bg(theme.tokens.colors.status.warning))
+            .child(
+                div()
+                    .w(px(2.0))
+                    .h_full()
+                    .bg(theme.tokens.colors.status.warning),
+            )
             .child(
                 div()
                     .py_2()
@@ -97,7 +106,10 @@ pub(super) fn render_pair_result(
         .unwrap_or_else(|| "Relationship found".to_string());
 
     let mut result_col = div().flex().flex_row().gap_2().items_start().child(
-        div().w(px(2.0)).h_full().bg(theme.tokens.colors.status.success),
+        div()
+            .w(px(2.0))
+            .h_full()
+            .bg(theme.tokens.colors.status.success),
     );
 
     let mut inner = div()

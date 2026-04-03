@@ -31,7 +31,8 @@ impl GpuiRoot {
     pub(crate) fn load_person_detail_for_id(&mut self, person_id: String, cx: &mut Context<Self>) {
         // Push the currently viewed person onto the back-navigation stack
         if let Some(current) = self
-            .explorer.person_detail
+            .explorer
+            .person_detail
             .as_ref()
             .map(|d| d.person.person_id.clone())
         {
@@ -57,7 +58,11 @@ impl GpuiRoot {
         }
     }
 
-    pub(crate) fn load_person_detail_internal(&mut self, person_id: String, cx: &mut Context<Self>) {
+    pub(crate) fn load_person_detail_internal(
+        &mut self,
+        person_id: String,
+        cx: &mut Context<Self>,
+    ) {
         // Clear stale data and show loading indicator immediately
         self.explorer.person_edit.mode = false;
         self.explorer.person_detail = None;

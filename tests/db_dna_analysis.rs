@@ -29,17 +29,48 @@ fn insert_person(conn: &rusqlite::Connection, person_id: &str) -> Result<()> {
 fn seed_snps(conn: &rusqlite::Connection, person_id: &str) -> Result<()> {
     // chr1: AA (hom), AT (het), A- (missing); chr2: GG (hom), CT (het)
     let snps = vec![
-        DnaRawSnpInput { rsid: "rs1".into(), chromosome: "1".into(), position: 100, genotype: "AA".into() },
-        DnaRawSnpInput { rsid: "rs2".into(), chromosome: "1".into(), position: 200, genotype: "AT".into() },
-        DnaRawSnpInput { rsid: "rs3".into(), chromosome: "1".into(), position: 300, genotype: "A-".into() },
-        DnaRawSnpInput { rsid: "rs4".into(), chromosome: "2".into(), position: 100, genotype: "GG".into() },
-        DnaRawSnpInput { rsid: "rs5".into(), chromosome: "2".into(), position: 200, genotype: "CT".into() },
+        DnaRawSnpInput {
+            rsid: "rs1".into(),
+            chromosome: "1".into(),
+            position: 100,
+            genotype: "AA".into(),
+        },
+        DnaRawSnpInput {
+            rsid: "rs2".into(),
+            chromosome: "1".into(),
+            position: 200,
+            genotype: "AT".into(),
+        },
+        DnaRawSnpInput {
+            rsid: "rs3".into(),
+            chromosome: "1".into(),
+            position: 300,
+            genotype: "A-".into(),
+        },
+        DnaRawSnpInput {
+            rsid: "rs4".into(),
+            chromosome: "2".into(),
+            position: 100,
+            genotype: "GG".into(),
+        },
+        DnaRawSnpInput {
+            rsid: "rs5".into(),
+            chromosome: "2".into(),
+            position: 200,
+            genotype: "CT".into(),
+        },
     ];
     replace_dna_raw_snps(conn, person_id, &snps)?;
     Ok(())
 }
 
-fn seed_trait(conn: &rusqlite::Connection, rsid: &str, category: &str, trait_name: &str, allele: &str) -> Result<()> {
+fn seed_trait(
+    conn: &rusqlite::Connection,
+    rsid: &str,
+    category: &str,
+    trait_name: &str,
+    allele: &str,
+) -> Result<()> {
     upsert_dna_trait(
         conn,
         &DnaTraitEntry {
@@ -88,7 +119,10 @@ fn get_dna_traits_routes_to_correct_category() -> Result<()> {
     assert_eq!(resp.summary.behavior, 1);
     assert_eq!(resp.categories.health[0].trait_name, "BRCA risk");
     assert_eq!(resp.categories.physical[0].trait_name, "Eye color");
-    assert_eq!(resp.categories.behavior[0].trait_name, "Caffeine sensitivity");
+    assert_eq!(
+        resp.categories.behavior[0].trait_name,
+        "Caffeine sensitivity"
+    );
     Ok(())
 }
 
@@ -106,8 +140,14 @@ fn get_dna_traits_computes_copies() -> Result<()> {
     let resp = get_dna_traits(&conn, "P-001")?;
     let items = &resp.categories.health;
     assert_eq!(items.len(), 2);
-    let hom = items.iter().find(|i| i.trait_name == "Trait homozygous").unwrap();
-    let het = items.iter().find(|i| i.trait_name == "Trait heterozygous").unwrap();
+    let hom = items
+        .iter()
+        .find(|i| i.trait_name == "Trait homozygous")
+        .unwrap();
+    let het = items
+        .iter()
+        .find(|i| i.trait_name == "Trait heterozygous")
+        .unwrap();
     assert_eq!(hom.copies, 2);
     assert_eq!(het.copies, 1);
     Ok(())
@@ -133,7 +173,10 @@ fn get_dna_traits_ignores_unknown_category() -> Result<()> {
     )?;
 
     let resp = get_dna_traits(&conn, "P-001")?;
-    assert_eq!(resp.summary.health + resp.summary.physical + resp.summary.behavior, 0);
+    assert_eq!(
+        resp.summary.health + resp.summary.physical + resp.summary.behavior,
+        0
+    );
     Ok(())
 }
 
@@ -189,9 +232,24 @@ fn get_raw_snps_filtered_by_chromosome() -> Result<()> {
 
     // Use rsids that don't contain "X" so the filter is a pure chromosome match.
     let snps = vec![
-        DnaRawSnpInput { rsid: "rs100".into(), chromosome: "1".into(), position: 100, genotype: "AA".into() },
-        DnaRawSnpInput { rsid: "rs200".into(), chromosome: "X".into(), position: 200, genotype: "GG".into() },
-        DnaRawSnpInput { rsid: "rs300".into(), chromosome: "X".into(), position: 300, genotype: "CT".into() },
+        DnaRawSnpInput {
+            rsid: "rs100".into(),
+            chromosome: "1".into(),
+            position: 100,
+            genotype: "AA".into(),
+        },
+        DnaRawSnpInput {
+            rsid: "rs200".into(),
+            chromosome: "X".into(),
+            position: 200,
+            genotype: "GG".into(),
+        },
+        DnaRawSnpInput {
+            rsid: "rs300".into(),
+            chromosome: "X".into(),
+            position: 300,
+            genotype: "CT".into(),
+        },
     ];
     replace_dna_raw_snps(&conn, "P-001", &snps)?;
 
@@ -367,20 +425,18 @@ fn get_dna_painter_builds_segment_and_legend() -> Result<()> {
         &conn,
         "P-001",
         "ancestrydna",
-        &[
-            DnaSegmentInput {
-                chromosome: "1".into(),
-                start_pos: 1_000_000,
-                end_pos: 5_000_000,
-                centimorgans: Some(25.0),
-                ancestry: Some("Iberian".into()),
-                match_name: None,
-                branch_side: Some("maternal".into()),
-                branch_label: Some("Abuelos".into()),
-                ancestor_person_id: None,
-                segment_kind: Some("painter".into()),
-            },
-        ],
+        &[DnaSegmentInput {
+            chromosome: "1".into(),
+            start_pos: 1_000_000,
+            end_pos: 5_000_000,
+            centimorgans: Some(25.0),
+            ancestry: Some("Iberian".into()),
+            match_name: None,
+            branch_side: Some("maternal".into()),
+            branch_label: Some("Abuelos".into()),
+            ancestor_person_id: None,
+            segment_kind: Some("painter".into()),
+        }],
     )?;
 
     let resp = get_dna_painter(&conn, "P-001")?;
@@ -423,6 +479,9 @@ fn get_dna_painter_excludes_match_kind_segments() -> Result<()> {
     )?;
 
     let resp = get_dna_painter(&conn, "P-001")?;
-    assert_eq!(resp.summary.segments, 0, "match-kind segments should be excluded from painter");
+    assert_eq!(
+        resp.summary.segments, 0,
+        "match-kind segments should be excluded from painter"
+    );
     Ok(())
 }

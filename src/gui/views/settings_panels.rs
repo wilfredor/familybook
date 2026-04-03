@@ -35,7 +35,11 @@ impl GpuiRoot {
                             .w(px(120.0))
                             .child(t.db_path_label),
                     )
-                    .child(div().text_color(theme.tokens.colors.text.primary).child(db_path)),
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.primary)
+                            .child(db_path),
+                    ),
             )
             .child(
                 div()
@@ -48,13 +52,19 @@ impl GpuiRoot {
                             .w(px(120.0))
                             .child(t.tree_root_label),
                     )
-                    .child(div().text_color(theme.tokens.colors.text.primary).child(root_id)),
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.primary)
+                            .child(root_id),
+                    ),
             )
-
-        .into_any_element()
+            .into_any_element()
     }
 
-    pub(crate) fn render_settings_tree_panel(&self, cx: &mut gpui::Context<Self>) -> gpui::AnyElement {
+    pub(crate) fn render_settings_tree_panel(
+        &self,
+        cx: &mut gpui::Context<Self>,
+    ) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let _settings_field_w = gpui::px(320.0);
@@ -150,18 +160,20 @@ impl GpuiRoot {
                         )
                         .id("apply_root_btn")
                         .on_click(cx.listener(|this, _, _, cx| {
-                                if this.tree.tree_loading || this.explorer.people_lookup_loading {
-                                    return;
-                                }
-                                this.apply_root_from_settings(cx);
-                            })),
+                            if this.tree.tree_loading || this.explorer.people_lookup_loading {
+                                return;
+                            }
+                            this.apply_root_from_settings(cx);
+                        })),
                     ),
             )
-
-        .into_any_element()
+            .into_any_element()
     }
 
-    pub(crate) fn render_settings_actions_panel(&self, cx: &mut gpui::Context<Self>) -> gpui::AnyElement {
+    pub(crate) fn render_settings_actions_panel(
+        &self,
+        cx: &mut gpui::Context<Self>,
+    ) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let people_lookup_loading = self.explorer.people_lookup_loading;
@@ -173,7 +185,12 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .gap_2()
-            .child(div().text_sm().text_color(theme.tokens.colors.text.secondary).child(t.section_actions))
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(theme.tokens.colors.text.secondary)
+                    .child(t.section_actions),
+            )
             .child(
                 button(
                     theme,
@@ -226,7 +243,6 @@ impl GpuiRoot {
                     this.handle_message(AppMessage::NavigateTo(View::Tree), cx);
                 })),
             )
-
-        .into_any_element()
+            .into_any_element()
     }
 }

@@ -1,7 +1,9 @@
 #![allow(dead_code)]
 use gpui::{Div, FontWeight, IntoElement, SharedString, Styled, div, prelude::*, px};
 
-use crate::gui::theme::{AppTheme, ThemeMode, apply_panel_default, apply_panel_elevated, apply_panel_muted};
+use crate::gui::theme::{
+    AppTheme, ThemeMode, apply_panel_default, apply_panel_elevated, apply_panel_muted,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PanelVariant {

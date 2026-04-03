@@ -4,10 +4,10 @@ use std::time::UNIX_EPOCH;
 use anyhow::{Context as AnyhowContext, Result, anyhow};
 
 use super::data_io_archive::add_dir_to_zip;
-#[cfg(feature = "backup-7z")]
-use super::data_io_archive::{copy_dir_recursive, find_first_file_with_extensions};
 #[allow(unused_imports)]
 use super::data_io_archive::import_sqlite_from_7z;
+#[cfg(feature = "backup-7z")]
+use super::data_io_archive::{copy_dir_recursive, find_first_file_with_extensions};
 
 use familybook::db;
 

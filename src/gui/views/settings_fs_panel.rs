@@ -4,7 +4,10 @@ use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
-    pub(crate) fn render_settings_fs_panel(&self, cx: &mut gpui::Context<Self>) -> gpui::AnyElement {
+    pub(crate) fn render_settings_fs_panel(
+        &self,
+        cx: &mut gpui::Context<Self>,
+    ) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let _settings_field_w = gpui::px(320.0);
@@ -18,8 +21,15 @@ impl GpuiRoot {
         } else if fs_auth_pending {
             t_borrow.fs_waiting_callback.to_string()
         } else if fs_connected {
-            format!("{}{}", t_borrow.fs_connected_prefix,
-                self.fs.fs_username.as_deref().map(|n| format!(" ({n})")).unwrap_or_default())
+            format!(
+                "{}{}",
+                t_borrow.fs_connected_prefix,
+                self.fs
+                    .fs_username
+                    .as_deref()
+                    .map(|n| format!(" ({n})"))
+                    .unwrap_or_default()
+            )
         } else {
             t_borrow.fs_inactive.to_string()
         };
@@ -93,7 +103,12 @@ impl GpuiRoot {
                             .child(format!("Config: {fs_config_path}")),
                     ),
             )
-            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(t.fs_client_id))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.tokens.colors.text.muted)
+                    .child(t.fs_client_id),
+            )
             .child(fs_client_input.clone())
             .child(
                 div()
@@ -102,7 +117,12 @@ impl GpuiRoot {
                     .child(t.fs_auth_url),
             )
             .child(fs_authorization_input.clone())
-            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child(t.fs_token_url))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.tokens.colors.text.muted)
+                    .child(t.fs_token_url),
+            )
             .child(fs_token_input.clone())
             .child(
                 div()
@@ -156,9 +176,7 @@ impl GpuiRoot {
                         .id("fs_save_config_btn")
                         .on_click(cx.listener(|this, _, _, cx| {
                             if let Err(err) = this.save_fs_settings(cx) {
-                                this.set_error(format!(
-                                    "save FamilySearch config: {err:#}"
-                                ));
+                                this.set_error(format!("save FamilySearch config: {err:#}"));
                             }
                             cx.notify();
                         })),
@@ -179,13 +197,14 @@ impl GpuiRoot {
                         )
                         .id("fs_connect_btn")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            if this.fs.fs_connected || this.fs.fs_auth_in_progress || this.fs.fs_pending_auth.is_some() {
+                            if this.fs.fs_connected
+                                || this.fs.fs_auth_in_progress
+                                || this.fs.fs_pending_auth.is_some()
+                            {
                                 return;
                             }
                             if let Err(err) = this.start_fs_auth(cx) {
-                                this.set_error(format!(
-                                    "iniciar oauth familysearch: {err:#}"
-                                ));
+                                this.set_error(format!("iniciar oauth familysearch: {err:#}"));
                             }
                             cx.notify();
                         })),
@@ -205,7 +224,8 @@ impl GpuiRoot {
                             )
                             .id("fs_complete_auth_btn")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                if this.fs.fs_auth_in_progress || this.fs.fs_pending_auth.is_none() {
+                                if this.fs.fs_auth_in_progress || this.fs.fs_pending_auth.is_none()
+                                {
                                     return;
                                 }
                                 if let Err(err) = this.complete_fs_auth_from_callback(cx) {
@@ -226,7 +246,8 @@ impl GpuiRoot {
                             )
                             .id("fs_cancel_auth_btn")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                if this.fs.fs_auth_in_progress || this.fs.fs_pending_auth.is_none() {
+                                if this.fs.fs_auth_in_progress || this.fs.fs_pending_auth.is_none()
+                                {
                                     return;
                                 }
                                 this.cancel_fs_auth(cx);
@@ -244,19 +265,19 @@ impl GpuiRoot {
                         )
                         .id("fs_disconnect_btn")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            if !this.fs.fs_connected || this.fs.fs_auth_in_progress || this.fs.fs_pending_auth.is_some() {
+                            if !this.fs.fs_connected
+                                || this.fs.fs_auth_in_progress
+                                || this.fs.fs_pending_auth.is_some()
+                            {
                                 return;
                             }
                             if let Err(err) = this.disconnect_familysearch(cx) {
-                                this.set_error(format!(
-                                    "desconectar familysearch: {err:#}"
-                                ));
+                                this.set_error(format!("desconectar familysearch: {err:#}"));
                             }
                             cx.notify();
                         })),
                     ),
             )
-
-        .into_any_element()
+            .into_any_element()
     }
 }

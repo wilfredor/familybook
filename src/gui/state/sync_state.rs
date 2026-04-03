@@ -47,8 +47,7 @@ pub(crate) struct SyncViewState {
 
 impl SyncViewState {
     pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
-        let input_root =
-            cx.new(|cx| GpuiTextInput::new(cx, "Root Person ID (FamilySearch)"));
+        let input_root = cx.new(|cx| GpuiTextInput::new(cx, "Root Person ID (FamilySearch)"));
         let input_ancestors = cx.new(|cx| GpuiTextInput::new(cx, "4"));
         let input_collateral = cx.new(|cx| GpuiTextInput::new(cx, "2"));
         let input_descendants = cx.new(|cx| GpuiTextInput::new(cx, "3"));

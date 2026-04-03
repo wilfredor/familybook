@@ -33,11 +33,9 @@ impl HistoricalViewState {
         let input_end_year = cx.new(|cx| GpuiTextInput::new(cx, "End year..."));
         let input_desc = cx.new(|cx| GpuiTextInput::new(cx, "Description..."));
         let input_source_url = cx.new(|cx| GpuiTextInput::new(cx, "Source URL..."));
-        let input_match_terms =
-            cx.new(|cx| GpuiTextInput::new(cx, "Terms (comma-separated)..."));
+        let input_match_terms = cx.new(|cx| GpuiTextInput::new(cx, "Terms (comma-separated)..."));
         let sync_input_year_from = cx.new(|cx| GpuiTextInput::new(cx, "1900"));
-        let sync_input_year_to =
-            cx.new(|cx| GpuiTextInput::new(cx, &db::events::utc_now()[0..4]));
+        let sync_input_year_to = cx.new(|cx| GpuiTextInput::new(cx, &db::events::utc_now()[0..4]));
         let sync_input_country = cx.new(|cx| GpuiTextInput::new(cx, "Venezuela"));
 
         Self {

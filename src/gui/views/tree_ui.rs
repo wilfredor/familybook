@@ -1,6 +1,7 @@
 use gpui::{Context, IntoElement, MouseButton, Window, div, prelude::*, px};
 
 use super::tree_helpers::find_person_lookup_matches;
+use super::tree_types::TreeLayoutMode;
 use crate::gui::{GpuiRoot, NODE_RADIUS, SIDEBAR_WIDTH, i18n};
 
 impl GpuiRoot {
@@ -15,70 +16,76 @@ impl GpuiRoot {
         self.tree.tree_w = (f32::from(vp.width) - SIDEBAR_WIDTH).max(100.0);
         self.tree.tree_h = f32::from(vp.height).max(100.0);
 
-        // Zoom should scale the full tree scene (cards, avatars and connectors),
-        // not only edge strokes.
-        let radius = (NODE_RADIUS * self.tree.zoom).clamp(14.0, 120.0);
-        let selected_id = self.explorer.selected_person_id.clone();
-        let node_stub_color: gpui::Rgba = theme.tokens.colors.bg.hover.into();
-        let layout = self.visible_layout();
-        let tree_w = self.tree.tree_w;
-        let tree_h = self.tree.tree_h;
+        let scene = match self.tree.layout_mode {
+            TreeLayoutMode::Fan => self.render_tree_fan_scene(cx),
+            TreeLayoutMode::Standard => {
+                // Zoom should scale the full tree scene (cards, avatars and connectors),
+                // not only edge strokes.
+                let radius = (NODE_RADIUS * self.tree.zoom).clamp(14.0, 120.0);
+                let selected_id = self.explorer.selected_person_id.clone();
+                let node_stub_color: gpui::Rgba = theme.tokens.colors.bg.hover.into();
+                let layout = self.visible_layout();
+                let tree_w = self.tree.tree_w;
+                let tree_h = self.tree.tree_h;
+                let canvas_layer = self.render_tree_canvas_layer(&layout);
 
-        // ── Canvas layer (edge lines and bracket connectors) ────────────────
-        let canvas_layer = self.render_tree_canvas_layer(&layout);
+                let mut scene = div()
+                    .id("tree-scene")
+                    .relative()
+                    .w(px(tree_w))
+                    .h(px(tree_h))
+                    .overflow_hidden()
+                    .track_scroll(&self.scroll_handle)
+                    .bg(theme.tokens.colors.bg.panel)
+                    .child(
+                        div()
+                            .id((
+                                "tree_canvas_mode",
+                                if self.tree.curved_edges {
+                                    1usize
+                                } else {
+                                    0usize
+                                },
+                            ))
+                            .absolute()
+                            .top(px(0.0))
+                            .left(px(0.0))
+                            .size_full()
+                            .child(canvas_layer),
+                    )
+                    .on_scroll_wheel(cx.listener(Self::on_tree_scroll))
+                    .on_mouse_down(MouseButton::Left, cx.listener(Self::on_tree_mouse_down))
+                    .on_mouse_down(MouseButton::Middle, cx.listener(Self::on_tree_mouse_down))
+                    .on_mouse_down(MouseButton::Right, cx.listener(Self::on_tree_mouse_down))
+                    .on_mouse_move(cx.listener(Self::on_tree_mouse_move))
+                    .on_mouse_up(MouseButton::Left, cx.listener(Self::on_tree_mouse_up))
+                    .on_mouse_up(MouseButton::Middle, cx.listener(Self::on_tree_mouse_up))
+                    .on_mouse_up(MouseButton::Right, cx.listener(Self::on_tree_mouse_up));
 
-        // ── Scene container ─────────────────────────────────────────────────
-        let mut scene = div()
-            .id("tree-scene")
-            .relative()
-            .w(px(tree_w))
-            .h(px(tree_h))
-            .overflow_hidden()
-            .track_scroll(&self.scroll_handle)
-            .bg(theme.tokens.colors.bg.panel)
-            .child(
-                div()
-                    .id((
-                        "tree_canvas_mode",
-                        if self.tree.curved_edges {
-                            1usize
-                        } else {
-                            0usize
-                        },
-                    ))
-                    .absolute()
-                    .top(px(0.0))
-                    .left(px(0.0))
-                    .size_full()
-                    .child(canvas_layer),
-            )
-            .on_scroll_wheel(cx.listener(Self::on_tree_scroll))
-            .on_mouse_down(MouseButton::Left, cx.listener(Self::on_tree_mouse_down))
-            .on_mouse_down(MouseButton::Middle, cx.listener(Self::on_tree_mouse_down))
-            .on_mouse_down(MouseButton::Right, cx.listener(Self::on_tree_mouse_down))
-            .on_mouse_move(cx.listener(Self::on_tree_mouse_move))
-            .on_mouse_up(MouseButton::Left, cx.listener(Self::on_tree_mouse_up))
-            .on_mouse_up(MouseButton::Middle, cx.listener(Self::on_tree_mouse_up))
-            .on_mouse_up(MouseButton::Right, cx.listener(Self::on_tree_mouse_up));
+                if self.tree.hand_tool_enabled {
+                    scene = scene.cursor_move();
+                }
 
-        if self.tree.hand_tool_enabled {
-            scene = scene.cursor_move();
-        }
+                if let Some(layout) = layout.as_ref() {
+                    let node_elements = self.render_tree_node_cards(
+                        layout,
+                        &selected_id,
+                        node_stub_color,
+                        radius,
+                        cx,
+                    );
+                    scene = scene.children(node_elements);
 
-        if let Some(layout) = layout.as_ref() {
-            // ── Node cards and overlay elements ─────────────────────────────
-            let node_elements =
-                self.render_tree_node_cards(layout, &selected_id, node_stub_color, radius, cx);
-            scene = scene.children(node_elements);
+                    if let Some(picker) = self.render_tree_spouse_picker(layout, cx) {
+                        scene = scene.child(picker);
+                    }
+                } else {
+                    scene = scene.child(self.render_tree_empty_placeholder(tree_w, tree_h));
+                }
 
-            // ── Spouse picker popup ──────────────────────────────────────────
-            if let Some(picker) = self.render_tree_spouse_picker(layout, cx) {
-                scene = scene.child(picker);
+                scene.into_any_element()
             }
-        } else {
-            // ── Empty placeholder ────────────────────────────────────────────
-            scene = scene.child(self.render_tree_empty_placeholder(tree_w, tree_h));
-        }
+        };
 
         let controls = self.render_tree_controls(window, cx);
         let header = self.render_tree_search_header(cx);

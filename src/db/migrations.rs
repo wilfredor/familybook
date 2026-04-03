@@ -7,13 +7,13 @@ use anyhow::{Context, Result};
 use rusqlite::Connection;
 
 const DEFAULT_SYNC_CONFIG: [(&str, &str); 7] = [
-    ("sync_stale_person_hours",    "24"),
-    ("sync_stale_notes_hours",     "72"),
-    ("sync_stale_sources_hours",   "72"),
-    ("sync_stale_memories_hours",  "168"),
+    ("sync_stale_person_hours", "24"),
+    ("sync_stale_notes_hours", "72"),
+    ("sync_stale_sources_hours", "72"),
+    ("sync_stale_memories_hours", "168"),
     ("sync_stale_portraits_hours", "720"),
-    ("sync_max_retries",           "3"),
-    ("sync_retry_delay_minutes",   "10"),
+    ("sync_max_retries", "3"),
+    ("sync_retry_delay_minutes", "10"),
 ];
 
 pub(super) fn configure_connection(conn: &Connection) -> Result<()> {
@@ -292,6 +292,19 @@ CREATE TABLE IF NOT EXISTS dna_matches (
     FOREIGN KEY (person_id) REFERENCES persons(person_id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_dna_matches_person_id ON dna_matches(person_id);
+
+CREATE TABLE IF NOT EXISTS dna_match_links (
+    person_id            TEXT NOT NULL,
+    match_name           TEXT NOT NULL,
+    candidate_person_id  TEXT NOT NULL,
+    status               TEXT NOT NULL DEFAULT 'pending',
+    score                REAL NOT NULL DEFAULT 0.0,
+    reason               TEXT NOT NULL DEFAULT '',
+    created_at           TEXT NOT NULL,
+    PRIMARY KEY (person_id, match_name, candidate_person_id),
+    FOREIGN KEY (person_id) REFERENCES persons(person_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_dna_match_links_person ON dna_match_links(person_id, match_name);
 
 CREATE TABLE IF NOT EXISTS dna_snp_annotations (
     rsid                  TEXT PRIMARY KEY,

@@ -105,21 +105,26 @@ impl GpuiRoot {
                                             )
                                         }) {
                                             Err(err) => {
-                                                this.set_error(format!(
-                                                    "importar gedcom: {err:#}"
-                                                ));
+                                                this.set_error(format!("importar gedcom: {err:#}"));
                                             }
                                             Ok(report) => {
                                                 let t = crate::gui::i18n::t(this.lang);
                                                 this.load_people_lookup_async(false, cx);
-                                                this.handle_message(AppMessage::NavigateTo(View::Explorer), cx);
+                                                this.handle_message(
+                                                    AppMessage::NavigateTo(View::Explorer),
+                                                    cx,
+                                                );
                                                 this.set_info(format!(
                                                     "{}: {} {}, {} {}, {} {}, {} {}",
                                                     t.gedcom_imported_label,
-                                                    report.created, t.gedcom_created,
-                                                    report.updated, t.gedcom_updated,
-                                                    report.skipped, t.gedcom_skipped,
-                                                    report.errors.len(), t.gedcom_errors_label,
+                                                    report.created,
+                                                    t.gedcom_created,
+                                                    report.updated,
+                                                    t.gedcom_updated,
+                                                    report.skipped,
+                                                    t.gedcom_skipped,
+                                                    report.errors.len(),
+                                                    t.gedcom_errors_label,
                                                 ));
                                             }
                                         }
@@ -150,9 +155,12 @@ impl GpuiRoot {
                     .text_color(theme.tokens.colors.text.primary)
                     .child(t.wizard_import_fs),
             )
-            .child(div().text_xs().text_color(theme.tokens.colors.text.disabled).child(
-                t.wizard_import_fs_desc,
-            ))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.tokens.colors.text.disabled)
+                    .child(t.wizard_import_fs_desc),
+            )
             .child(
                 div()
                     .id("wizard_fs_btn")

@@ -1,6 +1,7 @@
 use gpui::{Context, IntoElement, Window, div, prelude::*, px};
 
 use super::tree_types::format_zoom_percent;
+use crate::gui::messages::AppMessage;
 use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
@@ -13,6 +14,7 @@ impl GpuiRoot {
         let t = i18n::t(self.lang);
         let fullscreen = window.is_fullscreen();
         let zoom_percent = format_zoom_percent(self.tree.zoom);
+        let layout_mode = self.tree.layout_mode;
 
         div()
             .absolute()
@@ -83,6 +85,74 @@ impl GpuiRoot {
                     .items_center()
                     .child(
                         div()
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .child(t.tree_layout_label),
+                    )
+                    .child(
+                        div()
+                            .id("tree_layout_standard")
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .when(
+                                layout_mode == crate::gui::views::tree::TreeLayoutMode::Standard,
+                                |this| this.bg(theme.tokens.colors.bg.selected),
+                            )
+                            .when(
+                                layout_mode != crate::gui::views::tree::TreeLayoutMode::Standard,
+                                |this| this.bg(theme.tokens.colors.bg.panel),
+                            )
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .text_xs()
+                            .child(t.tree_layout_standard)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.handle_message(
+                                    AppMessage::SetTreeLayoutMode(
+                                        crate::gui::views::tree::TreeLayoutMode::Standard,
+                                    ),
+                                    cx,
+                                );
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id("tree_layout_fan")
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .when(
+                                layout_mode == crate::gui::views::tree::TreeLayoutMode::Fan,
+                                |this| this.bg(theme.tokens.colors.bg.selected),
+                            )
+                            .when(
+                                layout_mode != crate::gui::views::tree::TreeLayoutMode::Fan,
+                                |this| this.bg(theme.tokens.colors.bg.panel),
+                            )
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .text_xs()
+                            .child(t.tree_layout_fan)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.handle_message(
+                                    AppMessage::SetTreeLayoutMode(
+                                        crate::gui::views::tree::TreeLayoutMode::Fan,
+                                    ),
+                                    cx,
+                                );
+                            })),
+                    )
+            )
+            .child(
+                div()
+                    .flex()
+                    .gap_1()
+                    .items_center()
+                    .child(
+                        div()
                             .id("toggle_hand")
                             .px_2()
                             .py_1()
@@ -108,31 +178,36 @@ impl GpuiRoot {
                                 cx.notify();
                             })),
                     )
-                    .child(
-                        div()
-                            .id("toggle_curved_edges")
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(theme.tokens.colors.border.default)
-                            .when(self.tree.curved_edges, |this| {
-                                this.bg(theme.tokens.colors.bg.selected)
-                            })
-                            .when(!self.tree.curved_edges, |this| {
-                                this.bg(theme.tokens.colors.bg.panel)
-                            })
-                            .cursor_pointer()
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                            .text_xs()
-                            .child(if self.tree.curved_edges {
-                                t.tree_curves
-                            } else {
-                                t.tree_straight
-                            })
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.tree.curved_edges = !this.tree.curved_edges;
-                                cx.notify();
-                            })),
+                    .when(
+                        layout_mode == crate::gui::views::tree::TreeLayoutMode::Standard,
+                        |this| {
+                            this.child(
+                                div()
+                                    .id("toggle_curved_edges")
+                                    .px_2()
+                                    .py_1()
+                                    .border_1()
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .when(self.tree.curved_edges, |this| {
+                                        this.bg(theme.tokens.colors.bg.selected)
+                                    })
+                                    .when(!self.tree.curved_edges, |this| {
+                                        this.bg(theme.tokens.colors.bg.panel)
+                                    })
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                    .text_xs()
+                                    .child(if self.tree.curved_edges {
+                                        t.tree_curves
+                                    } else {
+                                        t.tree_straight
+                                    })
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.tree.curved_edges = !this.tree.curved_edges;
+                                        cx.notify();
+                                    })),
+                            )
+                        },
                     )
                     .child(
                         div()
@@ -165,7 +240,10 @@ impl GpuiRoot {
                         div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
-                            .child(format!("{} {}", t.tree_anc_prefix, self.tree.pedigree_depth)),
+                            .child(format!(
+                                "{} {}",
+                                t.tree_anc_prefix, self.tree.pedigree_depth
+                            )),
                     )
                     .child(
                         div()

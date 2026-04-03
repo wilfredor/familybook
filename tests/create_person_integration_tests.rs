@@ -233,7 +233,12 @@ fn create_person_blocked_on_probable_duplicate() -> Result<()> {
     let result = create_person::create_person_in_tree(&conn, req);
 
     assert!(result.is_err(), "debería bloquearse por duplicado probable");
-    assert!(result.unwrap_err().to_string().contains("probable duplicate"));
+    assert!(
+        result
+            .unwrap_err()
+            .to_string()
+            .contains("probable duplicate")
+    );
     Ok(())
 }
 

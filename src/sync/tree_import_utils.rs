@@ -54,7 +54,10 @@ pub(crate) fn read_string(value: &Value, pointer: &str) -> Option<String> {
         .map(ToString::to_string)
 }
 
-pub(crate) fn send_line(progress_tx: &mpsc::UnboundedSender<SyncProgressEvent>, line: impl Into<String>) {
+pub(crate) fn send_line(
+    progress_tx: &mpsc::UnboundedSender<SyncProgressEvent>,
+    line: impl Into<String>,
+) {
     let _ = progress_tx.send(SyncProgressEvent::Line(line.into()));
 }
 

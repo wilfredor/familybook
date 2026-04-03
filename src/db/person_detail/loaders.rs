@@ -6,8 +6,8 @@ use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
 use crate::db::people::decorate_portrait_url;
 use crate::db::person_facts;
 
-use super::{PersonDetailPerson, PersonFact, RelatedPersonSummary, RelationshipRow};
 use super::normalizers;
+use super::{PersonDetailPerson, PersonFact, RelatedPersonSummary, RelationshipRow};
 
 pub(super) fn load_person_detail_person(
     conn: &Connection,

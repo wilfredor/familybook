@@ -15,10 +15,7 @@ impl PersonDraft {
 
         for (i, name) in self.names.iter().enumerate() {
             if name.full_text.trim().is_empty() {
-                return Err(format!(
-                    "Name {}: full text cannot be empty",
-                    i + 1
-                ));
+                return Err(format!("Name {}: full text cannot be empty", i + 1));
             }
         }
 

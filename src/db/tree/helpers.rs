@@ -39,7 +39,10 @@ pub(super) const PERSON_SUMMARY_SELECT: &str = "
     LEFT JOIN person_sync_state pss ON pss.person_id = p.person_id
 ";
 
-pub(super) fn load_person_summary(conn: &Connection, person_id: &str) -> Result<Option<PersonSummary>> {
+pub(super) fn load_person_summary(
+    conn: &Connection,
+    person_id: &str,
+) -> Result<Option<PersonSummary>> {
     let sql = format!("{PERSON_SUMMARY_SELECT} WHERE p.person_id = ?1");
     conn.query_row(&sql, params![person_id], map_person_summary_row)
         .optional()

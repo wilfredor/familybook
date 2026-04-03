@@ -143,7 +143,8 @@ impl GpuiRoot {
                     self.fs.fs_auto_callback_received = true;
 
                     let pending = self
-                        .fs.fs_pending_auth
+                        .fs
+                        .fs_pending_auth
                         .clone()
                         .expect("fs_pending_auth should exist");
 
@@ -183,7 +184,11 @@ impl GpuiRoot {
                     self.fs.fs_callback_rx = None;
                     self.fs.fs_pending_auth = None;
                     self.fs.fs_pending_auth_started = None;
-                    self.set_info(i18n::t(self.lang).status_fs_callback_disconnected.to_string());
+                    self.set_info(
+                        i18n::t(self.lang)
+                            .status_fs_callback_disconnected
+                            .to_string(),
+                    );
                     return;
                 }
             }

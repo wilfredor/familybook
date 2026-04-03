@@ -1,10 +1,9 @@
-use gpui::{KeyBinding, actions};
 use super::{
-    MenuCloseProject, MenuGoDedupe, MenuGoDna, MenuGoBook, MenuGoConnections,
-    MenuGoData, MenuGoExplorer, MenuGoHistorical, MenuGoSettings, MenuGoSync,
-    MenuGoTree, MenuNewProject, MenuOpenFbook, MenuQuit, MenuRecentFbooks,
-    MenuSaveFbook, MenuSaveProject,
+    MenuCloseProject, MenuGoBook, MenuGoConnections, MenuGoData, MenuGoDedupe, MenuGoDna,
+    MenuGoExplorer, MenuGoHistorical, MenuGoSettings, MenuGoSync, MenuGoTree, MenuNewProject,
+    MenuOpenFbook, MenuQuit, MenuRecentFbooks, MenuSaveFbook, MenuSaveProject,
 };
+use gpui::{KeyBinding, actions};
 
 actions!(
     familybook_workspace,

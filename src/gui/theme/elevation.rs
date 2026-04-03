@@ -1,5 +1,5 @@
-use gpui::Styled;
 use super::{ActiveTheme, AppTheme, ThemeMode};
+use gpui::Styled;
 
 /// Elevation levels for UI components.
 /// Controls background color and shadow depth to create visual hierarchy.
@@ -27,12 +27,12 @@ impl ElevationIndex {
             ElevationIndex::ModalSurface => colors.bg.overlay,
         }
     }
-    
+
     /// Apply elevation styling (background + shadow) to a styled element
     pub fn apply<T: Styled>(self, element: T, cx: &gpui::App) -> T {
         let bg = self.bg(cx);
         let themed = element.bg(bg);
-        
+
         match self {
             ElevationIndex::ElevatedSurface => themed.shadow_sm(),
             ElevationIndex::ModalSurface => themed.shadow_lg(),

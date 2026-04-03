@@ -7,10 +7,10 @@ use sha2::{Digest, Sha256};
 
 use crate::db;
 use crate::db::{external_ids, person_facts_v2, person_names};
-use crate::domain::text::as_http_url;
 use crate::domain::person::{
     DateQualifier, ExternalPersonId, FactType, NormalizedDate, PersonFact, PersonName,
 };
+use crate::domain::text::as_http_url;
 use crate::gedcom::parser::{GedcomIndividual, GedcomMedia};
 
 // ---------------------------------------------------------------------------
@@ -121,7 +121,11 @@ fn insert_media_item(
     };
     let mime_type = infer_gedcom_mime_type(file, media.format.as_deref());
     let remote_url = as_http_url(file);
-    let local_path = if remote_url.is_none() { Some(file.to_string()) } else { None };
+    let local_path = if remote_url.is_none() {
+        Some(file.to_string())
+    } else {
+        None
+    };
     let status = determine_media_status(remote_url.as_deref(), local_path.as_deref());
     let title = media
         .title
@@ -199,11 +203,7 @@ pub(super) fn upsert_domain_tables_from_gedcom(
     Ok(())
 }
 
-fn upsert_person_names(
-    conn: &Connection,
-    person_id: &str,
-    indi: &GedcomIndividual,
-) -> Result<()> {
+fn upsert_person_names(conn: &Connection, person_id: &str, indi: &GedcomIndividual) -> Result<()> {
     let (given_name, surname) = parse_gedcom_name_parts(indi.name.as_deref());
     if given_name.is_none() && surname.is_none() {
         return Ok(());
@@ -217,8 +217,12 @@ fn upsert_person_names(
 
     let full_text = {
         let mut parts = Vec::new();
-        if let Some(ref g) = given_name { parts.push(g.as_str()); }
-        if let Some(ref s) = surname { parts.push(s.as_str()); }
+        if let Some(ref g) = given_name {
+            parts.push(g.as_str());
+        }
+        if let Some(ref s) = surname {
+            parts.push(s.as_str());
+        }
         parts.join(" ")
     };
 
@@ -237,11 +241,7 @@ fn upsert_person_names(
         .map(|_| ())
 }
 
-fn upsert_person_facts(
-    conn: &Connection,
-    person_id: &str,
-    indi: &GedcomIndividual,
-) -> Result<()> {
+fn upsert_person_facts(conn: &Connection, person_id: &str, indi: &GedcomIndividual) -> Result<()> {
     conn.execute(
         "DELETE FROM person_facts_v2 WHERE person_id = ?1 AND fact_type IN ('birth', 'death')",
         rusqlite::params![person_id],
@@ -582,7 +582,11 @@ pub(super) fn clean_gedcom_name(name: Option<&str>) -> Option<String> {
     }
     let cleaned = raw.replace('/', " ");
     let cleaned = cleaned.split_whitespace().collect::<Vec<_>>().join(" ");
-    if cleaned.is_empty() { None } else { Some(cleaned) }
+    if cleaned.is_empty() {
+        None
+    } else {
+        Some(cleaned)
+    }
 }
 
 pub(super) fn extract_year(value: Option<&str>) -> Option<i64> {
@@ -596,9 +600,16 @@ pub(super) fn normalize_text(value: &str) -> String {
 fn basename_from_location(value: &str) -> Option<String> {
     let without_query = value.split('?').next().unwrap_or(value);
     let without_fragment = without_query.split('#').next().unwrap_or(without_query);
-    let candidate = without_fragment.rsplit('/').next().unwrap_or(without_fragment);
+    let candidate = without_fragment
+        .rsplit('/')
+        .next()
+        .unwrap_or(without_fragment);
     let trimmed = candidate.trim();
-    if trimmed.is_empty() { None } else { Some(trimmed.to_string()) }
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
 }
 
 fn infer_gedcom_media_kind(
@@ -634,8 +645,8 @@ fn infer_gedcom_media_kind(
     } else if has_any_token(
         &joined,
         &[
-            "pdf", "doc", "docx", "txt", "rtf", "odt", "xls", "xlsx", "ppt", "pptx", "xml",
-            "json", "html", "record", "document",
+            "pdf", "doc", "docx", "txt", "rtf", "odt", "xls", "xlsx", "ppt", "pptx", "xml", "json",
+            "html", "record", "document",
         ],
     ) {
         "document"
@@ -658,7 +669,11 @@ fn infer_gedcom_mime_type(file: &str, format: Option<&str>) -> Option<String> {
         .trim()
         .to_ascii_lowercase();
     let normalized_format = format.unwrap_or_default().trim().to_ascii_lowercase();
-    let key = if extension.is_empty() { normalized_format } else { extension };
+    let key = if extension.is_empty() {
+        normalized_format
+    } else {
+        extension
+    };
 
     match key.as_str() {
         "jpg" | "jpeg" => Some("image/jpeg".to_string()),
@@ -688,8 +703,7 @@ fn infer_gedcom_mime_type(file: &str, format: Option<&str>) -> Option<String> {
         }
         "ppt" => Some("application/vnd.ms-powerpoint".to_string()),
         "pptx" => Some(
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation"
-                .to_string(),
+            "application/vnd.openxmlformats-officedocument.presentationml.presentation".to_string(),
         ),
         _ => None,
     }
@@ -758,7 +772,11 @@ fn parse_gedcom_name_parts(raw: Option<&str>) -> (Option<String>, Option<String>
     let before = parts.next().unwrap_or("").trim();
     let middle = parts.next().unwrap_or("").trim();
 
-    let given = if before.is_empty() { None } else { Some(before.to_string()) };
+    let given = if before.is_empty() {
+        None
+    } else {
+        Some(before.to_string())
+    };
     let surname = if middle.is_empty() {
         let words: Vec<&str> = raw.split_whitespace().collect();
         if words.len() >= 2 {

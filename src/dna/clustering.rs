@@ -18,23 +18,27 @@ pub struct MatchCluster {
     /// 0-based cluster index (sorted by descending total cM).
     pub cluster_id: usize,
     /// Hex colour for this cluster (from CLUSTER_COLORS palette).
-    pub color_hex:  u32,
+    pub color_hex: u32,
     /// Names of the matches in this cluster.
     pub match_names: Vec<String>,
     /// Sum of total_cm for all matches in the cluster.
     pub total_cm: f64,
     /// Number of distinct chromosomes covered by the cluster's segments.
     pub chromosomes: Vec<String>,
+    /// User-assigned label (replaces "Cluster N" in the UI).
+    pub user_label: Option<String>,
+    /// User-assigned ancestral branch (e.g. "Materna Pérez").
+    pub branch: Option<String>,
 }
 
 /// Genome-wide cluster statistics.
 #[derive(Debug, Clone)]
 pub struct ClusterStats {
-    pub total_clusters:     usize,
-    pub largest_cluster:    usize,   // match count
+    pub total_clusters: usize,
+    pub largest_cluster: usize, // match count
     pub singleton_clusters: usize,
-    pub analyzed_matches:   usize,
-    pub connected_matches:  usize,   // matches in clusters of size ≥ 2
+    pub analyzed_matches: usize,
+    pub connected_matches: usize, // matches in clusters of size ≥ 2
 }
 
 // ── Colour palette (10 visually distinct colours) ────────────────────────────
@@ -60,14 +64,14 @@ pub fn cluster_color(cluster_id: usize) -> u32 {
 
 struct UnionFind {
     parent: Vec<usize>,
-    rank:   Vec<usize>,
+    rank: Vec<usize>,
 }
 
 impl UnionFind {
     fn new(n: usize) -> Self {
         Self {
             parent: (0..n).collect(),
-            rank:   vec![0; n],
+            rank: vec![0; n],
         }
     }
 
@@ -86,9 +90,9 @@ impl UnionFind {
             return;
         }
         match self.rank[ra].cmp(&self.rank[rb]) {
-            std::cmp::Ordering::Less    => self.parent[ra] = rb,
+            std::cmp::Ordering::Less => self.parent[ra] = rb,
             std::cmp::Ordering::Greater => self.parent[rb] = ra,
-            std::cmp::Ordering::Equal   => {
+            std::cmp::Ordering::Equal => {
                 self.parent[rb] = ra;
                 self.rank[ra] += 1;
             }
@@ -121,7 +125,7 @@ fn segments_overlap(a: &DnaMatchSegment, b: &DnaMatchSegment, min_cm: f64) -> bo
 pub fn compute_clusters(
     items: &[DnaMatchItem],
     min_match_cm: f64,
-    min_seg_cm:   f64,
+    min_seg_cm: f64,
 ) -> (Vec<MatchCluster>, ClusterStats) {
     // Filter to matches with enough cM and at least one segment.
     let eligible: Vec<&DnaMatchItem> = items
@@ -132,10 +136,10 @@ pub fn compute_clusters(
     let n = eligible.len();
     if n == 0 {
         let stats = ClusterStats {
-            total_clusters:    0,
-            largest_cluster:   0,
+            total_clusters: 0,
+            largest_cluster: 0,
             singleton_clusters: 0,
-            analyzed_matches:  0,
+            analyzed_matches: 0,
             connected_matches: 0,
         };
         return (Vec::new(), stats);
@@ -169,10 +173,7 @@ pub fn compute_clusters(
     let mut raw: Vec<(f64, Vec<usize>)> = component_map
         .into_values()
         .map(|indices| {
-            let total_cm: f64 = indices
-                .iter()
-                .filter_map(|&i| eligible[i].total_cm)
-                .sum();
+            let total_cm: f64 = indices.iter().filter_map(|&i| eligible[i].total_cm).sum();
             (total_cm, indices)
         })
         .collect();
@@ -197,9 +198,7 @@ pub fn compute_clusters(
         }
         let mut chromosomes: Vec<String> = chrs.into_iter().map(|s| s.to_string()).collect();
         // Sort chromosomally
-        chromosomes.sort_by_key(|c| {
-            c.parse::<u32>().unwrap_or(if c == "X" { 23 } else { 25 })
-        });
+        chromosomes.sort_by_key(|c| c.parse::<u32>().unwrap_or(if c == "X" { 23 } else { 25 }));
 
         clusters.push(MatchCluster {
             cluster_id,
@@ -207,12 +206,18 @@ pub fn compute_clusters(
             match_names,
             total_cm,
             chromosomes,
+            user_label: None,
+            branch: None,
         });
     }
 
     let singleton_clusters = clusters.iter().filter(|c| c.match_names.len() == 1).count();
-    let largest_cluster    = clusters.iter().map(|c| c.match_names.len()).max().unwrap_or(0);
-    let connected_matches  = clusters
+    let largest_cluster = clusters
+        .iter()
+        .map(|c| c.match_names.len())
+        .max()
+        .unwrap_or(0);
+    let connected_matches = clusters
         .iter()
         .filter(|c| c.match_names.len() >= 2)
         .map(|c| c.match_names.len())
@@ -238,12 +243,12 @@ mod tests {
 
     fn seg(chr: &str, start: i64, end: i64, cm: f64) -> DnaMatchSegment {
         DnaMatchSegment {
-            match_name:  "test".to_string(),
-            chromosome:  chr.to_string(),
-            start_pos:   start,
-            end_pos:     end,
+            match_name: "test".to_string(),
+            chromosome: chr.to_string(),
+            start_pos: start,
+            end_pos: end,
             centimorgans: Some(cm),
-            ancestry:    None,
+            ancestry: None,
             branch_side: None,
             branch_label: None,
             uploaded_at: String::new(),
@@ -252,14 +257,14 @@ mod tests {
 
     fn item(name: &str, total_cm: f64, segs: Vec<DnaMatchSegment>) -> DnaMatchItem {
         DnaMatchItem {
-            match_name:            name.to_string(),
-            total_cm:              Some(total_cm),
-            segments_count:        Some(segs.len() as i64),
+            match_name: name.to_string(),
+            total_cm: Some(total_cm),
+            segments_count: Some(segs.len() as i64),
             predicted_relationship: None,
-            side:                  None,
-            notes:                 serde_json::Value::Null,
-            updated_at:            String::new(),
-            segments:              segs,
+            side: None,
+            notes: serde_json::Value::Null,
+            updated_at: String::new(),
+            segments: segs,
         }
     }
 
@@ -267,7 +272,7 @@ mod tests {
     fn two_overlapping_matches_form_one_cluster() {
         let items = vec![
             item("Alice", 120.0, vec![seg("3", 50_000_000, 80_000_000, 30.0)]),
-            item("Bob",   110.0, vec![seg("3", 60_000_000, 90_000_000, 25.0)]),
+            item("Bob", 110.0, vec![seg("3", 60_000_000, 90_000_000, 25.0)]),
         ];
         let (clusters, stats) = compute_clusters(&items, 10.0, 7.0);
         // Both share chr3 overlap → one cluster
@@ -280,8 +285,8 @@ mod tests {
     #[test]
     fn non_overlapping_matches_form_separate_clusters() {
         let items = vec![
-            item("Alice", 120.0, vec![seg("3",  50_000_000,  80_000_000, 30.0)]),
-            item("Bob",   110.0, vec![seg("7", 100_000_000, 130_000_000, 25.0)]),
+            item("Alice", 120.0, vec![seg("3", 50_000_000, 80_000_000, 30.0)]),
+            item("Bob", 110.0, vec![seg("7", 100_000_000, 130_000_000, 25.0)]),
         ];
         let (clusters, stats) = compute_clusters(&items, 10.0, 7.0);
         assert_eq!(clusters.len(), 2);
@@ -292,12 +297,20 @@ mod tests {
     fn three_matches_transitive_clustering() {
         // A-B overlap, B-C overlap → A, B, C all in one cluster
         let items = vec![
-            item("Alice",  120.0, vec![seg("1", 10_000_000, 40_000_000, 20.0)]),
-            item("Bob",    115.0, vec![
-                seg("1", 30_000_000, 60_000_000, 15.0),
-                seg("5", 20_000_000, 45_000_000, 12.0),
-            ]),
-            item("Charlie", 90.0, vec![seg("5", 35_000_000, 65_000_000, 10.0)]),
+            item("Alice", 120.0, vec![seg("1", 10_000_000, 40_000_000, 20.0)]),
+            item(
+                "Bob",
+                115.0,
+                vec![
+                    seg("1", 30_000_000, 60_000_000, 15.0),
+                    seg("5", 20_000_000, 45_000_000, 12.0),
+                ],
+            ),
+            item(
+                "Charlie",
+                90.0,
+                vec![seg("5", 35_000_000, 65_000_000, 10.0)],
+            ),
         ];
         let (clusters, _) = compute_clusters(&items, 10.0, 7.0);
         assert_eq!(clusters.len(), 1);
@@ -308,7 +321,7 @@ mod tests {
     fn min_cm_filter_excludes_small_segments() {
         let items = vec![
             item("Alice", 120.0, vec![seg("3", 50_000_000, 80_000_000, 5.0)]), // < 7 cM
-            item("Bob",   110.0, vec![seg("3", 60_000_000, 90_000_000, 5.0)]), // < 7 cM
+            item("Bob", 110.0, vec![seg("3", 60_000_000, 90_000_000, 5.0)]),   // < 7 cM
         ];
         // Segments exist but are below min_seg_cm threshold
         let (clusters, _) = compute_clusters(&items, 10.0, 7.0);

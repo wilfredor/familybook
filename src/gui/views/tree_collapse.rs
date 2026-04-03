@@ -7,7 +7,9 @@ use super::tree_types::{EdgeRole, GraphLayout, NodeRole, VisualEdge};
 impl GpuiRoot {
     pub(crate) fn visible_layout(&self) -> Option<GraphLayout> {
         let layout = self.tree.layout.clone()?;
-        if self.tree.collapsed_ancestors_nodes.is_empty() && self.tree.collapsed_children_nodes.is_empty() {
+        if self.tree.collapsed_ancestors_nodes.is_empty()
+            && self.tree.collapsed_children_nodes.is_empty()
+        {
             return Some(layout);
         }
         if layout.nodes.is_empty() {
@@ -49,7 +51,11 @@ impl GpuiRoot {
         // Collect anchors (index + direction) to compute per-anchor hidden sets.
         let mut anchors: Vec<(usize, bool)> = Vec::new();
         for (idx, node) in layout.nodes.iter().enumerate() {
-            if self.tree.collapsed_ancestors_nodes.contains(&node.person_id) {
+            if self
+                .tree
+                .collapsed_ancestors_nodes
+                .contains(&node.person_id)
+            {
                 anchors.push((idx, true));
             }
             if self.tree.collapsed_children_nodes.contains(&node.person_id) {
@@ -72,7 +78,9 @@ impl GpuiRoot {
             visited[start_idx] = true;
             q.push_back(start_idx);
             while let Some(idx) = q.pop_front() {
-                let Some(current) = layout.nodes.get(idx) else { continue; };
+                let Some(current) = layout.nodes.get(idx) else {
+                    continue;
+                };
                 let current_y = current.center.y;
                 for edge in &all_edges {
                     if !matches!(edge.role, EdgeRole::Parent | EdgeRole::Child) {
@@ -85,17 +93,23 @@ impl GpuiRoot {
                     } else {
                         None
                     };
-                    let Some(other_idx) = other_idx else { continue; };
+                    let Some(other_idx) = other_idx else {
+                        continue;
+                    };
                     if other_idx >= n || visited[other_idx] {
                         continue;
                     }
-                    let Some(other) = layout.nodes.get(other_idx) else { continue; };
+                    let Some(other) = layout.nodes.get(other_idx) else {
+                        continue;
+                    };
                     let follow = if go_up {
                         other.center.y < current_y - 0.1
                     } else {
                         other.center.y > current_y + 0.1
                     };
-                    if !follow { continue; }
+                    if !follow {
+                        continue;
+                    }
                     visited[other_idx] = true;
                     hidden_local[other_idx] = true;
                     q.push_back(other_idx);
@@ -158,7 +172,9 @@ impl GpuiRoot {
                 } else {
                     None
                 };
-                let Some(other_idx) = other_idx else { continue; };
+                let Some(other_idx) = other_idx else {
+                    continue;
+                };
                 if other_idx >= n {
                     continue;
                 }
@@ -288,7 +304,12 @@ impl GpuiRoot {
             })
             .collect();
 
-        Some(GraphLayout { nodes, edges, family_brackets })
+        let layout = GraphLayout {
+            nodes,
+            edges,
+            family_brackets,
+        };
+        Some(layout)
     }
 
     /// Common logic for detecting visible relatives in a given direction.
@@ -311,7 +332,8 @@ impl GpuiRoot {
         };
         let node_y = layout.nodes[node_idx].center.y;
         layout.edges.iter().any(|edge| {
-            if filter_parent_child_edges && !matches!(edge.role, EdgeRole::Parent | EdgeRole::Child) {
+            if filter_parent_child_edges && !matches!(edge.role, EdgeRole::Parent | EdgeRole::Child)
+            {
                 return false;
             }
             let other_idx = if edge.from == node_idx {

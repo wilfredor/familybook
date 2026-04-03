@@ -5,12 +5,8 @@ use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::db::people::decorate_portrait_url;
 
-use super::graph::{
-    build_relationship_graph, filter_connection_paths, find_k_shortest_paths,
-};
-use super::{
-    ConnectionView, MultiConnectionEntry, PathResult, PathStep, PersonMap,
-};
+use super::graph::{build_relationship_graph, filter_connection_paths, find_k_shortest_paths};
+use super::{ConnectionView, MultiConnectionEntry, PathResult, PathStep, PersonMap};
 
 // ---------------------------------------------------------------------------
 // Person loading helpers
@@ -315,8 +311,7 @@ pub fn get_multi_connection_view(
 
         match (src_pm, tgt_pm) {
             (Some(src_pm), Some(tgt_pm)) => {
-                let raw_paths =
-                    find_k_shortest_paths(&graph, src_id, tgt_id, max_paths, max_depth);
+                let raw_paths = find_k_shortest_paths(&graph, src_id, tgt_id, max_paths, max_depth);
                 let filtered = filter_connection_paths(raw_paths);
 
                 if filtered.is_empty() {

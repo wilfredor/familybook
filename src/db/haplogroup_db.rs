@@ -57,7 +57,9 @@ pub fn replace_mt_db(conn: &mut Connection, mutations: &[HapMutation]) -> Result
 }
 
 fn replace_db(conn: &mut Connection, db_type: &str, mutations: &[HapMutation]) -> Result<usize> {
-    let tx = conn.transaction().context("open transaction for haplogroup_db import")?;
+    let tx = conn
+        .transaction()
+        .context("open transaction for haplogroup_db import")?;
 
     tx.execute("DELETE FROM haplogroup_db WHERE type=?1", params![db_type])
         .context("delete old haplogroup_db rows")?;
@@ -113,22 +115,23 @@ fn load_db(conn: &Connection, db_type: &str) -> Result<Vec<HapMutation>> {
          ORDER BY id",
     )?;
 
-    let rows = stmt.query_map(params![db_type], |r| {
-        Ok(HapMutation {
-            name:          r.get(0)?,
-            depth:         r.get::<_, u32>(1)?,
-            raw:           r.get(2)?,
-            derived:       r.get(3)?,
-            pos_b36:       r.get(4)?,
-            pos_b37:       r.get(5)?,
-            pos_b38:       r.get(6)?,
-            mt_pos:        r.get(7)?,
-            ancestral:     r.get(8)?,
-            back_mutation: r.get::<_, u8>(9)?,
-        })
-    })?
-    .collect::<std::result::Result<Vec<_>, _>>()
-    .context("load haplogroup_db rows")?;
+    let rows = stmt
+        .query_map(params![db_type], |r| {
+            Ok(HapMutation {
+                name: r.get(0)?,
+                depth: r.get::<_, u32>(1)?,
+                raw: r.get(2)?,
+                derived: r.get(3)?,
+                pos_b36: r.get(4)?,
+                pos_b37: r.get(5)?,
+                pos_b38: r.get(6)?,
+                mt_pos: r.get(7)?,
+                ancestral: r.get(8)?,
+                back_mutation: r.get::<_, u8>(9)?,
+            })
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .context("load haplogroup_db rows")?;
 
     Ok(rows)
 }
@@ -144,7 +147,9 @@ pub fn save_haplo_scores(
     haplo_type: &str, // "Y" or "MT"
     scores: &[HapScore],
 ) -> Result<()> {
-    let tx = conn.transaction().context("open transaction for haplogroup_scores")?;
+    let tx = conn
+        .transaction()
+        .context("open transaction for haplogroup_scores")?;
 
     tx.execute(
         "DELETE FROM haplogroup_scores WHERE person_id=?1 AND type=?2",
@@ -192,23 +197,32 @@ pub fn load_haplo_scores(
          ORDER BY rank",
     )?;
 
-    let rows = stmt.query_map(params![person_id, haplo_type], |r| {
-        let name:   String = r.get(0)?;
-        let score:  f64    = r.get(1)?;
-        let pos:    u32    = r.get(2)?;
-        let neg:    u32    = r.get(3)?;
-        let tot:    u32    = r.get(4)?;
-        let extras: u32    = r.get(5)?;
-        let path_json: String = r.get(6)?;
-        Ok((name, score, pos, neg, tot, extras, path_json))
-    })?
-    .collect::<std::result::Result<Vec<_>, _>>()
-    .context("load haplogroup_scores")?;
+    let rows = stmt
+        .query_map(params![person_id, haplo_type], |r| {
+            let name: String = r.get(0)?;
+            let score: f64 = r.get(1)?;
+            let pos: u32 = r.get(2)?;
+            let neg: u32 = r.get(3)?;
+            let tot: u32 = r.get(4)?;
+            let extras: u32 = r.get(5)?;
+            let path_json: String = r.get(6)?;
+            Ok((name, score, pos, neg, tot, extras, path_json))
+        })?
+        .collect::<std::result::Result<Vec<_>, _>>()
+        .context("load haplogroup_scores")?;
 
     let mut out = Vec::with_capacity(rows.len());
     for (name, score, pos, neg, tot, extras, path_json) in rows {
         let path: Vec<String> = serde_json::from_str(&path_json).unwrap_or_default();
-        out.push(HapScore { name, score, pos, neg, tot, extras, path });
+        out.push(HapScore {
+            name,
+            score,
+            pos,
+            neg,
+            tot,
+            extras,
+            path,
+        });
     }
     Ok(out)
 }
@@ -228,8 +242,8 @@ pub fn clear_haplo_scores(conn: &Connection, person_id: &str) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dna::haplogroup::{HapMutation, HapScore};
     use crate::db;
+    use crate::dna::haplogroup::{HapMutation, HapScore};
 
     fn open_test_db() -> Connection {
         let mut conn = Connection::open_in_memory().unwrap();
@@ -239,10 +253,16 @@ mod tests {
 
     fn make_mut(name: &str, depth: u32) -> HapMutation {
         HapMutation {
-            name: name.to_string(), depth,
-            raw: name.to_string(), derived: "G".to_string(),
-            pos_b36: None, pos_b37: Some(1000 + depth as i64), pos_b38: None,
-            mt_pos: None, ancestral: None, back_mutation: 0,
+            name: name.to_string(),
+            depth,
+            raw: name.to_string(),
+            derived: "G".to_string(),
+            pos_b36: None,
+            pos_b37: Some(1000 + depth as i64),
+            pos_b38: None,
+            mt_pos: None,
+            ancestral: None,
+            back_mutation: 0,
         }
     }
 
@@ -278,11 +298,28 @@ mod tests {
                 raw_json, updated_at)
              VALUES ('p1','Test Person','M',NULL,NULL,NULL,NULL,NULL,'{}',datetime('now'))",
             [],
-        ).unwrap();
+        )
+        .unwrap();
 
         let scores = vec![
-            HapScore { name: "R-M269".to_string(), score: 95.0, pos: 10, neg: 0, tot: 10, extras: 0, path: vec!["A".to_string(),"R".to_string(),"R-M269".to_string()] },
-            HapScore { name: "R-L51".to_string(),  score: 80.0, pos: 8, neg: 1, tot: 9, extras: 1, path: vec!["A".to_string(),"R".to_string()] },
+            HapScore {
+                name: "R-M269".to_string(),
+                score: 95.0,
+                pos: 10,
+                neg: 0,
+                tot: 10,
+                extras: 0,
+                path: vec!["A".to_string(), "R".to_string(), "R-M269".to_string()],
+            },
+            HapScore {
+                name: "R-L51".to_string(),
+                score: 80.0,
+                pos: 8,
+                neg: 1,
+                tot: 9,
+                extras: 1,
+                path: vec!["A".to_string(), "R".to_string()],
+            },
         ];
         save_haplo_scores(&mut conn, "p1", "Y", &scores).unwrap();
 
@@ -312,10 +349,16 @@ mod tests {
                 raw_json, updated_at)
              VALUES ('p2','Test Person 2','F',NULL,NULL,NULL,NULL,NULL,'{}',datetime('now'))",
             [],
-        ).unwrap();
+        )
+        .unwrap();
         let scores = vec![HapScore {
-            name: "H1".to_string(), score: 90.0,
-            pos: 5, neg: 0, tot: 5, extras: 0, path: vec![],
+            name: "H1".to_string(),
+            score: 90.0,
+            pos: 5,
+            neg: 0,
+            tot: 5,
+            extras: 0,
+            path: vec![],
         }];
         save_haplo_scores(&mut conn, "p2", "MT", &scores).unwrap();
         clear_haplo_scores(&conn, "p2").unwrap();

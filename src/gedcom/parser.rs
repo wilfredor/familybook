@@ -179,16 +179,14 @@ fn parse_indi_record(
                     }
                 }
                 "BIRT" => {
-                    let (date, place, consumed) =
-                        parse_event_details(lines, j + 1, record_end);
+                    let (date, place, consumed) = parse_event_details(lines, j + 1, record_end);
                     indi.birth_date = date;
                     indi.birth_place = place;
                     j = consumed;
                     continue;
                 }
                 "DEAT" => {
-                    let (date, place, consumed) =
-                        parse_event_details(lines, j + 1, record_end);
+                    let (date, place, consumed) = parse_event_details(lines, j + 1, record_end);
                     indi.death_date = date;
                     indi.death_place = place;
                     j = consumed;

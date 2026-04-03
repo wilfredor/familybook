@@ -55,16 +55,31 @@ pub fn export_fbook(
 
     // core tables
     let persons = query_all(conn, "SELECT * FROM persons ORDER BY person_id")?;
-    let relationships = query_all(conn, "SELECT * FROM relationships ORDER BY person_id, relation_type, related_person_id")?;
-    let names = query_all(conn, "SELECT * FROM person_names ORDER BY person_id, sort_order")?;
-    let facts = query_all(conn, "SELECT * FROM person_facts_v2 ORDER BY person_id, seq")?;
+    let relationships = query_all(
+        conn,
+        "SELECT * FROM relationships ORDER BY person_id, relation_type, related_person_id",
+    )?;
+    let names = query_all(
+        conn,
+        "SELECT * FROM person_names ORDER BY person_id, sort_order",
+    )?;
+    let facts = query_all(
+        conn,
+        "SELECT * FROM person_facts_v2 ORDER BY person_id, seq",
+    )?;
     let rel_facts = query_all(conn, "SELECT * FROM relationship_facts ORDER BY person_id")?;
     let ext_ids = query_all(conn, "SELECT * FROM person_external_ids ORDER BY person_id")?;
     let notes = query_all(conn, "SELECT * FROM person_notes ORDER BY person_id")?;
     let sources = query_all(conn, "SELECT * FROM person_sources ORDER BY person_id")?;
     let memories = query_all(conn, "SELECT * FROM person_memories ORDER BY person_id")?;
-    let aliases = query_all(conn, "SELECT * FROM person_aliases ORDER BY alias_person_id")?;
-    let ignored_dupes = query_all(conn, "SELECT * FROM duplicate_pair_ignored ORDER BY person_id_a")?;
+    let aliases = query_all(
+        conn,
+        "SELECT * FROM person_aliases ORDER BY alias_person_id",
+    )?;
+    let ignored_dupes = query_all(
+        conn,
+        "SELECT * FROM duplicate_pair_ignored ORDER BY person_id_a",
+    )?;
     let sync_state = query_all(conn, "SELECT * FROM person_sync_state ORDER BY person_id")?;
 
     // dna tables
@@ -78,7 +93,10 @@ pub fn export_fbook(
     let historical = query_all(conn, "SELECT * FROM historical_events ORDER BY start_year")?;
 
     // media index
-    let media_index = query_all(conn, "SELECT * FROM media_items ORDER BY person_id, media_key")?;
+    let media_index = query_all(
+        conn,
+        "SELECT * FROM media_items ORDER BY person_id, media_key",
+    )?;
 
     // build manifest before writing anything
     let persons_count = persons.len();
@@ -155,7 +173,9 @@ pub fn export_fbook(
 /// Query all rows from a SQL statement and return them as a Vec of JSON objects.
 /// Column names are used as keys.
 fn query_all(conn: &Connection, sql: &str) -> Result<Vec<Value>> {
-    let mut stmt = conn.prepare(sql).with_context(|| format!("prepare: {sql}"))?;
+    let mut stmt = conn
+        .prepare(sql)
+        .with_context(|| format!("prepare: {sql}"))?;
     let col_names: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
     let rows = stmt
         .query_map([], |row| {
@@ -176,11 +196,9 @@ fn rusqlite_value_to_json(v: rusqlite::types::Value) -> Value {
     match v {
         rusqlite::types::Value::Null => Value::Null,
         rusqlite::types::Value::Integer(i) => Value::Number(i.into()),
-        rusqlite::types::Value::Real(f) => {
-            serde_json::Number::from_f64(f)
-                .map(Value::Number)
-                .unwrap_or(Value::Null)
-        }
+        rusqlite::types::Value::Real(f) => serde_json::Number::from_f64(f)
+            .map(Value::Number)
+            .unwrap_or(Value::Null),
         rusqlite::types::Value::Text(s) => Value::String(s),
         rusqlite::types::Value::Blob(b) => {
             // Prefix with sentinel so the importer can reconstruct the BLOB type
@@ -297,7 +315,20 @@ fn days_to_ymd(days: u64) -> (u64, u64, u64) {
         y += 1;
     }
     let leap = is_leap(y);
-    let month_days: [u64; 12] = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let month_days: [u64; 12] = [
+        31,
+        if leap { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
     let mut mo = 1u64;
     for &md in &month_days {
         if remaining < md {

@@ -7,10 +7,10 @@ use familybook::use_cases::create_person::create_person_in_tree;
 use familybook::use_cases::find_duplicates::find_potential_duplicates;
 use gpui::{Context, IntoElement, Styled, div, prelude::*, rgb};
 
-use crate::gui::{GpuiRoot, i18n};
 use crate::gui::views::person_form_types::{
     DateValidity, DupSearchState, FormContext, FormSaveState, PersonFormState,
 };
+use crate::gui::{GpuiRoot, i18n};
 
 // ---------------------------------------------------------------------------
 // GpuiRoot logic / action methods for person form
@@ -21,21 +21,23 @@ impl GpuiRoot {
         // If a new person was successfully saved in a relational context,
         // refresh the currently viewed person detail so the new link appears.
         let was_success = self
-            .explorer.person_form
+            .explorer
+            .person_form
             .as_ref()
             .map(|s| matches!(s.save_state, FormSaveState::Success { .. }))
             .unwrap_or(false);
-        let context_pid: Option<String> =
-            self.explorer.person_form.as_ref().and_then(|s| match &s.context {
-                FormContext::AsParentOf(pid)
-                | FormContext::AsFatherOf(pid)
-                | FormContext::AsMotherOf(pid)
-                | FormContext::AsChildOf(pid)
-                | FormContext::AsSonOf(pid)
-                | FormContext::AsDaughterOf(pid)
-                | FormContext::AsSpouseOf(pid) => Some(pid.clone()),
-                FormContext::Standalone => None,
-            });
+        let context_pid: Option<String> = self.explorer.person_form.as_ref().and_then(|s| match &s
+            .context
+        {
+            FormContext::AsParentOf(pid)
+            | FormContext::AsFatherOf(pid)
+            | FormContext::AsMotherOf(pid)
+            | FormContext::AsChildOf(pid)
+            | FormContext::AsSonOf(pid)
+            | FormContext::AsDaughterOf(pid)
+            | FormContext::AsSpouseOf(pid) => Some(pid.clone()),
+            FormContext::Standalone => None,
+        });
 
         self.explorer.person_form = None;
         self.explorer.pf_given_name.update(cx, |i, _| i.clear());
@@ -76,15 +78,52 @@ impl GpuiRoot {
     }
 
     pub(crate) fn build_draft_from_form(&self, cx: &Context<Self>) -> PersonDraft {
-        let given = self.explorer.pf_given_name.read(cx).content().trim().to_string();
-        let surname = self.explorer.pf_surname.read(cx).content().trim().to_string();
-        let birth_date = self.explorer.pf_birth_date.read(cx).content().trim().to_string();
-        let birth_place = self.explorer.pf_birth_place.read(cx).content().trim().to_string();
-        let death_date = self.explorer.pf_death_date.read(cx).content().trim().to_string();
-        let death_place = self.explorer.pf_death_place.read(cx).content().trim().to_string();
+        let given = self
+            .explorer
+            .pf_given_name
+            .read(cx)
+            .content()
+            .trim()
+            .to_string();
+        let surname = self
+            .explorer
+            .pf_surname
+            .read(cx)
+            .content()
+            .trim()
+            .to_string();
+        let birth_date = self
+            .explorer
+            .pf_birth_date
+            .read(cx)
+            .content()
+            .trim()
+            .to_string();
+        let birth_place = self
+            .explorer
+            .pf_birth_place
+            .read(cx)
+            .content()
+            .trim()
+            .to_string();
+        let death_date = self
+            .explorer
+            .pf_death_date
+            .read(cx)
+            .content()
+            .trim()
+            .to_string();
+        let death_place = self
+            .explorer
+            .pf_death_place
+            .read(cx)
+            .content()
+            .trim()
+            .to_string();
 
         let (living, gender_str) = self
-            .explorer.person_form
+            .explorer
+            .person_form
             .as_ref()
             .map(|s| (s.living, s.gender.clone()))
             .unwrap_or((true, "U".to_string()));
@@ -223,7 +262,8 @@ impl GpuiRoot {
         // If dup check hasn't run yet, run it automatically on first save attempt.
         // If it finds blocking duplicates, abort so the user can review them.
         let needs_dup_check = self
-            .explorer.person_form
+            .explorer
+            .person_form
             .as_ref()
             .is_some_and(|s| matches!(s.dup_state, DupSearchState::Idle));
         if needs_dup_check {
@@ -267,7 +307,8 @@ impl GpuiRoot {
 
         let draft = self.build_draft_from_form(cx);
         let context = self
-            .explorer.person_form
+            .explorer
+            .person_form
             .as_ref()
             .map(|s| s.context.clone())
             .unwrap_or(FormContext::Standalone);
@@ -285,7 +326,8 @@ impl GpuiRoot {
         }
 
         let override_ids = self
-            .explorer.person_form
+            .explorer
+            .person_form
             .as_ref()
             .map(|s| s.override_dup_ids.clone())
             .unwrap_or_default();

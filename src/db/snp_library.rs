@@ -12,20 +12,20 @@ use serde::Serialize;
 /// One row in the SNP library list (one entry per distinct rsid).
 #[derive(Debug, Clone, Serialize)]
 pub struct SnpLibraryEntry {
-    pub rsid:                  String,
-    pub gene:                  Option<String>,
-    pub consequence:           Option<String>,
-    pub maf:                   Option<f64>,
-    pub minor_allele:          Option<String>,
+    pub rsid: String,
+    pub gene: Option<String>,
+    pub consequence: Option<String>,
+    pub maf: Option<f64>,
+    pub minor_allele: Option<String>,
     pub clinical_significance: Option<String>,
     /// Number of distinct (category, trait_name, allele) rows for this rsid.
-    pub trait_count:           usize,
+    pub trait_count: usize,
     /// Comma-separated distinct categories, e.g. "health,physical".
-    pub categories:            Option<String>,
+    pub categories: Option<String>,
     /// JSON array of trait objects: [{category, trait_name, allele, effect, confidence}].
-    pub traits_json:           String,
+    pub traits_json: String,
     /// Plain-text summary fetched from SNPedia, if available.
-    pub snpedia_summary:       Option<String>,
+    pub snpedia_summary: Option<String>,
 }
 
 // ── Query ─────────────────────────────────────────────────────────────────────
@@ -111,20 +111,24 @@ pub fn query_snp_library(
          LIMIT {page_size} OFFSET {offset}"
     );
 
-    let mut stmt = conn.prepare(&rows_sql).context("prepare snp_library query")?;
+    let mut stmt = conn
+        .prepare(&rows_sql)
+        .context("prepare snp_library query")?;
     let rows = stmt
         .query_map([], |r| {
             Ok(SnpLibraryEntry {
-                rsid:                  r.get(0)?,
-                gene:                  r.get(1)?,
-                consequence:           r.get(2)?,
-                maf:                   r.get(3)?,
-                minor_allele:          r.get(4)?,
+                rsid: r.get(0)?,
+                gene: r.get(1)?,
+                consequence: r.get(2)?,
+                maf: r.get(3)?,
+                minor_allele: r.get(4)?,
                 clinical_significance: r.get(5)?,
-                trait_count:           r.get::<_, i64>(6).map(|v| v as usize)?,
-                categories:            r.get(7)?,
-                traits_json:           r.get::<_, Option<String>>(8)?.unwrap_or_else(|| "[]".into()),
-                snpedia_summary:       r.get(9)?,
+                trait_count: r.get::<_, i64>(6).map(|v| v as usize)?,
+                categories: r.get(7)?,
+                traits_json: r
+                    .get::<_, Option<String>>(8)?
+                    .unwrap_or_else(|| "[]".into()),
+                snpedia_summary: r.get(9)?,
             })
         })
         .context("query snp_library")?

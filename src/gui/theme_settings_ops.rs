@@ -1,7 +1,11 @@
 use super::*;
 
 impl GpuiRoot {
-    pub(crate) fn set_theme_mode(&mut self, mode: crate::gui::theme::ThemeMode, cx: &mut Context<Self>) {
+    pub(crate) fn set_theme_mode(
+        &mut self,
+        mode: crate::gui::theme::ThemeMode,
+        cx: &mut Context<Self>,
+    ) {
         self.theme.set_mode(mode);
         self.theme_combo_open = false;
         cx.set_global(self.theme.mode);

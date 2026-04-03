@@ -199,4 +199,3 @@ pub(crate) fn render_death_section(
         div().into_any_element()
     }
 }
-

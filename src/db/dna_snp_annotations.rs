@@ -4,7 +4,7 @@
 /// The table is keyed by RSID and is *global* (not per-person): the same
 /// annotation record is shared across all people who carry that SNP.
 use anyhow::{Context, Result};
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
 use crate::sync::snp_download::SnpAnnotation;
@@ -13,22 +13,24 @@ use crate::sync::snp_download::SnpAnnotation;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct SnpAnnotationRow {
-    pub rsid:                  String,
-    pub gene:                  Option<String>,
-    pub consequence:           Option<String>,
-    pub maf:                   Option<f64>,
-    pub minor_allele:          Option<String>,
+    pub rsid: String,
+    pub gene: Option<String>,
+    pub consequence: Option<String>,
+    pub maf: Option<f64>,
+    pub minor_allele: Option<String>,
     pub clinical_significance: Option<String>,
-    pub source:                Option<String>,
-    pub fetched_at:            Option<String>,
-    pub snpedia_summary:       Option<String>,
+    pub source: Option<String>,
+    pub fetched_at: Option<String>,
+    pub snpedia_summary: Option<String>,
 }
 
 // ── Write ─────────────────────────────────────────────────────────────────────
 
 /// Upsert a batch of annotations in a single transaction.
 pub fn upsert_batch(conn: &mut Connection, items: &[SnpAnnotation]) -> Result<()> {
-    let tx = conn.transaction().context("begin upsert_batch transaction")?;
+    let tx = conn
+        .transaction()
+        .context("begin upsert_batch transaction")?;
     {
         let mut stmt = tx.prepare_cached(
             "INSERT INTO dna_snp_annotations
@@ -72,15 +74,15 @@ pub fn get_annotation(conn: &Connection, rsid: &str) -> Result<Option<SnpAnnotat
     let row = stmt
         .query_row([rsid], |r| {
             Ok(SnpAnnotationRow {
-                rsid:                  r.get(0)?,
-                gene:                  r.get(1)?,
-                consequence:           r.get(2)?,
-                maf:                   r.get(3)?,
-                minor_allele:          r.get(4)?,
+                rsid: r.get(0)?,
+                gene: r.get(1)?,
+                consequence: r.get(2)?,
+                maf: r.get(3)?,
+                minor_allele: r.get(4)?,
                 clinical_significance: r.get(5)?,
-                source:                r.get(6)?,
-                fetched_at:            r.get(7)?,
-                snpedia_summary:       r.get(8)?,
+                source: r.get(6)?,
+                fetched_at: r.get(7)?,
+                snpedia_summary: r.get(8)?,
             })
         })
         .optional()?;
@@ -102,9 +104,7 @@ pub fn upsert_snpedia_summary(conn: &mut Connection, rsid: &str, summary: &str) 
 
 pub fn count_annotations(conn: &Connection) -> Result<usize> {
     let n: i64 = conn
-        .query_row("SELECT COUNT(*) FROM dna_snp_annotations", [], |r| {
-            r.get(0)
-        })
+        .query_row("SELECT COUNT(*) FROM dna_snp_annotations", [], |r| r.get(0))
         .context("count dna_snp_annotations")?;
     Ok(n as usize)
 }

@@ -1,7 +1,11 @@
 use super::*;
 
 impl GpuiRoot {
-    pub(crate) fn enqueue_and_auto_sync_layout_stubs(&mut self, root: &str, cx: &mut Context<Self>) {
+    pub(crate) fn enqueue_and_auto_sync_layout_stubs(
+        &mut self,
+        root: &str,
+        cx: &mut Context<Self>,
+    ) {
         if !self.fs.fs_connected || self.sync.running {
             return;
         }
@@ -9,7 +13,9 @@ impl GpuiRoot {
             return; // already triggered for this root
         }
 
-        let Some(layout) = &self.tree.layout else { return };
+        let Some(layout) = &self.tree.layout else {
+            return;
+        };
 
         // Collect all visible stub nodes. Skip local GED-... IDs — those are local-only
         // persons that will never exist in FamilySearch.
@@ -65,14 +71,17 @@ impl GpuiRoot {
         if self.tree.expanded_siblings.contains(&person_id) {
             self.tree.expanded_siblings.remove(&person_id);
             self.tree.siblings_cache.remove(&person_id);
-            self.set_layout_animated(layout_from_sources(
-                self.tree.pedigree.as_ref(),
-                self.tree.family_tree.as_ref(),
-                &self.tree.siblings_cache,
-                &self.tree.ancestors_cache,
-                &self.tree.children_cache,
-                self.tree.active_spouse_id.as_deref(),
-            ), cx);
+            self.set_layout_animated(
+                layout_from_sources(
+                    self.tree.pedigree.as_ref(),
+                    self.tree.family_tree.as_ref(),
+                    &self.tree.siblings_cache,
+                    &self.tree.ancestors_cache,
+                    &self.tree.children_cache,
+                    self.tree.active_spouse_id.as_deref(),
+                ),
+                cx,
+            );
             cx.notify();
         } else {
             let db_path = self.db_path.clone();
@@ -92,20 +101,22 @@ impl GpuiRoot {
 
                         let _ = this.update(&mut cx, |this, cx: &mut gpui::Context<Self>| {
                             match result {
-                                Ok(list) if list.is_empty() => {
-                                    }
+                                Ok(list) if list.is_empty() => {}
                                 Ok(list) => {
                                     let n = list.len();
                                     this.tree.expanded_siblings.insert(person_id.clone());
                                     this.tree.siblings_cache.insert(person_id.clone(), list);
-                                    this.set_layout_animated(layout_from_sources(
-                                        this.tree.pedigree.as_ref(),
-                                        this.tree.family_tree.as_ref(),
-                                        &this.tree.siblings_cache,
-                                        &this.tree.ancestors_cache,
-                                        &this.tree.children_cache,
-                                        this.tree.active_spouse_id.as_deref(),
-                                    ), cx);
+                                    this.set_layout_animated(
+                                        layout_from_sources(
+                                            this.tree.pedigree.as_ref(),
+                                            this.tree.family_tree.as_ref(),
+                                            &this.tree.siblings_cache,
+                                            &this.tree.ancestors_cache,
+                                            &this.tree.children_cache,
+                                            this.tree.active_spouse_id.as_deref(),
+                                        ),
+                                        cx,
+                                    );
                                     // Pan to center the node + siblings cluster
                                     if let Some(layout) = &this.tree.layout {
                                         if let Some(node) =
@@ -146,19 +157,24 @@ impl GpuiRoot {
             eprintln!("[expand_parents_from] → collapsing (toggle off) {person_id}");
             self.tree.expanded_ancestors.remove(&person_id);
             self.tree.ancestors_cache.remove(&person_id);
-            self.set_layout_animated(layout_from_sources(
-                self.tree.pedigree.as_ref(),
-                self.tree.family_tree.as_ref(),
-                &self.tree.siblings_cache,
-                &self.tree.ancestors_cache,
-                &self.tree.children_cache,
-                self.tree.active_spouse_id.as_deref(),
-            ), cx);
+            self.set_layout_animated(
+                layout_from_sources(
+                    self.tree.pedigree.as_ref(),
+                    self.tree.family_tree.as_ref(),
+                    &self.tree.siblings_cache,
+                    &self.tree.ancestors_cache,
+                    &self.tree.children_cache,
+                    self.tree.active_spouse_id.as_deref(),
+                ),
+                cx,
+            );
             cx.notify();
             return;
         }
         if self.node_has_visible_non_root_parent(&person_id) {
-            eprintln!("[expand_parents_from] → has visible non-root parent, collapsing {person_id}");
+            eprintln!(
+                "[expand_parents_from] → has visible non-root parent, collapsing {person_id}"
+            );
             self.tree.collapsed_ancestors_nodes.insert(person_id);
             cx.notify();
             return;
@@ -234,14 +250,17 @@ impl GpuiRoot {
             // Toggle off — collapse children of this node.
             self.tree.expanded_children_nodes.remove(&person_id);
             self.tree.children_cache.remove(&person_id);
-            self.set_layout_animated(layout_from_sources(
-                self.tree.pedigree.as_ref(),
-                self.tree.family_tree.as_ref(),
-                &self.tree.siblings_cache,
-                &self.tree.ancestors_cache,
-                &self.tree.children_cache,
-                self.tree.active_spouse_id.as_deref(),
-            ), cx);
+            self.set_layout_animated(
+                layout_from_sources(
+                    self.tree.pedigree.as_ref(),
+                    self.tree.family_tree.as_ref(),
+                    &self.tree.siblings_cache,
+                    &self.tree.ancestors_cache,
+                    &self.tree.children_cache,
+                    self.tree.active_spouse_id.as_deref(),
+                ),
+                cx,
+            );
             cx.notify();
             return;
         }
@@ -268,20 +287,22 @@ impl GpuiRoot {
                         .await;
                     let _ = this.update(&mut cx, |this, cx: &mut gpui::Context<Self>| {
                         match result {
-                            Ok(list) if list.is_empty() => {
-                            }
+                            Ok(list) if list.is_empty() => {}
                             Ok(list) => {
                                 this.tree.expanded_children_nodes.insert(person_id.clone());
                                 this.tree.collapsed_children_nodes.remove(&person_id);
                                 this.tree.children_cache.insert(person_id.clone(), list);
-                                this.set_layout_animated(layout_from_sources(
-                                    this.tree.pedigree.as_ref(),
-                                    this.tree.family_tree.as_ref(),
-                                    &this.tree.siblings_cache,
-                                    &this.tree.ancestors_cache,
-                                    &this.tree.children_cache,
-                                    this.tree.active_spouse_id.as_deref(),
-                                ), cx);
+                                this.set_layout_animated(
+                                    layout_from_sources(
+                                        this.tree.pedigree.as_ref(),
+                                        this.tree.family_tree.as_ref(),
+                                        &this.tree.siblings_cache,
+                                        &this.tree.ancestors_cache,
+                                        &this.tree.children_cache,
+                                        this.tree.active_spouse_id.as_deref(),
+                                    ),
+                                    cx,
+                                );
                                 if let Some(layout) = &this.tree.layout {
                                     if let Some(node) =
                                         layout.nodes.iter().find(|nd| nd.person_id == person_id)

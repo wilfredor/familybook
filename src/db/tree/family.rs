@@ -4,10 +4,7 @@ use anyhow::{Context, Result};
 use rusqlite::{Connection, params};
 use serde_json::Value;
 
-use super::helpers::{
-    load_person_summaries, load_person_summary, people_for_ids,
-    unique_preserve,
-};
+use super::helpers::{load_person_summaries, load_person_summary, people_for_ids, unique_preserve};
 use super::types::{FamilyTree, TreeLevel};
 
 pub fn get_tree_family(conn: &Connection, root_id: &str) -> Result<Option<FamilyTree>> {

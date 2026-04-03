@@ -379,10 +379,7 @@ impl GpuiRoot {
         let tr = i18n::t(self.lang);
         let recents = recent_files::load_recent();
 
-        let mut list = div()
-            .flex()
-            .flex_col()
-            .gap_1();
+        let mut list = div().flex().flex_col().gap_1();
 
         if recents.is_empty() {
             list = list.child(
@@ -408,7 +405,10 @@ impl GpuiRoot {
                     .to_string();
                 list = list.child(
                     div()
-                        .id(gpui::SharedString::from(format!("recent-{}", path.display())))
+                        .id(gpui::SharedString::from(format!(
+                            "recent-{}",
+                            path.display()
+                        )))
                         .px_3()
                         .py_2()
                         .rounded(px(4.0))
@@ -487,13 +487,7 @@ impl GpuiRoot {
                             })),
                     ),
             )
-            .child(
-                div()
-                    .flex_grow()
-                    .overflow_hidden()
-                    .p_2()
-                    .child(list),
-            )
+            .child(div().flex_grow().overflow_hidden().p_2().child(list))
             .child(
                 // Footer: "Abrir otro archivo..."
                 div()
@@ -523,12 +517,7 @@ impl GpuiRoot {
             .absolute()
             .inset_0()
             .id("recent-fbooks-backdrop")
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .bg(gpui::rgba(0x00000080)),
-            )
+            .child(div().absolute().inset_0().bg(gpui::rgba(0x00000080)))
             .child(panel)
             .on_mouse_down(
                 gpui::MouseButton::Left,
@@ -604,7 +593,10 @@ impl GpuiRoot {
                                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .child(tr.cancel)
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.handle_message(AppMessage::DismissCloseProjectConfirm, cx);
+                                        this.handle_message(
+                                            AppMessage::DismissCloseProjectConfirm,
+                                            cx,
+                                        );
                                     })),
                             )
                             .child(
@@ -620,7 +612,10 @@ impl GpuiRoot {
                                     .hover(|h| h.opacity(0.85))
                                     .child(tr.save_first)
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.handle_message(AppMessage::DismissCloseProjectConfirm, cx);
+                                        this.handle_message(
+                                            AppMessage::DismissCloseProjectConfirm,
+                                            cx,
+                                        );
                                         this.handle_message(AppMessage::ExportFbook, cx);
                                     })),
                             )

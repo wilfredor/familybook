@@ -6,8 +6,7 @@ use serde::Serialize;
 
 // Re-export canonical implementations from the shared text module.
 pub use crate::domain::text::{
-    extract_year,
-    extract_year as extract_year_from_text,
+    extract_year, extract_year as extract_year_from_text,
     normalize_for_identity as normalize_text_for_identity,
 };
 

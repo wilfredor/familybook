@@ -202,7 +202,11 @@ impl GpuiRoot {
         card_top_offset: f32,
         card_bot_offset: f32,
         cx: &mut Context<Self>,
-    ) -> (gpui::AnyElement, Option<gpui::AnyElement>, Option<gpui::AnyElement>) {
+    ) -> (
+        gpui::AnyElement,
+        Option<gpui::AnyElement>,
+        Option<gpui::AnyElement>,
+    ) {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let zoom_scale = self.tree.zoom.max(0.01);

@@ -1,13 +1,11 @@
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
 use crate::gui::messages::AppMessage;
-use crate::gui::{GpuiRoot, i18n};
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
+use crate::gui::{GpuiRoot, i18n};
 use familybook::db;
 
-use super::data_io::{
-    format_backup_age, format_bytes, list_startup_backups,
-};
+use super::data_io::{format_backup_age, format_bytes, list_startup_backups};
 
 // Re-export file I/O helpers so existing callers in gui/mod.rs keep working
 pub(crate) use super::data_io::{

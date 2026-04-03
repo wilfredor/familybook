@@ -5,16 +5,17 @@ use crate::gui::theme::AppTheme;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use familybook::db::people::PersonLookupRow;
 
-pub(super) fn filter_people(
-    list: &[PersonLookupRow],
-    filter: &str,
-) -> Vec<PersonLookupRow> {
+pub(super) fn filter_people(list: &[PersonLookupRow], filter: &str) -> Vec<PersonLookupRow> {
     if filter.is_empty() {
         list.to_vec()
     } else {
         list.iter()
             .filter(|p| {
-                p.name.as_deref().unwrap_or("").to_lowercase().contains(filter)
+                p.name
+                    .as_deref()
+                    .unwrap_or("")
+                    .to_lowercase()
+                    .contains(filter)
                     || p.person_id.to_lowercase().contains(filter)
             })
             .cloned()
@@ -149,7 +150,10 @@ pub(super) fn render_hub_result(
                 .unwrap_or_else(|| "relationship".to_string());
             (theme.tokens.colors.status.success, rel)
         } else {
-            (theme.tokens.colors.status.warning, "no relationship".to_string())
+            (
+                theme.tokens.colors.status.warning,
+                "no relationship".to_string(),
+            )
         };
 
         let mut entry_div = div()

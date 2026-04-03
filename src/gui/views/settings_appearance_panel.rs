@@ -3,7 +3,10 @@ use gpui::{IntoElement, div, prelude::*, px};
 use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
-    pub(crate) fn render_settings_appearance_panel(&self, cx: &mut gpui::Context<Self>) -> gpui::AnyElement {
+    pub(crate) fn render_settings_appearance_panel(
+        &self,
+        cx: &mut gpui::Context<Self>,
+    ) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
 
@@ -78,20 +81,31 @@ impl GpuiRoot {
                                                 .py_1()
                                                 .text_sm()
                                                 .cursor_pointer()
-                                                .bg(if self.theme.mode == crate::gui::theme::ThemeMode::Dark {
-                                                    theme.tokens.colors.bg.selected_inactive
-                                                } else {
-                                                    theme.tokens.colors.bg.panel
-                                                })
-                                                .text_color(if self.theme.mode == crate::gui::theme::ThemeMode::Dark {
-                                                    theme.tokens.colors.text.primary
-                                                } else {
-                                                    theme.tokens.colors.text.secondary
-                                                })
+                                                .bg(
+                                                    if self.theme.mode
+                                                        == crate::gui::theme::ThemeMode::Dark
+                                                    {
+                                                        theme.tokens.colors.bg.selected_inactive
+                                                    } else {
+                                                        theme.tokens.colors.bg.panel
+                                                    },
+                                                )
+                                                .text_color(
+                                                    if self.theme.mode
+                                                        == crate::gui::theme::ThemeMode::Dark
+                                                    {
+                                                        theme.tokens.colors.text.primary
+                                                    } else {
+                                                        theme.tokens.colors.text.secondary
+                                                    },
+                                                )
                                                 .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                                 .child(t.theme_dark)
                                                 .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.set_theme_mode(crate::gui::theme::ThemeMode::Dark, cx);
+                                                    this.set_theme_mode(
+                                                        crate::gui::theme::ThemeMode::Dark,
+                                                        cx,
+                                                    );
                                                     cx.notify();
                                                 })),
                                         )
@@ -102,20 +116,31 @@ impl GpuiRoot {
                                                 .py_1()
                                                 .text_sm()
                                                 .cursor_pointer()
-                                                .bg(if self.theme.mode == crate::gui::theme::ThemeMode::Light {
-                                                    theme.tokens.colors.bg.selected_inactive
-                                                } else {
-                                                    theme.tokens.colors.bg.panel
-                                                })
-                                                .text_color(if self.theme.mode == crate::gui::theme::ThemeMode::Light {
-                                                    theme.tokens.colors.text.primary
-                                                } else {
-                                                    theme.tokens.colors.text.secondary
-                                                })
+                                                .bg(
+                                                    if self.theme.mode
+                                                        == crate::gui::theme::ThemeMode::Light
+                                                    {
+                                                        theme.tokens.colors.bg.selected_inactive
+                                                    } else {
+                                                        theme.tokens.colors.bg.panel
+                                                    },
+                                                )
+                                                .text_color(
+                                                    if self.theme.mode
+                                                        == crate::gui::theme::ThemeMode::Light
+                                                    {
+                                                        theme.tokens.colors.text.primary
+                                                    } else {
+                                                        theme.tokens.colors.text.secondary
+                                                    },
+                                                )
                                                 .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                                 .child(t.theme_light)
                                                 .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.set_theme_mode(crate::gui::theme::ThemeMode::Light, cx);
+                                                    this.set_theme_mode(
+                                                        crate::gui::theme::ThemeMode::Light,
+                                                        cx,
+                                                    );
                                                     cx.notify();
                                                 })),
                                         )
@@ -126,20 +151,31 @@ impl GpuiRoot {
                                                 .py_1()
                                                 .text_sm()
                                                 .cursor_pointer()
-                                                .bg(if self.theme.mode == crate::gui::theme::ThemeMode::Win95 {
-                                                    theme.tokens.colors.bg.selected_inactive
-                                                } else {
-                                                    theme.tokens.colors.bg.panel
-                                                })
-                                                .text_color(if self.theme.mode == crate::gui::theme::ThemeMode::Win95 {
-                                                    theme.tokens.colors.text.primary
-                                                } else {
-                                                    theme.tokens.colors.text.secondary
-                                                })
+                                                .bg(
+                                                    if self.theme.mode
+                                                        == crate::gui::theme::ThemeMode::Win95
+                                                    {
+                                                        theme.tokens.colors.bg.selected_inactive
+                                                    } else {
+                                                        theme.tokens.colors.bg.panel
+                                                    },
+                                                )
+                                                .text_color(
+                                                    if self.theme.mode
+                                                        == crate::gui::theme::ThemeMode::Win95
+                                                    {
+                                                        theme.tokens.colors.text.primary
+                                                    } else {
+                                                        theme.tokens.colors.text.secondary
+                                                    },
+                                                )
                                                 .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                                 .child(t.theme_win95)
                                                 .on_click(cx.listener(|this, _, _, cx| {
-                                                    this.set_theme_mode(crate::gui::theme::ThemeMode::Win95, cx);
+                                                    this.set_theme_mode(
+                                                        crate::gui::theme::ThemeMode::Win95,
+                                                        cx,
+                                                    );
                                                     cx.notify();
                                                 })),
                                         ),
@@ -247,7 +283,6 @@ impl GpuiRoot {
                             }),
                     ),
             )
-
-        .into_any_element()
+            .into_any_element()
     }
 }

@@ -11,8 +11,8 @@ impl GpuiRoot {
         };
 
         // Spinner frame cycles through 4 states driven by the sync poller notify ticks.
-        let _spinner_frame =
-            crate::gui::SPINNER_FRAMES[(self.sync.progress_completed as usize) % crate::gui::SPINNER_FRAMES.len()];
+        let _spinner_frame = crate::gui::SPINNER_FRAMES
+            [(self.sync.progress_completed as usize) % crate::gui::SPINNER_FRAMES.len()];
         let _syncing_ids = &self.sync.syncing_person_ids;
 
         let _name = detail
@@ -49,10 +49,20 @@ impl GpuiRoot {
         let _edit_death_date_input = self.explorer.person_edit.input_death_date.clone();
         let _edit_death_place_input = self.explorer.person_edit.input_death_place.clone();
         let _edit_birth_date_validity = crate::gui::views::person_form::validate_date(
-            &self.explorer.person_edit.input_birth_date.read(cx).content(),
+            &self
+                .explorer
+                .person_edit
+                .input_birth_date
+                .read(cx)
+                .content(),
         );
         let _edit_death_date_validity = crate::gui::views::person_form::validate_date(
-            &self.explorer.person_edit.input_death_date.read(cx).content(),
+            &self
+                .explorer
+                .person_edit
+                .input_death_date
+                .read(cx)
+                .content(),
         );
         let _edit_blocking = self.explorer.person_edit.validation.blocking.clone();
         let _edit_warnings = self.explorer.person_edit.validation.warnings.clone();
@@ -99,196 +109,209 @@ impl GpuiRoot {
             .into_any_element()
     }
 
-    pub(crate) fn render_person_rels_col(&self, detail: &familybook::db::person_detail::PersonDetail, cx: &mut gpui::Context<Self>) -> gpui::Div {
+    pub(crate) fn render_person_rels_col(
+        &self,
+        detail: &familybook::db::person_detail::PersonDetail,
+        cx: &mut gpui::Context<Self>,
+    ) -> gpui::Div {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let fs_person_id = detail.person.person_id.clone();
         let is_local_person = crate::gui::is_local_person(&fs_person_id);
         let _fs_connected = self.fs.fs_connected;
-        let _is_stub = !is_local_person && (detail.person.is_stub == 1 || detail.person.last_fetched_at.is_none());
-        let _name = detail.person.name.clone().unwrap_or_else(|| fs_person_id.clone());
-        let _spinner_frame = crate::gui::SPINNER_FRAMES[(self.sync.progress_completed as usize) % crate::gui::SPINNER_FRAMES.len()];
+        let _is_stub = !is_local_person
+            && (detail.person.is_stub == 1 || detail.person.last_fetched_at.is_none());
+        let _name = detail
+            .person
+            .name
+            .clone()
+            .unwrap_or_else(|| fs_person_id.clone());
+        let _spinner_frame = crate::gui::SPINNER_FRAMES
+            [(self.sync.progress_completed as usize) % crate::gui::SPINNER_FRAMES.len()];
         let _syncing_ids = &self.sync.syncing_person_ids;
-    // ── Relationship ──────────────────────────────────────────────────────
-    let current_pid = fs_person_id.clone();
+        // ── Relationship ──────────────────────────────────────────────────────
+        let current_pid = fs_person_id.clone();
 
-    // Estado de autocomplete "Vincular existente"
-    let _rel_link_mode_clone = self.rel_link.mode.clone();
-    let link_search = self.rel_link.input.read(cx).content().to_lowercase();
-    let _rel_link_input_entity = self.rel_link.input.clone();
-    // IDs ya vinculados (excluidos de candidatos)
-    let already_linked_ids: std::collections::HashSet<String> = detail
-        .grouped_relationships
-        .values()
-        .flat_map(|v| v.iter().map(|r| r.related_person_id.clone()))
-        .collect();
-    // Candidatos filtrados del lookup (solo si hay texto buscado)
-    let _link_candidates: Vec<familybook::db::people::PersonLookupRow> =
-        if link_search.is_empty() {
-            vec![]
-        } else {
-            self.explorer.person_lookup
-                .iter()
-                .filter(|p| p.person_id != current_pid)
-                .filter(|p| !already_linked_ids.contains(&p.person_id))
-                .filter(|p| {
-                    p.name
-                        .as_deref()
-                        .unwrap_or("")
-                        .to_lowercase()
-                        .contains(&link_search)
-                        || p.person_id.to_lowercase().contains(&link_search)
-                })
-                .take(8)
-                .cloned()
-                .collect()
-        };
+        // Estado de autocomplete "Vincular existente"
+        let _rel_link_mode_clone = self.rel_link.mode.clone();
+        let link_search = self.rel_link.input.read(cx).content().to_lowercase();
+        let _rel_link_input_entity = self.rel_link.input.clone();
+        // IDs ya vinculados (excluidos de candidatos)
+        let already_linked_ids: std::collections::HashSet<String> = detail
+            .grouped_relationships
+            .values()
+            .flat_map(|v| v.iter().map(|r| r.related_person_id.clone()))
+            .collect();
+        // Candidatos filtrados del lookup (solo si hay texto buscado)
+        let _link_candidates: Vec<familybook::db::people::PersonLookupRow> =
+            if link_search.is_empty() {
+                vec![]
+            } else {
+                self.explorer
+                    .person_lookup
+                    .iter()
+                    .filter(|p| p.person_id != current_pid)
+                    .filter(|p| !already_linked_ids.contains(&p.person_id))
+                    .filter(|p| {
+                        p.name
+                            .as_deref()
+                            .unwrap_or("")
+                            .to_lowercase()
+                            .contains(&link_search)
+                            || p.person_id.to_lowercase().contains(&link_search)
+                    })
+                    .take(8)
+                    .cloned()
+                    .collect()
+            };
 
-    let mut rels_col = div()
-        .p_3()
-        .bg(theme.tokens.colors.bg.panel)
-        .border_color(theme.tokens.colors.border.default)
-        .mb_2()
-        .flex()
-        .flex_col()
-        .gap_2();
+        let mut rels_col = div()
+            .p_3()
+            .bg(theme.tokens.colors.bg.panel)
+            .border_color(theme.tokens.colors.border.default)
+            .mb_2()
+            .flex()
+            .flex_col()
+            .gap_2();
 
-    // Section header
-    rels_col = rels_col.child(
-        div().flex().items_center().justify_between().child(
-            div()
-                .text_sm()
-                .font_weight(gpui::FontWeight::SEMIBOLD)
-                .text_color(theme.tokens.colors.text.secondary)
-                .child(t.relationship_label),
-        ),
-    );
+        // Section header
+        rels_col = rels_col.child(
+            div().flex().items_center().justify_between().child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::SEMIBOLD)
+                    .text_color(theme.tokens.colors.text.secondary)
+                    .child(t.relationship_label),
+            ),
+        );
 
-
-    rels_col = rels_col.child(self.render_rels_mini_graph(detail, cx));
-    rels_col = rels_col.child(self.render_rels_parents_section(detail, cx));
-    rels_col = rels_col.child(self.render_rels_spouses_section(detail, cx));
-    rels_col = rels_col.child(self.render_rels_children_section(detail, cx));
-    rels_col
+        rels_col = rels_col.child(self.render_rels_mini_graph(detail, cx));
+        rels_col = rels_col.child(self.render_rels_parents_section(detail, cx));
+        rels_col = rels_col.child(self.render_rels_spouses_section(detail, cx));
+        rels_col = rels_col.child(self.render_rels_children_section(detail, cx));
+        rels_col
     }
 
-    pub(crate) fn render_person_facts_col(&self, detail: &familybook::db::person_detail::PersonDetail) -> gpui::Div {
+    pub(crate) fn render_person_facts_col(
+        &self,
+        detail: &familybook::db::person_detail::PersonDetail,
+    ) -> gpui::Div {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let birth = detail.person.birth_date.clone().unwrap_or_default();
         let birth_place = detail.person.birth_place.clone().unwrap_or_default();
         let death = detail.person.death_date.clone().unwrap_or_default();
         let death_place = detail.person.death_place.clone().unwrap_or_default();
-    let mut facts_col = div()
-        .p_3()
-        .bg(theme.tokens.colors.bg.panel)
-        .border_color(theme.tokens.colors.border.default)
-        .mb_2()
-        .flex()
-        .flex_col()
-        .gap_1();
+        let mut facts_col = div()
+            .p_3()
+            .bg(theme.tokens.colors.bg.panel)
+            .border_color(theme.tokens.colors.border.default)
+            .mb_2()
+            .flex()
+            .flex_col()
+            .gap_1();
 
-    facts_col = facts_col.child(
-        div()
-            .text_sm()
-            .text_color(theme.tokens.colors.text.muted)
-            .child(t.facts_title),
-    );
-
-    let has_birth_or_death = !birth.is_empty() || !death.is_empty();
-    if !birth.is_empty() {
-        let birth_val = if birth_place.is_empty() {
-            birth.clone()
-        } else {
-            format!("{birth} · {birth_place}")
-        };
         facts_col = facts_col.child(
             div()
-                .flex()
-                .gap_2()
-                .text_xs()
-                .child(
-                    div()
-                        .text_color(theme.tokens.colors.text.muted)
-                        .w(px(80.0))
-                        .child(t.fact_birth),
-                )
-                .child(
-                    div()
-                        .text_color(theme.tokens.colors.text.primary)
-                        .child(birth_val),
-                ),
+                .text_sm()
+                .text_color(theme.tokens.colors.text.muted)
+                .child(t.facts_title),
         );
-    }
-    if !death.is_empty() {
-        let death_val = if death_place.is_empty() {
-            death.clone()
-        } else {
-            format!("{death} · {death_place}")
-        };
-        facts_col = facts_col.child(
-            div()
-                .flex()
-                .gap_2()
-                .text_xs()
-                .child(
-                    div()
-                        .text_color(theme.tokens.colors.text.muted)
-                        .w(px(80.0))
-                        .child(t.fact_death),
-                )
-                .child(
-                    div()
-                        .text_color(theme.tokens.colors.text.primary)
-                        .child(death_val),
-                ),
-        );
-    }
 
-    for fact in detail.facts.iter().take(12) {
-        if fact.fact_label == "Birth" || fact.fact_label == "Death" || !fact.has_visible_value {
-            continue;
+        let has_birth_or_death = !birth.is_empty() || !death.is_empty();
+        if !birth.is_empty() {
+            let birth_val = if birth_place.is_empty() {
+                birth.clone()
+            } else {
+                format!("{birth} · {birth_place}")
+            };
+            facts_col = facts_col.child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .text_xs()
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .w(px(80.0))
+                            .child(t.fact_birth),
+                    )
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.primary)
+                            .child(birth_val),
+                    ),
+            );
         }
-        let date = fact.date_original.clone().unwrap_or_default();
-        let place = fact.place_original.clone().unwrap_or_default();
-        let val = if place.is_empty() {
-            date.clone()
-        } else if date.is_empty() {
-            place.clone()
-        } else {
-            format!("{date} · {place}")
-        };
-        if val.is_empty() {
-            continue;
+        if !death.is_empty() {
+            let death_val = if death_place.is_empty() {
+                death.clone()
+            } else {
+                format!("{death} · {death_place}")
+            };
+            facts_col = facts_col.child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .text_xs()
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .w(px(80.0))
+                            .child(t.fact_death),
+                    )
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.primary)
+                            .child(death_val),
+                    ),
+            );
         }
-        let label = translate_fact_label(&fact.fact_label);
-        facts_col = facts_col.child(
-            div()
-                .flex()
-                .gap_2()
-                .text_xs()
-                .child(
-                    div()
-                        .text_color(theme.tokens.colors.text.muted)
-                        .w(px(80.0))
-                        .child(label),
-                )
-                .child(
-                    div()
-                        .text_color(theme.tokens.colors.text.primary)
-                        .child(val),
-                ),
-        );
-    }
-    if !has_birth_or_death && detail.facts.iter().all(|f| !f.has_visible_value) {
-        facts_col = facts_col.child(
-            div()
-                .text_xs()
-                .text_color(theme.tokens.colors.border.default)
-                .child(t.no_facts),
-        );
-    }
-    facts_col
+
+        for fact in detail.facts.iter().take(12) {
+            if fact.fact_label == "Birth" || fact.fact_label == "Death" || !fact.has_visible_value {
+                continue;
+            }
+            let date = fact.date_original.clone().unwrap_or_default();
+            let place = fact.place_original.clone().unwrap_or_default();
+            let val = if place.is_empty() {
+                date.clone()
+            } else if date.is_empty() {
+                place.clone()
+            } else {
+                format!("{date} · {place}")
+            };
+            if val.is_empty() {
+                continue;
+            }
+            let label = translate_fact_label(&fact.fact_label);
+            facts_col = facts_col.child(
+                div()
+                    .flex()
+                    .gap_2()
+                    .text_xs()
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .w(px(80.0))
+                            .child(label),
+                    )
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.primary)
+                            .child(val),
+                    ),
+            );
+        }
+        if !has_birth_or_death && detail.facts.iter().all(|f| !f.has_visible_value) {
+            facts_col = facts_col.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.tokens.colors.border.default)
+                    .child(t.no_facts),
+            );
+        }
+        facts_col
     }
 }
 

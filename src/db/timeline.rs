@@ -50,8 +50,12 @@ pub fn get_person_timeline(
 
     let mut timeline = Vec::new();
 
-    let birth_year = birth_date.as_deref().and_then(|s| extract_year_i32(s).map(i64::from));
-    let death_year = death_date.as_deref().and_then(|s| extract_year_i32(s).map(i64::from));
+    let birth_year = birth_date
+        .as_deref()
+        .and_then(|s| extract_year_i32(s).map(i64::from));
+    let death_year = death_date
+        .as_deref()
+        .and_then(|s| extract_year_i32(s).map(i64::from));
 
     if let Some(year) = birth_year {
         timeline.push(TimelineEntry {
@@ -86,7 +90,10 @@ pub fn get_person_timeline(
         let fact_type = row.fact_type;
         let date_original = row.date_original;
         let place_original = row.place_original;
-        let Some(year) = date_original.as_deref().and_then(|s| extract_year_i32(s).map(i64::from)) else {
+        let Some(year) = date_original
+            .as_deref()
+            .and_then(|s| extract_year_i32(s).map(i64::from))
+        else {
             continue;
         };
 
@@ -181,7 +188,10 @@ fn add_family_timeline_events(
         let display_name =
             trim_to_option(name.as_deref()).unwrap_or_else(|| related_person_id.clone());
 
-        if let Some(year) = rel_birth_date.as_deref().and_then(|s| extract_year_i32(s).map(i64::from)) {
+        if let Some(year) = rel_birth_date
+            .as_deref()
+            .and_then(|s| extract_year_i32(s).map(i64::from))
+        {
             timeline.push(TimelineEntry {
                 entry_type: "family_event".to_string(),
                 year,
@@ -194,7 +204,10 @@ fn add_family_timeline_events(
             });
         }
 
-        if let Some(year) = rel_death_date.as_deref().and_then(|s| extract_year_i32(s).map(i64::from)) {
+        if let Some(year) = rel_death_date
+            .as_deref()
+            .and_then(|s| extract_year_i32(s).map(i64::from))
+        {
             timeline.push(TimelineEntry {
                 entry_type: "family_event".to_string(),
                 year,
@@ -329,4 +342,3 @@ fn fact_label_group(fact_type: &str) -> (String, String) {
         }
     }
 }
-

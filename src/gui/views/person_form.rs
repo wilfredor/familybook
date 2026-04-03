@@ -2,14 +2,14 @@ use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px};
 
 use crate::gui::{GpuiRoot, i18n};
 // Re-export types so that other modules importing from `person_form` continue to work.
-pub(crate) use crate::gui::views::person_form_types::{
-    DateValidity, FormContext, FormSaveState, PersonFormState, validate_date,
+use crate::gui::views::person_form_extra_sections::{
+    render_dup_section, render_form_footer, render_save_feedback,
 };
 use crate::gui::views::person_form_sections::{
     render_birth_section, render_death_section, render_living_row,
 };
-use crate::gui::views::person_form_extra_sections::{
-    render_dup_section, render_form_footer, render_save_feedback,
+pub(crate) use crate::gui::views::person_form_types::{
+    DateValidity, FormContext, FormSaveState, PersonFormState, validate_date,
 };
 
 // ---------------------------------------------------------------------------
@@ -33,7 +33,8 @@ impl GpuiRoot {
             | FormContext::AsParentOf(pid)
             | FormContext::AsFatherOf(pid)
             | FormContext::AsMotherOf(pid) => self
-                .explorer.person_lookup
+                .explorer
+                .person_lookup
                 .iter()
                 .find(|p| &p.person_id == pid)
                 .and_then(|p| p.name.clone())
@@ -104,7 +105,15 @@ impl GpuiRoot {
             cx,
         );
         let save_feedback = render_save_feedback(&self.theme, &save_state);
-        let footer = render_form_footer(&self.theme, is_saving, save_success, t.save, t.saving, t.find_duplicates, cx);
+        let footer = render_form_footer(
+            &self.theme,
+            is_saving,
+            save_success,
+            t.save,
+            t.saving,
+            t.find_duplicates,
+            cx,
+        );
         let header = self.render_pf_modal_header(cx, &header_label, context_person_name);
 
         let basic_section = div()
@@ -127,7 +136,12 @@ impl GpuiRoot {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(div().text_xs().text_color(text_muted).child(t.given_names_label))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(text_muted)
+                            .child(t.given_names_label),
+                    )
                     .child(given_name_input),
             )
             .child(
@@ -136,7 +150,12 @@ impl GpuiRoot {
                     .flex()
                     .flex_col()
                     .gap_1()
-                    .child(div().text_xs().text_color(text_muted).child(t.surnames_label))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(text_muted)
+                            .child(t.surnames_label),
+                    )
                     .child(surname_input),
             );
 

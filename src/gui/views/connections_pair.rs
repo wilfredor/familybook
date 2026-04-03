@@ -1,14 +1,13 @@
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
+use super::connections_pair_helpers::{
+    filter_by_name, make_person_col_base, make_scrollable_rows, render_pair_result,
+};
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button, list_row};
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE, i18n};
-use super::connections_pair_helpers::{filter_by_name, make_person_col_base, make_scrollable_rows, render_pair_result};
 
 impl GpuiRoot {
-    pub(super) fn render_connections_pair(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    pub(super) fn render_connections_pair(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let people_loading = self.explorer.people_lookup_loading;
@@ -98,7 +97,10 @@ impl GpuiRoot {
         let mut src_rows = make_scrollable_rows("src-rows");
         for (idx, person) in src_items.iter().enumerate() {
             let pid = person.person_id.clone();
-            let name = person.name.clone().unwrap_or_else(|| person.person_id.clone());
+            let name = person
+                .name
+                .clone()
+                .unwrap_or_else(|| person.person_id.clone());
             let is_selected = src_id.as_deref() == Some(pid.as_str());
             let row = list_row(theme, is_selected, false, false)
                 .id(("src_row", src_start + idx))
@@ -173,7 +175,10 @@ impl GpuiRoot {
         let mut tgt_rows = make_scrollable_rows("tgt-rows");
         for (idx, person) in tgt_items.iter().enumerate() {
             let pid = person.person_id.clone();
-            let name = person.name.clone().unwrap_or_else(|| person.person_id.clone());
+            let name = person
+                .name
+                .clone()
+                .unwrap_or_else(|| person.person_id.clone());
             let is_selected = tgt_id.as_deref() == Some(pid.as_str());
             let row = list_row(theme, is_selected, false, false)
                 .id(("tgt_row", tgt_start + idx))
@@ -219,13 +224,27 @@ impl GpuiRoot {
         }));
 
         // ── Result panel ──────────────────────────────────────────────────
-        let result_panel = render_pair_result(theme, loading, people_loading, self.conn.result.as_deref(), t.pair_searching, t.pair_loading, t.pair_select_hint, t.pair_not_found);
+        let result_panel = render_pair_result(
+            theme,
+            loading,
+            people_loading,
+            self.conn.result.as_deref(),
+            t.pair_searching,
+            t.pair_loading,
+            t.pair_select_hint,
+            t.pair_not_found,
+        );
 
         // ── "Ver en árbol" button — only when a path was found ─────────────
-        let path_ids: Vec<String> = self.conn.result.as_ref()
+        let path_ids: Vec<String> = self
+            .conn
+            .result
+            .as_ref()
             .filter(|r| r.found && !r.paths.is_empty())
             .map(|r| {
-                r.paths[0].steps.iter()
+                r.paths[0]
+                    .steps
+                    .iter()
                     .map(|s| s.person.person_id.clone())
                     .collect()
             })
@@ -237,27 +256,42 @@ impl GpuiRoot {
             let theme2 = &self.theme;
             let already_highlighted = !self.tree.highlighted_path_ids.is_empty();
             div()
-                .flex().flex_row().gap_2().items_center()
+                .flex()
+                .flex_row()
+                .gap_2()
+                .items_center()
                 .child(
-                    button(theme2, t.conn_view_tree, ButtonVariant::Subtle, ControlSize::Sm, false)
-                        .id("conn_view_in_tree_btn")
-                        .on_click(cx.listener(move |this, _, _, cx| {
-                            this.handle_message(
-                                crate::gui::messages::AppMessage::HighlightPathInTree(path_ids.clone()),
-                                cx,
-                            );
-                        })),
+                    button(
+                        theme2,
+                        t.conn_view_tree,
+                        ButtonVariant::Subtle,
+                        ControlSize::Sm,
+                        false,
+                    )
+                    .id("conn_view_in_tree_btn")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.handle_message(
+                            crate::gui::messages::AppMessage::HighlightPathInTree(path_ids.clone()),
+                            cx,
+                        );
+                    })),
                 )
                 .when(already_highlighted, |d| {
                     d.child(
-                        button(theme2, t.conn_clear_highlight, ButtonVariant::Subtle, ControlSize::Xs, false)
-                            .id("conn_clear_highlight_btn")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.handle_message(
-                                    crate::gui::messages::AppMessage::ClearTreePathHighlight,
-                                    cx,
-                                );
-                            })),
+                        button(
+                            theme2,
+                            t.conn_clear_highlight,
+                            ButtonVariant::Subtle,
+                            ControlSize::Xs,
+                            false,
+                        )
+                        .id("conn_clear_highlight_btn")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.handle_message(
+                                crate::gui::messages::AppMessage::ClearTreePathHighlight,
+                                cx,
+                            );
+                        })),
                     )
                 })
                 .into_any_element()

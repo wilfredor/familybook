@@ -3,16 +3,16 @@ use std::path::PathBuf;
 use std::sync::OnceLock;
 
 use anyhow::{Context as AnyhowContext, Result, anyhow};
-use gpui::{
-    App, Application, AssetSource, Bounds, Menu, MenuItem, SharedString,
-    WindowBounds, WindowOptions, prelude::*, px, size,
-};
 #[cfg(target_os = "macos")]
 use gpui::SystemMenuType;
+use gpui::{
+    App, Application, AssetSource, Bounds, Menu, MenuItem, SharedString, WindowBounds,
+    WindowOptions, prelude::*, px, size,
+};
 
-use super::*;
 use super::i18n::{self, Lang};
 use super::messages::AppMessage;
+use super::*;
 
 /// Asset source that maps `/assets/<rel>` virtual paths to real files under `assets_path`.
 /// Used by GPUI's `img()` to load local portrait and media images.
@@ -105,7 +105,9 @@ fn dispatch_message(msg: AppMessage, cx: &mut App) {
         .active_window()
         .or_else(|| cx.window_stack().and_then(|stack| stack.into_iter().next()))
         .or_else(|| cx.windows().into_iter().next());
-    let Some(window_handle) = target else { return; };
+    let Some(window_handle) = target else {
+        return;
+    };
     cx.defer(move |cx| {
         let _ = cx.update_window(window_handle, |root_view, _window, cx| {
             if let Ok(root) = root_view.downcast::<GpuiRoot>() {
@@ -220,7 +222,11 @@ fn run_inner(db_path: PathBuf, assets_path: PathBuf, startup_error: Option<Strin
             // it appears in the correct language from the very first frame.
             let initial_lang = familybook::db::open_connection(&db_path)
                 .ok()
-                .and_then(|conn| familybook::db::metadata::get(&conn, "ui_lang").ok().flatten())
+                .and_then(|conn| {
+                    familybook::db::metadata::get(&conn, "ui_lang")
+                        .ok()
+                        .flatten()
+                })
                 .map(|code| i18n::Lang::from_code(&code))
                 .unwrap_or_default();
             setup_native_app_menu(cx, initial_lang);

@@ -54,16 +54,14 @@ impl GpuiRoot {
                             false,
                         )
                         .id("add_son_btn")
-                        .on_click(cx.listener(
-                            move |this, _, _, cx| {
-                                this.open_person_form(
-                                    crate::gui::views::person_form::FormContext::AsSonOf(
-                                        pid_add.clone(),
-                                    ),
-                                    cx,
-                                );
-                            },
-                        )),
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.open_person_form(
+                                crate::gui::views::person_form::FormContext::AsSonOf(
+                                    pid_add.clone(),
+                                ),
+                                cx,
+                            );
+                        })),
                     )
                     .child(
                         crate::gui::ui::primitives::button(
@@ -74,16 +72,14 @@ impl GpuiRoot {
                             false,
                         )
                         .id("add_daughter_btn")
-                        .on_click(cx.listener(
-                            move |this, _, _, cx| {
-                                this.open_person_form(
-                                    crate::gui::views::person_form::FormContext::AsDaughterOf(
-                                        pid_add2.clone(),
-                                    ),
-                                    cx,
-                                );
-                            },
-                        )),
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.open_person_form(
+                                crate::gui::views::person_form::FormContext::AsDaughterOf(
+                                    pid_add2.clone(),
+                                ),
+                                cx,
+                            );
+                        })),
                     ),
             )
             .into_any_element()
@@ -127,7 +123,14 @@ impl GpuiRoot {
         }
         for r in children.iter().take(12) {
             rows_col = rows_col.child(self.render_rel_person_row(
-                detail, r, &current_pid, "child", fs_connected, spinner_frame, syncing_ids, cx,
+                detail,
+                r,
+                &current_pid,
+                "child",
+                fs_connected,
+                spinner_frame,
+                syncing_ids,
+                cx,
             ));
         }
 

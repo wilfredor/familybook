@@ -15,10 +15,7 @@ pub struct UnifiedPersonFactRow {
     pub fact_url: Option<String>,
 }
 
-pub fn list_person_facts(
-    conn: &Connection,
-    person_id: &str,
-) -> Result<Vec<UnifiedPersonFactRow>> {
+pub fn list_person_facts(conn: &Connection, person_id: &str) -> Result<Vec<UnifiedPersonFactRow>> {
     let rows_v2 = person_facts_v2::list_person_facts(conn, person_id)
         .with_context(|| format!("list structured person facts for {person_id}"))?;
 
@@ -110,4 +107,3 @@ fn extract_fact_value(value_json: &str) -> (Option<String>, Option<String>) {
     let fact_url = fact_value.as_deref().and_then(as_http_url);
     (fact_value, fact_url)
 }
-

@@ -1,7 +1,7 @@
 use gpui::{Context, IntoElement, div, prelude::*};
 
-use crate::gui::{GpuiRoot, i18n};
 use crate::gui::views::tree::pick_save_path;
+use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
     pub(crate) fn render_book(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -77,7 +77,8 @@ impl GpuiRoot {
                                     .cursor_pointer()
                                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .when(book_loading, |d| {
-                                        d.bg(theme.tokens.colors.border.default).text_color(theme.tokens.colors.text.disabled)
+                                        d.bg(theme.tokens.colors.border.default)
+                                            .text_color(theme.tokens.colors.text.disabled)
                                     })
                                     .child(if book_loading {
                                         t.book_regenerating

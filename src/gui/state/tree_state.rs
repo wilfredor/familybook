@@ -4,7 +4,7 @@ use familybook::db::tree::{FamilyTree, PedigreeTree};
 use gpui::MouseButton;
 use gpui::Pixels;
 
-use crate::gui::views::tree::GraphLayout;
+use crate::gui::views::tree::{GraphLayout, TreeLayoutMode};
 
 #[derive(Debug)]
 pub(crate) struct TreeState {
@@ -17,6 +17,7 @@ pub(crate) struct TreeState {
 
     // Edge style
     pub(crate) curved_edges: bool,
+    pub(crate) layout_mode: TreeLayoutMode,
 
     // Pan tool
     pub(crate) hand_tool_enabled: bool,
@@ -86,6 +87,7 @@ impl TreeState {
             tree_w: 0.0,
             tree_h: 0.0,
             curved_edges: true,
+            layout_mode: TreeLayoutMode::Standard,
             hand_tool_enabled: false,
             dragging: false,
             drag_moved: false,

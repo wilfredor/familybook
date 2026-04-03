@@ -1,8 +1,8 @@
 use gpui::{IntoElement, MouseButton, SharedString, div, prelude::*, px};
 
+use crate::gui::GpuiRoot;
 use crate::gui::messages::AppMessage;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
-use crate::gui::GpuiRoot;
 
 impl GpuiRoot {
     pub(crate) fn render_rels_parents_section(
@@ -99,8 +99,7 @@ impl GpuiRoot {
                             let hover_key = hover_key.clone();
                             move |this, hovered, _, cx| {
                                 if *hovered {
-                                    if this.person_id_tooltip.as_deref()
-                                        != Some(hover_key.as_str())
+                                    if this.person_id_tooltip.as_deref() != Some(hover_key.as_str())
                                     {
                                         this.person_id_tooltip = Some(hover_key.clone());
                                         this.person_id_tooltip_copied = None;
@@ -314,14 +313,12 @@ impl GpuiRoot {
                             false,
                         )
                         .id(SharedString::from(cand_btn_id))
-                        .on_click(cx.listener(
-                            move |this, _, _, cx| {
-                                this.handle_message(
-                                    AppMessage::DoLinkExistingPerson(cand_pid.clone()),
-                                    cx,
-                                );
-                            },
-                        )),
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.handle_message(
+                                AppMessage::DoLinkExistingPerson(cand_pid.clone()),
+                                cx,
+                            );
+                        })),
                     ),
             );
         }
@@ -341,5 +338,4 @@ impl GpuiRoot {
         );
         cand_col.into_any_element()
     }
-
 }

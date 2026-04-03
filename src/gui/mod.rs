@@ -23,8 +23,8 @@ use gpui::{
 
 use tokio_util::sync::CancellationToken;
 
-pub mod app_wiring;
 pub(crate) mod actions;
+pub mod app_wiring;
 pub(crate) mod keyboard;
 pub(crate) use app_wiring::shared_worker_runtime;
 pub use app_wiring::{run, run_with_error};
@@ -39,6 +39,7 @@ pub(crate) mod fs_config;
 pub(crate) mod fs_settings;
 pub(crate) mod historical_edit_ops;
 pub(crate) mod historical_ops;
+pub(crate) mod link_ops;
 pub(crate) mod i18n;
 pub(crate) mod input;
 pub(crate) mod input_element;
@@ -47,6 +48,7 @@ pub(crate) mod people_lookup_ops;
 pub(crate) mod person_edit_ops;
 pub(crate) mod person_link_ops;
 pub(crate) mod person_ops;
+pub(crate) mod recent_files;
 pub(crate) mod render;
 pub(crate) mod state;
 pub(crate) mod status_connection_ops;
@@ -58,7 +60,6 @@ pub(crate) mod tree_interaction;
 pub(crate) mod tree_loading_ops;
 pub(crate) mod tree_viewport;
 pub(crate) mod ui;
-pub(crate) mod recent_files;
 pub(crate) mod update;
 pub(crate) mod views;
 

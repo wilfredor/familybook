@@ -6,9 +6,7 @@ use familybook::db::dna_snp_annotations::{count_annotations, get_annotation, ups
 use familybook::db::external_ids::{
     find_person_by_external_id, get_external_id, list_external_ids, upsert_external_id,
 };
-use familybook::db::person_facts_v2::{
-    get_primary_fact, insert_person_fact, list_person_facts,
-};
+use familybook::db::person_facts_v2::{get_primary_fact, insert_person_fact, list_person_facts};
 use familybook::db::person_names::{
     clear_preferred_names, get_preferred_name, insert_person_name, list_person_names,
 };
@@ -246,7 +244,10 @@ fn person_names_clear_preferred_demotes_all() -> Result<()> {
     clear_preferred_names(&conn, "P-001")?;
 
     let preferred = get_preferred_name(&conn, "P-001")?;
-    assert!(preferred.is_none(), "no name should be preferred after clear");
+    assert!(
+        preferred.is_none(),
+        "no name should be preferred after clear"
+    );
     Ok(())
 }
 

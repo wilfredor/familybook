@@ -86,9 +86,9 @@ pub struct HapScore {
 /// Fingerprint SNPs taken from snipsa's `detect_file_format()`:
 /// `(rsid, b36_position, b37_position)`.
 const BUILD_FINGERPRINTS: &[(&str, i64, i64)] = &[
-    ("rs6681049",  789870, 800007),
-    ("rs3131972",  742584, 752721),
-    ("rs3934834",  995669, 1005806),
+    ("rs6681049", 789870, 800007),
+    ("rs3131972", 742584, 752721),
+    ("rs3934834", 995669, 1005806),
     ("rs11260549", 1111657, 1121794),
 ];
 
@@ -108,15 +108,23 @@ pub fn detect_genome_build(snps: &[(String, i64)]) -> GenomeBuild {
 
     for (rsid, pos36, pos37) in BUILD_FINGERPRINTS {
         if let Some(&observed) = by_rsid.get(rsid) {
-            if observed == *pos36 { votes_b36 += 1; }
-            if observed == *pos37 { votes_b37 += 1; }
+            if observed == *pos36 {
+                votes_b36 += 1;
+            }
+            if observed == *pos37 {
+                votes_b37 += 1;
+            }
         }
     }
 
     if votes_b36 == 0 && votes_b37 == 0 {
         return GenomeBuild::Unknown;
     }
-    if votes_b36 > votes_b37 { GenomeBuild::B36 } else { GenomeBuild::B37 }
+    if votes_b36 > votes_b37 {
+        GenomeBuild::B36
+    } else {
+        GenomeBuild::B37
+    }
 }
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
@@ -189,7 +197,9 @@ pub fn score_y(
 
     for m in mutations {
         let Some(pos) = y_pos(m, build) else { continue };
-        let Some(gtype) = y_snps.get(&pos) else { continue };
+        let Some(gtype) = y_snps.get(&pos) else {
+            continue;
+        };
 
         // Genotype is stored sorted (e.g. "AG"); Y is haploid — first char.
         let observed = gtype.chars().next().unwrap_or('-');
@@ -220,11 +230,19 @@ pub fn score_y(
 
         for m in &uptree {
             let Some(p) = y_pos(m, build) else { continue };
-            if m.derived == "?" { continue; }
-            let Some(gtype) = y_snps.get(&p) else { continue };
+            if m.derived == "?" {
+                continue;
+            }
+            let Some(gtype) = y_snps.get(&p) else {
+                continue;
+            };
             let observed = gtype.chars().next().unwrap_or('-');
-            let derived  = m.derived.chars().next().unwrap_or('?');
-            if observed == derived { pos += 1; } else { neg += 1; }
+            let derived = m.derived.chars().next().unwrap_or('?');
+            if observed == derived {
+                pos += 1;
+            } else {
+                neg += 1;
+            }
         }
 
         let tot = pos + neg;
@@ -249,19 +267,29 @@ pub fn score_y(
 
         let path: Vec<String> = uptree.iter().map(|m| m.name.clone()).collect();
         // Deduplicate consecutive same-name entries (multiple mutations per node).
-        let path: Vec<String> = path
-            .into_iter()
-            .fold(Vec::new(), |mut acc, s| {
-                if acc.last().map(|l: &String| l.as_str()) != Some(s.as_str()) {
-                    acc.push(s);
-                }
-                acc
-            });
+        let path: Vec<String> = path.into_iter().fold(Vec::new(), |mut acc, s| {
+            if acc.last().map(|l: &String| l.as_str()) != Some(s.as_str()) {
+                acc.push(s);
+            }
+            acc
+        });
 
-        scored.push(HapScore { name: target.to_string(), score, pos, neg, tot, extras, path });
+        scored.push(HapScore {
+            name: target.to_string(),
+            score,
+            pos,
+            neg,
+            tot,
+            extras,
+            path,
+        });
     }
 
-    scored.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+    scored.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     scored.truncate(n);
     scored
 }
@@ -290,9 +318,11 @@ pub fn score_mt(
 
     for m in mutations {
         let Some(pos) = m.mt_pos else { continue };
-        let Some(gtype) = mt_snps.get(&pos) else { continue };
+        let Some(gtype) = mt_snps.get(&pos) else {
+            continue;
+        };
         let observed = gtype.chars().next().unwrap_or('-');
-        let derived  = m.derived.chars().next().unwrap_or('?');
+        let derived = m.derived.chars().next().unwrap_or('?');
         if observed == derived {
             if m.back_mutation == 0 {
                 extras_pool.push(m);
@@ -330,9 +360,11 @@ pub fn score_mt(
 
         for m in &uptree {
             let Some(p) = m.mt_pos else { continue };
-            let Some(gtype) = mt_snps.get(&p) else { continue };
+            let Some(gtype) = mt_snps.get(&p) else {
+                continue;
+            };
             let observed = gtype.chars().next().unwrap_or('-');
-            let derived  = m.derived.chars().next().unwrap_or('?');
+            let derived = m.derived.chars().next().unwrap_or('?');
             if observed == derived {
                 pos += 1;
             } else if !bm_positions.contains(&p) {
@@ -360,20 +392,33 @@ pub fn score_mt(
             0.0
         };
 
-        let path: Vec<String> = uptree
-            .iter()
-            .map(|m| m.name.clone())
-            .fold(Vec::new(), |mut acc, s| {
-                if acc.last().map(|l: &String| l.as_str()) != Some(s.as_str()) {
-                    acc.push(s);
-                }
-                acc
-            });
+        let path: Vec<String> =
+            uptree
+                .iter()
+                .map(|m| m.name.clone())
+                .fold(Vec::new(), |mut acc, s| {
+                    if acc.last().map(|l: &String| l.as_str()) != Some(s.as_str()) {
+                        acc.push(s);
+                    }
+                    acc
+                });
 
-        scored.push(HapScore { name: target.to_string(), score, pos, neg, tot, extras, path });
+        scored.push(HapScore {
+            name: target.to_string(),
+            score,
+            pos,
+            neg,
+            tot,
+            extras,
+            path,
+        });
     }
 
-    scored.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+    scored.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
     scored.truncate(n);
     scored
 }
@@ -393,18 +438,25 @@ pub fn parse_y_db_json(json: &str) -> anyhow::Result<Vec<HapMutation>> {
 
     let mut out = Vec::with_capacity(values.len());
     for v in &values {
-        let name    = str_field(v, "g")?;
-        let depth   = v["l"].as_u64().unwrap_or(0) as u32;
-        let raw     = str_field(v, "raw").unwrap_or_else(|_| name.clone());
+        let name = str_field(v, "g")?;
+        let depth = v["l"].as_u64().unwrap_or(0) as u32;
+        let raw = str_field(v, "raw").unwrap_or_else(|_| name.clone());
         let derived = str_field(v, "t").unwrap_or_default();
         let pos_b36 = parse_pos(&v["b36"]);
         let pos_b37 = parse_pos(&v["b37"]);
         let pos_b38 = parse_pos(&v["b38"]);
 
         out.push(HapMutation {
-            name, depth, raw, derived,
-            pos_b36, pos_b37, pos_b38,
-            mt_pos: None, ancestral: None, back_mutation: 0,
+            name,
+            depth,
+            raw,
+            derived,
+            pos_b36,
+            pos_b37,
+            pos_b38,
+            mt_pos: None,
+            ancestral: None,
+            back_mutation: 0,
         });
     }
     Ok(out)
@@ -422,18 +474,25 @@ pub fn parse_mt_db_json(json: &str) -> anyhow::Result<Vec<HapMutation>> {
 
     let mut out = Vec::with_capacity(values.len());
     for v in &values {
-        let name    = str_field(v, "g")?;
-        let depth   = v["l"].as_u64().unwrap_or(0) as u32;
-        let raw     = str_field(v, "raw").unwrap_or_else(|_| name.clone());
+        let name = str_field(v, "g")?;
+        let depth = v["l"].as_u64().unwrap_or(0) as u32;
+        let raw = str_field(v, "raw").unwrap_or_else(|_| name.clone());
         let derived = str_field(v, "t").unwrap_or_default();
-        let mt_pos  = parse_pos(&v["p"]);
+        let mt_pos = parse_pos(&v["p"]);
         let ancestral = str_field(v, "f").ok();
         let back_mutation = v["!"].as_u64().unwrap_or(0) as u8;
 
         out.push(HapMutation {
-            name, depth, raw, derived,
-            pos_b36: None, pos_b37: None, pos_b38: None,
-            mt_pos, ancestral, back_mutation,
+            name,
+            depth,
+            raw,
+            derived,
+            pos_b36: None,
+            pos_b37: None,
+            pos_b38: None,
+            mt_pos,
+            ancestral,
+            back_mutation,
         });
     }
     Ok(out)
@@ -464,10 +523,16 @@ mod tests {
 
     fn make_mut(name: &str, depth: u32, raw: &str, derived: &str, pos_b37: i64) -> HapMutation {
         HapMutation {
-            name: name.to_string(), depth, raw: raw.to_string(),
+            name: name.to_string(),
+            depth,
+            raw: raw.to_string(),
             derived: derived.to_string(),
-            pos_b36: None, pos_b37: Some(pos_b37), pos_b38: None,
-            mt_pos: None, ancestral: None, back_mutation: 0,
+            pos_b36: None,
+            pos_b37: Some(pos_b37),
+            pos_b38: None,
+            mt_pos: None,
+            ancestral: None,
+            back_mutation: 0,
         }
     }
 
@@ -533,7 +598,8 @@ mod tests {
 
     #[test]
     fn parse_y_json_roundtrip() {
-        let json = r#"[{"g":"R-M269","l":12,"raw":"M269","t":"G","b36":"123","b37":"456","b38":"789"}]"#;
+        let json =
+            r#"[{"g":"R-M269","l":12,"raw":"M269","t":"G","b36":"123","b37":"456","b38":"789"}]"#;
         let muts = parse_y_db_json(json).unwrap();
         assert_eq!(muts.len(), 1);
         let m = &muts[0];
@@ -560,23 +626,41 @@ mod tests {
         // Position 100 is a back-mutation site; mismatch should NOT penalise.
         let muts = vec![
             HapMutation {
-                name: "H".to_string(), depth: 0, raw: "H_root".to_string(),
+                name: "H".to_string(),
+                depth: 0,
+                raw: "H_root".to_string(),
                 derived: "T".to_string(),
-                pos_b36: None, pos_b37: None, pos_b38: None,
-                mt_pos: Some(100), ancestral: Some("A".to_string()), back_mutation: 0,
+                pos_b36: None,
+                pos_b37: None,
+                pos_b38: None,
+                mt_pos: Some(100),
+                ancestral: Some("A".to_string()),
+                back_mutation: 0,
             },
             HapMutation {
-                name: "H1".to_string(), depth: 1, raw: "A16129G".to_string(),
+                name: "H1".to_string(),
+                depth: 1,
+                raw: "A16129G".to_string(),
                 derived: "G".to_string(),
-                pos_b36: None, pos_b37: None, pos_b38: None,
-                mt_pos: Some(200), ancestral: None, back_mutation: 0,
+                pos_b36: None,
+                pos_b37: None,
+                pos_b38: None,
+                mt_pos: Some(200),
+                ancestral: None,
+                back_mutation: 0,
             },
             // back-mutation at pos 200 in H2 (reverts H1's change)
             HapMutation {
-                name: "H2".to_string(), depth: 2, raw: "G16129A".to_string(),
+                name: "H2".to_string(),
+                depth: 2,
+                raw: "G16129A".to_string(),
                 derived: "A".to_string(),
-                pos_b36: None, pos_b37: None, pos_b38: None,
-                mt_pos: Some(200), ancestral: None, back_mutation: 1,
+                pos_b36: None,
+                pos_b37: None,
+                pos_b38: None,
+                mt_pos: Some(200),
+                ancestral: None,
+                back_mutation: 1,
             },
         ];
 

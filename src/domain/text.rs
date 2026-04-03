@@ -70,7 +70,11 @@ pub fn normalize_for_identity(name: &str) -> String {
 #[must_use]
 pub fn trim_to_option(value: Option<&str>) -> Option<String> {
     let s = value?.trim();
-    if s.is_empty() { None } else { Some(s.to_string()) }
+    if s.is_empty() {
+        None
+    } else {
+        Some(s.to_string())
+    }
 }
 
 /// Returns `Some(value.to_string())` if value starts with `http://` or

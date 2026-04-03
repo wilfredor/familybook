@@ -36,8 +36,8 @@ pub(super) async fn download_pending_portraits(
     // Collect media items that need downloading (portraits + image memories)
     let db_path_owned = db_path.to_path_buf();
     let person_ids_owned = person_ids.to_vec();
-    let query_result =
-        tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<(String, String, String, String)>> {
+    let query_result = tokio::task::spawn_blocking(
+        move || -> anyhow::Result<Vec<(String, String, String, String)>> {
             let conn = crate::db::open_connection(&db_path_owned)?;
             let mut all = Vec::new();
             for pid in &person_ids_owned {
@@ -61,16 +61,14 @@ pub(super) async fn download_pending_portraits(
                 }
             }
             Ok(all)
-        })
-        .await;
+        },
+    )
+    .await;
 
     let items_to_download = match query_result {
         Ok(Ok(items)) => items,
         Ok(Err(err)) => {
-            send_line(
-                progress_tx,
-                format!("Error checking pending media: {err}"),
-            );
+            send_line(progress_tx, format!("Error checking pending media: {err}"));
             return;
         }
         Err(err) => {

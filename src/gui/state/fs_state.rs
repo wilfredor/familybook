@@ -3,7 +3,7 @@ use std::sync::mpsc::Receiver as StdReceiver;
 
 use gpui::{AppContext, Context, Entity};
 
-use crate::gui::{FsAuthEvent, GpuiRoot, GpuiTextInput, PendingFsAuth, FS_CONFIG_FILENAME};
+use crate::gui::{FS_CONFIG_FILENAME, FsAuthEvent, GpuiRoot, GpuiTextInput, PendingFsAuth};
 
 #[derive(Debug)]
 pub(crate) struct FsState {
@@ -34,8 +34,7 @@ pub(crate) struct FsState {
 impl FsState {
     pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
         let fs_input_client_id = cx.new(|cx| GpuiTextInput::new(cx, "Client ID"));
-        let fs_input_authorization_url =
-            cx.new(|cx| GpuiTextInput::new(cx, "Authorization URL"));
+        let fs_input_authorization_url = cx.new(|cx| GpuiTextInput::new(cx, "Authorization URL"));
         let fs_input_token_url = cx.new(|cx| GpuiTextInput::new(cx, "Token URL"));
         let fs_input_redirect_uri = cx.new(|cx| GpuiTextInput::new(cx, "Redirect URI"));
         let fs_input_callback_url =

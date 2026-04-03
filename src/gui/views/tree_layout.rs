@@ -718,7 +718,6 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
             }
         }
     }
-
 }
 
 #[cfg(test)]

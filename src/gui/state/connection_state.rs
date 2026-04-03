@@ -30,10 +30,8 @@ impl ConnectionViewState {
     pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
         let source_input = cx.new(|cx| GpuiTextInput::new(cx, "Filtrar..."));
         let target_input = cx.new(|cx| GpuiTextInput::new(cx, "Filtrar..."));
-        let hub_person_input =
-            cx.new(|cx| GpuiTextInput::new(cx, "Search hub person..."));
-        let hub_add_input =
-            cx.new(|cx| GpuiTextInput::new(cx, "Search person to add..."));
+        let hub_person_input = cx.new(|cx| GpuiTextInput::new(cx, "Search hub person..."));
+        let hub_add_input = cx.new(|cx| GpuiTextInput::new(cx, "Search person to add..."));
 
         Self {
             source_id: None,

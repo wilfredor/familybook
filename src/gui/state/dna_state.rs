@@ -20,18 +20,32 @@ pub(crate) struct MatchesUiState {
     pub(crate) selected: Option<String>,
     /// 0 = table view (default), 1 = chromosome painter view.
     pub(crate) view_mode: u8,
+
+    // ── Tree-link panel (Fase 2 — reserved) ─────────────────────────────────
+    /// Tree-link candidates for the currently selected match (candidate + status).
+    #[allow(dead_code)]
+    pub(crate) link_candidates: Vec<(familybook::dna::TreeLinkCandidate, String)>,
+    /// True while async link suggestion is running.
+    #[allow(dead_code)]
+    pub(crate) link_loading: bool,
+    /// Map from match_name → top link status ("accepted" / "pending" / "deferred").
+    #[allow(dead_code)]
+    pub(crate) link_status_map: std::collections::HashMap<String, String>,
 }
 
 impl MatchesUiState {
     pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
         Self {
-            search:   cx.new(|cx| GpuiTextInput::new(cx, "Buscar por nombre…")),
-            filter:   String::new(),
+            search: cx.new(|cx| GpuiTextInput::new(cx, "Buscar por nombre…")),
+            filter: String::new(),
             sort_col: 0,
             sort_asc: false,
-            page:     0,
+            page: 0,
             selected: None,
             view_mode: 0,
+            link_candidates: Vec::new(),
+            link_loading: false,
+            link_status_map: std::collections::HashMap::new(),
         }
     }
 }
@@ -81,24 +95,24 @@ pub(crate) struct ChromosomesUiState {
 impl ChromosomesUiState {
     pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
         Self {
-            view_mode:       0,
-            browser_chr:     None,
-            search:          cx.new(|cx| GpuiTextInput::new(cx, "rsid o cromosoma (ej: rs53576, 7)...")),
-            filter:          String::new(),
-            page:            0,
-            rows:            Vec::new(),
-            total:           0,
-            loading:         false,
-            chr_counts:      Vec::new(),
-            selected_chr:    None,
-            chr_snps:        Vec::new(),
+            view_mode: 0,
+            browser_chr: None,
+            search: cx.new(|cx| GpuiTextInput::new(cx, "rsid o cromosoma (ej: rs53576, 7)...")),
+            filter: String::new(),
+            page: 0,
+            rows: Vec::new(),
+            total: 0,
+            loading: false,
+            chr_counts: Vec::new(),
+            selected_chr: None,
+            chr_snps: Vec::new(),
             chr_snps_loading: false,
             selected_snp_idx: None,
-            genome_stats:    None,
-            stats_loading:   false,
-            annot_loading:   false,
-            annot_progress:  None,
-            annot_result:    None,
+            genome_stats: None,
+            stats_loading: false,
+            annot_loading: false,
+            annot_progress: None,
+            annot_result: None,
         }
     }
 }
@@ -124,11 +138,11 @@ pub(crate) struct TraitDbUiState {
     /// Whether the add/edit form panel is open.
     pub(crate) form_open: bool,
     /// Form inputs.
-    pub(crate) form_rsid:       Entity<GpuiTextInput>,
-    pub(crate) form_category:   String, // "health" | "physical" | "behavior"
-    pub(crate) form_name:       Entity<GpuiTextInput>,
-    pub(crate) form_allele:     Entity<GpuiTextInput>,
-    pub(crate) form_effect:     Entity<GpuiTextInput>,
+    pub(crate) form_rsid: Entity<GpuiTextInput>,
+    pub(crate) form_category: String, // "health" | "physical" | "behavior"
+    pub(crate) form_name: Entity<GpuiTextInput>,
+    pub(crate) form_allele: Entity<GpuiTextInput>,
+    pub(crate) form_effect: Entity<GpuiTextInput>,
     pub(crate) form_confidence: Entity<GpuiTextInput>,
     pub(crate) form_source_url: Entity<GpuiTextInput>,
     /// Inline error message for the form.
@@ -140,23 +154,23 @@ pub(crate) struct TraitDbUiState {
 impl TraitDbUiState {
     pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
         Self {
-            search:          cx.new(|cx| GpuiTextInput::new(cx, "rsid, rasgo o efecto...")),
-            filter:          String::new(),
-            page:            0,
-            rows:            Vec::new(),
-            total:           0,
-            loading:         false,
-            selected:        None,
-            form_open:       false,
-            form_rsid:       cx.new(|cx| GpuiTextInput::new(cx, "rs1234567")),
-            form_category:   "health".to_string(),
-            form_name:       cx.new(|cx| GpuiTextInput::new(cx, "Nombre del rasgo")),
-            form_allele:     cx.new(|cx| GpuiTextInput::new(cx, "A")),
-            form_effect:     cx.new(|cx| GpuiTextInput::new(cx, "Descripción del efecto")),
+            search: cx.new(|cx| GpuiTextInput::new(cx, "rsid, rasgo o efecto...")),
+            filter: String::new(),
+            page: 0,
+            rows: Vec::new(),
+            total: 0,
+            loading: false,
+            selected: None,
+            form_open: false,
+            form_rsid: cx.new(|cx| GpuiTextInput::new(cx, "rs1234567")),
+            form_category: "health".to_string(),
+            form_name: cx.new(|cx| GpuiTextInput::new(cx, "Nombre del rasgo")),
+            form_allele: cx.new(|cx| GpuiTextInput::new(cx, "A")),
+            form_effect: cx.new(|cx| GpuiTextInput::new(cx, "Descripción del efecto")),
             form_confidence: cx.new(|cx| GpuiTextInput::new(cx, "high / moderate / low")),
             form_source_url: cx.new(|cx| GpuiTextInput::new(cx, "https://...")),
-            form_error:      None,
-            import_result:   None,
+            form_error: None,
+            import_result: None,
         }
     }
 }
@@ -187,6 +201,12 @@ pub(crate) struct AnalysisUiState {
     pub(crate) cluster_selected: Option<usize>,
     /// Whether to show singletons (clusters of size 1) in the list.
     pub(crate) cluster_show_singletons: bool,
+    /// cluster_id being renamed (inline editor open).
+    pub(crate) cluster_renaming: Option<usize>,
+    /// Text input for the inline cluster rename editor.
+    pub(crate) cluster_rename_input: Entity<GpuiTextInput>,
+    /// Match names excluded by the user (outliers hidden from the cluster).
+    pub(crate) cluster_excluded: std::collections::HashSet<String>,
     /// Detected ROH segments for the current person.
     pub(crate) roh_segments: Vec<familybook::db::dna::RohSegment>,
     /// ROH genome-wide summary.
@@ -198,23 +218,26 @@ pub(crate) struct AnalysisUiState {
 }
 
 impl AnalysisUiState {
-    pub(crate) fn new(_cx: &mut Context<GpuiRoot>) -> Self {
+    pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
         Self {
-            sub_tab:               0,
-            kinship_selected:      None,
-            tri_groups:            Vec::new(),
-            tri_computed:          false,
-            kinship_show_tri:      false,
-            clusters:              Vec::new(),
-            clusters_computed:     false,
-            cluster_min_match_cm:  20.0,
-            cluster_min_seg_cm:     7.0,
-            cluster_selected:      None,
+            sub_tab: 0,
+            kinship_selected: None,
+            tri_groups: Vec::new(),
+            tri_computed: false,
+            kinship_show_tri: false,
+            clusters: Vec::new(),
+            clusters_computed: false,
+            cluster_min_match_cm: 20.0,
+            cluster_min_seg_cm: 7.0,
+            cluster_selected: None,
             cluster_show_singletons: false,
-            roh_segments:          Vec::new(),
-            roh_summary:           None,
-            roh_loading:           false,
-            roh_loaded:            false,
+            cluster_renaming: None,
+            cluster_rename_input: cx.new(|cx| GpuiTextInput::new(cx, "Nombre del clúster…")),
+            cluster_excluded: std::collections::HashSet::new(),
+            roh_segments: Vec::new(),
+            roh_summary: None,
+            roh_loading: false,
+            roh_loaded: false,
         }
     }
 }
@@ -246,14 +269,14 @@ pub(crate) struct SnpLibUiState {
 impl SnpLibUiState {
     pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
         Self {
-            search:          cx.new(|cx| GpuiTextInput::new(cx, "rsid, gen, rasgo, efecto...")),
-            filter:          String::new(),
-            category:        String::new(),
-            page:            0,
-            rows:            Vec::new(),
-            total:           0,
-            loading:         false,
-            selected:        None,
+            search: cx.new(|cx| GpuiTextInput::new(cx, "rsid, gen, rasgo, efecto...")),
+            filter: String::new(),
+            category: String::new(),
+            page: 0,
+            rows: Vec::new(),
+            total: 0,
+            loading: false,
+            selected: None,
             snpedia_loading: false,
         }
     }
@@ -284,13 +307,13 @@ pub(crate) struct HaplogroupUiState {
 impl HaplogroupUiState {
     pub(crate) fn new() -> Self {
         Self {
-            y_db_count:     0,
-            mt_db_count:    0,
-            db_loading:     false,
-            db_result:      None,
-            computing:      false,
-            y_scores:       Vec::new(),
-            mt_scores:      Vec::new(),
+            y_db_count: 0,
+            mt_db_count: 0,
+            db_loading: false,
+            db_result: None,
+            computing: false,
+            y_scores: Vec::new(),
+            mt_scores: Vec::new(),
             compute_result: None,
         }
     }
@@ -303,6 +326,7 @@ impl HaplogroupUiState {
 pub(crate) struct DnaViewState {
     // ── Core (unchanged) ─────────────────────────────────────────────────────
     pub(crate) person_id: Option<String>,
+    pub(crate) person_gender: Option<String>,
     pub(crate) person_picker_open: bool,
     pub(crate) person_search: Entity<GpuiTextInput>,
     /// Whether the import dropdown menu is currently open.
@@ -344,10 +368,10 @@ pub(crate) struct DnaViewState {
 
 impl DnaViewState {
     pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
-        let person_search =
-            cx.new(|cx| GpuiTextInput::new(cx, "Search living person..."));
+        let person_search = cx.new(|cx| GpuiTextInput::new(cx, "Search living person..."));
         Self {
             person_id: None,
+            person_gender: None,
             person_picker_open: false,
             person_search,
             import_menu_open: false,
@@ -355,8 +379,8 @@ impl DnaViewState {
             import_picker_open: false,
             import_pending_type: 0,
             export_menu_open: false,
-            export_result:    None,
-            export_loading:   false,
+            export_result: None,
+            export_loading: false,
             summary: None,
             ethnicity: None,
             matches: None,
@@ -367,12 +391,12 @@ impl DnaViewState {
             loaded: false,
             loading: false,
             calc_cm_input: cx.new(|cx| GpuiTextInput::new(cx, "ej: 866")),
-            matches_ui:   MatchesUiState::new(cx),
-            chr_ui:       ChromosomesUiState::new(cx),
-            trait_ui:     TraitDbUiState::new(cx),
-            analysis_ui:  AnalysisUiState::new(cx),
-            snp_lib_ui:   SnpLibUiState::new(cx),
-            haplo_ui:     HaplogroupUiState::new(),
+            matches_ui: MatchesUiState::new(cx),
+            chr_ui: ChromosomesUiState::new(cx),
+            trait_ui: TraitDbUiState::new(cx),
+            analysis_ui: AnalysisUiState::new(cx),
+            snp_lib_ui: SnpLibUiState::new(cx),
+            haplo_ui: HaplogroupUiState::new(),
         }
     }
 }

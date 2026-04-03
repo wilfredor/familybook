@@ -1,10 +1,10 @@
 use gpui::{IntoElement, SharedString, div, prelude::*, px};
 
-use crate::gui::{GpuiRoot, i18n};
 use super::explorer_media_detail::{
     clean_media_title, render_media_audio_card, render_media_doc_card, render_media_image_card,
     render_media_video_card,
 };
+use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
     pub(crate) fn render_media_gallery(
@@ -65,7 +65,8 @@ impl GpuiRoot {
             let mut seen_media = std::collections::HashSet::<String>::new();
             let mut gallery_items: Vec<&familybook::db::media::MediaItemRow> = Vec::new();
             for m in self
-                .explorer.person_media
+                .explorer
+                .person_media
                 .iter()
                 .filter(|m| m.media_role.as_deref().unwrap_or("") != "source_attachment")
             {
@@ -184,7 +185,8 @@ impl GpuiRoot {
 
             let total_img_pages = filtered_items.len().div_ceil(IMG_PAGE).max(1);
             let cur_img_page = self
-                .explorer.person_media_page
+                .explorer
+                .person_media_page
                 .min(total_img_pages.saturating_sub(1));
 
             let mut gallery = div()
@@ -338,8 +340,8 @@ impl GpuiRoot {
                     let mut row = div().flex().flex_row().gap(px(TILE_GAP));
                     for m in row_items {
                         let media_key = m.media_key.clone();
-                        let is_selected =
-                            self.explorer.person_media_selected_key.as_deref() == Some(media_key.as_str());
+                        let is_selected = self.explorer.person_media_selected_key.as_deref()
+                            == Some(media_key.as_str());
                         let role = m.media_role.as_deref().unwrap_or("");
                         let mime = m.mime_type.as_deref().unwrap_or("");
                         let remote_url = m.remote_url.clone();
@@ -498,12 +500,7 @@ impl GpuiRoot {
                             )
                         } else {
                             render_media_doc_card(
-                                icon,
-                                type_label,
-                                type_color,
-                                &file_hint,
-                                IMG_TILE,
-                                theme,
+                                icon, type_label, type_color, &file_hint, IMG_TILE, theme,
                             )
                         };
 

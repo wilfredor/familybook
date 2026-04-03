@@ -183,7 +183,9 @@ impl FamilySearchClient {
         pid: &str,
     ) -> Result<Vec<crate::db::dna_segments::DnaMatchInput>> {
         let path = format!("/platform/dna/persons/{pid}/matches");
-        let raw = self.get_json_with_retry(&path).await
+        let raw = self
+            .get_json_with_retry(&path)
+            .await
             .with_context(|| format!("fetch FS DNA matches for {pid}"))?;
 
         // FS DNA matches response: { "dnaMatches": [ { ... }, ... ] }

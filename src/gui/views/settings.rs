@@ -20,7 +20,8 @@ impl GpuiRoot {
             format!(
                 "{}{}",
                 t.fs_connected_prefix,
-                self.fs.fs_username
+                self.fs
+                    .fs_username
                     .as_deref()
                     .map(|name| format!(" ({name})"))
                     .unwrap_or_default()
@@ -70,20 +71,21 @@ impl GpuiRoot {
                     .child(t.settings_title),
             )
             .child(
-            div()
-                .id("settings-scroll")
-                .flex_grow()
-                .overflow_scroll().scrollbar_width(gpui::px(8.0))
-                .flex()
-                .flex_col()
-                .px_3()
-                .pb_3()
-                .gap_2()
-            .child(self.render_settings_db_panel())
-            .child(self.render_settings_tree_panel(cx))
-            .child(self.render_settings_appearance_panel(cx))
-            .child(self.render_settings_fs_panel(cx))
-            .child(self.render_settings_actions_panel(cx))
+                div()
+                    .id("settings-scroll")
+                    .flex_grow()
+                    .overflow_scroll()
+                    .scrollbar_width(gpui::px(8.0))
+                    .flex()
+                    .flex_col()
+                    .px_3()
+                    .pb_3()
+                    .gap_2()
+                    .child(self.render_settings_db_panel())
+                    .child(self.render_settings_tree_panel(cx))
+                    .child(self.render_settings_appearance_panel(cx))
+                    .child(self.render_settings_fs_panel(cx))
+                    .child(self.render_settings_actions_panel(cx)),
             ) // close scrollable div
     }
 }

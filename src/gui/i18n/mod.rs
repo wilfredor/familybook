@@ -1,7 +1,7 @@
 #![allow(dead_code)]
 
-mod es;
 mod en;
+mod es;
 
 /// Supported UI languages.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -560,6 +560,7 @@ pub struct Translations {
     // ── DNA Summary ───────────────────────────────────────────────────────────
     pub dna_summary_title: &'static str,
     pub dna_source_prefix: &'static str,
+    pub dna_source_unknown: &'static str,
     pub dna_data_label: &'static str,
     pub dna_top_matches_hint: &'static str,
     pub dna_no_matches_loaded: &'static str,
@@ -569,6 +570,25 @@ pub struct Translations {
     pub dna_y_paternal: &'static str,
     pub dna_mt_maternal: &'static str,
     pub dna_snps_annotated: &'static str,
+    // Availability badge labels
+    pub dna_badge_segments: &'static str,
+    pub dna_badge_snps: &'static str,
+    pub dna_badge_ethnicity: &'static str,
+    pub dna_badge_haplogroups: &'static str,
+    pub dna_badge_matches: &'static str,
+    // Stat card labels
+    pub dna_card_matches: &'static str,
+    pub dna_card_snps: &'static str,
+    pub dna_card_regions: &'static str,
+    pub dna_card_roh: &'static str,
+    pub dna_card_clusters: &'static str,
+    pub dna_card_ibd_segments: &'static str,
+    // Sub-label snippets (used in format! calls)
+    pub dna_card_top_prefix: &'static str,
+    pub dna_card_largest_cluster: &'static str,
+    pub dna_card_total_cm: &'static str,
+    // Missing-data shortcut
+    pub dna_missing_import_hint: &'static str,
 
     // ── DNA Origins ───────────────────────────────────────────────────────────
     pub dna_ethnic_composition: &'static str,
@@ -592,11 +612,13 @@ pub struct Translations {
     pub dna_sort_segs: &'static str,
     pub dna_sort_relation: &'static str,
     pub dna_sort_side: &'static str,
+    pub dna_sort_largest_seg: &'static str,
     pub col_number: &'static str,
     pub col_name: &'static str,
     pub col_cm: &'static str,
     pub col_segs: &'static str,
     pub col_relation: &'static str,
+    pub col_inferred_rel: &'static str,
     pub col_side: &'static str,
     pub col_chr: &'static str,
     pub col_start: &'static str,
@@ -609,6 +631,8 @@ pub struct Translations {
     pub dna_no_segments: &'static str,
     pub dna_view_kinship: &'static str,
     pub dna_view_clusters: &'static str,
+    pub dna_match_ethnicity_title: &'static str,
+    pub dna_match_no_ethnicity: &'static str,
 
     // ── DNA Chromosomes ───────────────────────────────────────────────────────
     pub dna_view_ideogram: &'static str,
@@ -666,6 +690,17 @@ pub struct Translations {
     pub dna_cluster_no_results: &'static str,
     pub dna_cluster_not_found: &'static str,
     pub dna_cluster_coverage: &'static str,
+    pub dna_cluster_rename: &'static str,
+    pub dna_cluster_rename_placeholder: &'static str,
+    pub dna_cluster_rename_confirm: &'static str,
+    pub dna_cluster_rename_cancel: &'static str,
+    pub dna_cluster_branch_label: &'static str,
+    pub dna_cluster_branch_maternal: &'static str,
+    pub dna_cluster_branch_paternal: &'static str,
+    pub dna_cluster_branch_unknown: &'static str,
+    pub dna_cluster_exclude_match: &'static str,
+    pub dna_cluster_include_match: &'static str,
+    pub dna_cluster_outlier_badge: &'static str,
     pub col_match: &'static str,
     pub col_pred_rel: &'static str,
 
@@ -752,12 +787,30 @@ pub struct Translations {
     pub tree_hand_tool: &'static str,
     pub tree_curves: &'static str,
     pub tree_straight: &'static str,
+    pub tree_layout_label: &'static str,
+    pub tree_layout_standard: &'static str,
+    pub tree_layout_fan: &'static str,
     pub tree_clear: &'static str,
     pub tree_anc_prefix: &'static str,
     pub tree_add_anc: &'static str,
     pub tree_on_path: &'static str,
     pub tree_save_svg: &'static str,
     pub tree_save_pdf: &'static str,
+
+    // ── DNA Tree-link panel ───────────────────────────────────────────────────
+    pub link_section_title: &'static str,
+    pub link_suggest_btn: &'static str,
+    pub link_loading: &'static str,
+    pub link_no_candidates: &'static str,
+    pub link_accept_btn: &'static str,
+    pub link_reject_btn: &'static str,
+    pub link_defer_btn: &'static str,
+    pub link_status_accepted: &'static str,
+    pub link_status_pending: &'static str,
+    pub link_status_deferred: &'static str,
+    pub link_score_label: &'static str,
+    pub link_reason_label: &'static str,
+    pub link_birth_label: &'static str,
 }
 
 /// Returns the translations for the given language.

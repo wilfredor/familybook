@@ -79,9 +79,7 @@ fn extract_template_field(wikitext: &str, field: &str) -> Option<String> {
     let start = text_lower.find(&needle)? + needle.len();
     // Value ends at next `|` or `}}`
     let slice = &wikitext[start..];
-    let end = slice
-        .find(|c| c == '|' || c == '}')
-        .unwrap_or(slice.len());
+    let end = slice.find(|c| c == '|' || c == '}').unwrap_or(slice.len());
     let val = slice[..end].trim().to_string();
     if val.is_empty() { None } else { Some(val) }
 }
@@ -106,14 +104,22 @@ fn extract_section_first_paragraph(wikitext: &str, section: &str) -> Option<Stri
 /// First prose paragraph from the whole wikitext (skips templates).
 fn extract_first_prose_paragraph(wikitext: &str) -> Option<String> {
     // Skip the leading template block (up to the first `}}`)
-    let after_template = wikitext.find("}}").map(|p| &wikitext[p + 2..]).unwrap_or(wikitext);
+    let after_template = wikitext
+        .find("}}")
+        .map(|p| &wikitext[p + 2..])
+        .unwrap_or(wikitext);
     first_prose_from(after_template)
 }
 
 fn first_prose_from(text: &str) -> Option<String> {
     for line in text.lines() {
         let t = line.trim();
-        if t.is_empty() || t.starts_with('=') || t.starts_with('{') || t.starts_with('|') || t.starts_with('!') {
+        if t.is_empty()
+            || t.starts_with('=')
+            || t.starts_with('{')
+            || t.starts_with('|')
+            || t.starts_with('!')
+        {
             continue;
         }
         let cleaned = clean_wiki_markup(t);
@@ -135,7 +141,9 @@ pub fn clean_wiki_markup(s: &str) -> String {
                 chars.next(); // consume second '['
                 let inner: String = chars.by_ref().take_while(|&x| x != ']').collect();
                 // consume second ']'
-                if chars.peek() == Some(&']') { chars.next(); }
+                if chars.peek() == Some(&']') {
+                    chars.next();
+                }
                 let display = inner.split('|').last().unwrap_or(&inner);
                 out.push_str(display.trim());
             }
@@ -144,21 +152,28 @@ pub fn clean_wiki_markup(s: &str) -> String {
                 chars.next();
                 let mut depth = 2usize;
                 while let Some(x) = chars.next() {
-                    if x == '{' { depth += 1; }
-                    else if x == '}' {
+                    if x == '{' {
+                        depth += 1;
+                    } else if x == '}' {
                         depth -= 1;
-                        if depth == 0 { break; }
+                        if depth == 0 {
+                            break;
+                        }
                     }
                 }
             }
             // '''bold''' / ''italic''
             '\'' => {
-                while chars.peek() == Some(&'\'') { chars.next(); }
+                while chars.peek() == Some(&'\'') {
+                    chars.next();
+                }
             }
             // <ref>...</ref> and other tags → skip tag
             '<' => {
                 while let Some(x) = chars.next() {
-                    if x == '>' { break; }
+                    if x == '>' {
+                        break;
+                    }
                 }
             }
             _ => out.push(c),
@@ -278,9 +293,7 @@ pub async fn download_snpedia_summaries(
             Ok(Some(summary)) => {
                 if let Ok(mut conn) = rusqlite::Connection::open(&db_path) {
                     let _ = crate::db::dna_snp_annotations::upsert_snpedia_summary(
-                        &mut conn,
-                        rsid,
-                        &summary,
+                        &mut conn, rsid, &summary,
                     );
                     fetched += 1;
                 }

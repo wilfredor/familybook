@@ -26,13 +26,13 @@ const BATCH_DELAY_MS: u64 = 400;
 
 #[derive(Debug, Clone)]
 pub struct SnpAnnotation {
-    pub rsid:                  String,
-    pub gene:                  Option<String>,
-    pub consequence:           Option<String>,
-    pub maf:                   Option<f64>,
-    pub minor_allele:          Option<String>,
+    pub rsid: String,
+    pub gene: Option<String>,
+    pub consequence: Option<String>,
+    pub maf: Option<f64>,
+    pub minor_allele: Option<String>,
     pub clinical_significance: Option<String>,
-    pub source:                String,
+    pub source: String,
 }
 
 /// Progress message: (rsids processed so far, total rsids).
@@ -43,11 +43,11 @@ pub type ProgressSender = mpsc::Sender<(usize, usize)>;
 #[derive(Deserialize, Debug, Default)]
 struct EnsemblVariant {
     #[serde(rename = "MAF")]
-    maf:                    Option<f64>,
-    minor_allele:           Option<String>,
+    maf: Option<f64>,
+    minor_allele: Option<String>,
     most_severe_consequence: Option<String>,
-    mappings:               Option<Vec<EnsemblMapping>>,
-    clinical_significance:  Option<Vec<String>>,
+    mappings: Option<Vec<EnsemblMapping>>,
+    clinical_significance: Option<Vec<String>>,
 }
 
 #[derive(Deserialize, Debug)]
@@ -64,10 +64,7 @@ struct EnsemblTranscriptConsequence {
 
 /// Fetch annotation for a batch of RSIDs from Ensembl.
 /// Returns one `SnpAnnotation` per RSID that the API recognised.
-pub async fn fetch_ensembl_batch(
-    client: &Client,
-    rsids: &[String],
-) -> Result<Vec<SnpAnnotation>> {
+pub async fn fetch_ensembl_batch(client: &Client, rsids: &[String]) -> Result<Vec<SnpAnnotation>> {
     let body = serde_json::json!({ "ids": rsids });
 
     let resp = client
@@ -141,8 +138,7 @@ pub async fn download_snp_annotations(
 ) -> Result<(usize, usize)> {
     // ── 1. Load all distinct RSIDs for this person ────────────────────────────
     let rsids: Vec<String> = {
-        let conn = rusqlite::Connection::open(&db_path)
-            .context("open DB to read RSIDs")?;
+        let conn = rusqlite::Connection::open(&db_path).context("open DB to read RSIDs")?;
         let mut stmt = conn.prepare(
             "SELECT DISTINCT rsid FROM dna_raw_snps
              WHERE person_id = ?1
@@ -209,13 +205,13 @@ mod tests {
     #[test]
     fn annotation_struct_fields() {
         let a = SnpAnnotation {
-            rsid:                  "rs1234567".to_string(),
-            gene:                  Some("BRCA1".to_string()),
-            consequence:           Some("missense_variant".to_string()),
-            maf:                   Some(0.123),
-            minor_allele:          Some("A".to_string()),
+            rsid: "rs1234567".to_string(),
+            gene: Some("BRCA1".to_string()),
+            consequence: Some("missense_variant".to_string()),
+            maf: Some(0.123),
+            minor_allele: Some("A".to_string()),
             clinical_significance: Some("likely_pathogenic".to_string()),
-            source:                "ensembl".to_string(),
+            source: "ensembl".to_string(),
         };
         assert_eq!(a.rsid, "rs1234567");
         assert_eq!(a.gene.as_deref(), Some("BRCA1"));

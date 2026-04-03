@@ -16,9 +16,15 @@ impl GpuiRoot {
         let current_pid = detail.person.person_id.clone();
         let is_local_person = crate::gui::is_local_person(&current_pid);
         let fs_connected = self.fs.fs_connected;
-        let _is_stub = !is_local_person && (detail.person.is_stub == 1 || detail.person.last_fetched_at.is_none());
-        let _name = detail.person.name.clone().unwrap_or_else(|| current_pid.clone());
-        let spinner_frame = crate::gui::SPINNER_FRAMES[(self.sync.progress_completed as usize) % crate::gui::SPINNER_FRAMES.len()];
+        let _is_stub = !is_local_person
+            && (detail.person.is_stub == 1 || detail.person.last_fetched_at.is_none());
+        let _name = detail
+            .person
+            .name
+            .clone()
+            .unwrap_or_else(|| current_pid.clone());
+        let spinner_frame = crate::gui::SPINNER_FRAMES
+            [(self.sync.progress_completed as usize) % crate::gui::SPINNER_FRAMES.len()];
         let syncing_ids = &self.sync.syncing_person_ids;
         let rel_link_mode_clone = self.rel_link.mode.clone();
         let link_search = self.rel_link.input.read(cx).content().to_lowercase();

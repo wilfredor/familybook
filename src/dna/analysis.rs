@@ -16,6 +16,10 @@ pub struct DnaSummary {
     pub has_haplogroups: bool,
     pub has_matches: bool,
     pub source: Option<String>,
+    /// Total number of IBD/painter segment rows for this person.
+    pub segment_count: usize,
+    /// Sum of centimorgans across all segments (0.0 if none).
+    pub segment_total_cm: f64,
 }
 
 pub fn get_dna_summary(conn: &Connection, person_id: &str) -> Result<DnaSummary> {
@@ -59,6 +63,14 @@ pub fn get_dna_summary(conn: &Connection, person_id: &str) -> Result<DnaSummary>
         )
         .context("query dna_matches count")?;
 
+    let (segment_total_cm,): (f64,) = conn
+        .query_row(
+            "SELECT COALESCE(SUM(centimorgans), 0.0) FROM dna_segments WHERE person_id = ?1",
+            params![person_id],
+            |r| Ok((r.get::<_, f64>(0)?,)),
+        )
+        .context("query dna_segments total_cm")?;
+
     let source: Option<String> = conn
         .query_row(
             "SELECT source FROM dna_segments WHERE person_id = ?1 LIMIT 1",
@@ -76,6 +88,8 @@ pub fn get_dna_summary(conn: &Connection, person_id: &str) -> Result<DnaSummary>
         has_haplogroups: haplogroups > 0,
         has_matches: matches > 0,
         source,
+        segment_count: segments as usize,
+        segment_total_cm,
     })
 }
 
@@ -675,7 +689,10 @@ fn build_painter_segment(
         .or_else(|| seg.branch_side.clone())
         .unwrap_or_else(|| "unknown".to_string());
 
-    let inferred_branch_label = seg.branch_label.clone().unwrap_or_else(|| branch_key.clone());
+    let inferred_branch_label = seg
+        .branch_label
+        .clone()
+        .unwrap_or_else(|| branch_key.clone());
     let inferred_branch_side = seg.branch_side.clone();
     let probable_ancestor = seg.ancestor_person_id.clone();
 
@@ -1037,7 +1054,16 @@ pub fn get_snp_genome_stats(conn: &Connection, person_id: &str) -> Result<SnpGen
              FROM dna_raw_snps
              WHERE person_id = ?1",
             params![person_id],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+            |r| {
+                Ok((
+                    r.get(0)?,
+                    r.get(1)?,
+                    r.get(2)?,
+                    r.get(3)?,
+                    r.get(4)?,
+                    r.get(5)?,
+                ))
+            },
         )
         .context("query snp_genome_stats")?;
 
@@ -1053,8 +1079,16 @@ pub fn get_snp_genome_stats(conn: &Connection, person_id: &str) -> Result<SnpGen
         )
         .context("query annotated snp count")?;
 
-    let typing_rate = if total > 0 { called as f64 / total as f64 } else { 0.0 };
-    let het_rate    = if called > 0 { het    as f64 / called as f64 } else { 0.0 };
+    let typing_rate = if total > 0 {
+        called as f64 / total as f64
+    } else {
+        0.0
+    };
+    let het_rate = if called > 0 {
+        het as f64 / called as f64
+    } else {
+        0.0
+    };
 
     Ok(SnpGenomeStats {
         total_snps: total,
@@ -1081,7 +1115,13 @@ pub fn get_dna_painter(conn: &Connection, person_id: &str) -> Result<DnaPainterR
     let segments: Vec<DnaPainterSegment> = raw_segs
         .into_iter()
         .map(|seg| {
-            build_painter_segment(seg, &all_traits, &mut legend_map, &mut sources_set, &mut phased)
+            build_painter_segment(
+                seg,
+                &all_traits,
+                &mut legend_map,
+                &mut sources_set,
+                &mut phased,
+            )
         })
         .collect();
 
@@ -1141,9 +1181,7 @@ pub fn get_build_fingerprint_snps(
     person_id: &str,
 ) -> Result<Vec<(String, i64)>> {
     // The four fingerprint RSIDs from snipsa's detect_file_format().
-    const FINGERPRINTS: &[&str] = &[
-        "rs6681049", "rs3131972", "rs3934834", "rs11260549",
-    ];
+    const FINGERPRINTS: &[&str] = &["rs6681049", "rs3131972", "rs3934834", "rs11260549"];
     let mut result = Vec::with_capacity(4);
     for rsid in FINGERPRINTS {
         let row: Option<i64> = conn

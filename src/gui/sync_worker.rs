@@ -104,7 +104,8 @@ impl GpuiRoot {
             }
             // Reload the currently open person detail so names appear immediately.
             if let Some(pid) = self
-                .explorer.person_detail
+                .explorer
+                .person_detail
                 .as_ref()
                 .map(|d| d.person.person_id.clone())
             {
@@ -119,7 +120,8 @@ impl GpuiRoot {
 
         if matches!(mode, Some(FsWorkerMode::ImportTree)) {
             let import_root = self
-                .sync.input_root
+                .sync
+                .input_root
                 .read(cx)
                 .content()
                 .trim()
@@ -141,7 +143,11 @@ impl GpuiRoot {
         self.load_sync_snapshot_async(cx);
     }
 
-    pub(crate) fn start_sync_worker(&mut self, mode: FsWorkerMode, cx: &mut Context<Self>) -> Result<()> {
+    pub(crate) fn start_sync_worker(
+        &mut self,
+        mode: FsWorkerMode,
+        cx: &mut Context<Self>,
+    ) -> Result<()> {
         if self.sync.running {
             return Ok(());
         }
@@ -181,7 +187,8 @@ impl GpuiRoot {
         let request = if mode == FsWorkerMode::ImportTree {
             let fallback_root = self.explorer.root_person_id.trim().to_uppercase();
             let root = self
-                .sync.input_root
+                .sync
+                .input_root
                 .read(cx)
                 .content()
                 .trim()
@@ -365,5 +372,4 @@ impl GpuiRoot {
         })
         .detach();
     }
-
 }

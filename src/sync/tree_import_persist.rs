@@ -6,9 +6,9 @@ use serde_json::Value;
 
 use crate::sync::familysearch::{MemoryData, NoteData, SourceData};
 use crate::sync::tree_import::CachedRelations;
-use crate::sync::tree_import_utils::{extract_citation, extract_title, relation_entries};
 use crate::sync::tree_import_helpers::build_fs_rel_id_lookup;
 use crate::sync::tree_import_media::collect_familysearch_media_items;
+use crate::sync::tree_import_utils::{extract_citation, extract_title, relation_entries};
 
 // ---------------------------------------------------------------------------
 // persist_* helpers extracted from persist_person_bundle

@@ -91,7 +91,8 @@ impl GpuiRoot {
         }
 
         let pending = self
-            .fs.fs_pending_auth
+            .fs
+            .fs_pending_auth
             .clone()
             .ok_or_else(|| anyhow!("No pending FamilySearch authentication."))?;
 
@@ -108,7 +109,8 @@ impl GpuiRoot {
                 Err(std::sync::mpsc::TryRecvError::Empty) => {
                     // No callback yet, fall back to manual input
                     let callback_input = self
-                        .fs.fs_input_callback_url
+                        .fs
+                        .fs_input_callback_url
                         .read(cx)
                         .content()
                         .trim()
@@ -126,7 +128,8 @@ impl GpuiRoot {
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     // Fallback to manual
                     let callback_input = self
-                        .fs.fs_input_callback_url
+                        .fs
+                        .fs_input_callback_url
                         .read(cx)
                         .content()
                         .trim()
@@ -144,7 +147,8 @@ impl GpuiRoot {
         } else {
             // No callback_rx, use manual input
             let callback_input = self
-                .fs.fs_input_callback_url
+                .fs
+                .fs_input_callback_url
                 .read(cx)
                 .content()
                 .trim()

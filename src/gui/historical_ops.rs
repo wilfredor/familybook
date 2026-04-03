@@ -20,8 +20,7 @@ impl GpuiRoot {
         {
             Ok(_) => {
                 self.historical.events.remove(idx);
-                let total_pages =
-                    self.historical.events.len().div_ceil(ITEMS_PER_PAGE).max(1);
+                let total_pages = self.historical.events.len().div_ceil(ITEMS_PER_PAGE).max(1);
                 if self.historical.page >= total_pages {
                     self.historical.page = total_pages.saturating_sub(1);
                 }

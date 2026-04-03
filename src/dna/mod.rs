@@ -5,18 +5,16 @@ pub mod kinship;
 pub mod parser;
 pub mod relationship_calc;
 pub mod roh;
+pub mod tree_linker;
+
+pub use tree_linker::TreeLinkCandidate;
 
 pub use haplogroup::{
-    GenomeBuild, HapMutation, HapScore,
-    detect_genome_build,
-    parse_y_db_json, parse_mt_db_json,
-    score_y, score_mt,
+    GenomeBuild, HapMutation, HapScore, detect_genome_build, parse_mt_db_json, parse_y_db_json,
+    score_mt, score_y,
 };
 pub use parser::{
-    DnaFormat, DnaHaplogroupsInput, DnaSegment,
-    detect_format, detect_raw_format,
-    load_dna_bytes,
-    parse_dna_csv,
-    parse_dna_ethnicity_payload, parse_dna_haplogroups_payload, parse_dna_matches_payload,
-    parse_dna_raw_snps_payload, parse_dna_segments_payload,
+    DnaFormat, DnaHaplogroupsInput, DnaSegment, detect_format, detect_raw_format, load_dna_bytes,
+    parse_dna_csv, parse_dna_ethnicity_payload, parse_dna_haplogroups_payload,
+    parse_dna_matches_payload, parse_dna_raw_snps_payload, parse_dna_segments_payload,
 };

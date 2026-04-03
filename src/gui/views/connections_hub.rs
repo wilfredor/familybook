@@ -1,16 +1,13 @@
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
-use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button, list_row};
-use crate::gui::{GpuiRoot, ITEMS_PER_PAGE, i18n};
 use super::connections_hub_helpers::{
     filter_people, make_col_header, make_list_col_base, make_scrollable_rows, render_hub_result,
 };
+use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button, list_row};
+use crate::gui::{GpuiRoot, ITEMS_PER_PAGE, i18n};
 
 impl GpuiRoot {
-    pub(super) fn render_connections_hub(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) -> impl IntoElement {
+    pub(super) fn render_connections_hub(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let people_loading = self.explorer.people_lookup_loading;
@@ -42,27 +39,27 @@ impl GpuiRoot {
 
         // Build hub person column
         let mut hub_col = make_list_col_base(theme);
-        hub_col = hub_col.child(
-            make_col_header(
-                theme,
-                cx,
-                "Hub person",
-                "hub_prev",
-                "hub_next",
-                hub_page,
-                hub_total_pages,
-                |this, cx| {
-                    if this.conn.hub_person_page > 0 { this.conn.hub_person_page -= 1; }
-                    cx.notify();
-                },
-                move |this, cx| {
-                    if this.conn.hub_person_page + 1 < hub_total_pages {
-                        this.conn.hub_person_page += 1;
-                    }
-                    cx.notify();
-                },
-            ),
-        );
+        hub_col = hub_col.child(make_col_header(
+            theme,
+            cx,
+            "Hub person",
+            "hub_prev",
+            "hub_next",
+            hub_page,
+            hub_total_pages,
+            |this, cx| {
+                if this.conn.hub_person_page > 0 {
+                    this.conn.hub_person_page -= 1;
+                }
+                cx.notify();
+            },
+            move |this, cx| {
+                if this.conn.hub_person_page + 1 < hub_total_pages {
+                    this.conn.hub_person_page += 1;
+                }
+                cx.notify();
+            },
+        ));
         hub_col = hub_col.child(
             div()
                 .px_2()
@@ -73,7 +70,10 @@ impl GpuiRoot {
         let mut hub_rows = make_scrollable_rows("hub-person-rows");
         for (idx, person) in hub_items.iter().enumerate() {
             let pid = person.person_id.clone();
-            let name = person.name.clone().unwrap_or_else(|| person.person_id.clone());
+            let name = person
+                .name
+                .clone()
+                .unwrap_or_else(|| person.person_id.clone());
             let is_selected = hub_id.as_deref() == Some(pid.as_str());
             let row = list_row(theme, is_selected, false, false)
                 .id(("hub_person_row", hub_start + idx))
@@ -90,27 +90,27 @@ impl GpuiRoot {
 
         // Build add-people column
         let mut add_col = make_list_col_base(theme);
-        add_col = add_col.child(
-            make_col_header(
-                theme,
-                cx,
-                "Add persons",
-                "add_prev",
-                "add_next",
-                add_page,
-                add_total_pages,
-                |this, cx| {
-                    if this.conn.hub_add_page > 0 { this.conn.hub_add_page -= 1; }
-                    cx.notify();
-                },
-                move |this, cx| {
-                    if this.conn.hub_add_page + 1 < add_total_pages {
-                        this.conn.hub_add_page += 1;
-                    }
-                    cx.notify();
-                },
-            ),
-        );
+        add_col = add_col.child(make_col_header(
+            theme,
+            cx,
+            "Add persons",
+            "add_prev",
+            "add_next",
+            add_page,
+            add_total_pages,
+            |this, cx| {
+                if this.conn.hub_add_page > 0 {
+                    this.conn.hub_add_page -= 1;
+                }
+                cx.notify();
+            },
+            move |this, cx| {
+                if this.conn.hub_add_page + 1 < add_total_pages {
+                    this.conn.hub_add_page += 1;
+                }
+                cx.notify();
+            },
+        ));
         add_col = add_col.child(
             div()
                 .px_2()
@@ -121,7 +121,10 @@ impl GpuiRoot {
         let mut add_rows = make_scrollable_rows("hub-add-rows");
         for (idx, person) in add_items.iter().enumerate() {
             let pid = person.person_id.clone();
-            let name = person.name.clone().unwrap_or_else(|| person.person_id.clone());
+            let name = person
+                .name
+                .clone()
+                .unwrap_or_else(|| person.person_id.clone());
             let already_added = hub_people.contains(&pid);
             let is_hub = hub_id.as_deref() == Some(pid.as_str());
             let row = div()
@@ -203,9 +206,7 @@ impl GpuiRoot {
                             .text_xs()
                             .text_color(theme.tokens.colors.status.error)
                             .cursor_pointer()
-                            .hover(|h| {
-                                h.text_color(theme.tokens.colors.status.error.opacity(0.8))
-                            })
+                            .hover(|h| h.text_color(theme.tokens.colors.status.error.opacity(0.8)))
                             .child(t.hub_clear)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.conn.hub_people.clear();
@@ -229,7 +230,8 @@ impl GpuiRoot {
         } else {
             for (idx, pid) in hub_people.iter().enumerate() {
                 let name = self
-                    .explorer.person_lookup
+                    .explorer
+                    .person_lookup
                     .iter()
                     .find(|p| &p.person_id == pid)
                     .and_then(|p| p.name.clone())
@@ -252,9 +254,7 @@ impl GpuiRoot {
                             .text_xs()
                             .text_color(theme.tokens.colors.status.error)
                             .cursor_pointer()
-                            .hover(|h| {
-                                h.text_color(theme.tokens.colors.status.error.opacity(0.8))
-                            })
+                            .hover(|h| h.text_color(theme.tokens.colors.status.error.opacity(0.8)))
                             .child("✕")
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.conn.hub_people.retain(|p| p != &pid2);
@@ -296,7 +296,15 @@ impl GpuiRoot {
         }));
 
         // Result panel
-        let result_panel = render_hub_result(theme, hub_loading, &hub_id, &self.explorer.person_lookup, self.conn.hub_result.clone(), t.hub_searching, t.hub_search_hint);
+        let result_panel = render_hub_result(
+            theme,
+            hub_loading,
+            &hub_id,
+            &self.explorer.person_lookup,
+            self.conn.hub_result.clone(),
+            t.hub_searching,
+            t.hub_search_hint,
+        );
 
         div()
             .size_full()

@@ -1,7 +1,4 @@
-use gpui::{
-    ClipboardItem, Context, IntoElement, MouseButton, SharedString, div,
-    prelude::*, px,
-};
+use gpui::{ClipboardItem, Context, IntoElement, MouseButton, SharedString, div, prelude::*, px};
 
 use crate::gui::messages::AppMessage;
 use crate::gui::ui::primitives::{
@@ -27,7 +24,8 @@ impl GpuiRoot {
 
         // Look up the FamilySearch external ID for this person, if any.
         let fs_id: Option<String> = self
-            .explorer.person_lookup
+            .explorer
+            .person_lookup
             .iter()
             .find(|p| p.person_id == pid)
             .and_then(|p| p.fs_id.clone());
@@ -98,7 +96,9 @@ impl GpuiRoot {
                                 MouseButton::Left,
                                 cx.listener(move |this, _, _, cx| {
                                     cx.stop_propagation();
-                                    cx.write_to_clipboard(ClipboardItem::new_string(fs_val.clone()));
+                                    cx.write_to_clipboard(ClipboardItem::new_string(
+                                        fs_val.clone(),
+                                    ));
                                     this.person_id_tooltip_copied = Some(key_fs.clone());
                                     cx.notify();
                                 }),
@@ -137,7 +137,9 @@ impl GpuiRoot {
                                 MouseButton::Left,
                                 cx.listener(move |this, _, _, cx| {
                                     cx.stop_propagation();
-                                    cx.write_to_clipboard(ClipboardItem::new_string(pid_row.clone()));
+                                    cx.write_to_clipboard(ClipboardItem::new_string(
+                                        pid_row.clone(),
+                                    ));
                                     this.person_id_tooltip_copied = Some(key_id.clone());
                                     cx.notify();
                                 }),
@@ -161,7 +163,8 @@ impl GpuiRoot {
         let filtered: Vec<_> = if filter.is_empty() {
             self.explorer.person_lookup.iter().collect()
         } else {
-            self.explorer.person_lookup
+            self.explorer
+                .person_lookup
                 .iter()
                 .filter(|p| {
                     p.name
@@ -259,7 +262,8 @@ impl GpuiRoot {
                 .clone()
                 .unwrap_or_else(|| person.person_id.clone());
             let is_selected = self
-                .explorer.person_detail
+                .explorer
+                .person_detail
                 .as_ref()
                 .is_some_and(|d| d.person.person_id == pid);
             // Extract birth year for disambiguation
@@ -286,77 +290,69 @@ impl GpuiRoot {
                 .border_l_0()
                 .border_r_0()
                 .border_t_0()
-                .child(
+                .child(div().flex().flex_col().gap_0p5().min_w(px(0.0)).child({
+                    let hover_key = format!("person-row-id-{}", start + idx);
                     div()
-                        .flex()
-                        .flex_col()
-                        .gap_0p5()
+                        .relative()
                         .min_w(px(0.0))
-                        .child({
-                            let hover_key = format!("person-row-id-{}", start + idx);
+                        .id(SharedString::from(format!(
+                            "person-row-hover-trigger-{}",
+                            start + idx
+                        )))
+                        .child(
                             div()
-                                .relative()
+                                .flex()
+                                .items_center()
+                                .gap_1()
                                 .min_w(px(0.0))
                                 .id(SharedString::from(format!(
-                                    "person-row-hover-trigger-{}",
+                                    "person-row-name-hitbox-{}",
                                     start + idx
                                 )))
+                                .on_hover(cx.listener({
+                                    let hover_key = hover_key.clone();
+                                    move |this, hovered, _, cx| {
+                                        if *hovered {
+                                            if this.person_id_tooltip.as_deref()
+                                                != Some(hover_key.as_str())
+                                            {
+                                                this.person_id_tooltip = Some(hover_key.clone());
+                                                this.person_id_tooltip_copied = None;
+                                                cx.notify();
+                                            }
+                                        } else if this.person_id_tooltip.as_deref()
+                                            == Some(hover_key.as_str())
+                                        {
+                                            this.person_id_tooltip = None;
+                                            this.person_id_tooltip_copied = None;
+                                            cx.notify();
+                                        }
+                                    }
+                                }))
                                 .child(
                                     div()
-                                        .flex()
-                                        .items_center()
-                                        .gap_1()
-                                        .min_w(px(0.0))
-                                        .id(SharedString::from(format!(
-                                            "person-row-name-hitbox-{}",
-                                            start + idx
-                                        )))
-                                        .on_hover(cx.listener({
-                                            let hover_key = hover_key.clone();
-                                            move |this, hovered, _, cx| {
-                                                if *hovered {
-                                                    if this.person_id_tooltip.as_deref()
-                                                        != Some(hover_key.as_str())
-                                                    {
-                                                        this.person_id_tooltip =
-                                                            Some(hover_key.clone());
-                                                        this.person_id_tooltip_copied = None;
-                                                        cx.notify();
-                                                    }
-                                                } else if this.person_id_tooltip.as_deref()
-                                                    == Some(hover_key.as_str())
-                                                {
-                                                    this.person_id_tooltip = None;
-                                                    this.person_id_tooltip_copied = None;
-                                                    cx.notify();
-                                                }
-                                            }
-                                        }))
-                                        .child(
-                                            div()
-                                                .text_sm()
-                                                .line_height(theme.line_height_tight())
-                                                .truncate()
-                                                .child(name),
-                                        )
-                                        .when_some(birth_year, |d, yr| {
-                                            d.child(
-                                                div()
-                                                    .text_xs()
-                                                    .line_height(theme.line_height_tight())
-                                                    .text_color(theme.tokens.colors.text.muted)
-                                                    .child(yr),
-                                            )
-                                        }),
+                                        .text_sm()
+                                        .line_height(theme.line_height_tight())
+                                        .truncate()
+                                        .child(name),
                                 )
-                                .child(
-                                    self.person_id_hover_chip(pid.clone(), hover_key.clone(), cx)
-                                        .absolute()
-                                        .right(px(0.0))
-                                        .top(px(-1.0)),
-                                )
-                        }),
-                )
+                                .when_some(birth_year, |d, yr| {
+                                    d.child(
+                                        div()
+                                            .text_xs()
+                                            .line_height(theme.line_height_tight())
+                                            .text_color(theme.tokens.colors.text.muted)
+                                            .child(yr),
+                                    )
+                                }),
+                        )
+                        .child(
+                            self.person_id_hover_chip(pid.clone(), hover_key.clone(), cx)
+                                .absolute()
+                                .right(px(0.0))
+                                .top(px(-1.0)),
+                        )
+                }))
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.handle_message(AppMessage::SelectPerson(pid.clone()), cx);
                 }));
@@ -431,7 +427,8 @@ impl GpuiRoot {
                 )
                 .into_any_element()
         } else if !has_detail {
-            let is_empty_list = self.explorer.person_lookup.is_empty() && !self.explorer.people_lookup_loading;
+            let is_empty_list =
+                self.explorer.person_lookup.is_empty() && !self.explorer.people_lookup_loading;
             div()
                 .flex_grow()
                 .h_full()
@@ -501,5 +498,4 @@ impl GpuiRoot {
                     .child(detail_panel),
             )
     }
-
 }

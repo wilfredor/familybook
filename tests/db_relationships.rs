@@ -266,8 +266,20 @@ fn list_relationships_for_returns_all_types() -> Result<()> {
     insert_person(&conn, "P-CHILD", None)?;
 
     upsert_relationship(&conn, "P-ROOT", "father", "P-FATHER", "2024-01-01T00:00:00")?;
-    upsert_relationship(&conn, "P-ROOT", "spouses", "P-SPOUSE", "2024-01-01T00:00:00")?;
-    upsert_relationship(&conn, "P-ROOT", "children", "P-CHILD", "2024-01-01T00:00:00")?;
+    upsert_relationship(
+        &conn,
+        "P-ROOT",
+        "spouses",
+        "P-SPOUSE",
+        "2024-01-01T00:00:00",
+    )?;
+    upsert_relationship(
+        &conn,
+        "P-ROOT",
+        "children",
+        "P-CHILD",
+        "2024-01-01T00:00:00",
+    )?;
 
     let rows = list_relationships_for(&conn, "P-ROOT")?;
     assert_eq!(rows.len(), 3);

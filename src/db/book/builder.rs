@@ -3,8 +3,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use anyhow::{Context, Result};
 use rusqlite::Connection;
 
-use super::queries::{PersonRow, Relationships};
 use super::book_i18n::i18n_for;
+use super::queries::{PersonRow, Relationships};
 use super::renderer::{render_person_entry_lines, render_toc_lines};
 
 // ---------------------------------------------------------------------------
@@ -61,19 +61,19 @@ pub fn generate_book_markdown(
     ));
     lines.push(String::new());
 
-    render_toc_lines(lx, &ordered_pids, &indexes.persons, &generation_map, &root_pid, &mut lines);
+    render_toc_lines(
+        lx,
+        &ordered_pids,
+        &indexes.persons,
+        &generation_map,
+        &root_pid,
+        &mut lines,
+    );
 
     lines.push(String::new());
 
     for pid in &ordered_pids {
-        render_person_entry_lines(
-            lx,
-            pid,
-            &indexes,
-            &generation_map,
-            &root_pid,
-            &mut lines,
-        );
+        render_person_entry_lines(lx, pid, &indexes, &generation_map, &root_pid, &mut lines);
     }
 
     Ok(lines.join("\n"))
@@ -118,7 +118,9 @@ pub(super) fn build_ordered_pids(
                 for child_id in &rels.children {
                     if !visited_down.contains(child_id) {
                         visited_down.insert(child_id.clone());
-                        generation_map.entry(child_id.clone()).or_insert(generation + 1);
+                        generation_map
+                            .entry(child_id.clone())
+                            .or_insert(generation + 1);
                         queue_down.push_back((child_id.clone(), generation + 1));
                     }
                 }

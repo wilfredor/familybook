@@ -271,7 +271,11 @@ pub async fn run_sync_worker(
                     &progress_tx,
                     format!(
                         "Person {person_id} synced ({synced_count} completed) · rel={} notes={} sources={} memories={} media={}",
-                        stats.relationships, stats.notes, stats.sources, stats.memories, stats.media
+                        stats.relationships,
+                        stats.notes,
+                        stats.sources,
+                        stats.memories,
+                        stats.media
                     ),
                 );
             }

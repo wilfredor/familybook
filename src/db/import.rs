@@ -5,17 +5,15 @@ use rusqlite::params;
 use serde_json::Value;
 
 use crate::db;
+use crate::db::{external_ids, person_facts_v2, person_names};
 use crate::sync::familysearch::{MemoryData, NoteData, PersonData, SourceData};
-use crate::sync::tree_import::{
-    CachedRelations, ImportSummary, PersistCounts, TreeImportRequest,
-};
+use crate::sync::fs_mapper;
+use crate::sync::tree_import::{CachedRelations, ImportSummary, PersistCounts, TreeImportRequest};
 use crate::sync::tree_import_helpers::parse_relation_index;
 use crate::sync::tree_import_persist::{
-    persist_memories, persist_media_items, persist_notes, persist_relationships, persist_sources,
+    persist_media_items, persist_memories, persist_notes, persist_relationships, persist_sources,
 };
 use crate::sync::tree_import_utils::read_string;
-use crate::db::{external_ids, person_facts_v2, person_names};
-use crate::sync::fs_mapper;
 
 pub(crate) fn insert_import_run(
     db_path: &Path,
@@ -234,8 +232,15 @@ pub(crate) fn persist_person_bundle(
 
     counts.memories = persist_memories(&*tx, person_id, &persisted_person_id, memories, &now)?;
 
-    let (media_count, has_portrait) =
-        persist_media_items(&*tx, person_id, &persisted_person_id, &person.raw, sources, memories, &now)?;
+    let (media_count, has_portrait) = persist_media_items(
+        &*tx,
+        person_id,
+        &persisted_person_id,
+        &person.raw,
+        sources,
+        memories,
+        &now,
+    )?;
     counts.media = media_count;
 
     tx.execute(

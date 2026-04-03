@@ -12,7 +12,9 @@ fn parse_death_year(date: &str) -> Option<i32> {
 
 impl GpuiRoot {
     pub(crate) fn selected_person_for_dna_import(&self) -> Result<String> {
-        let detail = self.explorer.person_detail
+        let detail = self
+            .explorer
+            .person_detail
             .as_ref()
             .ok_or_else(|| anyhow!("Select a person in People first"))?;
 
@@ -112,7 +114,12 @@ impl GpuiRoot {
         import_type: u8,
         cx: &mut Context<Self>,
     ) -> Result<()> {
-        if let Some(p) = self.explorer.person_lookup.iter().find(|p| p.person_id == person_id) {
+        if let Some(p) = self
+            .explorer
+            .person_lookup
+            .iter()
+            .find(|p| p.person_id == person_id)
+        {
             if let Some(date) = &p.death_date.clone() {
                 if let Some(year) = date.get(..4).and_then(|y| y.parse::<i32>().ok()) {
                     if year < DNA_ERA_START {
@@ -196,11 +203,17 @@ impl GpuiRoot {
         let db_path = self.db_path.clone();
         let token = match self.load_fs_token_for_worker() {
             Ok(t) => t,
-            Err(e) => { self.set_error(format!("{e:#}")); return; }
+            Err(e) => {
+                self.set_error(format!("{e:#}"));
+                return;
+            }
         };
         let api_base = match self.load_fs_api_base_url_for_worker() {
             Ok(u) => u,
-            Err(e) => { self.set_error(format!("{e:#}")); return; }
+            Err(e) => {
+                self.set_error(format!("{e:#}"));
+                return;
+            }
         };
         self.dna.loading = true;
         self.set_info(i18n::t(self.lang).status_downloading_fs_matches.to_string());
@@ -274,8 +287,10 @@ impl GpuiRoot {
 
         self.refresh_dna_after_import(person_id, cx);
         let t = i18n::t(self.lang);
-        self.set_info(format!("{}: {stored} ({source}).", t.status_dna_segments_imported));
+        self.set_info(format!(
+            "{}: {stored} ({source}).",
+            t.status_dna_segments_imported
+        ));
         Ok(())
     }
-
 }

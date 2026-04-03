@@ -1,14 +1,17 @@
 use super::*;
 
 impl GpuiRoot {
-
     pub(crate) fn export_svg(&mut self) -> Result<()> {
         let Some(path) = pick_save_path("familybook-tree.svg") else {
             return Ok(());
         };
 
-        crate::tree_export::export_svg(self.tree.pedigree.as_ref(), self.tree.family_tree.as_ref(), &path)
-            .with_context(|| format!("exportar svg {}", path.display()))?;
+        crate::tree_export::export_svg(
+            self.tree.pedigree.as_ref(),
+            self.tree.family_tree.as_ref(),
+            &path,
+        )
+        .with_context(|| format!("exportar svg {}", path.display()))?;
 
         let _ = open::that_detached(&path);
         let t = i18n::t(self.lang);
@@ -21,8 +24,12 @@ impl GpuiRoot {
             return Ok(());
         };
 
-        crate::tree_export::export_pdf(self.tree.pedigree.as_ref(), self.tree.family_tree.as_ref(), &path)
-            .with_context(|| format!("exportar pdf {}", path.display()))?;
+        crate::tree_export::export_pdf(
+            self.tree.pedigree.as_ref(),
+            self.tree.family_tree.as_ref(),
+            &path,
+        )
+        .with_context(|| format!("exportar pdf {}", path.display()))?;
 
         let _ = open::that_detached(&path);
         let t = i18n::t(self.lang);
@@ -32,8 +39,12 @@ impl GpuiRoot {
 
     pub(crate) fn print_tree(&mut self) -> Result<()> {
         let path = std::env::temp_dir().join("familybook-tree-print.pdf");
-        crate::tree_export::export_pdf(self.tree.pedigree.as_ref(), self.tree.family_tree.as_ref(), &path)
-            .with_context(|| format!("generar pdf para imprimir {}", path.display()))?;
+        crate::tree_export::export_pdf(
+            self.tree.pedigree.as_ref(),
+            self.tree.family_tree.as_ref(),
+            &path,
+        )
+        .with_context(|| format!("generar pdf para imprimir {}", path.display()))?;
         let _ = open::that_detached(&path);
         let t = i18n::t(self.lang);
         self.set_info(t.status_pdf_opened.to_string());
@@ -142,7 +153,9 @@ impl GpuiRoot {
             .context("start pandoc")?;
 
         if let Some(stdin) = child.stdin.as_mut() {
-            stdin.write_all(md.as_bytes()).context("write markdown to pandoc stdin")?;
+            stdin
+                .write_all(md.as_bytes())
+                .context("write markdown to pandoc stdin")?;
         }
 
         let status = child.wait().context("wait for pandoc")?;
@@ -182,47 +195,59 @@ impl GpuiRoot {
         self.set_info(i18n::t(self.lang).status_exporting_fbook.to_string());
         cx.notify();
 
-        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-            let mut cx = cx.clone();
-            async move {
-                let result: anyhow::Result<(familybook::fbook::export::FbookManifest, PathBuf)> = cx
-                    .background_executor()
-                    .spawn(async move {
-                        let conn = db::open_connection(&db_path)
-                            .with_context(|| format!("open db {}", db_path.display()))?;
-                        familybook::fbook::export::export_fbook(&conn, &assets_path, &out_path)
-                            .map(|m| (m, out_path))
-                    })
-                    .await;
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let result: anyhow::Result<(
+                        familybook::fbook::export::FbookManifest,
+                        PathBuf,
+                    )> = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let conn = db::open_connection(&db_path)
+                                .with_context(|| format!("open db {}", db_path.display()))?;
+                            familybook::fbook::export::export_fbook(&conn, &assets_path, &out_path)
+                                .map(|m| (m, out_path))
+                        })
+                        .await;
 
-                this.update(&mut cx, |this: &mut GpuiRoot, cx: &mut Context<GpuiRoot>| {
-                    this.fbook_busy = false;
-                    match result {
-                        Ok((manifest, path)) => {
-                            this.current_fbook_path = Some(path.clone());
-                            let _ = open::that_detached(&path);
-                            let t = i18n::t(this.lang);
-                            this.set_info(format!(
-                                "{}: {} ({} personas, {} archivos): {}",
-                                t.status_fbook_exported,
-                                manifest.root_person_name.as_deref().unwrap_or(""),
-                                manifest.persons_count,
-                                manifest.media_count,
-                                path.display()
-                            ));
-                        }
-                        Err(e) => this.set_error(format!("export .fbook: {e:#}")),
-                    }
-                    cx.notify();
-                })
-                .ok();
-            }
-        })
+                    this.update(
+                        &mut cx,
+                        |this: &mut GpuiRoot, cx: &mut Context<GpuiRoot>| {
+                            this.fbook_busy = false;
+                            match result {
+                                Ok((manifest, path)) => {
+                                    this.current_fbook_path = Some(path.clone());
+                                    let _ = open::that_detached(&path);
+                                    let t = i18n::t(this.lang);
+                                    this.set_info(format!(
+                                        "{}: {} ({} personas, {} archivos): {}",
+                                        t.status_fbook_exported,
+                                        manifest.root_person_name.as_deref().unwrap_or(""),
+                                        manifest.persons_count,
+                                        manifest.media_count,
+                                        path.display()
+                                    ));
+                                }
+                                Err(e) => this.set_error(format!("export .fbook: {e:#}")),
+                            }
+                            cx.notify();
+                        },
+                    )
+                    .ok();
+                }
+            },
+        )
         .detach();
     }
 
     /// Quick-save to an existing path (no file picker).
-    pub(crate) fn save_fbook_to_path(&mut self, out_path: std::path::PathBuf, cx: &mut Context<GpuiRoot>) {
+    pub(crate) fn save_fbook_to_path(
+        &mut self,
+        out_path: std::path::PathBuf,
+        cx: &mut Context<GpuiRoot>,
+    ) {
         let db_path = self.db_path.clone();
         let assets_path = self.assets_path.clone();
 
@@ -230,39 +255,47 @@ impl GpuiRoot {
         self.set_info(i18n::t(self.lang).status_saving_project.to_string());
         cx.notify();
 
-        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-            let mut cx = cx.clone();
-            async move {
-                let save_path = out_path.clone();
-                let result: anyhow::Result<(familybook::fbook::export::FbookManifest, PathBuf)> = cx
-                    .background_executor()
-                    .spawn(async move {
-                        let conn = db::open_connection(&db_path)
-                            .with_context(|| format!("open db {}", db_path.display()))?;
-                        familybook::fbook::export::export_fbook(&conn, &assets_path, &out_path)
-                            .map(|m| (m, out_path))
-                    })
-                    .await;
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let save_path = out_path.clone();
+                    let result: anyhow::Result<(
+                        familybook::fbook::export::FbookManifest,
+                        PathBuf,
+                    )> = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let conn = db::open_connection(&db_path)
+                                .with_context(|| format!("open db {}", db_path.display()))?;
+                            familybook::fbook::export::export_fbook(&conn, &assets_path, &out_path)
+                                .map(|m| (m, out_path))
+                        })
+                        .await;
 
-                this.update(&mut cx, |this: &mut GpuiRoot, cx: &mut Context<GpuiRoot>| {
-                    this.fbook_busy = false;
-                    match result {
-                        Ok((manifest, path)) => {
-                            this.current_fbook_path = Some(path.clone());
-                            this.set_info(format!(
-                                "Guardado: {} ({} personas): {}",
-                                manifest.root_person_name.as_deref().unwrap_or(""),
-                                manifest.persons_count,
-                                save_path.display()
-                            ));
-                        }
-                        Err(e) => this.set_error(format!("guardar .fbook: {e:#}")),
-                    }
-                    cx.notify();
-                })
-                .ok();
-            }
-        })
+                    this.update(
+                        &mut cx,
+                        |this: &mut GpuiRoot, cx: &mut Context<GpuiRoot>| {
+                            this.fbook_busy = false;
+                            match result {
+                                Ok((manifest, path)) => {
+                                    this.current_fbook_path = Some(path.clone());
+                                    this.set_info(format!(
+                                        "Guardado: {} ({} personas): {}",
+                                        manifest.root_person_name.as_deref().unwrap_or(""),
+                                        manifest.persons_count,
+                                        save_path.display()
+                                    ));
+                                }
+                                Err(e) => this.set_error(format!("guardar .fbook: {e:#}")),
+                            }
+                            cx.notify();
+                        },
+                    )
+                    .ok();
+                }
+            },
+        )
         .detach();
     }
 
@@ -280,5 +313,4 @@ impl GpuiRoot {
         ));
         Ok(())
     }
-
 }

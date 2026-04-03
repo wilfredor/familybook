@@ -14,18 +14,30 @@ impl GpuiRoot {
             .gender
             .clone()
             .unwrap_or_else(|| "U".to_string());
-        self.explorer.person_edit.input_birth_date.update(cx, |input, _| {
-            input.set_content(detail.person.birth_date.clone().unwrap_or_default());
-        });
-        self.explorer.person_edit.input_birth_place.update(cx, |input, _| {
-            input.set_content(detail.person.birth_place.clone().unwrap_or_default());
-        });
-        self.explorer.person_edit.input_death_date.update(cx, |input, _| {
-            input.set_content(detail.person.death_date.clone().unwrap_or_default());
-        });
-        self.explorer.person_edit.input_death_place.update(cx, |input, _| {
-            input.set_content(detail.person.death_place.clone().unwrap_or_default());
-        });
+        self.explorer
+            .person_edit
+            .input_birth_date
+            .update(cx, |input, _| {
+                input.set_content(detail.person.birth_date.clone().unwrap_or_default());
+            });
+        self.explorer
+            .person_edit
+            .input_birth_place
+            .update(cx, |input, _| {
+                input.set_content(detail.person.birth_place.clone().unwrap_or_default());
+            });
+        self.explorer
+            .person_edit
+            .input_death_date
+            .update(cx, |input, _| {
+                input.set_content(detail.person.death_date.clone().unwrap_or_default());
+            });
+        self.explorer
+            .person_edit
+            .input_death_place
+            .update(cx, |input, _| {
+                input.set_content(detail.person.death_place.clone().unwrap_or_default());
+            });
         self.explorer.person_edit.mode = true;
         // Clear previous validation when entering edit mode
         self.explorer.person_edit.validation = PersonEditValidation::default();
@@ -59,7 +71,14 @@ impl GpuiRoot {
             }
         };
 
-        let name = normalize(self.explorer.person_edit.input_name.read(cx).content().to_string());
+        let name = normalize(
+            self.explorer
+                .person_edit
+                .input_name
+                .read(cx)
+                .content()
+                .to_string(),
+        );
         let gender = {
             let g = self.explorer.person_edit.gender.trim().to_string();
             if g.is_empty() || g == "U" {
@@ -69,25 +88,33 @@ impl GpuiRoot {
             }
         };
         let birth_date = normalize(
-            self.explorer.person_edit.input_birth_date
+            self.explorer
+                .person_edit
+                .input_birth_date
                 .read(cx)
                 .content()
                 .to_string(),
         );
         let birth_place = normalize(
-            self.explorer.person_edit.input_birth_place
+            self.explorer
+                .person_edit
+                .input_birth_place
                 .read(cx)
                 .content()
                 .to_string(),
         );
         let death_date = normalize(
-            self.explorer.person_edit.input_death_date
+            self.explorer
+                .person_edit
+                .input_death_date
                 .read(cx)
                 .content()
                 .to_string(),
         );
         let death_place = normalize(
-            self.explorer.person_edit.input_death_place
+            self.explorer
+                .person_edit
+                .input_death_place
                 .read(cx)
                 .content()
                 .to_string(),
@@ -142,7 +169,8 @@ impl GpuiRoot {
             Ok(_) => {
                 // Clear details if it was the active person
                 if self
-                    .explorer.person_detail
+                    .explorer
+                    .person_detail
                     .as_ref()
                     .is_some_and(|d| d.person.person_id == person_id)
                 {
@@ -155,8 +183,11 @@ impl GpuiRoot {
                     self.tree.pedigree = None;
                     self.tree.layout = None;
                 }
-                self.explorer.selected_person_id =
-                    self.explorer.selected_person_id.take().filter(|id| id != &person_id);
+                self.explorer.selected_person_id = self
+                    .explorer
+                    .selected_person_id
+                    .take()
+                    .filter(|id| id != &person_id);
                 self.load_people_lookup_async(true, cx);
                 self.set_info(format!("Person {person_id} deleted"));
             }
@@ -168,7 +199,8 @@ impl GpuiRoot {
     }
 
     pub(crate) fn do_delete_relationship(&mut self, cx: &mut Context<Self>) {
-        let Some((person_id, rel_type, related_id)) = self.explorer.rel_delete_confirm.take() else {
+        let Some((person_id, rel_type, related_id)) = self.explorer.rel_delete_confirm.take()
+        else {
             return;
         };
 
@@ -192,19 +224,25 @@ impl GpuiRoot {
 
     pub(crate) fn validate_person_edit_form(&mut self, cx: &mut Context<Self>) {
         let name = self
-            .explorer.person_edit.input_name
+            .explorer
+            .person_edit
+            .input_name
             .read(cx)
             .content()
             .trim()
             .to_string();
         let birth_date = self
-            .explorer.person_edit.input_birth_date
+            .explorer
+            .person_edit
+            .input_birth_date
             .read(cx)
             .content()
             .trim()
             .to_string();
         let death_date = self
-            .explorer.person_edit.input_death_date
+            .explorer
+            .person_edit
+            .input_death_date
             .read(cx)
             .content()
             .trim()

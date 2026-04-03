@@ -8,13 +8,13 @@ use tokio_util::sync::CancellationToken;
 
 use crate::sync::provider::PersonDataProvider;
 use crate::sync::queue::SyncProgressEvent;
-use crate::sync::tree_import_media::download_pending_portraits;
-use crate::sync::tree_import_helpers::{add_discovered_person, get_or_fetch_relations};
 use crate::sync::tree_import_db::{finalize_import_run, persist_person_bundle};
+use crate::sync::tree_import_helpers::{add_discovered_person, get_or_fetch_relations};
+use crate::sync::tree_import_media::download_pending_portraits;
 use crate::sync::tree_import_utils::{read_string, send_line, send_progress};
 
-use super::{CachedRelations, ImportSummary, PersistCounts, RelationIndex, TreeImportRequest};
 use super::bfs::{DiscoveryMode, discover_persons_bfs};
+use super::{CachedRelations, ImportSummary, PersistCounts, RelationIndex, TreeImportRequest};
 
 pub(super) async fn report_import_run_result(
     db_path: &PathBuf,
@@ -25,7 +25,11 @@ pub(super) async fn report_import_run_result(
 ) -> Result<u32> {
     match result {
         Ok(summary) => {
-            let status = if summary.cancelled { "cancelled" } else { "done" };
+            let status = if summary.cancelled {
+                "cancelled"
+            } else {
+                "done"
+            };
             let last_error = if summary.failed > 0 {
                 Some(format!("{} person(s) with import errors", summary.failed))
             } else {
@@ -245,10 +249,7 @@ pub(super) async fn run_tree_import_inner(
 
     #[allow(clippy::cast_possible_truncation)]
     let total = target_ids.len() as u32;
-    send_line(
-        progress_tx,
-        format!("Target people for import: {total}"),
-    );
+    send_line(progress_tx, format!("Target people for import: {total}"));
     send_progress(
         progress_tx,
         0,
@@ -422,13 +423,13 @@ pub(super) async fn run_tree_import_inner(
 
 #[cfg(test)]
 mod tests {
-    use anyhow::{Context, Result};
-    use rusqlite::params;
+    use super::super::{CachedRelations, RelationIndex};
     use crate::db;
     use crate::sync::familysearch::{MemoryData, PersonData, SourceData};
-    use crate::sync::tree_import_media::collect_familysearch_media_items;
     use crate::sync::tree_import_db::persist_person_bundle;
-    use super::super::{CachedRelations, RelationIndex};
+    use crate::sync::tree_import_media::collect_familysearch_media_items;
+    use anyhow::{Context, Result};
+    use rusqlite::params;
 
     #[test]
     fn collect_familysearch_media_items_extracts_portrait_sources_and_memories() -> Result<()> {

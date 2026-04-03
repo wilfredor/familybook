@@ -2,8 +2,10 @@ use super::*;
 
 impl GpuiRoot {
     pub(crate) fn load_people_lookup(&mut self) -> Result<()> {
-        let snapshot =
-            Self::load_people_lookup_snapshot(&self.db_path, Some(self.explorer.root_person_id.as_str()))?;
+        let snapshot = Self::load_people_lookup_snapshot(
+            &self.db_path,
+            Some(self.explorer.root_person_id.as_str()),
+        )?;
         self.explorer.person_lookup = snapshot.people;
         if let Some(root) = snapshot.root_person_id {
             self.explorer.root_person_id = root.clone();
@@ -48,7 +50,11 @@ impl GpuiRoot {
         })
     }
 
-    pub(crate) fn load_people_lookup_async(&mut self, reload_tree_after: bool, cx: &mut Context<Self>) {
+    pub(crate) fn load_people_lookup_async(
+        &mut self,
+        reload_tree_after: bool,
+        cx: &mut Context<Self>,
+    ) {
         if self.explorer.people_lookup_loading {
             return;
         }

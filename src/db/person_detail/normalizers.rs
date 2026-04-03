@@ -166,4 +166,3 @@ pub(super) fn normalize_relation_group(relation_type: &str) -> String {
         _ => relation_type.to_string(),
     }
 }
-

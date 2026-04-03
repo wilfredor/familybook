@@ -4,8 +4,8 @@ use familybook::db::people::PersonLookupRow;
 use familybook::db::person_detail::PersonDetail;
 use gpui::{AppContext, Context, Entity};
 
-use crate::gui::{GpuiRoot, GpuiTextInput, PersonEditState, PersonEditValidation};
 use crate::gui::views::person_form::PersonFormState;
+use crate::gui::{GpuiRoot, GpuiTextInput, PersonEditState, PersonEditValidation};
 
 #[derive(Debug)]
 pub(crate) struct ExplorerState {
@@ -65,12 +65,10 @@ impl ExplorerState {
         let person_edit_input_name = cx.new(|cx| GpuiTextInput::new(cx, "Name"));
         let person_edit_input_birth_date =
             cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · ABT 1920"));
-        let person_edit_input_birth_place =
-            cx.new(|cx| GpuiTextInput::new(cx, "City, Country..."));
+        let person_edit_input_birth_place = cx.new(|cx| GpuiTextInput::new(cx, "City, Country..."));
         let person_edit_input_death_date =
             cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · ABT 1960"));
-        let person_edit_input_death_place =
-            cx.new(|cx| GpuiTextInput::new(cx, "City, Country..."));
+        let person_edit_input_death_place = cx.new(|cx| GpuiTextInput::new(cx, "City, Country..."));
 
         Self {
             person_lookup: Vec::new(),

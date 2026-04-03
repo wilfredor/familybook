@@ -7,11 +7,11 @@ use crate::sync::familysearch::{MemoryData, SourceData};
 use crate::sync::tree_import::PersistMediaItem;
 use crate::sync::tree_import_utils::extract_title;
 
+use super::CollectedMediaLink;
 use super::classify::{
     infer_familysearch_role, infer_mime_type_from_url, is_media_relation, is_supported_media_url,
     normalized_media_token, short_hash, url_looks_like_media,
 };
-use super::CollectedMediaLink;
 
 pub(crate) fn collect_familysearch_media_items(
     person_id: &str,

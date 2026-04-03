@@ -186,8 +186,8 @@ fn load_active_run_with_queue(conn: &Connection) -> Result<Option<Value>> {
     }
 
     let total_jobs: i64 = run_queue.values().sum();
-    let completed_jobs = run_queue.get("done").copied().unwrap_or(0)
-        + run_queue.get("failed").copied().unwrap_or(0);
+    let completed_jobs =
+        run_queue.get("done").copied().unwrap_or(0) + run_queue.get("failed").copied().unwrap_or(0);
     #[allow(clippy::cast_precision_loss)]
     let progress_percent = if total_jobs > 0 {
         (completed_jobs as f64 * 100.0 / total_jobs as f64 * 10.0).round() / 10.0

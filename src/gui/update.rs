@@ -1,7 +1,7 @@
 use gpui::Context;
 
-use super::{GpuiRoot, View, i18n};
 use super::messages::AppMessage;
+use super::{GpuiRoot, View, i18n};
 
 impl GpuiRoot {
     pub(crate) fn handle_message(&mut self, msg: AppMessage, cx: &mut Context<Self>) {
@@ -24,7 +24,8 @@ impl GpuiRoot {
             }
             AppMessage::RefreshPersonDetail => {
                 if let Some(pid) = self
-                    .explorer.person_detail
+                    .explorer
+                    .person_detail
                     .as_ref()
                     .map(|d| d.person.person_id.clone())
                 {
@@ -69,7 +70,8 @@ impl GpuiRoot {
                 relation_type,
                 related_person_id,
             } => {
-                self.explorer.rel_delete_confirm = Some((person_id, relation_type, related_person_id));
+                self.explorer.rel_delete_confirm =
+                    Some((person_id, relation_type, related_person_id));
                 cx.notify();
             }
             AppMessage::DismissDeleteRelConfirm => {
@@ -140,6 +142,10 @@ impl GpuiRoot {
             }
             AppMessage::SetPedigreeDepth(depth) => {
                 self.tree.pedigree_depth = depth;
+                cx.notify();
+            }
+            AppMessage::SetTreeLayoutMode(mode) => {
+                self.tree.layout_mode = mode;
                 cx.notify();
             }
             AppMessage::SetHandTool(enabled) => {
@@ -285,8 +291,8 @@ impl GpuiRoot {
 
             // ─── DNA ─────────────────────────────────────────────────────────────
             AppMessage::SetMatchesFilter(f) => {
-                self.dna.matches_ui.filter   = f;
-                self.dna.matches_ui.page     = 0;
+                self.dna.matches_ui.filter = f;
+                self.dna.matches_ui.page = 0;
                 self.dna.matches_ui.selected = None;
                 cx.notify();
             }
@@ -298,7 +304,7 @@ impl GpuiRoot {
                     // cM defaults descending; everything else ascending
                     self.dna.matches_ui.sort_asc = col != 0;
                 }
-                self.dna.matches_ui.page     = 0;
+                self.dna.matches_ui.page = 0;
                 self.dna.matches_ui.selected = None;
                 cx.notify();
             }
@@ -308,6 +314,9 @@ impl GpuiRoot {
             }
             AppMessage::SelectMatch(name) => {
                 self.dna.matches_ui.selected = name;
+                // Clear link candidates when selection changes
+                self.dna.matches_ui.link_candidates = Vec::new();
+                self.dna.matches_ui.link_loading = false;
                 cx.notify();
             }
             AppMessage::SetMatchesViewMode(mode) => {
@@ -327,7 +336,8 @@ impl GpuiRoot {
             AppMessage::SetAnalysisSubTab(sub) => {
                 self.dna.analysis_ui.sub_tab = sub;
                 // Auto-load ROH on first visit if DNA is loaded.
-                if sub == 2 && !self.dna.analysis_ui.roh_loaded && !self.dna.analysis_ui.roh_loading {
+                if sub == 2 && !self.dna.analysis_ui.roh_loaded && !self.dna.analysis_ui.roh_loading
+                {
                     if self.dna.person_id.is_some() {
                         self.load_roh(cx);
                     }
@@ -350,7 +360,10 @@ impl GpuiRoot {
                     self.load_snp_library(String::new(), String::new(), 0, cx);
                 }
                 // Refresh haplogroup DB stats when visiting the Origins tab (tab 1).
-                if tab == 1 && self.dna.haplo_ui.y_db_count == 0 && self.dna.haplo_ui.mt_db_count == 0 {
+                if tab == 1
+                    && self.dna.haplo_ui.y_db_count == 0
+                    && self.dna.haplo_ui.mt_db_count == 0
+                {
                     self.refresh_haplo_db_stats(cx);
                 }
                 cx.notify();
@@ -405,19 +418,17 @@ impl GpuiRoot {
                 let filter = self.dna.chr_ui.filter.clone();
                 self.load_snp_markers(filter, page, cx);
             }
-            AppMessage::SelectChromosome(chr_opt) => {
-                match chr_opt {
-                    Some(chr) => {
-                        self.load_chromosome_detail(chr, cx);
-                    }
-                    None => {
-                        self.dna.chr_ui.selected_chr = None;
-                        self.dna.chr_ui.chr_snps = Vec::new();
-                        self.dna.chr_ui.selected_snp_idx = None;
-                        cx.notify();
-                    }
+            AppMessage::SelectChromosome(chr_opt) => match chr_opt {
+                Some(chr) => {
+                    self.load_chromosome_detail(chr, cx);
                 }
-            }
+                None => {
+                    self.dna.chr_ui.selected_chr = None;
+                    self.dna.chr_ui.chr_snps = Vec::new();
+                    self.dna.chr_ui.selected_snp_idx = None;
+                    cx.notify();
+                }
+            },
             AppMessage::SelectSnpRow(idx) => {
                 self.dna.chr_ui.selected_snp_idx = idx;
                 cx.notify();
@@ -447,7 +458,12 @@ impl GpuiRoot {
             AppMessage::SaveTraitForm => {
                 self.save_trait_form(cx);
             }
-            AppMessage::DeleteTrait { rsid, category, trait_name, allele } => {
+            AppMessage::DeleteTrait {
+                rsid,
+                category,
+                trait_name,
+                allele,
+            } => {
                 self.delete_trait(rsid, category, trait_name, allele, cx);
             }
             AppMessage::SetTraitFormCategory(cat) => {
@@ -460,10 +476,9 @@ impl GpuiRoot {
             }
             AppMessage::ComputeTriangulation => {
                 if let Some(ref matches_resp) = self.dna.matches {
-                    let groups = familybook::dna::kinship::find_triangulation_groups(
-                        &matches_resp.items,
-                    );
-                    self.dna.analysis_ui.tri_groups   = groups;
+                    let groups =
+                        familybook::dna::kinship::find_triangulation_groups(&matches_resp.items);
+                    self.dna.analysis_ui.tri_groups = groups;
                     self.dna.analysis_ui.tri_computed = true;
                     self.dna.analysis_ui.kinship_show_tri = true;
                 }
@@ -486,12 +501,15 @@ impl GpuiRoot {
             AppMessage::ComputeClusters => {
                 if let Some(ref resp) = self.dna.matches {
                     let min_match = self.dna.analysis_ui.cluster_min_match_cm;
-                    let min_seg   = self.dna.analysis_ui.cluster_min_seg_cm;
-                    let (clusters, _stats) =
-                        familybook::dna::clustering::compute_clusters(&resp.items, min_match, min_seg);
-                    self.dna.analysis_ui.clusters          = clusters;
+                    let min_seg = self.dna.analysis_ui.cluster_min_seg_cm;
+                    let (clusters, _stats) = familybook::dna::clustering::compute_clusters(
+                        &resp.items,
+                        min_match,
+                        min_seg,
+                    );
+                    self.dna.analysis_ui.clusters = clusters;
                     self.dna.analysis_ui.clusters_computed = true;
-                    self.dna.analysis_ui.cluster_selected  = None;
+                    self.dna.analysis_ui.cluster_selected = None;
                 }
                 cx.notify();
             }
@@ -500,7 +518,96 @@ impl GpuiRoot {
                 cx.notify();
             }
             AppMessage::ToggleClusterSingletons => {
-                self.dna.analysis_ui.cluster_show_singletons = !self.dna.analysis_ui.cluster_show_singletons;
+                self.dna.analysis_ui.cluster_show_singletons =
+                    !self.dna.analysis_ui.cluster_show_singletons;
+                cx.notify();
+            }
+            AppMessage::BeginRenameCluster(cid) => {
+                // Pre-fill input with existing label or empty string.
+                let current = self
+                    .dna
+                    .analysis_ui
+                    .clusters
+                    .iter()
+                    .find(|c| c.cluster_id == cid)
+                    .and_then(|c| c.user_label.clone())
+                    .unwrap_or_default();
+                self.dna
+                    .analysis_ui
+                    .cluster_rename_input
+                    .update(cx, |input, _cx| {
+                        input.set_content(current);
+                    });
+                self.dna.analysis_ui.cluster_renaming = Some(cid);
+                cx.notify();
+            }
+            AppMessage::ConfirmRenameCluster(cid) => {
+                let label = self
+                    .dna
+                    .analysis_ui
+                    .cluster_rename_input
+                    .read(cx)
+                    .content()
+                    .trim()
+                    .to_string();
+                if let Some(cluster) = self
+                    .dna
+                    .analysis_ui
+                    .clusters
+                    .iter_mut()
+                    .find(|c| c.cluster_id == cid)
+                {
+                    cluster.user_label = if label.is_empty() { None } else { Some(label) };
+                }
+                self.dna.analysis_ui.cluster_renaming = None;
+                cx.notify();
+            }
+            AppMessage::CancelRenameCluster => {
+                self.dna.analysis_ui.cluster_renaming = None;
+                cx.notify();
+            }
+            AppMessage::SetClusterBranch { cluster_id, branch } => {
+                if let Some(cluster) = self
+                    .dna
+                    .analysis_ui
+                    .clusters
+                    .iter_mut()
+                    .find(|c| c.cluster_id == cluster_id)
+                {
+                    cluster.branch = if branch.is_empty() {
+                        None
+                    } else {
+                        Some(branch)
+                    };
+                }
+                cx.notify();
+            }
+            AppMessage::ToggleMatchExcluded(match_name) => {
+                if !self.dna.analysis_ui.cluster_excluded.remove(&match_name) {
+                    self.dna.analysis_ui.cluster_excluded.insert(match_name);
+                }
+                cx.notify();
+            }
+            // ── Tree-link (Fase 2) ───────────────────────────────────────────
+            AppMessage::SuggestMatchLinks { match_name } => {
+                self.suggest_match_links(match_name, cx);
+            }
+            AppMessage::AcceptMatchLink { match_name, candidate_person_id } => {
+                self.accept_match_link(match_name, candidate_person_id, cx);
+            }
+            AppMessage::RejectMatchLink { match_name, candidate_person_id } => {
+                self.reject_match_link(match_name, candidate_person_id, cx);
+            }
+            AppMessage::DeferMatchLink { match_name } => {
+                self.defer_match_links(match_name, cx);
+            }
+            AppMessage::MatchLinksLoaded { match_name, candidates, status_map } => {
+                // Only apply if the match is still selected.
+                if self.dna.matches_ui.selected.as_deref() == Some(&match_name) {
+                    self.dna.matches_ui.link_candidates = candidates;
+                }
+                self.dna.matches_ui.link_status_map = status_map;
+                self.dna.matches_ui.link_loading = false;
                 cx.notify();
             }
             AppMessage::SelectBrowserChromosome(chr) => {
@@ -515,15 +622,19 @@ impl GpuiRoot {
                 cx.notify();
             }
             AppMessage::DismissSnpAnnotResult => {
-                self.dna.chr_ui.annot_result   = None;
+                self.dna.chr_ui.annot_result = None;
                 self.dna.chr_ui.annot_progress = None;
                 cx.notify();
             }
-            AppMessage::LoadSnpLibrary { filter, category, page } => {
+            AppMessage::LoadSnpLibrary {
+                filter,
+                category,
+                page,
+            } => {
                 self.load_snp_library(filter, category, page, cx);
             }
             AppMessage::SetSnpLibPage(page) => {
-                let filter   = self.dna.snp_lib_ui.filter.clone();
+                let filter = self.dna.snp_lib_ui.filter.clone();
                 let category = self.dna.snp_lib_ui.category.clone();
                 self.load_snp_library(filter, category, page, cx);
             }
@@ -753,13 +864,15 @@ impl GpuiRoot {
             AppMessage::ToggleGlobalSearch => {
                 self.global_search_open = !self.global_search_open;
                 if !self.global_search_open {
-                    self.global_search_input.update(cx, |i, _| i.set_content(""));
+                    self.global_search_input
+                        .update(cx, |i, _| i.set_content(""));
                 }
                 cx.notify();
             }
             AppMessage::GlobalSearchNavigate(pid) => {
                 self.global_search_open = false;
-                self.global_search_input.update(cx, |i, _| i.set_content(""));
+                self.global_search_input
+                    .update(cx, |i, _| i.set_content(""));
                 self.active_view = View::Explorer;
                 self.handle_message(AppMessage::SelectPerson(pid), cx);
             }

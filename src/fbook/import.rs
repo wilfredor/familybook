@@ -54,8 +54,8 @@ pub fn import_fbook(
     let mut report = ImportReport::default();
 
     // Read manifest first
-    let manifest: FbookManifest = read_json_entry(&mut archive, "manifest.json")
-        .context("read manifest.json")?;
+    let manifest: FbookManifest =
+        read_json_entry(&mut archive, "manifest.json").context("read manifest.json")?;
 
     if manifest.format != "fbook" {
         anyhow::bail!("not a .fbook file (format = '{}')", manifest.format);
@@ -72,80 +72,82 @@ pub fn import_fbook(
     let tx = conn.transaction().context("begin import transaction")?;
 
     // Import core data tables
-    let persons: Vec<Value> = read_json_entry(&mut archive, "data/persons.json")
-        .unwrap_or_default();
+    let persons: Vec<Value> =
+        read_json_entry(&mut archive, "data/persons.json").unwrap_or_default();
     report.persons_inserted = insert_rows(&tx, "persons", &persons, &mut report.errors);
 
-    let names: Vec<Value> = read_json_entry(&mut archive, "data/names.json")
-        .unwrap_or_default();
+    let names: Vec<Value> = read_json_entry(&mut archive, "data/names.json").unwrap_or_default();
     insert_rows(&tx, "person_names", &names, &mut report.errors);
 
-    let facts: Vec<Value> = read_json_entry(&mut archive, "data/facts.json")
-        .unwrap_or_default();
+    let facts: Vec<Value> = read_json_entry(&mut archive, "data/facts.json").unwrap_or_default();
     insert_rows(&tx, "person_facts_v2", &facts, &mut report.errors);
 
-    let rels: Vec<Value> = read_json_entry(&mut archive, "data/relationships.json")
-        .unwrap_or_default();
+    let rels: Vec<Value> =
+        read_json_entry(&mut archive, "data/relationships.json").unwrap_or_default();
     report.relationships_inserted = insert_rows(&tx, "relationships", &rels, &mut report.errors);
 
-    let rel_facts: Vec<Value> = read_json_entry(&mut archive, "data/relationship_facts.json")
-        .unwrap_or_default();
+    let rel_facts: Vec<Value> =
+        read_json_entry(&mut archive, "data/relationship_facts.json").unwrap_or_default();
     insert_rows(&tx, "relationship_facts", &rel_facts, &mut report.errors);
 
-    let ext_ids: Vec<Value> = read_json_entry(&mut archive, "data/external_ids.json")
-        .unwrap_or_default();
+    let ext_ids: Vec<Value> =
+        read_json_entry(&mut archive, "data/external_ids.json").unwrap_or_default();
     insert_rows(&tx, "person_external_ids", &ext_ids, &mut report.errors);
 
-    let notes: Vec<Value> = read_json_entry(&mut archive, "data/notes.json")
-        .unwrap_or_default();
+    let notes: Vec<Value> = read_json_entry(&mut archive, "data/notes.json").unwrap_or_default();
     insert_rows(&tx, "person_notes", &notes, &mut report.errors);
 
-    let sources: Vec<Value> = read_json_entry(&mut archive, "data/sources.json")
-        .unwrap_or_default();
+    let sources: Vec<Value> =
+        read_json_entry(&mut archive, "data/sources.json").unwrap_or_default();
     insert_rows(&tx, "person_sources", &sources, &mut report.errors);
 
-    let memories: Vec<Value> = read_json_entry(&mut archive, "data/memories.json")
-        .unwrap_or_default();
+    let memories: Vec<Value> =
+        read_json_entry(&mut archive, "data/memories.json").unwrap_or_default();
     insert_rows(&tx, "person_memories", &memories, &mut report.errors);
 
     // Import DNA
-    let dna_segs: Vec<Value> = read_json_entry(&mut archive, "dna/segments.json")
-        .unwrap_or_default();
+    let dna_segs: Vec<Value> =
+        read_json_entry(&mut archive, "dna/segments.json").unwrap_or_default();
     insert_rows(&tx, "dna_segments", &dna_segs, &mut report.errors);
 
-    let dna_eth: Vec<Value> = read_json_entry(&mut archive, "dna/ethnicity.json")
-        .unwrap_or_default();
+    let dna_eth: Vec<Value> =
+        read_json_entry(&mut archive, "dna/ethnicity.json").unwrap_or_default();
     insert_rows(&tx, "dna_ethnicity", &dna_eth, &mut report.errors);
 
-    let dna_matches: Vec<Value> = read_json_entry(&mut archive, "dna/matches.json")
-        .unwrap_or_default();
+    let dna_matches: Vec<Value> =
+        read_json_entry(&mut archive, "dna/matches.json").unwrap_or_default();
     insert_rows(&tx, "dna_matches", &dna_matches, &mut report.errors);
 
-    let dna_hap: Vec<Value> = read_json_entry(&mut archive, "dna/haplogroups.json")
-        .unwrap_or_default();
+    let dna_hap: Vec<Value> =
+        read_json_entry(&mut archive, "dna/haplogroups.json").unwrap_or_default();
     insert_rows(&tx, "dna_haplogroups", &dna_hap, &mut report.errors);
 
-    let dna_traits: Vec<Value> = read_json_entry(&mut archive, "dna/traits.json")
-        .unwrap_or_default();
+    let dna_traits: Vec<Value> =
+        read_json_entry(&mut archive, "dna/traits.json").unwrap_or_default();
     insert_rows(&tx, "dna_traits", &dna_traits, &mut report.errors);
 
     // Import historical events
-    let historical: Vec<Value> = read_json_entry(&mut archive, "meta/historical_events.json")
-        .unwrap_or_default();
+    let historical: Vec<Value> =
+        read_json_entry(&mut archive, "meta/historical_events.json").unwrap_or_default();
     insert_rows(&tx, "historical_events", &historical, &mut report.errors);
 
     // Import deduplication decisions and aliases
-    let aliases: Vec<Value> = read_json_entry(&mut archive, "data/aliases.json")
-        .unwrap_or_default();
+    let aliases: Vec<Value> =
+        read_json_entry(&mut archive, "data/aliases.json").unwrap_or_default();
     insert_rows(&tx, "person_aliases", &aliases, &mut report.errors);
 
-    let ignored_dupes: Vec<Value> = read_json_entry(&mut archive, "data/ignored_dupes.json")
-        .unwrap_or_default();
-    insert_rows(&tx, "duplicate_pair_ignored", &ignored_dupes, &mut report.errors);
+    let ignored_dupes: Vec<Value> =
+        read_json_entry(&mut archive, "data/ignored_dupes.json").unwrap_or_default();
+    insert_rows(
+        &tx,
+        "duplicate_pair_ignored",
+        &ignored_dupes,
+        &mut report.errors,
+    );
 
     // Import sync state (preserves FamilySearch fetch timestamps)
-    let sync_state: Vec<Value> = read_json_entry(&mut archive, "data/sync_state.json")
-        .unwrap_or_default();
+    let sync_state: Vec<Value> =
+        read_json_entry(&mut archive, "data/sync_state.json").unwrap_or_default();
     insert_rows(&tx, "person_sync_state", &sync_state, &mut report.errors);
 
     tx.commit().context("commit import transaction")?;
@@ -183,12 +185,7 @@ fn read_json_entry<R: Read + std::io::Seek, T: serde::de::DeserializeOwned>(
 
 /// Insert rows into a table using INSERT OR REPLACE generated dynamically
 /// from the column names in the first row. Skips rows with errors.
-fn insert_rows(
-    conn: &Connection,
-    table: &str,
-    rows: &[Value],
-    errors: &mut Vec<String>,
-) -> usize {
+fn insert_rows(conn: &Connection, table: &str, rows: &[Value], errors: &mut Vec<String>) -> usize {
     if rows.is_empty() {
         return 0;
     }
@@ -248,9 +245,7 @@ fn json_value_to_rusqlite(v: &Value) -> rusqlite::types::Value {
                 rusqlite::types::Value::Text(s.clone())
             }
         }
-        Value::Array(_) | Value::Object(_) => {
-            rusqlite::types::Value::Text(v.to_string())
-        }
+        Value::Array(_) | Value::Object(_) => rusqlite::types::Value::Text(v.to_string()),
     }
 }
 
@@ -282,7 +277,9 @@ fn extract_media_files<R: Read + std::io::Seek>(
         };
         let mut data = Vec::new();
         if entry.read_to_end(&mut data).is_err() {
-            errors.push(format!("failed to read media entry media/files/{file_name}"));
+            errors.push(format!(
+                "failed to read media entry media/files/{file_name}"
+            ));
             continue;
         }
         match std::fs::write(&dest, &data) {

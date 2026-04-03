@@ -3,37 +3,43 @@ use super::*;
 impl GpuiRoot {
     pub(crate) fn save_historical_form(&mut self, cx: &mut Context<Self>) {
         let title = self
-            .historical.input_title
+            .historical
+            .input_title
             .read(cx)
             .content()
             .trim()
             .to_string();
         let start_str = self
-            .historical.input_start_year
+            .historical
+            .input_start_year
             .read(cx)
             .content()
             .trim()
             .to_string();
         let end_str = self
-            .historical.input_end_year
+            .historical
+            .input_end_year
             .read(cx)
             .content()
             .trim()
             .to_string();
         let desc = self
-            .historical.input_desc
+            .historical
+            .input_desc
             .read(cx)
             .content()
             .trim()
             .to_string();
         let source_url = self
-            .historical.input_source_url
+            .historical
+            .input_source_url
             .read(cx)
             .content()
             .trim()
             .to_string();
         let match_terms_raw = self
-            .historical.input_match_terms
+            .historical
+            .input_match_terms
             .read(cx)
             .content()
             .trim()
@@ -151,19 +157,22 @@ impl GpuiRoot {
         }
 
         let year_from_raw = self
-            .historical.sync_input_year_from
+            .historical
+            .sync_input_year_from
             .read(cx)
             .content()
             .trim()
             .to_string();
         let year_to_raw = self
-            .historical.sync_input_year_to
+            .historical
+            .sync_input_year_to
             .read(cx)
             .content()
             .trim()
             .to_string();
         let country_raw = self
-            .historical.sync_input_country
+            .historical
+            .sync_input_country
             .read(cx)
             .content()
             .trim()

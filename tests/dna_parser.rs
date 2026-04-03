@@ -269,7 +269,8 @@ fn parse_dna_csv_myheritage() -> Result<()> {
 
 #[test]
 fn parse_raw_snps_myheritage_normalized() -> Result<()> {
-    let input = "# MyHeritage DNA raw data\nRSID,CHROMOSOME,POSITION,RESULT\nrs1,1,100,aa\nrs2,2,200,ct\n";
+    let input =
+        "# MyHeritage DNA raw data\nRSID,CHROMOSOME,POSITION,RESULT\nrs1,1,100,aa\nrs2,2,200,ct\n";
     let snps = parse_dna_raw_snps_payload(input)?;
     assert_eq!(snps.len(), 2);
     assert_eq!(snps[0].genotype, "AA"); // uppercased
@@ -448,15 +449,16 @@ fn load_dna_bytes_plain_text() -> Result<()> {
 fn load_dna_bytes_zip_extracts_inner_file() -> Result<()> {
     use std::io::Write;
 
-    let dna_content = b"# AncestryDNA\nrsid\tchromosome\tposition\tallele1\tallele2\nrs999\t2\t200\tA\tT\n";
+    let dna_content =
+        b"# AncestryDNA\nrsid\tchromosome\tposition\tallele1\tallele2\nrs999\t2\t200\tA\tT\n";
 
     // Build a minimal ZIP in memory
     let mut zip_buf = Vec::new();
     {
         let cursor = std::io::Cursor::new(&mut zip_buf);
         let mut zip = zip::ZipWriter::new(cursor);
-        let opts = zip::write::FileOptions::default()
-            .compression_method(zip::CompressionMethod::Stored);
+        let opts =
+            zip::write::FileOptions::default().compression_method(zip::CompressionMethod::Stored);
         zip.start_file("dna-data.txt", opts)?;
         zip.write_all(dna_content)?;
         zip.finish()?;
@@ -483,8 +485,8 @@ fn load_dna_bytes_zip_with_multiple_files_picks_dna() -> Result<()> {
     {
         let cursor = std::io::Cursor::new(&mut zip_buf);
         let mut zip = zip::ZipWriter::new(cursor);
-        let opts = zip::write::FileOptions::default()
-            .compression_method(zip::CompressionMethod::Stored);
+        let opts =
+            zip::write::FileOptions::default().compression_method(zip::CompressionMethod::Stored);
         zip.start_file("README.txt", opts)?;
         zip.write_all(readme)?;
         zip.start_file("genome_full_v5_Full_20240101123456.txt", opts)?;

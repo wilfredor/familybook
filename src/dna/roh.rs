@@ -73,8 +73,8 @@ impl RohCategory {
     pub fn label(&self) -> &'static str {
         match self {
             Self::VeryRecent => ">10 Mbp · muy reciente",
-            Self::Recent     => "5–10 Mbp · reciente",
-            Self::Moderate   => "2–5 Mbp · moderado",
+            Self::Recent => "5–10 Mbp · reciente",
+            Self::Moderate => "2–5 Mbp · moderado",
             Self::Background => "1.5–2 Mbp · fondo",
         }
     }
@@ -82,8 +82,8 @@ impl RohCategory {
     pub fn color_hex(&self) -> u32 {
         match self {
             Self::VeryRecent => 0xFF5733, // red-orange
-            Self::Recent     => 0xF59E0B, // amber
-            Self::Moderate   => 0xFCD34D, // yellow
+            Self::Recent => 0xF59E0B,     // amber
+            Self::Moderate => 0xFCD34D,   // yellow
             Self::Background => 0xFEF9C3, // very light yellow
         }
     }
@@ -186,10 +186,22 @@ pub fn detect_roh(conn: &Connection, person_id: &str) -> Result<(Vec<RohSegment>
     // Build summary.
     let total_roh_mbp: f64 = segments.iter().map(|s| s.length_mbp).sum();
     let autozygosity_pct = (total_roh_mbp / AUTOSOME_SIZE_MBP) * 100.0;
-    let very_recent = segments.iter().filter(|s| s.category == RohCategory::VeryRecent).count();
-    let recent      = segments.iter().filter(|s| s.category == RohCategory::Recent).count();
-    let moderate    = segments.iter().filter(|s| s.category == RohCategory::Moderate).count();
-    let background  = segments.iter().filter(|s| s.category == RohCategory::Background).count();
+    let very_recent = segments
+        .iter()
+        .filter(|s| s.category == RohCategory::VeryRecent)
+        .count();
+    let recent = segments
+        .iter()
+        .filter(|s| s.category == RohCategory::Recent)
+        .count();
+    let moderate = segments
+        .iter()
+        .filter(|s| s.category == RohCategory::Moderate)
+        .count();
+    let background = segments
+        .iter()
+        .filter(|s| s.category == RohCategory::Background)
+        .count();
     let segment_count = segments.len();
 
     let summary = RohSummary {
@@ -266,7 +278,13 @@ fn scan_chromosome(chr: &str, snps: &[(i64, bool)], out: &mut Vec<RohSegment>) {
 }
 
 /// Emit a ROH segment if it passes the length and SNP-count thresholds.
-fn maybe_emit(chr: &str, snps: &[(i64, bool)], start: usize, end: usize, out: &mut Vec<RohSegment>) {
+fn maybe_emit(
+    chr: &str,
+    snps: &[(i64, bool)],
+    start: usize,
+    end: usize,
+    out: &mut Vec<RohSegment>,
+) {
     if end < start {
         return;
     }
@@ -282,7 +300,7 @@ fn maybe_emit(chr: &str, snps: &[(i64, bool)], start: usize, end: usize, out: &m
     out.push(RohSegment {
         chromosome: chr.to_string(),
         start_pos: snps[start].0,
-        end_pos:   snps[end].0,
+        end_pos: snps[end].0,
         length_mbp,
         snp_count: count as i64,
         het_count,
@@ -349,8 +367,8 @@ mod tests {
     #[test]
     fn test_roh_category() {
         assert_eq!(RohCategory::from_mbp(12.0), RohCategory::VeryRecent);
-        assert_eq!(RohCategory::from_mbp(7.5),  RohCategory::Recent);
-        assert_eq!(RohCategory::from_mbp(3.0),  RohCategory::Moderate);
-        assert_eq!(RohCategory::from_mbp(1.6),  RohCategory::Background);
+        assert_eq!(RohCategory::from_mbp(7.5), RohCategory::Recent);
+        assert_eq!(RohCategory::from_mbp(3.0), RohCategory::Moderate);
+        assert_eq!(RohCategory::from_mbp(1.6), RohCategory::Background);
     }
 }

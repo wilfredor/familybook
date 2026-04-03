@@ -11,13 +11,13 @@ use serde::Serialize;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct DnaTraitEntry {
-    pub rsid:        String,
-    pub category:    String,   // "health" | "physical" | "behavior"
-    pub trait_name:  String,
-    pub allele:      String,
-    pub effect:      String,
-    pub confidence:  Option<String>,
-    pub source_url:  Option<String>,
+    pub rsid: String,
+    pub category: String, // "health" | "physical" | "behavior"
+    pub trait_name: String,
+    pub allele: String,
+    pub effect: String,
+    pub confidence: Option<String>,
+    pub source_url: Option<String>,
 }
 
 // ── Queries ───────────────────────────────────────────────────────────────────
@@ -46,9 +46,8 @@ pub fn list_dna_traits(
         )
     } else {
         let pat = format!("%{filter}%");
-        let where_clause = format!(
-            "WHERE rsid LIKE '{pat}' OR trait_name LIKE '{pat}' OR effect LIKE '{pat}'"
-        );
+        let where_clause =
+            format!("WHERE rsid LIKE '{pat}' OR trait_name LIKE '{pat}' OR effect LIKE '{pat}'");
         (
             format!("SELECT COUNT(*) FROM dna_traits {where_clause}"),
             format!(
@@ -62,18 +61,17 @@ pub fn list_dna_traits(
 
     let total: usize = conn
         .query_row(&count_sql, [], |r| r.get::<_, i64>(0))
-        .context("count dna_traits")?
-        as usize;
+        .context("count dna_traits")? as usize;
 
     let mut stmt = conn.prepare(&rows_sql).context("prepare list_dna_traits")?;
     let rows = stmt
         .query_map([], |row| {
             Ok(DnaTraitEntry {
-                rsid:       row.get(0)?,
-                category:   row.get(1)?,
+                rsid: row.get(0)?,
+                category: row.get(1)?,
                 trait_name: row.get(2)?,
-                allele:     row.get(3)?,
-                effect:     row.get(4)?,
+                allele: row.get(3)?,
+                effect: row.get(4)?,
                 confidence: row.get(5)?,
                 source_url: row.get(6)?,
             })
@@ -127,7 +125,9 @@ pub fn delete_dna_trait(
 /// Total count of trait definitions.
 pub fn count_dna_traits(conn: &Connection) -> Result<usize> {
     Ok(conn
-        .query_row("SELECT COUNT(*) FROM dna_traits", [], |r| r.get::<_, i64>(0))
+        .query_row("SELECT COUNT(*) FROM dna_traits", [], |r| {
+            r.get::<_, i64>(0)
+        })
         .context("count dna_traits")? as usize)
 }
 
@@ -137,8 +137,8 @@ pub fn count_dna_traits(conn: &Connection) -> Result<usize> {
 #[derive(Debug, Clone)]
 pub struct TraitImportResult {
     pub imported: usize,
-    pub skipped:  usize,
-    pub errors:   Vec<String>,
+    pub skipped: usize,
+    pub errors: Vec<String>,
 }
 
 /// Parse and bulk-import a CSV / TSV file into `dna_traits`.
@@ -148,35 +148,51 @@ pub struct TraitImportResult {
 ///
 /// Rows with missing required fields are counted as skipped.
 /// The function wraps all inserts in a single transaction.
-pub fn import_traits_from_csv(conn: &mut Connection, path: &std::path::Path) -> Result<TraitImportResult> {
-    let content = std::fs::read_to_string(path)
-        .with_context(|| format!("read CSV {}", path.display()))?;
+pub fn import_traits_from_csv(
+    conn: &mut Connection,
+    path: &std::path::Path,
+) -> Result<TraitImportResult> {
+    let content =
+        std::fs::read_to_string(path).with_context(|| format!("read CSV {}", path.display()))?;
 
     let mut lines = content.lines();
 
     // Detect separator and parse header row.
     let header_line = match lines.next() {
         Some(l) => l,
-        None => return Ok(TraitImportResult { imported: 0, skipped: 0, errors: vec![] }),
+        None => {
+            return Ok(TraitImportResult {
+                imported: 0,
+                skipped: 0,
+                errors: vec![],
+            });
+        }
     };
-    let sep = if header_line.contains('\t') { '\t' } else { ',' };
+    let sep = if header_line.contains('\t') {
+        '\t'
+    } else {
+        ','
+    };
 
     let headers: Vec<String> = split_csv_line(header_line, sep)
-        .into_iter().map(|h| h.trim().to_ascii_lowercase()).collect();
+        .into_iter()
+        .map(|h| h.trim().to_ascii_lowercase())
+        .collect();
 
-    let col = |name: &str| -> Option<usize> {
-        headers.iter().position(|h| h == name)
-    };
-    let idx_rsid       = col("rsid");
-    let idx_category   = col("category");
+    let col = |name: &str| -> Option<usize> { headers.iter().position(|h| h == name) };
+    let idx_rsid = col("rsid");
+    let idx_category = col("category");
     let idx_trait_name = col("trait_name").or_else(|| col("trait"));
-    let idx_allele     = col("allele");
-    let idx_effect     = col("effect");
+    let idx_allele = col("allele");
+    let idx_effect = col("effect");
     let idx_confidence = col("confidence");
     let idx_source_url = col("source_url").or_else(|| col("url"));
 
-    if idx_rsid.is_none() || idx_category.is_none() || idx_trait_name.is_none()
-        || idx_allele.is_none() || idx_effect.is_none()
+    if idx_rsid.is_none()
+        || idx_category.is_none()
+        || idx_trait_name.is_none()
+        || idx_allele.is_none()
+        || idx_effect.is_none()
     {
         anyhow::bail!(
             "CSV is missing required columns. Expected: rsid, category, trait_name, allele, effect. \
@@ -195,25 +211,35 @@ pub fn import_traits_from_csv(conn: &mut Connection, path: &std::path::Path) -> 
 
     let tx = conn.transaction().context("begin trait CSV transaction")?;
     let mut imported = 0usize;
-    let mut skipped  = 0usize;
+    let mut skipped = 0usize;
     let mut errors: Vec<String> = Vec::new();
 
     for (line_no, line) in lines.enumerate() {
         let line = line.trim();
-        if line.is_empty() { continue; }
+        if line.is_empty() {
+            continue;
+        }
 
         let fields = split_csv_line(line, sep);
 
-        let get = |idx: usize| fields.get(idx).map(|s| s.trim().to_string()).unwrap_or_default();
+        let get = |idx: usize| {
+            fields
+                .get(idx)
+                .map(|s| s.trim().to_string())
+                .unwrap_or_default()
+        };
 
-        let rsid       = get(i_rsid);
-        let category   = get(i_cat);
+        let rsid = get(i_rsid);
+        let category = get(i_cat);
         let trait_name = get(i_tn);
-        let allele     = get(i_al);
-        let effect     = get(i_eff);
+        let allele = get(i_al);
+        let effect = get(i_eff);
 
-        if rsid.is_empty() || category.is_empty() || trait_name.is_empty()
-            || allele.is_empty() || effect.is_empty()
+        if rsid.is_empty()
+            || category.is_empty()
+            || trait_name.is_empty()
+            || allele.is_empty()
+            || effect.is_empty()
         {
             skipped += 1;
             continue;
@@ -244,13 +270,17 @@ pub fn import_traits_from_csv(conn: &mut Connection, path: &std::path::Path) -> 
     }
 
     tx.commit().context("commit trait CSV transaction")?;
-    Ok(TraitImportResult { imported, skipped, errors })
+    Ok(TraitImportResult {
+        imported,
+        skipped,
+        errors,
+    })
 }
 
 /// Split a single CSV/TSV line respecting double-quoted fields.
 fn split_csv_line(line: &str, sep: char) -> Vec<String> {
     let mut fields = Vec::new();
-    let mut field  = String::new();
+    let mut field = String::new();
     let mut in_quotes = false;
 
     let mut chars = line.chars().peekable();

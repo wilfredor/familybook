@@ -113,6 +113,8 @@ pub(crate) enum AppMessage {
     CloseNodeAddMenu,
     /// Change the pedigree depth (number of ancestor generations).
     SetPedigreeDepth(usize),
+    /// Switch the tree layout presentation.
+    SetTreeLayoutMode(crate::gui::views::tree::TreeLayoutMode),
     /// Enable or disable the hand/pan tool.
     SetHandTool(bool),
     /// Export the tree as SVG.
@@ -214,7 +216,12 @@ pub(crate) enum AppMessage {
     /// Validate and save the current trait form (insert or update).
     SaveTraitForm,
     /// Delete a trait entry by its composite primary key.
-    DeleteTrait { rsid: String, category: String, trait_name: String, allele: String },
+    DeleteTrait {
+        rsid: String,
+        category: String,
+        trait_name: String,
+        allele: String,
+    },
     /// Set the category dropdown in the trait form.
     SetTraitFormCategory(String),
     /// Select a match in the kinship tab (None = deselect).
@@ -235,6 +242,16 @@ pub(crate) enum AppMessage {
     SelectCluster(Option<usize>),
     /// Toggle display of singleton clusters (size = 1).
     ToggleClusterSingletons,
+    /// Open the inline rename editor for a cluster.
+    BeginRenameCluster(usize),
+    /// Confirm rename: apply the text from cluster_rename_input to the cluster.
+    ConfirmRenameCluster(usize),
+    /// Cancel cluster rename without saving.
+    CancelRenameCluster,
+    /// Set the user-assigned branch label for a cluster.
+    SetClusterBranch { cluster_id: usize, branch: String },
+    /// Toggle excluded status of a match (outlier hidden from its cluster).
+    ToggleMatchExcluded(String),
     /// Select a chromosome in the chromosome browser (None = back to overview).
     SelectBrowserChromosome(Option<String>),
     /// Start downloading SNP annotations from Ensembl for the current person.
@@ -244,7 +261,11 @@ pub(crate) enum AppMessage {
     /// Dismiss the SNP annotation download result banner.
     DismissSnpAnnotResult,
     /// Load / refresh the SNP library (global trait reference, tab 12).
-    LoadSnpLibrary { filter: String, category: String, page: usize },
+    LoadSnpLibrary {
+        filter: String,
+        category: String,
+        page: usize,
+    },
     /// Navigate to a SNP library page (keeps current filter + category).
     SetSnpLibPage(usize),
     /// Set the category filter for the SNP library.
@@ -254,13 +275,38 @@ pub(crate) enum AppMessage {
     /// Fetch the SNPedia summary for a single RSID (on-demand, from the detail panel).
     FetchSnpediaPage(String),
     /// Received result from a SNPedia fetch: (rsid, summary or None if not found).
-    SnpediaPageResult { rsid: String, summary: Option<String> },
+    SnpediaPageResult {
+        rsid: String,
+        summary: Option<String>,
+    },
     /// Export DNA data (matches + segments + clusters) to CSV files in `dir`.
     ExportDnaCsv,
     /// Toggle the DNA export dropdown menu.
     ToggleDnaExportMenu,
     /// Export completed: show result message.
     DnaExportDone(String),
+
+    // ─── Tree-link (match → tree person) ─────────────────────────────────────
+    /// Load (or compute + save) tree-link candidates for the selected match.
+    SuggestMatchLinks { match_name: String },
+    /// Accept a tree-link candidate (persists as `accepted`).
+    AcceptMatchLink {
+        match_name: String,
+        candidate_person_id: String,
+    },
+    /// Reject a tree-link candidate (persists as `rejected`).
+    RejectMatchLink {
+        match_name: String,
+        candidate_person_id: String,
+    },
+    /// Defer all pending candidates for the selected match.
+    DeferMatchLink { match_name: String },
+    /// Async result: loaded candidates + refreshed status map.
+    MatchLinksLoaded {
+        match_name: String,
+        candidates: Vec<(familybook::dna::TreeLinkCandidate, String)>,
+        status_map: std::collections::HashMap<String, String>,
+    },
 
     // ─── Haplogroup determination (snipsa engine) ────────────────────────────
     /// Import a Y-DNA or mtDNA mutation database JSON file (snipsa format).

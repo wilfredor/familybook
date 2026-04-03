@@ -8,10 +8,10 @@
 /// appear as small gray nodes around the outer ring.
 use gpui::{Context, IntoElement, SharedString, canvas, div, prelude::*, px, rgb};
 
-use familybook::dna::clustering::{compute_clusters, cluster_color};
+use familybook::dna::clustering::{cluster_color, compute_clusters};
 
-use crate::gui::{GpuiRoot, i18n};
 use crate::gui::messages::AppMessage;
+use crate::gui::{GpuiRoot, i18n};
 
 // ── Layout constants ──────────────────────────────────────────────────────────
 
@@ -79,8 +79,7 @@ fn build_layout(
         let angle = if n_clusters == 1 {
             0.0_f32
         } else {
-            2.0 * std::f32::consts::PI * i as f32 / n_clusters as f32
-                - std::f32::consts::FRAC_PI_2
+            2.0 * std::f32::consts::PI * i as f32 / n_clusters as f32 - std::f32::consts::FRAC_PI_2
         };
         cluster_centers.push((
             cx_c + cluster_ring_r * angle.cos(),
@@ -118,8 +117,10 @@ fn build_layout(
     }
 
     // Place singletons on outer ring
-    let clustered_names: std::collections::HashSet<&str> =
-        clusters.iter().flat_map(|c| c.match_names.iter().map(|n| n.as_str())).collect();
+    let clustered_names: std::collections::HashSet<&str> = clusters
+        .iter()
+        .flat_map(|c| c.match_names.iter().map(|n| n.as_str()))
+        .collect();
     let singletons: Vec<&&familybook::dna::analysis::DnaMatchItem> = ranked
         .iter()
         .filter(|m| !clustered_names.contains(m.match_name.as_str()))
@@ -162,84 +163,132 @@ fn build_layout(
 // ── Render ────────────────────────────────────────────────────────────────────
 
 impl GpuiRoot {
-    pub(crate) fn render_dna_network_graph(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) -> gpui::AnyElement {
-        let t        = i18n::t(self.lang);
-        let theme    = &self.theme;
-        let bg_app   = theme.tokens.colors.bg.app;
+    pub(crate) fn render_dna_network_graph(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let t = i18n::t(self.lang);
+        let theme = &self.theme;
+        let bg_app = theme.tokens.colors.bg.app;
         let c_border = theme.tokens.colors.border.default;
-        let c_panel  = theme.tokens.colors.bg.panel;
-        let c_muted  = theme.tokens.colors.text.muted;
-        let c_dis    = theme.tokens.colors.text.disabled;
+        let c_panel = theme.tokens.colors.bg.panel;
+        let c_muted = theme.tokens.colors.text.muted;
+        let c_dis = theme.tokens.colors.text.disabled;
         let c_accent = theme.tokens.colors.accent.default;
 
         let Some(ref resp) = self.dna.matches else {
             return div()
-                .size_full().flex().items_center().justify_center().bg(bg_app)
-                .child(div().text_sm().text_color(c_dis)
-                    .child(t.dna_graph_load_hint))
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(bg_app)
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(c_dis)
+                        .child(t.dna_graph_load_hint),
+                )
                 .into_any_element();
         };
 
         if resp.items.is_empty() {
             return div()
-                .size_full().flex().items_center().justify_center().bg(bg_app)
-                .child(div().text_sm().text_color(c_dis).child(t.dna_graph_no_matches))
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(bg_app)
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(c_dis)
+                        .child(t.dna_graph_no_matches),
+                )
                 .into_any_element();
         }
 
         let min_match = self.dna.analysis_ui.cluster_min_match_cm;
-        let min_seg   = self.dna.analysis_ui.cluster_min_seg_cm;
-        let selected  = self.dna.matches_ui.selected.clone();
+        let min_seg = self.dna.analysis_ui.cluster_min_seg_cm;
+        let selected = self.dna.matches_ui.selected.clone();
 
         let (nodes, edges) = build_layout(&resp.items, min_match, min_seg);
 
         if nodes.is_empty() {
             return div()
-                .size_full().flex().items_center().justify_center().bg(bg_app)
-                .child(div().text_sm().text_color(c_dis)
-                    .child(t.dna_graph_no_threshold.replace("{}", &format!("{min_match:.0}"))))
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(bg_app)
+                .child(
+                    div().text_sm().text_color(c_dis).child(
+                        t.dna_graph_no_threshold
+                            .replace("{}", &format!("{min_match:.0}")),
+                    ),
+                )
                 .into_any_element();
         }
 
         // ── Stats bar ─────────────────────────────────────────────────────────
         let n_clustered = nodes.iter().filter(|n| n.cluster_id.is_some()).count();
-        let n_sing      = nodes.len() - n_clustered;
-        let n_clusters  = nodes.iter()
+        let n_sing = nodes.len() - n_clustered;
+        let n_clusters = nodes
+            .iter()
             .filter_map(|n| n.cluster_id)
-            .collect::<std::collections::HashSet<_>>().len();
+            .collect::<std::collections::HashSet<_>>()
+            .len();
 
         let stats_bar = div()
-            .px_3().py_1()
-            .bg(c_panel).border_b_1().border_color(c_border)
-            .flex().flex_row().items_center().gap_4()
-            .child(div().text_xs().text_color(c_muted)
-                .child(format!("{} {}", nodes.len(), t.dna_graph_nodes)))
-            .child(div().text_xs().text_color(c_accent)
-                .child(format!("{n_clusters} {}", t.dna_graph_clusters)))
-            .child(div().text_xs().text_color(c_dis)
-                .child(format!("{n_sing} {}", t.dna_graph_singletons)))
+            .px_3()
+            .py_1()
+            .bg(c_panel)
+            .border_b_1()
+            .border_color(c_border)
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap_4()
+            .child(div().text_xs().text_color(c_muted).child(format!(
+                "{} {}",
+                nodes.len(),
+                t.dna_graph_nodes
+            )))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(c_accent)
+                    .child(format!("{n_clusters} {}", t.dna_graph_clusters)),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(c_dis)
+                    .child(format!("{n_sing} {}", t.dna_graph_singletons)),
+            )
             .child(div().flex_1())
-            .child(div().text_xs().text_color(c_dis)
-                .child(t.dna_graph_threshold.replace("{}", &format!("{min_match:.0}"))));
+            .child(
+                div().text_xs().text_color(c_dis).child(
+                    t.dna_graph_threshold
+                        .replace("{}", &format!("{min_match:.0}")),
+                ),
+            );
 
         // ── Canvas: edges ─────────────────────────────────────────────────────
         // Pre-extract data for closures
-        let edge_positions: Vec<(f32, f32, f32, f32, u32)> = edges.iter().map(|(a, b)| {
-            let na = &nodes[*a];
-            let nb = &nodes[*b];
-            (na.x, na.y, nb.x, nb.y, na.color_hex)
-        }).collect();
+        let edge_positions: Vec<(f32, f32, f32, f32, u32)> = edges
+            .iter()
+            .map(|(a, b)| {
+                let na = &nodes[*a];
+                let nb = &nodes[*b];
+                (na.x, na.y, nb.x, nb.y, na.color_hex)
+            })
+            .collect();
 
         let edge_canvas = canvas(
             move |_, _, _| {},
             move |bounds, _, window: &mut gpui::Window, _| {
                 let ox = f32::from(bounds.origin.x);
                 let oy = f32::from(bounds.origin.y);
-                let w  = f32::from(bounds.size.width);
-                let h  = f32::from(bounds.size.height);
+                let w = f32::from(bounds.size.width);
+                let h = f32::from(bounds.size.height);
                 for (ax, ay, bx, by, _color_hex) in &edge_positions {
                     let x1 = ox + ax * w;
                     let y1 = oy + ay * h;
@@ -259,22 +308,29 @@ impl GpuiRoot {
                                 gpui::point(px(px_ - 0.5), px(py_ - 0.5)),
                                 gpui::size(px(1.0), px(1.0)),
                             ),
-                            gpui::Hsla { h: 0.0, s: 0.0, l: 0.6, a: 0.25 },
+                            gpui::Hsla {
+                                h: 0.0,
+                                s: 0.0,
+                                l: 0.6,
+                                a: 0.25,
+                            },
                         ));
                     }
                 }
             },
         )
-        .absolute().inset_0();
+        .absolute()
+        .inset_0();
 
         // ── Nodes: positioned divs ────────────────────────────────────────────
         let mut graph_area = div()
-            .relative().size_full()
+            .relative()
+            .size_full()
             .child(edge_canvas.into_any_element());
 
         for (node_idx, node) in nodes.iter().enumerate() {
             let is_selected = selected.as_deref() == Some(node.name.as_str());
-            let node_color  = gpui::Rgba::from(rgb(node.color_hex));
+            let node_color = gpui::Rgba::from(rgb(node.color_hex));
             let border_color = if is_selected {
                 c_accent
             } else {
@@ -311,7 +367,9 @@ impl GpuiRoot {
                 .border_color(border_color)
                 .cursor_pointer()
                 .hover(|h| h.opacity(0.8))
-                .flex().items_center().justify_center()
+                .flex()
+                .items_center()
+                .justify_center()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     let new_sel = if this.dna.matches_ui.selected.as_deref() == Some(&name_click) {
                         None
@@ -337,12 +395,15 @@ impl GpuiRoot {
                     .ml(px(-50.0))
                     .mt(px(-(r + 18.0)))
                     .w(px(100.0))
-                    .flex().justify_center()
+                    .flex()
+                    .justify_center()
                     .child(
                         div()
-                            .px_1().py_0p5()
+                            .px_1()
+                            .py_0p5()
                             .bg(c_panel)
-                            .border_1().border_color(c_border)
+                            .border_1()
+                            .border_color(c_border)
                             .rounded(px(3.0))
                             .text_size(px(9.0))
                             .text_color(c_muted)
@@ -354,47 +415,74 @@ impl GpuiRoot {
                 div().into_any_element()
             };
 
-            graph_area = graph_area
-                .child(labeled)
-                .child(node_el);
+            graph_area = graph_area.child(labeled).child(node_el);
         }
 
         // ── Legend ────────────────────────────────────────────────────────────
         let (clusters_for_legend, _) = compute_clusters(&resp.items, min_match, min_seg);
         let mut legend = div()
-            .absolute().bottom(px(8.0)).right(px(8.0))
+            .absolute()
+            .bottom(px(8.0))
+            .right(px(8.0))
             .p_2()
-            .bg(c_panel).border_1().border_color(c_border)
+            .bg(c_panel)
+            .border_1()
+            .border_color(c_border)
             .rounded(px(4.0))
-            .flex().flex_col().gap_0p5();
+            .flex()
+            .flex_col()
+            .gap_0p5();
         for cluster in clusters_for_legend.iter().take(8) {
             let color = gpui::Rgba::from(rgb(cluster.color_hex));
             legend = legend.child(
-                div().flex().flex_row().items_center().gap_1()
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap_1()
                     .child(div().w(px(8.0)).h(px(8.0)).rounded_full().bg(color))
-                    .child(
-                        div().text_size(px(9.0)).text_color(c_muted)
-                            .child(format!("{}) ",
-                                t.dna_graph_cluster_label
-                                    .replacen("{}", &(cluster.cluster_id + 1).to_string(), 1)
-                                    .replacen("{}", &cluster.match_names.len().to_string(), 1)
-                                    .replacen("{:.0}", &format!("{:.0}", cluster.total_cm), 1),
-                            )),
-                    ),
+                    .child(div().text_size(px(9.0)).text_color(c_muted).child(format!(
+                            "{}) ",
+                            t.dna_graph_cluster_label
+                                .replacen("{}", &(cluster.cluster_id + 1).to_string(), 1)
+                                .replacen("{}", &cluster.match_names.len().to_string(), 1)
+                                .replacen("{:.0}", &format!("{:.0}", cluster.total_cm), 1),
+                        ))),
             );
         }
         legend = legend.child(
-            div().flex().flex_row().items_center().gap_1().mt_1()
-                .child(div().w(px(8.0)).h(px(8.0)).rounded_full().bg(gpui::Rgba::from(rgb(0x6B7280_u32))))
-                .child(div().text_size(px(9.0)).text_color(c_dis).child(t.dna_graph_singleton)),
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_1()
+                .mt_1()
+                .child(
+                    div()
+                        .w(px(8.0))
+                        .h(px(8.0))
+                        .rounded_full()
+                        .bg(gpui::Rgba::from(rgb(0x6B7280_u32))),
+                )
+                .child(
+                    div()
+                        .text_size(px(9.0))
+                        .text_color(c_dis)
+                        .child(t.dna_graph_singleton),
+                ),
         );
 
         div()
-            .size_full().flex().flex_col().bg(bg_app)
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(bg_app)
             .child(stats_bar)
             .child(
                 div()
-                    .flex_grow().relative().overflow_hidden()
+                    .flex_grow()
+                    .relative()
+                    .overflow_hidden()
                     .child(graph_area)
                     .child(legend),
             )

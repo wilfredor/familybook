@@ -165,13 +165,17 @@ pub fn parse_dna_csv(bytes: &[u8]) -> Result<(DnaFormat, Vec<DnaSegment>)> {
         match format {
             DnaFormat::MyHeritage => {
                 // MyHeritage raw and FamilyTreeDNA raw: RSID,CHROMOSOME,POSITION,RESULT
-                let rsid       = value_for(&columns, &values, "rsid").unwrap_or_default();
+                let rsid = value_for(&columns, &values, "rsid").unwrap_or_default();
                 let chromosome = value_for(&columns, &values, "chromosome").unwrap_or_default();
-                let position   = value_for(&columns, &values, "position").unwrap_or_default();
-                let genotype   = value_for(&columns, &values, "result").unwrap_or_default();
+                let position = value_for(&columns, &values, "position").unwrap_or_default();
+                let genotype = value_for(&columns, &values, "result").unwrap_or_default();
 
-                let Some(position_num) = parse_i64(&position) else { continue };
-                if rsid.is_empty() || chromosome.is_empty() { continue; }
+                let Some(position_num) = parse_i64(&position) else {
+                    continue;
+                };
+                if rsid.is_empty() || chromosome.is_empty() {
+                    continue;
+                }
 
                 segments.push(DnaSegment {
                     rsid,
@@ -268,37 +272,42 @@ pub fn parse_dna_csv(bytes: &[u8]) -> Result<(DnaFormat, Vec<DnaSegment>)> {
 /// Returns `(display_name, text)` where `display_name` is the original file
 /// name (or the inner entry name for ZIPs).
 pub fn load_dna_bytes(path: &Path) -> Result<(String, Vec<u8>)> {
-    let display = path.file_name()
+    let display = path
+        .file_name()
         .and_then(|n| n.to_str())
         .unwrap_or("file")
         .to_string();
 
-    let raw = std::fs::read(path)
-        .with_context(|| format!("read {}", path.display()))?;
+    let raw = std::fs::read(path).with_context(|| format!("read {}", path.display()))?;
 
     // Detect ZIP by magic bytes: PK\x03\x04
     if raw.starts_with(b"PK\x03\x04") {
         let cursor = std::io::Cursor::new(&raw);
-        let mut archive = zip::ZipArchive::new(cursor)
-            .context("abrir archivo ZIP")?;
+        let mut archive = zip::ZipArchive::new(cursor).context("abrir archivo ZIP")?;
 
         // Score each entry: prefer entries named *.txt or *.csv whose
         // first non-comment line contains "rsid" or "chromosome".
         let mut best: Option<(usize, String, Vec<u8>)> = None; // (score, name, bytes)
 
         for i in 0..archive.len() {
-            let mut entry = archive.by_index(i)
+            let mut entry = archive
+                .by_index(i)
                 .with_context(|| format!("leer entrada ZIP #{i}"))?;
 
-            if entry.is_dir() { continue; }
+            if entry.is_dir() {
+                continue;
+            }
 
             let name = entry.name().to_string();
             let name_lower = name.to_ascii_lowercase();
 
             // Skip known non-data files
-            if name_lower.contains("macos") || name_lower.starts_with('.') ||
-               name_lower.ends_with(".json") || name_lower.ends_with(".xml") ||
-               name_lower.ends_with(".pdf")  || name_lower.ends_with(".png")
+            if name_lower.contains("macos")
+                || name_lower.starts_with('.')
+                || name_lower.ends_with(".json")
+                || name_lower.ends_with(".xml")
+                || name_lower.ends_with(".pdf")
+                || name_lower.ends_with(".png")
             {
                 continue;
             }
@@ -307,7 +316,9 @@ pub fn load_dna_bytes(path: &Path) -> Result<(String, Vec<u8>)> {
 
             let mut buf = Vec::new();
             entry.read_to_end(&mut buf).ok();
-            if buf.is_empty() { continue; }
+            if buf.is_empty() {
+                continue;
+            }
 
             // Quick heuristic: does the content look like a DNA file?
             let preview = String::from_utf8_lossy(&buf[..buf.len().min(2048)]);
@@ -315,9 +326,9 @@ pub fn load_dna_bytes(path: &Path) -> Result<(String, Vec<u8>)> {
                 || preview.to_ascii_lowercase().contains("chromosome");
 
             let score = match (is_text_ext, has_rsid) {
-                (true,  true)  => 3,
-                (false, true)  => 2,
-                (true,  false) => 1,
+                (true, true) => 3,
+                (false, true) => 2,
+                (true, false) => 1,
                 (false, false) => 0,
             };
 
@@ -434,8 +445,10 @@ pub fn parse_dna_raw_snps_payload(text: &str) -> Result<Vec<DnaRawSnpInput>> {
     }
 
     // Empty or comment-only files → nothing to import, not an error
-    let has_data = text.lines()
-        .any(|l| { let t = l.trim(); !t.is_empty() && !t.starts_with('#') });
+    let has_data = text.lines().any(|l| {
+        let t = l.trim();
+        !t.is_empty() && !t.starts_with('#')
+    });
     if !has_data {
         return Ok(Vec::new());
     }
@@ -453,20 +466,20 @@ pub fn parse_dna_raw_snps_payload(text: &str) -> Result<Vec<DnaRawSnpInput>> {
         return Ok(Vec::new());
     };
 
-    let rsid_col     = find_col(&columns, &["rsid"]);
-    let chr_col      = find_col(&columns, &["chromosome", "chrom"]);
-    let pos_col      = find_col(&columns, &["position", "pos"]);
+    let rsid_col = find_col(&columns, &["rsid"]);
+    let chr_col = find_col(&columns, &["chromosome", "chrom"]);
+    let pos_col = find_col(&columns, &["position", "pos"]);
     // 23andMe uses "genotype"; MyHeritage/FTDNA raw use "result"; Ancestry uses "allele1"+"allele2"
     let genotype_col = find_col(&columns, &["genotype", "result"]);
-    let allele1_col  = find_col(&columns, &["allele1"]);
-    let allele2_col  = find_col(&columns, &["allele2"]);
+    let allele1_col = find_col(&columns, &["allele1"]);
+    let allele2_col = find_col(&columns, &["allele2"]);
 
     let mut snps = Vec::<DnaRawSnpInput>::new();
 
     for row in rows {
-        let rsid       = value_at(&row, rsid_col).unwrap_or_default();
+        let rsid = value_at(&row, rsid_col).unwrap_or_default();
         let chromosome = value_at(&row, chr_col).unwrap_or_default();
-        let position   = value_at(&row, pos_col).and_then(|v| parse_i64(&v));
+        let position = value_at(&row, pos_col).and_then(|v| parse_i64(&v));
 
         if rsid.is_empty() || chromosome.is_empty() {
             continue;
@@ -486,7 +499,12 @@ pub fn parse_dna_raw_snps_payload(text: &str) -> Result<Vec<DnaRawSnpInput>> {
             continue;
         }
 
-        snps.push(DnaRawSnpInput { rsid, chromosome, position, genotype });
+        snps.push(DnaRawSnpInput {
+            rsid,
+            chromosome,
+            position,
+            genotype,
+        });
     }
 
     Ok(snps)

@@ -41,27 +41,153 @@ pub struct RelCandidate {
 /// Shared cM Project v4.0 reference data (min/mean/max in cM).
 /// Sources: Blaine Bettinger 2020, DNAPainter tool v4.
 pub const RELATIONSHIPS: &[RelRange] = &[
-    RelRange { name: "Gemelos idénticos",               min: 2600.0, mean: 3500.0, max: 4000.0, generations: 0 },
-    RelRange { name: "Padre / Hijo/a",                  min: 2300.0, mean: 3550.0, max: 3900.0, generations: 1 },
-    RelRange { name: "Hermanos/as completos",           min: 1160.0, mean: 2550.0, max: 3900.0, generations: 2 },
-    RelRange { name: "Abuelo/a – Nieto/a",              min: 1000.0, mean: 1766.0, max: 2290.0, generations: 2 },
-    RelRange { name: "Tío/a – Sobrino/a",               min: 1160.0, mean: 1751.0, max: 2650.0, generations: 2 },
-    RelRange { name: "Medio hermano/a",                 min:  500.0, mean: 1750.0, max: 2650.0, generations: 2 },
-    RelRange { name: "Bisabuelo/a – Bisnieto/a",        min:  200.0, mean:  880.0, max: 1580.0, generations: 3 },
-    RelRange { name: "Medio tío/a – Medio sobrino/a",  min:  250.0, mean:  877.0, max: 1446.0, generations: 3 },
-    RelRange { name: "1er primo/a",                     min:  548.0, mean:  866.0, max: 1211.0, generations: 4 },
-    RelRange { name: "Tatarabuelo/a – Tataranieto/a",   min:    0.0, mean:  440.0, max:  790.0, generations: 4 },
-    RelRange { name: "Medio 1er primo/a",               min:  125.0, mean:  449.0, max:  922.0, generations: 4 },
-    RelRange { name: "1er primo/a 1v removido",         min:  141.0, mean:  449.0, max:  851.0, generations: 5 },
-    RelRange { name: "2do primo/a",                     min:   46.0, mean:  238.0, max:  516.0, generations: 6 },
-    RelRange { name: "Medio 1er primo/a 1v removido",   min:    0.0, mean:  173.0, max:  396.0, generations: 5 },
-    RelRange { name: "2do primo/a 1v removido",         min:    0.0, mean:  122.0, max:  316.0, generations: 7 },
-    RelRange { name: "Medio 2do primo/a",               min:    0.0, mean:  119.0, max:  358.0, generations: 6 },
-    RelRange { name: "3er primo/a",                     min:    0.0, mean:   74.0, max:  173.0, generations: 8 },
-    RelRange { name: "1er primo/a 2v removido",         min:    0.0, mean:   55.0, max:  173.0, generations: 7 },
-    RelRange { name: "3er primo/a 1v removido",         min:    0.0, mean:   42.0, max:  173.0, generations: 9 },
-    RelRange { name: "4to primo/a",                     min:    0.0, mean:   35.0, max:  173.0, generations: 10 },
-    RelRange { name: "2do primo/a 2v removido",         min:    0.0, mean:   29.0, max:  173.0, generations: 8 },
+    RelRange {
+        name: "Gemelos idénticos",
+        min: 2600.0,
+        mean: 3500.0,
+        max: 4000.0,
+        generations: 0,
+    },
+    RelRange {
+        name: "Padre / Hijo/a",
+        min: 2300.0,
+        mean: 3550.0,
+        max: 3900.0,
+        generations: 1,
+    },
+    RelRange {
+        name: "Hermanos/as completos",
+        min: 1160.0,
+        mean: 2550.0,
+        max: 3900.0,
+        generations: 2,
+    },
+    RelRange {
+        name: "Abuelo/a – Nieto/a",
+        min: 1000.0,
+        mean: 1766.0,
+        max: 2290.0,
+        generations: 2,
+    },
+    RelRange {
+        name: "Tío/a – Sobrino/a",
+        min: 1160.0,
+        mean: 1751.0,
+        max: 2650.0,
+        generations: 2,
+    },
+    RelRange {
+        name: "Medio hermano/a",
+        min: 500.0,
+        mean: 1750.0,
+        max: 2650.0,
+        generations: 2,
+    },
+    RelRange {
+        name: "Bisabuelo/a – Bisnieto/a",
+        min: 200.0,
+        mean: 880.0,
+        max: 1580.0,
+        generations: 3,
+    },
+    RelRange {
+        name: "Medio tío/a – Medio sobrino/a",
+        min: 250.0,
+        mean: 877.0,
+        max: 1446.0,
+        generations: 3,
+    },
+    RelRange {
+        name: "1er primo/a",
+        min: 548.0,
+        mean: 866.0,
+        max: 1211.0,
+        generations: 4,
+    },
+    RelRange {
+        name: "Tatarabuelo/a – Tataranieto/a",
+        min: 0.0,
+        mean: 440.0,
+        max: 790.0,
+        generations: 4,
+    },
+    RelRange {
+        name: "Medio 1er primo/a",
+        min: 125.0,
+        mean: 449.0,
+        max: 922.0,
+        generations: 4,
+    },
+    RelRange {
+        name: "1er primo/a 1v removido",
+        min: 141.0,
+        mean: 449.0,
+        max: 851.0,
+        generations: 5,
+    },
+    RelRange {
+        name: "2do primo/a",
+        min: 46.0,
+        mean: 238.0,
+        max: 516.0,
+        generations: 6,
+    },
+    RelRange {
+        name: "Medio 1er primo/a 1v removido",
+        min: 0.0,
+        mean: 173.0,
+        max: 396.0,
+        generations: 5,
+    },
+    RelRange {
+        name: "2do primo/a 1v removido",
+        min: 0.0,
+        mean: 122.0,
+        max: 316.0,
+        generations: 7,
+    },
+    RelRange {
+        name: "Medio 2do primo/a",
+        min: 0.0,
+        mean: 119.0,
+        max: 358.0,
+        generations: 6,
+    },
+    RelRange {
+        name: "3er primo/a",
+        min: 0.0,
+        mean: 74.0,
+        max: 173.0,
+        generations: 8,
+    },
+    RelRange {
+        name: "1er primo/a 2v removido",
+        min: 0.0,
+        mean: 55.0,
+        max: 173.0,
+        generations: 7,
+    },
+    RelRange {
+        name: "3er primo/a 1v removido",
+        min: 0.0,
+        mean: 42.0,
+        max: 173.0,
+        generations: 9,
+    },
+    RelRange {
+        name: "4to primo/a",
+        min: 0.0,
+        mean: 35.0,
+        max: 173.0,
+        generations: 10,
+    },
+    RelRange {
+        name: "2do primo/a 2v removido",
+        min: 0.0,
+        mean: 29.0,
+        max: 173.0,
+        generations: 8,
+    },
 ];
 
 // ── Probability calculation ────────────────────────────────────────────────────
@@ -150,7 +276,11 @@ mod tests {
     fn distant_match_low_cm() {
         let results = calc_probabilities(50.0, 0.001);
         // Should include 3rd/4th cousin range
-        assert!(results.iter().any(|c| c.name.contains("3er") || c.name.contains("4to") || c.name.contains("2do")));
+        assert!(
+            results.iter().any(|c| c.name.contains("3er")
+                || c.name.contains("4to")
+                || c.name.contains("2do"))
+        );
     }
 
     #[test]

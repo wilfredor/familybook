@@ -3,7 +3,12 @@ use gpui::{Context, Window};
 use super::{GpuiRoot, NAV_VIEWS, View};
 
 impl GpuiRoot {
-    pub(crate) fn on_navigate_to(&mut self, view: View, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn on_navigate_to(
+        &mut self,
+        view: View,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         self.active_view = view;
         match view {
             View::Historical => self.load_historical_if_needed(cx),
@@ -14,7 +19,8 @@ impl GpuiRoot {
             View::Settings => self.load_fs_settings_if_needed(cx),
             View::Dna => {
                 if let Some(pid) = self
-                    .explorer.person_detail
+                    .explorer
+                    .person_detail
                     .as_ref()
                     .map(|d| d.person.person_id.clone())
                 {
@@ -44,7 +50,8 @@ impl GpuiRoot {
             let mut handled = false;
             if self.global_search_open {
                 self.global_search_open = false;
-                self.global_search_input.update(cx, |i, _| i.set_content(""));
+                self.global_search_input
+                    .update(cx, |i, _| i.set_content(""));
                 handled = true;
             }
             if self.notice.is_some() {
@@ -122,7 +129,8 @@ impl GpuiRoot {
             "k" => {
                 self.global_search_open = !self.global_search_open;
                 if !self.global_search_open {
-                    self.global_search_input.update(cx, |i, _| i.set_content(""));
+                    self.global_search_input
+                        .update(cx, |i, _| i.set_content(""));
                 } else {
                     let handle = self.global_search_input.read(cx).focus_handle.clone();
                     window.focus(&handle);

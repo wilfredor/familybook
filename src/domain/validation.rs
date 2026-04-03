@@ -57,9 +57,7 @@ impl BlockingError {
             BlockingError::LivingPersonHasBurialFact => {
                 "A living person cannot have a burial date.".into()
             }
-            BlockingError::BirthAfterDeath { .. } => {
-                "Birth date is later than death date.".into()
-            }
+            BlockingError::BirthAfterDeath { .. } => "Birth date is later than death date.".into(),
             BlockingError::BirthAfterChristening { .. } => {
                 "La fecha de nacimiento es posterior a la del bautismo.".into()
             }
@@ -89,12 +87,12 @@ pub enum ValidationWarning {
 impl ValidationWarning {
     pub fn user_message(&self) -> String {
         match self {
-            ValidationWarning::MarriageAgeTooYoung { age_years } => format!(
-                "Unusually low marriage age ({age_years} years). Verify dates."
-            ),
-            ValidationWarning::UnusuallyOldAtDeath { age_years } => format!(
-                "Unusually high age at death ({age_years} years). Verify dates."
-            ),
+            ValidationWarning::MarriageAgeTooYoung { age_years } => {
+                format!("Unusually low marriage age ({age_years} years). Verify dates.")
+            }
+            ValidationWarning::UnusuallyOldAtDeath { age_years } => {
+                format!("Unusually high age at death ({age_years} years). Verify dates.")
+            }
             ValidationWarning::IncompleteDate { fact_type } => {
                 format!("The {} date is incomplete.", fact_type.display_label())
             }
@@ -120,9 +118,7 @@ pub enum DataQualitySuggestion {
 impl DataQualitySuggestion {
     pub fn user_message(&self) -> &'static str {
         match self {
-            DataQualitySuggestion::AddBirthFact => {
-                "Consider adding birth date and place."
-            }
+            DataQualitySuggestion::AddBirthFact => "Consider adding birth date and place.",
             DataQualitySuggestion::AddSource => {
                 "Consider adding at least one source for this person."
             }

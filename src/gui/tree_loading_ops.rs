@@ -3,8 +3,11 @@ use super::*;
 impl GpuiRoot {
     pub(crate) fn load_tree_for_root(&mut self, root_id: String) -> Result<()> {
         let normalized_root = root_id.trim().to_uppercase();
-        let snapshot =
-            Self::load_tree_snapshot(&self.db_path, &normalized_root, self.tree.pedigree_depth as u32)?;
+        let snapshot = Self::load_tree_snapshot(
+            &self.db_path,
+            &normalized_root,
+            self.tree.pedigree_depth as u32,
+        )?;
         self.tree.family_tree = snapshot.family_tree;
         self.tree.pedigree = snapshot.pedigree;
         self.tree.active_spouse_id = Self::default_active_spouse_id(self.tree.family_tree.as_ref());
@@ -26,7 +29,9 @@ impl GpuiRoot {
                     let children = familybook::db::tree::get_person_direct_children(&conn, pid)
                         .with_context(|| format!("get children for {pid}"))?;
                     if !children.is_empty() {
-                        self.tree.children_cache.insert(pid.clone(), children.clone());
+                        self.tree
+                            .children_cache
+                            .insert(pid.clone(), children.clone());
                         self.tree.expanded_children_nodes.insert(pid.clone());
                         for c in &children {
                             next_frontier.push(c.person_id.clone());
@@ -67,24 +72,33 @@ impl GpuiRoot {
     pub(crate) fn set_active_spouse(&mut self, spouse_id: Option<String>, cx: &mut Context<Self>) {
         self.tree.active_spouse_id = spouse_id.clone();
         self.tree.spouse_menu_open = false;
-        self.set_layout_animated(layout_from_sources(
-            self.tree.pedigree.as_ref(),
-            self.tree.family_tree.as_ref(),
-            &self.tree.siblings_cache,
-            &self.tree.ancestors_cache,
-            &self.tree.children_cache,
-            self.tree.active_spouse_id.as_deref(),
-        ), cx);
+        self.set_layout_animated(
+            layout_from_sources(
+                self.tree.pedigree.as_ref(),
+                self.tree.family_tree.as_ref(),
+                &self.tree.siblings_cache,
+                &self.tree.ancestors_cache,
+                &self.tree.children_cache,
+                self.tree.active_spouse_id.as_deref(),
+            ),
+            cx,
+        );
         let msg = match &spouse_id {
             None => "Mostrando todas las parejas".to_string(),
             Some(id) => {
-                let label = self.tree.family_tree.as_ref()
-                    .and_then(|f| family_level_nodes(f, "spouse").iter()
-                        .find(|s| s.person_id == *id)
-                        .and_then(|s| s.name.as_deref())
-                        .map(str::trim)
-                        .filter(|n| !n.is_empty())
-                        .map(str::to_string))
+                let label = self
+                    .tree
+                    .family_tree
+                    .as_ref()
+                    .and_then(|f| {
+                        family_level_nodes(f, "spouse")
+                            .iter()
+                            .find(|s| s.person_id == *id)
+                            .and_then(|s| s.name.as_deref())
+                            .map(str::trim)
+                            .filter(|n| !n.is_empty())
+                            .map(str::to_string)
+                    })
                     .unwrap_or_else(|| id.clone());
                 format!("Mostrando pareja: {label}")
             }
@@ -93,7 +107,11 @@ impl GpuiRoot {
         cx.notify();
     }
 
-    pub(crate) fn load_tree_snapshot(db_path: &Path, root_id: &str, depth: u32) -> Result<TreeLoadSnapshot> {
+    pub(crate) fn load_tree_snapshot(
+        db_path: &Path,
+        root_id: &str,
+        depth: u32,
+    ) -> Result<TreeLoadSnapshot> {
         let conn = db::open_connection(db_path)
             .with_context(|| format!("open db {}", db_path.display()))?;
         let snapshot = familybook::use_cases::load_tree::load(&conn, root_id, depth)
@@ -129,44 +147,52 @@ impl GpuiRoot {
                 let mut cx = cx.clone();
                 async move {
                     let root_for_query = normalized_root.clone();
-                    let result =
-                        cx.background_executor()
-                            .spawn(async move {
-                                // Load the snapshot (pedigree & family tree) first.
-                                let snapshot = Self::load_tree_snapshot(&db_path, &root_for_query, depth)?;
-                                // Build initial visible descendants cache up to the configured
-                                // initial generations (counting the root). This runs in the
-                                // background so the UI update can apply a layout that
-                                // already includes these descendant nodes.
-                                const INITIAL_VISIBLE_GENERATIONS: usize = 4;
-                                let mut children_cache: std::collections::HashMap<String, Vec<familybook::db::tree::PersonSummary>> = std::collections::HashMap::new();
-                                let mut expanded_children: std::collections::HashSet<String> = std::collections::HashSet::new();
-                                if INITIAL_VISIBLE_GENERATIONS > 1 {
-                                    let conn = db::open_connection(&db_path)
-                                        .with_context(|| format!("open db {}", db_path.display()))?;
-                                    let mut frontier = vec![snapshot.root_person_id.clone()];
-                                    for _level in 1..INITIAL_VISIBLE_GENERATIONS {
-                                        let mut next_frontier = Vec::new();
-                                        for pid in &frontier {
-                                            let children = familybook::db::tree::get_person_direct_children(&conn, pid)
-                                                .with_context(|| format!("get children for {pid}"))?;
-                                            if !children.is_empty() {
-                                                children_cache.insert(pid.clone(), children.clone());
-                                                expanded_children.insert(pid.clone());
-                                                for c in &children {
-                                                    next_frontier.push(c.person_id.clone());
-                                                }
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            // Load the snapshot (pedigree & family tree) first.
+                            let snapshot =
+                                Self::load_tree_snapshot(&db_path, &root_for_query, depth)?;
+                            // Build initial visible descendants cache up to the configured
+                            // initial generations (counting the root). This runs in the
+                            // background so the UI update can apply a layout that
+                            // already includes these descendant nodes.
+                            const INITIAL_VISIBLE_GENERATIONS: usize = 4;
+                            let mut children_cache: std::collections::HashMap<
+                                String,
+                                Vec<familybook::db::tree::PersonSummary>,
+                            > = std::collections::HashMap::new();
+                            let mut expanded_children: std::collections::HashSet<String> =
+                                std::collections::HashSet::new();
+                            if INITIAL_VISIBLE_GENERATIONS > 1 {
+                                let conn = db::open_connection(&db_path)
+                                    .with_context(|| format!("open db {}", db_path.display()))?;
+                                let mut frontier = vec![snapshot.root_person_id.clone()];
+                                for _level in 1..INITIAL_VISIBLE_GENERATIONS {
+                                    let mut next_frontier = Vec::new();
+                                    for pid in &frontier {
+                                        let children =
+                                            familybook::db::tree::get_person_direct_children(
+                                                &conn, pid,
+                                            )
+                                            .with_context(|| format!("get children for {pid}"))?;
+                                        if !children.is_empty() {
+                                            children_cache.insert(pid.clone(), children.clone());
+                                            expanded_children.insert(pid.clone());
+                                            for c in &children {
+                                                next_frontier.push(c.person_id.clone());
                                             }
                                         }
-                                        if next_frontier.is_empty() {
-                                            break;
-                                        }
-                                        frontier = next_frontier;
                                     }
+                                    if next_frontier.is_empty() {
+                                        break;
+                                    }
+                                    frontier = next_frontier;
                                 }
-                                Ok::<_, anyhow::Error>((snapshot, children_cache, expanded_children))
-                            })
-                            .await;
+                            }
+                            Ok::<_, anyhow::Error>((snapshot, children_cache, expanded_children))
+                        })
+                        .await;
 
                     this.update(&mut cx, |this, cx| {
                         this.tree.tree_loading = false;
@@ -176,9 +202,7 @@ impl GpuiRoot {
                                 this.tree.family_tree = snapshot.family_tree;
                                 this.tree.pedigree = snapshot.pedigree;
                                 this.tree.active_spouse_id =
-                                    Self::default_active_spouse_id(
-                                        this.tree.family_tree.as_ref(),
-                                    );
+                                    Self::default_active_spouse_id(this.tree.family_tree.as_ref());
                                 this.tree.spouse_menu_open = false;
                                 this.tree.expanded_siblings.clear();
                                 this.tree.siblings_cache.clear();
@@ -189,14 +213,17 @@ impl GpuiRoot {
                                 this.tree.children_cache = children_cache;
                                 this.tree.collapsed_ancestors_nodes.clear();
                                 this.tree.collapsed_children_nodes.clear();
-                                this.set_layout_animated(layout_from_sources(
-                                    this.tree.pedigree.as_ref(),
-                                    this.tree.family_tree.as_ref(),
-                                    &this.tree.siblings_cache,
-                                    &this.tree.ancestors_cache,
-                                    &this.tree.children_cache,
-                                    this.tree.active_spouse_id.as_deref(),
-                                ), cx);
+                                this.set_layout_animated(
+                                    layout_from_sources(
+                                        this.tree.pedigree.as_ref(),
+                                        this.tree.family_tree.as_ref(),
+                                        &this.tree.siblings_cache,
+                                        &this.tree.ancestors_cache,
+                                        &this.tree.children_cache,
+                                        this.tree.active_spouse_id.as_deref(),
+                                    ),
+                                    cx,
+                                );
                                 this.explorer.root_person_id = root.clone();
                                 this.animate_pan_to(0.0, 0.0, cx);
                                 // Automatically enrich any stub nodes visible in this tree
@@ -237,7 +264,10 @@ impl GpuiRoot {
         .detach();
     }
 
-    pub(crate) fn persist_default_root_person_id_value(db_path: &Path, root_person_id: &str) -> Result<()> {
+    pub(crate) fn persist_default_root_person_id_value(
+        db_path: &Path,
+        root_person_id: &str,
+    ) -> Result<()> {
         let conn = db::open_connection(db_path)
             .with_context(|| format!("open db {}", db_path.display()))?;
         conn.execute(
@@ -251,7 +281,8 @@ impl GpuiRoot {
 
     pub(crate) fn apply_root_from_settings(&mut self, cx: &mut Context<Self>) {
         let requested_root = self
-            .fs.settings_root_input
+            .fs
+            .settings_root_input
             .read(cx)
             .content()
             .trim()
@@ -263,7 +294,8 @@ impl GpuiRoot {
         }
 
         if !self
-            .explorer.person_lookup
+            .explorer
+            .person_lookup
             .iter()
             .any(|person| person.person_id == requested_root)
         {
@@ -276,7 +308,11 @@ impl GpuiRoot {
 
         self.explorer.selected_person_id = Some(requested_root.clone());
         self.load_tree_for_root_async(requested_root.clone(), true, cx);
-        self.set_info(i18n::t(self.lang).status_changing_root.replace("{}", &requested_root));
+        self.set_info(
+            i18n::t(self.lang)
+                .status_changing_root
+                .replace("{}", &requested_root),
+        );
         cx.notify();
     }
 }

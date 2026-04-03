@@ -1,14 +1,13 @@
 use std::collections::{HashMap, HashSet};
 
-use anyhow::Result;
-use serde_json::Value;
 use crate::sync::provider::PersonDataProvider;
 use crate::sync::tree_import::{CachedRelations, RelationIndex};
+use anyhow::Result;
+use serde_json::Value;
 
 // ---------------------------------------------------------------------------
 // Person discovery and relation helpers
 // ---------------------------------------------------------------------------
-
 
 #[allow(clippy::needless_pass_by_value)]
 pub(crate) fn add_discovered_person(
@@ -191,7 +190,10 @@ pub(crate) fn resource_id(item: &Value, key: &str) -> Option<String> {
         .map(|s| s.to_uppercase())
 }
 
-pub(crate) fn build_fs_rel_id_lookup(person_id: &str, payload: &Value) -> HashMap<(String, String), String> {
+pub(crate) fn build_fs_rel_id_lookup(
+    person_id: &str,
+    payload: &Value,
+) -> HashMap<(String, String), String> {
     let mut lookup = HashMap::new();
     let person_id = person_id.trim().to_uppercase();
     let person_id = person_id.as_str();
@@ -292,4 +294,3 @@ pub(crate) fn build_fs_rel_id_lookup(person_id: &str, payload: &Value) -> HashMa
 
     lookup
 }
-

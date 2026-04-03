@@ -6,10 +6,10 @@ use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
 use crate::db;
+use crate::sync::provider::PersonDataProvider;
 use crate::sync::queue::SyncProgressEvent;
 use crate::sync::tree_import_db::insert_import_run;
 use crate::sync::tree_import_utils::send_line;
-use crate::sync::provider::PersonDataProvider;
 
 // Re-export for callers outside this module.
 pub use crate::sync::tree_import_db::persist_person_bundle_for_incremental_sync;

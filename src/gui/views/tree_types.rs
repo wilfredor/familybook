@@ -66,6 +66,13 @@ pub(crate) enum GenderTone {
     Female,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum TreeLayoutMode {
+    #[default]
+    Standard,
+    Fan,
+}
+
 pub(crate) fn pick_save_path(default_name: &str) -> Option<PathBuf> {
     rfd::FileDialog::new()
         .set_file_name(default_name)

@@ -6,8 +6,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::db;
 use crate::gedcom::importer_indi::{
-    ExistingPerson, allocate_person_id, build_person_raw_json, clean_gedcom_name,
-    extract_year, find_matching_person, load_existing_people, normalize_text, person_changed,
+    ExistingPerson, allocate_person_id, build_person_raw_json, clean_gedcom_name, extract_year,
+    find_matching_person, load_existing_people, normalize_text, person_changed,
     resolve_father_known_id, resolve_fsid, upsert_domain_tables_from_gedcom, upsert_person,
     upsert_person_media,
 };
@@ -156,7 +156,9 @@ fn update_existing_individual(
     report: &mut ImportReport,
 ) {
     let Some(existing) = existing_by_id.get(existing_id).cloned() else {
-        report.errors.push(format!("No existing person found for {existing_id}"));
+        report
+            .errors
+            .push(format!("No existing person found for {existing_id}"));
         return;
     };
 
@@ -169,18 +171,27 @@ fn update_existing_individual(
     }
 
     if let Err(err) = upsert_person(conn, existing_id, indi, cleaned_name.as_deref(), now, fsid) {
-        report.errors.push(format!("Error actualizando {existing_id}: {err}"));
+        report
+            .errors
+            .push(format!("Error actualizando {existing_id}: {err}"));
         return;
     }
     if let Err(err) = upsert_person_media(conn, existing_id, &indi.media, now) {
-        report.errors.push(format!("Error media GEDCOM {existing_id}: {err}"));
+        report
+            .errors
+            .push(format!("Error media GEDCOM {existing_id}: {err}"));
         return;
     }
     if let Err(err) = upsert_domain_tables_from_gedcom(conn, existing_id, indi, fsid) {
-        report.errors.push(format!("Error domain tables GEDCOM {existing_id}: {err}"));
+        report
+            .errors
+            .push(format!("Error domain tables GEDCOM {existing_id}: {err}"));
     }
 
-    if let Some(entry) = existing_people.iter_mut().find(|p| p.person_id == existing_id) {
+    if let Some(entry) = existing_people
+        .iter_mut()
+        .find(|p| p.person_id == existing_id)
+    {
         entry.name.clone_from(cleaned_name);
         entry.name_norm = normalize_text(cleaned_name.as_deref().unwrap_or_default());
         entry.father_id.clone_from(father_known_id);
@@ -217,15 +228,21 @@ fn create_new_individual(
 ) {
     let person_id = allocate_person_id(fsid, used_ids, generated_counter);
     if let Err(err) = upsert_person(conn, &person_id, indi, cleaned_name.as_deref(), now, fsid) {
-        report.errors.push(format!("Error creando {}: {err}", indi.xref));
+        report
+            .errors
+            .push(format!("Error creando {}: {err}", indi.xref));
         return;
     }
     if let Err(err) = upsert_person_media(conn, &person_id, &indi.media, now) {
-        report.errors.push(format!("Error media GEDCOM {}: {err}", indi.xref));
+        report
+            .errors
+            .push(format!("Error media GEDCOM {}: {err}", indi.xref));
         return;
     }
     if let Err(err) = upsert_domain_tables_from_gedcom(conn, &person_id, indi, fsid) {
-        report.errors.push(format!("Error domain tables GEDCOM {}: {err}", indi.xref));
+        report
+            .errors
+            .push(format!("Error domain tables GEDCOM {}: {err}", indi.xref));
     }
 
     let candidate = ExistingPerson {

@@ -1,7 +1,6 @@
 use super::*;
 
 impl GpuiRoot {
-
     pub(crate) fn import_backup(&mut self) -> Result<()> {
         let Some(src_path) = rfd::FileDialog::new()
             .add_filter("Backups", &["sqlite", "db", "zip", "7z", "fbook"])
@@ -28,7 +27,10 @@ impl GpuiRoot {
 
         self.reset_in_memory_state();
         self.reload_after_import()?;
-        self.set_info(format!("Imported backup: {}. Data reloaded.", src_path.display()));
+        self.set_info(format!(
+            "Imported backup: {}. Data reloaded.",
+            src_path.display()
+        ));
         Ok(())
     }
 
@@ -50,15 +52,15 @@ impl GpuiRoot {
             }
         };
 
-        let (individuals, families) =
-            match familybook::gedcom::parser::parse_gedcom_records(&bytes) {
-                Ok(pair) => pair,
-                Err(err) => {
-                    self.set_error(format!("parsear gedcom: {err:#}"));
-                    cx.notify();
-                    return;
-                }
-            };
+        let (individuals, families) = match familybook::gedcom::parser::parse_gedcom_records(&bytes)
+        {
+            Ok(pair) => pair,
+            Err(err) => {
+                self.set_error(format!("parsear gedcom: {err:#}"));
+                cx.notify();
+                return;
+            }
+        };
 
         match db::open_connection(&self.db_path).and_then(|conn| {
             familybook::gedcom::importer::import_gedcom(&conn, &individuals, &families)
@@ -88,7 +90,11 @@ impl GpuiRoot {
     }
 
     /// Open a specific .fbook file directly (like ImportFbook but with path given).
-    pub(crate) fn open_recent_fbook(&mut self, path: std::path::PathBuf, cx: &mut Context<GpuiRoot>) -> anyhow::Result<()> {
+    pub(crate) fn open_recent_fbook(
+        &mut self,
+        path: std::path::PathBuf,
+        cx: &mut Context<GpuiRoot>,
+    ) -> anyhow::Result<()> {
         let src_path = path;
         if !src_path.exists() {
             anyhow::bail!("El archivo ya no existe: {}", src_path.display());
@@ -97,50 +103,64 @@ impl GpuiRoot {
         let assets_path = self.assets_path.clone();
 
         self.fbook_busy = true;
-        self.set_info(format!("Abriendo {}...", src_path.file_name().and_then(|n| n.to_str()).unwrap_or("proyecto")));
+        self.set_info(format!(
+            "Abriendo {}...",
+            src_path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("proyecto")
+        ));
         cx.notify();
 
-        cx.spawn(move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
-            let mut cx = cx.clone();
-            async move {
-                let src = src_path.clone();
-                let result: anyhow::Result<()> = cx
-                    .background_executor()
-                    .spawn(async move {
-                        if let Err(e) = backup_before_fbook_import(&db_path, &assets_path) {
-                            log::warn!("pre-import backup failed (continuing): {e:#}");
-                        }
-                        import_fbook_file(&src, &db_path, &assets_path)
-                    })
-                    .await;
+        cx.spawn(
+            move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let src = src_path.clone();
+                    let result: anyhow::Result<()> = cx
+                        .background_executor()
+                        .spawn(async move {
+                            if let Err(e) = backup_before_fbook_import(&db_path, &assets_path) {
+                                log::warn!("pre-import backup failed (continuing): {e:#}");
+                            }
+                            import_fbook_file(&src, &db_path, &assets_path)
+                        })
+                        .await;
 
-                this.update(&mut cx, |this: &mut GpuiRoot, cx: &mut Context<GpuiRoot>| {
-                    this.fbook_busy = false;
-                    if let Err(e) = result {
-                        this.set_error(format!("abrir reciente: {e:#}"));
-                        cx.notify();
-                        return;
-                    }
-                    recent_files::add_recent(&src_path);
-                    this.current_fbook_path = Some(src_path.clone());
-                    this.reset_in_memory_state();
-                    if let Err(e) = this.reload_after_import() {
-                        this.set_error(format!("reload: {e:#}"));
-                        cx.notify();
-                        return;
-                    }
-                    this.set_info(format!("Proyecto abierto: {}", src_path.display()));
-                    cx.notify();
-                })
-                .ok();
-            }
-        })
+                    this.update(
+                        &mut cx,
+                        |this: &mut GpuiRoot, cx: &mut Context<GpuiRoot>| {
+                            this.fbook_busy = false;
+                            if let Err(e) = result {
+                                this.set_error(format!("abrir reciente: {e:#}"));
+                                cx.notify();
+                                return;
+                            }
+                            recent_files::add_recent(&src_path);
+                            this.current_fbook_path = Some(src_path.clone());
+                            this.reset_in_memory_state();
+                            if let Err(e) = this.reload_after_import() {
+                                this.set_error(format!("reload: {e:#}"));
+                                cx.notify();
+                                return;
+                            }
+                            this.set_info(format!("Proyecto abierto: {}", src_path.display()));
+                            cx.notify();
+                        },
+                    )
+                    .ok();
+                }
+            },
+        )
         .detach();
         Ok(())
     }
 
     /// Delete the current project data and create a fresh empty database.
-    pub(crate) fn close_and_new_project(&mut self, cx: &mut Context<GpuiRoot>) -> anyhow::Result<()> {
+    pub(crate) fn close_and_new_project(
+        &mut self,
+        cx: &mut Context<GpuiRoot>,
+    ) -> anyhow::Result<()> {
         // Backup current data before wiping
         if let Err(e) = backup_before_fbook_import(&self.db_path, &self.assets_path) {
             log::warn!("backup before new project failed: {e:#}");
@@ -161,8 +181,7 @@ impl GpuiRoot {
         {
             let mut conn = db::open_connection(&self.db_path)
                 .with_context(|| "abrir nueva base de datos vacía")?;
-            db::ensure_schema(&mut conn)
-                .with_context(|| "crear esquema vacío")?;
+            db::ensure_schema(&mut conn).with_context(|| "crear esquema vacío")?;
         }
         self.reset_in_memory_state();
         if let Err(e) = self.reload_after_import() {
@@ -188,49 +207,57 @@ impl GpuiRoot {
         self.set_info("Importando proyecto .fbook...".to_string());
         cx.notify();
 
-        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-            let mut cx = cx.clone();
-            async move {
-                let src = src_path.clone();
-                let result: anyhow::Result<()> = cx
-                    .background_executor()
-                    .spawn(async move {
-                        if let Err(e) = backup_before_fbook_import(&db_path, &assets_path) {
-                            log::warn!("pre-import backup failed (continuing): {e:#}");
-                        }
-                        import_fbook_file(&src, &db_path, &assets_path)
-                    })
-                    .await;
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let src = src_path.clone();
+                    let result: anyhow::Result<()> = cx
+                        .background_executor()
+                        .spawn(async move {
+                            if let Err(e) = backup_before_fbook_import(&db_path, &assets_path) {
+                                log::warn!("pre-import backup failed (continuing): {e:#}");
+                            }
+                            import_fbook_file(&src, &db_path, &assets_path)
+                        })
+                        .await;
 
-                this.update(&mut cx, |this: &mut GpuiRoot, cx: &mut Context<GpuiRoot>| {
-                    this.fbook_busy = false;
-                    if let Err(e) = result {
-                        this.set_error(format!("import .fbook: {e:#}"));
-                        cx.notify();
-                        return;
-                    }
+                    this.update(
+                        &mut cx,
+                        |this: &mut GpuiRoot, cx: &mut Context<GpuiRoot>| {
+                            this.fbook_busy = false;
+                            if let Err(e) = result {
+                                this.set_error(format!("import .fbook: {e:#}"));
+                                cx.notify();
+                                return;
+                            }
 
-                    recent_files::add_recent(&src_path);
-                    this.current_fbook_path = Some(src_path.clone());
-                    this.reset_in_memory_state();
-                    if let Err(e) = this.reload_after_import() {
-                        this.set_error(format!("reload after import: {e:#}"));
-                        cx.notify();
-                        return;
-                    }
+                            recent_files::add_recent(&src_path);
+                            this.current_fbook_path = Some(src_path.clone());
+                            this.reset_in_memory_state();
+                            if let Err(e) = this.reload_after_import() {
+                                this.set_error(format!("reload after import: {e:#}"));
+                                cx.notify();
+                                return;
+                            }
 
-                    let t = i18n::t(this.lang);
-                    this.set_info(format!("{}: {}", t.status_fbook_imported, src_path.display()));
-                    cx.notify();
-                })
-                .ok();
-            }
-        })
+                            let t = i18n::t(this.lang);
+                            this.set_info(format!(
+                                "{}: {}",
+                                t.status_fbook_imported,
+                                src_path.display()
+                            ));
+                            cx.notify();
+                        },
+                    )
+                    .ok();
+                }
+            },
+        )
         .detach();
 
         Ok(())
     }
-
 }
 
 impl GpuiRoot {
@@ -317,7 +344,10 @@ fn import_fbook_file(
 
 /// Create a ZIP backup of the current DB + assets before a .fbook import.
 /// Stored in the same backups/ directory as auto-backups.
-fn backup_before_fbook_import(db_path: &std::path::Path, assets_path: &std::path::Path) -> Result<()> {
+fn backup_before_fbook_import(
+    db_path: &std::path::Path,
+    assets_path: &std::path::Path,
+) -> Result<()> {
     use std::time::{SystemTime, UNIX_EPOCH};
 
     let backup_dir = db_path

@@ -94,7 +94,8 @@ impl GpuiRoot {
             .values()
             .flat_map(|v| v.iter().map(|r| r.related_person_id.clone()))
             .collect();
-        self.explorer.person_lookup
+        self.explorer
+            .person_lookup
             .iter()
             .filter(|p| p.person_id != current_pid)
             .filter(|p| !already_linked_ids.contains(&p.person_id))

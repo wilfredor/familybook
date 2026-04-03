@@ -119,7 +119,11 @@ impl GpuiRoot {
             } else {
                 gender_border_color.into()
             };
-            let base_border_width = if is_selected || is_path_highlighted { 3.0_f32 } else { 2.0_f32 };
+            let base_border_width = if is_selected || is_path_highlighted {
+                3.0_f32
+            } else {
+                2.0_f32
+            };
             let border_width = (base_border_width * zoom_scale).clamp(1.0, 4.0);
             let initials = initials_from_name(&node.name);
             let lines = wrap_name_lines(&node.name);
@@ -179,7 +183,11 @@ impl GpuiRoot {
                 .child(accent_bar)
                 .child(div().h(px(spacer_h)))
                 .child(circle);
-            let mut card = if is_root { card.border_2() } else { card.border_1() };
+            let mut card = if is_root {
+                card.border_2()
+            } else {
+                card.border_1()
+            };
 
             if self.tree.zoom >= 0.52 {
                 let mut name_block = div()

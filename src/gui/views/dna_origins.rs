@@ -7,15 +7,15 @@
 /// and compute their top-N haplogroup candidates from raw SNPs.
 use gpui::{IntoElement, div, prelude::*};
 
-use crate::gui::{GpuiRoot, i18n};
 use crate::gui::messages::AppMessage;
+use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
     pub(crate) fn render_dna_origins(&mut self, cx: &mut gpui::Context<Self>) -> gpui::AnyElement {
-        let theme    = &self.theme;
-        let t        = i18n::t(self.lang);
+        let theme = &self.theme;
+        let t = i18n::t(self.lang);
         let c_border = theme.tokens.colors.border.default;
-        let bg_app   = theme.tokens.colors.bg.app;
+        let bg_app = theme.tokens.colors.bg.app;
 
         div()
             .size_full()
@@ -32,15 +32,19 @@ impl GpuiRoot {
                     .border_color(c_border)
                     .child(
                         div()
-                            .px_3().py_1()
+                            .px_3()
+                            .py_1()
                             .bg(theme.tokens.colors.bg.panel)
-                            .border_b_1().border_color(c_border)
+                            .border_b_1()
+                            .border_color(c_border)
                             .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
                             .child(t.dna_ethnic_composition),
                     )
                     .child(
-                        div().flex_grow().overflow_hidden()
+                        div()
+                            .flex_grow()
+                            .overflow_hidden()
                             .child(self.render_dna_ethnicity()),
                     ),
             )
@@ -52,15 +56,21 @@ impl GpuiRoot {
                     .flex_col()
                     .child(
                         div()
-                            .px_3().py_1()
+                            .px_3()
+                            .py_1()
                             .bg(theme.tokens.colors.bg.panel)
-                            .border_b_1().border_color(c_border)
+                            .border_b_1()
+                            .border_color(c_border)
                             .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
                             .child(t.dna_tab_haplogroups),
                     )
                     .child(
-                        div().flex_grow().overflow_hidden().flex().flex_col()
+                        div()
+                            .flex_grow()
+                            .overflow_hidden()
+                            .flex()
+                            .flex_col()
                             .child(self.render_dna_haplogroups())
                             .child(self.render_haplo_engine(cx)),
                     ),
@@ -70,28 +80,27 @@ impl GpuiRoot {
 
     /// Renders the snipsa haplogroup scoring panel inside the Haplogroups column.
     fn render_haplo_engine(&self, cx: &mut gpui::Context<Self>) -> impl IntoElement {
-        let theme     = &self.theme;
-        let t         = i18n::t(self.lang);
-        let c_border  = theme.tokens.colors.border.default;
-        let c_bg      = theme.tokens.colors.bg.panel;
-        let c_muted   = theme.tokens.colors.text.muted;
-        let c_text    = theme.tokens.colors.text.primary;
-        let c_accent  = theme.tokens.colors.accent.default;
+        let theme = &self.theme;
+        let t = i18n::t(self.lang);
+        let c_border = theme.tokens.colors.border.default;
+        let c_bg = theme.tokens.colors.bg.panel;
+        let c_muted = theme.tokens.colors.text.muted;
+        let c_text = theme.tokens.colors.text.primary;
+        let c_accent = theme.tokens.colors.accent.default;
         let c_success = gpui::rgb(0x22c55e); // green-500
-        let c_err     = gpui::rgb(0xf87171); // red-400
+        let c_err = gpui::rgb(0xf87171); // red-400
 
-        let haplo           = &self.dna.haplo_ui;
-        let y_db_count      = haplo.y_db_count;
-        let mt_db_count     = haplo.mt_db_count;
-        let db_loading      = haplo.db_loading;
-        let computing       = haplo.computing;
-        let can_compute     = (y_db_count > 0 || mt_db_count > 0)
-            && self.dna.person_id.is_some()
-            && !computing;
-        let db_result       = haplo.db_result.clone();
-        let compute_result  = haplo.compute_result.clone();
-        let y_scores        = haplo.y_scores.clone();
-        let mt_scores       = haplo.mt_scores.clone();
+        let haplo = &self.dna.haplo_ui;
+        let y_db_count = haplo.y_db_count;
+        let mt_db_count = haplo.mt_db_count;
+        let db_loading = haplo.db_loading;
+        let computing = haplo.computing;
+        let can_compute =
+            (y_db_count > 0 || mt_db_count > 0) && self.dna.person_id.is_some() && !computing;
+        let db_result = haplo.db_result.clone();
+        let compute_result = haplo.compute_result.clone();
+        let y_scores = haplo.y_scores.clone();
+        let mt_scores = haplo.mt_scores.clone();
 
         let mut panel = div()
             .flex()
@@ -128,7 +137,8 @@ impl GpuiRoot {
                 .child(
                     div()
                         .id("import_y_db_btn")
-                        .px_2().py_1()
+                        .px_2()
+                        .py_1()
                         .text_xs()
                         .cursor_pointer()
                         .text_color(c_accent)
@@ -146,7 +156,8 @@ impl GpuiRoot {
                 .child(
                     div()
                         .id("import_mt_db_btn")
-                        .px_2().py_1()
+                        .px_2()
+                        .py_1()
                         .text_xs()
                         .cursor_pointer()
                         .text_color(c_accent)
@@ -166,19 +177,31 @@ impl GpuiRoot {
         // ── DB result banner ────────────────────────────────────────────────
         if db_loading {
             panel = panel.child(
-                div().text_xs().text_color(c_muted).child(t.dna_importing_db),
+                div()
+                    .text_xs()
+                    .text_color(c_muted)
+                    .child(t.dna_importing_db),
             );
         }
         if let Some(msg) = db_result {
-            let color = if msg.starts_with("Error") { c_err } else { c_success };
+            let color = if msg.starts_with("Error") {
+                c_err
+            } else {
+                c_success
+            };
             panel = panel.child(
                 div()
-                    .flex().flex_row().items_center().gap_2()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap_2()
                     .child(div().text_xs().text_color(color).child(msg))
                     .child(
                         div()
                             .id("dismiss_db_result")
-                            .text_xs().cursor_pointer().text_color(c_muted)
+                            .text_xs()
+                            .cursor_pointer()
+                            .text_color(c_muted)
                             .child("✕")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.handle_message(AppMessage::DismissHaplogroupResult, cx);
@@ -191,7 +214,8 @@ impl GpuiRoot {
         panel = panel.child(
             div()
                 .id("compute_haplo_btn")
-                .px_2().py_1()
+                .px_2()
+                .py_1()
                 .text_xs()
                 .cursor_pointer()
                 .text_color(if can_compute { c_accent } else { c_muted })
@@ -199,7 +223,11 @@ impl GpuiRoot {
                 .border_color(c_border)
                 .rounded_sm()
                 .when(!can_compute, |d| d.opacity(0.45))
-                .child(if computing { t.dna_calculating } else { t.dna_calc_haplogroup })
+                .child(if computing {
+                    t.dna_calculating
+                } else {
+                    t.dna_calc_haplogroup
+                })
                 .on_click(cx.listener(|this, _, _, cx| {
                     this.handle_message(AppMessage::ComputeHaplogroups, cx);
                 })),
@@ -207,15 +235,24 @@ impl GpuiRoot {
 
         // ── Compute result banner ───────────────────────────────────────────
         if let Some(result) = compute_result {
-            let color = if result.starts_with("Error") { c_err } else { c_success };
+            let color = if result.starts_with("Error") {
+                c_err
+            } else {
+                c_success
+            };
             panel = panel.child(
                 div()
-                    .flex().flex_row().items_center().gap_2()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap_2()
                     .child(div().text_xs().text_color(color).child(result))
                     .child(
                         div()
                             .id("dismiss_haplo_result")
-                            .text_xs().cursor_pointer().text_color(c_muted)
+                            .text_xs()
+                            .cursor_pointer()
+                            .text_color(c_muted)
                             .child("✕")
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.handle_message(AppMessage::DismissHaplogroupResult, cx);
@@ -237,7 +274,9 @@ impl GpuiRoot {
             for (i, s) in y_scores.iter().enumerate() {
                 let row_color = if i == 0 { c_accent } else { c_text };
                 let bar_w = (s.score.max(0.0) / 100.0).min(1.0) as f32;
-                panel = panel.child(score_row(i, &s.name, s.score, s.pos, s.neg, row_color, bar_w, c_muted, c_border));
+                panel = panel.child(score_row(
+                    i, &s.name, s.score, s.pos, s.neg, row_color, bar_w, c_muted, c_border,
+                ));
             }
         }
 
@@ -254,7 +293,9 @@ impl GpuiRoot {
             for (i, s) in mt_scores.iter().enumerate() {
                 let row_color = if i == 0 { c_accent } else { c_text };
                 let bar_w = (s.score.max(0.0) / 100.0).min(1.0) as f32;
-                panel = panel.child(score_row(i, &s.name, s.score, s.pos, s.neg, row_color, bar_w, c_muted, c_border));
+                panel = panel.child(score_row(
+                    i, &s.name, s.score, s.pos, s.neg, row_color, bar_w, c_muted, c_border,
+                ));
             }
         }
 
@@ -280,8 +321,17 @@ fn score_row(
         .gap_px()
         .child(
             div()
-                .flex().flex_row().items_center().gap_1().text_xs()
-                .child(div().w_6().text_color(c_muted).child(format!("#{}", rank + 1)))
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_1()
+                .text_xs()
+                .child(
+                    div()
+                        .w_6()
+                        .text_color(c_muted)
+                        .child(format!("#{}", rank + 1)),
+                )
                 .child(div().flex_1().text_color(row_color).child(name.to_string()))
                 .child(
                     div()

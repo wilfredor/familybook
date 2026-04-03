@@ -1,8 +1,10 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
-use crate::sync::queue::SyncProgressEvent;
-use crate::sync::tree_import_helpers::{add_discovered_person, get_or_fetch_relations, relation_neighbors};
 use crate::sync::provider::PersonDataProvider;
+use crate::sync::queue::SyncProgressEvent;
+use crate::sync::tree_import_helpers::{
+    add_discovered_person, get_or_fetch_relations, relation_neighbors,
+};
 use crate::sync::tree_import_utils::send_line;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;

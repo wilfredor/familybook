@@ -8,10 +8,16 @@ impl GpuiRoot {
         self.load_sync_snapshot_async(cx);
     }
 
-    pub(crate) fn load_fs_session_snapshot_from_conn(conn: &rusqlite::Connection) -> FsSessionSnapshot {
+    pub(crate) fn load_fs_session_snapshot_from_conn(
+        conn: &rusqlite::Connection,
+    ) -> FsSessionSnapshot {
         FsSessionSnapshot {
-            token: familybook::db::metadata::get(conn, "fs_access_token").ok().flatten(),
-            username: familybook::db::metadata::get(conn, "fs_username").ok().flatten(),
+            token: familybook::db::metadata::get(conn, "fs_access_token")
+                .ok()
+                .flatten(),
+            username: familybook::db::metadata::get(conn, "fs_username")
+                .ok()
+                .flatten(),
         }
     }
 

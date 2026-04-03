@@ -35,25 +35,29 @@ impl GpuiRoot {
     pub(crate) fn save_fs_settings(&mut self, cx: &mut Context<Self>) -> Result<()> {
         let path = self.fs.fs_config_path.clone();
         let client_id = self
-            .fs.fs_input_client_id
+            .fs
+            .fs_input_client_id
             .read(cx)
             .content()
             .trim()
             .to_string();
         let authorization_url = self
-            .fs.fs_input_authorization_url
+            .fs
+            .fs_input_authorization_url
             .read(cx)
             .content()
             .trim()
             .to_string();
         let token_url = self
-            .fs.fs_input_token_url
+            .fs
+            .fs_input_token_url
             .read(cx)
             .content()
             .trim()
             .to_string();
         let redirect_uri = self
-            .fs.fs_input_redirect_uri
+            .fs
+            .fs_input_redirect_uri
             .read(cx)
             .content()
             .trim()

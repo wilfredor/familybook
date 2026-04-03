@@ -54,9 +54,8 @@ pub fn export_matches_csv(
          ORDER BY total_cm DESC NULLS LAST",
     )?;
 
-    let mut csv = String::from(
-        "match_name,total_cm,segments_count,predicted_relationship,side,updated_at\n",
-    );
+    let mut csv =
+        String::from("match_name,total_cm,segments_count,predicted_relationship,side,updated_at\n");
     let mut count = 0usize;
 
     let rows = stmt.query_map([person_id], |r| {
@@ -88,8 +87,7 @@ pub fn export_matches_csv(
 
     let filename = format!("matches_{}.csv", sanitize_id(person_id));
     let path = out_dir.join(&filename);
-    std::fs::write(&path, csv.as_bytes())
-        .with_context(|| format!("write {}", path.display()))?;
+    std::fs::write(&path, csv.as_bytes()).with_context(|| format!("write {}", path.display()))?;
 
     Ok((path, count))
 }
@@ -151,8 +149,7 @@ pub fn export_segments_csv(
 
     let filename = format!("segments_{}.csv", sanitize_id(person_id));
     let path = out_dir.join(&filename);
-    std::fs::write(&path, csv.as_bytes())
-        .with_context(|| format!("write {}", path.display()))?;
+    std::fs::write(&path, csv.as_bytes()).with_context(|| format!("write {}", path.display()))?;
 
     Ok((path, count))
 }
@@ -166,9 +163,7 @@ pub fn export_clusters_csv(
     person_id: &str,
     out_dir: &Path,
 ) -> Result<(PathBuf, usize)> {
-    let mut csv = String::from(
-        "cluster_id,cluster_total_cm,cluster_chromosomes,match_name\n",
-    );
+    let mut csv = String::from("cluster_id,cluster_total_cm,cluster_chromosomes,match_name\n");
     let mut count = 0usize;
 
     for cluster in clusters {
@@ -189,8 +184,7 @@ pub fn export_clusters_csv(
 
     let filename = format!("clusters_{}.csv", sanitize_id(person_id));
     let path = out_dir.join(&filename);
-    std::fs::write(&path, csv.as_bytes())
-        .with_context(|| format!("write {}", path.display()))?;
+    std::fs::write(&path, csv.as_bytes()).with_context(|| format!("write {}", path.display()))?;
 
     Ok((path, count))
 }
@@ -200,12 +194,12 @@ pub fn export_clusters_csv(
 /// Export result summary.
 #[derive(Debug, Clone)]
 pub struct DnaExportResult {
-    pub matches_path:  PathBuf,
+    pub matches_path: PathBuf,
     pub matches_count: usize,
     pub segments_path: PathBuf,
     pub segments_count: usize,
     /// None if no clusters were computed yet.
-    pub clusters:      Option<(PathBuf, usize)>,
+    pub clusters: Option<(PathBuf, usize)>,
 }
 
 /// Export all three CSV files (or two if `clusters` is empty).
@@ -227,11 +221,11 @@ pub fn export_all(
     };
 
     Ok(DnaExportResult {
-        matches_path:   mp,
-        matches_count:  mc,
-        segments_path:  sp,
+        matches_path: mp,
+        matches_count: mc,
+        segments_path: sp,
         segments_count: sc,
-        clusters:       clusters_out,
+        clusters: clusters_out,
     })
 }
 
@@ -241,7 +235,13 @@ pub fn export_all(
 /// can be used safely as part of a filename.
 fn sanitize_id(id: &str) -> String {
     id.chars()
-        .map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '_' { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
         .collect()
 }
 
