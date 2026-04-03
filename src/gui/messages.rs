@@ -73,6 +73,16 @@ pub(crate) enum AppMessage {
     /// Go to a specific page of the people list.
     SetPeoplePage(usize),
 
+    // ─── Matches view (tab 2) ───────────────────────────────────────────────────
+    /// Apply a name filter to the matches table (resets page + selection).
+    SetMatchesFilter(String),
+    /// Toggle sort column; same column flips direction, new column → descending.
+    SetMatchesSort(u8),
+    /// Go to a page in the matches table.
+    SetMatchesPage(usize),
+    /// Select a match by name for the detail panel (None = deselect).
+    SelectMatch(Option<String>),
+
     // ─── Tree ───────────────────────────────────────────────────────────────────
     /// Load tree for a new root person ID.
     LoadTreeForRoot(String),
@@ -122,8 +132,12 @@ pub(crate) enum AppMessage {
     BackupFull7z,
     /// Export GEDCOM.
     ExportGedcom,
+    /// Export project as .fbook.
+    ExportFbook,
     /// Import backup (ZIP or 7z).
     ImportBackup,
+    /// Import a .fbook project file.
+    ImportFbook,
     /// Import GEDCOM.
     ImportGedcom,
     /// Restore an automatic backup.
@@ -144,6 +158,58 @@ pub(crate) enum AppMessage {
     ImportDnaRawSnps,
     /// Toggle the DNA person picker.
     ToggleDnaPersonPicker,
+    /// Load the SNP markers list for the Markers tab (filter + page).
+    LoadSnpMarkers { filter: String, page: usize },
+    /// Navigate to a specific SNP page (keeps current filter).
+    SetSnpPage(usize),
+    /// Select a chromosome for the detail panel (None = back to overview).
+    SelectChromosome(Option<String>),
+    /// Select a SNP row index for the inline detail card.
+    SelectSnpRow(Option<usize>),
+    /// Run ROH detection for the currently loaded DNA person.
+    LoadRoh,
+    /// Load / refresh the trait database table.
+    LoadTraitDb { filter: String, page: usize },
+    /// Navigate to a trait-db page.
+    SetTraitDbPage(usize),
+    /// Select a trait row by index (None = deselect).
+    SelectTraitRow(Option<usize>),
+    /// Open the add/edit form (None = blank new form, Some(idx) = prefill from row).
+    OpenTraitForm(Option<usize>),
+    /// Close the trait form without saving.
+    CloseTraitForm,
+    /// Validate and save the current trait form (insert or update).
+    SaveTraitForm,
+    /// Delete a trait entry by its composite primary key.
+    DeleteTrait { rsid: String, category: String, trait_name: String, allele: String },
+    /// Set the category dropdown in the trait form.
+    SetTraitFormCategory(String),
+    /// Select a match in the kinship tab (None = deselect).
+    SelectKinshipMatch(Option<usize>),
+    /// Compute triangulation groups from the loaded match segments.
+    ComputeTriangulation,
+    /// Toggle the kinship right panel between match detail and triangulation.
+    ToggleKinshipPanel,
+    /// Open file-picker and bulk-import traits from a CSV/TSV.
+    ImportTraitsCsv,
+    /// Dismiss the trait import result notification.
+    DismissTraitImportResult,
+    /// Load genome-wide SNP QC statistics for the current person.
+    LoadSnpGenomeStats,
+    /// Run IBD segment clustering for the current matches.
+    ComputeClusters,
+    /// Select a cluster by index (None = deselect).
+    SelectCluster(Option<usize>),
+    /// Toggle display of singleton clusters (size = 1).
+    ToggleClusterSingletons,
+    /// Select a chromosome in the chromosome browser (None = back to overview).
+    SelectBrowserChromosome(Option<String>),
+    /// Start downloading SNP annotations from Ensembl for the current person.
+    DownloadSnpAnnotations,
+    /// Received a progress update during SNP annotation download.
+    SnpAnnotationProgress(usize, usize),
+    /// Dismiss the SNP annotation download result banner.
+    DismissSnpAnnotResult,
 
     // ─── Dedupe ─────────────────────────────────────────────────────────────────
     /// Merge two duplicate person records.

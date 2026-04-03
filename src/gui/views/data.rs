@@ -19,6 +19,7 @@ impl GpuiRoot {
     pub(crate) fn render_data(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
+        let fbook_busy = self.fbook_busy;
         div()
             .size_full()
             .flex()
@@ -119,6 +120,20 @@ impl GpuiRoot {
                                         this.handle_message(AppMessage::BackupFull7z, cx);
                                     })),
                             ),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .child(
+                                button(theme, if fbook_busy { "⟳ Exportando..." } else { t.export_fbook }, ButtonVariant::Primary, ControlSize::Sm, fbook_busy)
+                                    .id("export_fbook_data")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if !this.fbook_busy {
+                                            this.handle_message(AppMessage::ExportFbook, cx);
+                                        }
+                                    })),
+                            ),
                     ),
             )
             .child(render_auto_backups_section(self, cx))
@@ -146,13 +161,25 @@ impl GpuiRoot {
                             ),
                     )
                     .child(
-                        div().flex().child(
-                            button(theme, t.select_backup, ButtonVariant::Primary, ControlSize::Sm, false)
-                                .id("import_backup_btn")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.handle_message(AppMessage::ImportBackup, cx);
-                                })),
-                        ),
+                        div()
+                            .flex()
+                            .gap_2()
+                            .child(
+                                button(theme, t.select_backup, ButtonVariant::Secondary, ControlSize::Sm, false)
+                                    .id("import_backup_btn")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.handle_message(AppMessage::ImportBackup, cx);
+                                    })),
+                            )
+                            .child(
+                                button(theme, if fbook_busy { "⟳ Importando..." } else { t.import_fbook }, ButtonVariant::Primary, ControlSize::Sm, fbook_busy)
+                                    .id("import_fbook_btn")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        if !this.fbook_busy {
+                                            this.handle_message(AppMessage::ImportFbook, cx);
+                                        }
+                                    })),
+                            ),
                     ),
             )
             .child(

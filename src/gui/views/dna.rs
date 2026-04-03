@@ -350,13 +350,19 @@ impl GpuiRoot {
         }
 
         let tab = self.dna.tab;
-        let tabs: [(u8, &str); 6] = [
+        let tabs: [(u8, &str); 12] = [
             (0u8, t.dna_tab_summary),
             (1u8, t.dna_tab_ethnicity),
             (2u8, t.dna_tab_matches),
             (3u8, t.dna_tab_painter),
             (4u8, t.dna_tab_haplogroups),
             (5u8, t.dna_tab_traits),
+            (6u8, t.dna_tab_markers),
+            (7u8, t.dna_tab_trait_db),
+            (8u8, t.dna_tab_kinship),
+            (9u8, t.dna_tab_chr_browser),
+            (10u8, t.dna_tab_clusters),
+            (11u8, t.dna_tab_calc),
         ];
         let mut tab_bar = div()
             .flex()
@@ -392,13 +398,22 @@ impl GpuiRoot {
             );
         }
 
+        // Save color before the mutable-borrow match so the `theme` borrow ends here.
+        let bg_app = theme.tokens.colors.bg.app;
+
         let content: gpui::AnyElement = match self.dna.tab {
-            0 => self.render_dna_summary().into_any_element(),
+            0 => self.render_dna_summary_dashboard(cx),
             1 => self.render_dna_ethnicity().into_any_element(),
-            2 => self.render_dna_matches().into_any_element(),
+            2 => self.render_dna_matches_view(cx),
             3 => self.render_dna_painter().into_any_element(),
             4 => self.render_dna_haplogroups().into_any_element(),
             5 => self.render_dna_traits().into_any_element(),
+            6 => self.render_dna_markers(cx),
+            7 => self.render_dna_trait_db(cx),
+            8 => self.render_dna_kinship(cx),
+            9 => self.render_dna_chr_browser(cx),
+            10 => self.render_dna_clustering(cx),
+            11 => self.render_dna_calc(cx),
             _ => div().into_any_element(),
         };
 
@@ -406,7 +421,7 @@ impl GpuiRoot {
             .size_full()
             .flex()
             .flex_col()
-            .bg(theme.tokens.colors.bg.app)
+            .bg(bg_app)
             .child(header)
             .child(import_row)
             .child(tab_bar)

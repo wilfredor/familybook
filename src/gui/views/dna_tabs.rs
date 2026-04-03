@@ -3,78 +3,6 @@ use gpui::{IntoElement, div, prelude::*};
 use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
-    pub(crate) fn render_dna_matches(&self) -> impl IntoElement {
-        let theme = &self.theme;
-        let mut col = div()
-            .size_full()
-            .id("dna_matches_scroll")
-            .overflow_scroll()
-            .scrollbar_width(gpui::px(8.0))
-            .p_3()
-            .flex()
-            .flex_col()
-            .gap_1();
-
-        let Some(matches) = self.dna.matches.as_ref() else {
-            return col.child(
-                div()
-                    .text_sm()
-                    .text_color(theme.tokens.colors.text.disabled)
-                    .child("No match data."),
-            );
-        };
-
-        if matches.items.is_empty() {
-            return col.child(
-                div()
-                    .text_sm()
-                    .text_color(theme.tokens.colors.text.disabled)
-                    .child("No DNA matches."),
-            );
-        }
-
-        col = col.child(
-            div()
-                .text_sm()
-                .text_color(theme.tokens.colors.text.secondary)
-                .child(format!("{} matches", matches.items.len())),
-        );
-
-        for m in matches.items.iter().take(100) {
-            let cm = m.total_cm.map(|v| format!("{v:.1} cM")).unwrap_or_default();
-            let rel = m.predicted_relationship.clone().unwrap_or_default();
-            let side = m.side.clone().unwrap_or_default();
-            col = col.child(
-                div()
-                    .p_2()
-                    .bg(theme.tokens.colors.bg.panel)
-                    .border_1()
-                    .border_color(theme.tokens.colors.border.default)
-                    .flex()
-                    .flex_col()
-                    .gap_0p5()
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(theme.tokens.colors.text.primary)
-                            .child(m.match_name.clone()),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .gap_2()
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.muted)
-                            .when(!cm.is_empty(), |d| d.child(cm))
-                            .when(!rel.is_empty(), |d| d.child(format!("· {rel}")))
-                            .when(!side.is_empty(), |d| d.child(format!("· {side}"))),
-                    ),
-            );
-        }
-
-        col
-    }
-
     pub(crate) fn render_dna_haplogroups(&self) -> impl IntoElement {
         let theme = &self.theme;
         let mut col = div()
@@ -269,110 +197,143 @@ impl GpuiRoot {
         col
     }
 
-    pub(crate) fn render_dna_summary(&self) -> impl IntoElement {
-        let theme = &self.theme;
-        let t = i18n::t(self.lang);
-        let summary = self.dna.summary.as_ref();
-        let mut col = div()
-            .size_full()
-            .id("dna_summary_scroll")
-            .overflow_scroll()
-            .scrollbar_width(gpui::px(8.0))
-            .p_3()
-            .flex()
-            .flex_col()
-            .gap_2();
-
-        if let Some(s) = summary {
-            let source_str = s
-                .source
-                .clone()
-                .unwrap_or_else(|| "Desconocida".to_string());
-            col = col
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(theme.tokens.colors.text.secondary)
-                        .child(format!("Fuente: {source_str}")),
-                )
-                .child(super::dna::dna_flag_row("DNA Segments", s.has_segments, theme, t))
-                .child(super::dna::dna_flag_row("SNPs raw", s.has_raw_snps, theme, t))
-                .child(super::dna::dna_flag_row("Ethnicity", s.has_ethnicity, theme, t))
-                .child(super::dna::dna_flag_row("Haplogroups", s.has_haplogroups, theme, t))
-                .child(super::dna::dna_flag_row("Matches", s.has_matches, theme, t));
-        } else {
-            col = col.child(
-                div()
-                    .text_sm()
-                    .text_color(theme.tokens.colors.text.disabled)
-                    .child("No summary data."),
-            );
-        }
-
-        col
-    }
-
     pub(crate) fn render_dna_ethnicity(&self) -> impl IntoElement {
-        let theme = &self.theme;
+        use super::dna_summary::region_color;
+
+        let theme   = &self.theme;
+        let c_border = theme.tokens.colors.border.default;
+        let c_panel  = theme.tokens.colors.bg.panel;
+        let c_muted  = theme.tokens.colors.text.muted;
+        let c_primary= theme.tokens.colors.text.primary;
+        let c_dis    = theme.tokens.colors.text.disabled;
+        let c_accent = theme.tokens.colors.accent.default;
+        let bg_app   = theme.tokens.colors.bg.app;
+
         let mut col = div()
             .size_full()
-            .id("dna_eth_scroll")
-            .overflow_scroll()
-            .scrollbar_width(gpui::px(8.0))
-            .p_3()
-            .flex()
-            .flex_col()
-            .gap_1();
+            .flex().flex_col()
+            .bg(bg_app);
 
         let Some(eth) = self.dna.ethnicity.as_ref() else {
             return col.child(
-                div()
-                    .text_sm()
-                    .text_color(theme.tokens.colors.text.disabled)
-                    .child("No ethnicity data."),
+                div().flex_grow().flex().items_center().justify_center()
+                    .child(div().text_sm().text_color(c_dis).child("Sin datos de etnicidad.")),
             );
         };
 
         if eth.items.is_empty() {
-            col = col.child(
-                div()
-                    .text_sm()
-                    .text_color(theme.tokens.colors.text.disabled)
-                    .child("No ethnicity data."),
+            return col.child(
+                div().flex_grow().flex().items_center().justify_center()
+                    .child(div().text_sm().text_color(c_dis).child("Sin datos de etnicidad.")),
             );
-            return col;
         }
 
-        for item in &eth.items {
-            let bar_w = (item.percentage * 2.5).clamp(2.0, 250.0) as f32;
-            col = col.child(
+        // ── Stats strip ───────────────────────────────────────────────────────
+        let total_pct: f64 = eth.items.iter().map(|i| i.percentage).sum();
+        let region_count    = eth.items.len();
+
+        let stats = div()
+            .px_3().py_2().bg(c_panel).border_b_1().border_color(c_border)
+            .flex().flex_row().gap_3().items_center()
+            .child(div().text_xs().text_color(c_muted)
+                .child(format!("{region_count} regiones")))
+            .child(div().text_xs().text_color(c_muted)
+                .child(format!("Total: {total_pct:.1}%")));
+
+        // ── Table header ──────────────────────────────────────────────────────
+        let header = div()
+            .px_3().py_1().bg(c_panel).border_b_1().border_color(c_border)
+            .flex().flex_row().gap_2().text_xs().text_color(c_muted)
+            .child(div().flex_1().child("Región"))
+            .child(div().w(gpui::px(200.0)).child("Composición"))
+            .child(div().w(gpui::px(50.0)).child("%"))
+            .child(div().w(gpui::px(60.0)).child("Referencia"));
+
+        // ── Rows ──────────────────────────────────────────────────────────────
+        let max_pct = eth.items.iter()
+            .map(|i| i.percentage)
+            .fold(0.0_f64, f64::max)
+            .max(1.0);
+
+        let mut rows = div()
+            .id("dna_eth_scroll")
+            .overflow_scroll()
+            .scrollbar_width(gpui::px(6.0))
+            .flex().flex_col();
+
+        for (i, item) in eth.items.iter().enumerate() {
+            let row_bg    = if i % 2 == 0 { bg_app } else { c_panel };
+            let color     = region_color(&item.region);
+            let bar_w     = (item.percentage / max_pct * 190.0).max(2.0) as f32;
+            let pct_str   = format!("{:.1}%", item.percentage);
+            let ref_panel = item.reference_panel.as_deref().unwrap_or("—");
+            let ref_disp  = if ref_panel.len() > 10 {
+                format!("{}…", &ref_panel[..9])
+            } else {
+                ref_panel.to_string()
+            };
+
+            rows = rows.child(
                 div()
-                    .flex()
-                    .gap_2()
-                    .items_center()
-                    .py_0p5()
+                    .px_3().py_1().bg(row_bg)
+                    .border_b_1().border_color(c_border)
+                    .flex().flex_row().items_center().gap_2()
+                    // Region name with colour dot
                     .child(
-                        div()
-                            .w(gpui::px(180.0))
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.secondary)
-                            .child(item.region.clone()),
+                        div().flex_1().flex().flex_row().items_center().gap_1()
+                            .child(
+                                div().w(gpui::px(10.0)).h(gpui::px(10.0)).rounded_full()
+                                    .bg(gpui::Rgba::from(gpui::rgb(color))),
+                            )
+                            .child(
+                                div().text_xs().text_color(c_primary)
+                                    .child(item.region.clone()),
+                            ),
                     )
+                    // Bar
                     .child(
-                        div()
-                            .h(gpui::px(12.0))
-                            .w(gpui::px(bar_w))
-                            .bg(theme.tokens.colors.accent.default),
+                        div().w(gpui::px(200.0)).h(gpui::px(10.0))
+                            .rounded(gpui::px(2.0))
+                            .bg(gpui::Rgba::from(gpui::rgb(0xE5E7EBu32)))
+                            .child(
+                                div().h(gpui::px(10.0)).w(gpui::px(bar_w))
+                                    .rounded(gpui::px(2.0))
+                                    .bg(gpui::Rgba::from(gpui::rgb(color))),
+                            ),
                     )
+                    // Percentage
                     .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.muted)
-                            .child(format!("{:.1}%", item.percentage)),
+                        div().w(gpui::px(50.0)).text_xs().text_color(c_accent)
+                            .child(pct_str),
+                    )
+                    // Reference panel
+                    .child(
+                        div().w(gpui::px(60.0)).text_xs().text_color(c_dis)
+                            .child(ref_disp),
                     ),
             );
         }
 
-        col
+        // ── Legend ────────────────────────────────────────────────────────────
+        let legend = div()
+            .px_3().py_2().bg(c_panel).border_t_1().border_color(c_border)
+            .flex().flex_row().flex_wrap().gap_3()
+            .child(legend_dot(0x3B82F6, "Europa",         theme))
+            .child(legend_dot(0xF59E0B, "África",         theme))
+            .child(legend_dot(0x22C55E, "Américas",       theme))
+            .child(legend_dot(0xEF4444, "Asia Oriental",  theme))
+            .child(legend_dot(0x8B5CF6, "Medio Oriente",  theme))
+            .child(legend_dot(0xF97316, "Asia Meridional",theme))
+            .child(legend_dot(0x6366F1, "Asia Central",   theme))
+            .child(legend_dot(0x9CA3AF, "Otro",           theme));
+
+        col.child(stats).child(header).child(rows).child(legend)
     }
+}
+
+fn legend_dot(color: u32, label: &'static str, theme: &crate::gui::theme::AppTheme) -> impl IntoElement {
+    div().flex().flex_row().items_center().gap_1()
+        .child(div().w(gpui::px(8.0)).h(gpui::px(8.0)).rounded_full()
+            .bg(gpui::Rgba::from(gpui::rgb(color))))
+        .child(div().text_xs().text_color(theme.tokens.colors.text.disabled).child(label))
 }

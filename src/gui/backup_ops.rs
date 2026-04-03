@@ -154,59 +154,77 @@ impl GpuiRoot {
         Ok(())
     }
 
+    pub(crate) fn export_fbook(&mut self, cx: &mut Context<GpuiRoot>) {
+        let default_name = {
+            use std::time::{SystemTime, UNIX_EPOCH};
+            let secs = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let days = secs / 86_400;
+            let (y, mo, d) = familybook::fbook::export::days_to_ymd_pub(days);
+            format!("proyecto-{y:04}-{mo:02}-{d:02}.fbook")
+        };
+        let Some(out_path) = rfd::FileDialog::new()
+            .set_file_name(&default_name)
+            .add_filter("FamilyBook Project", &["fbook"])
+            .save_file()
+        else {
+            return;
+        };
+
+        let db_path = self.db_path.clone();
+        let assets_path = self.assets_path.clone();
+
+        self.fbook_busy = true;
+        self.set_info("Exportando proyecto .fbook...".to_string());
+        cx.notify();
+
+        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+            let mut cx = cx.clone();
+            async move {
+                let result: anyhow::Result<(familybook::fbook::export::FbookManifest, PathBuf)> = cx
+                    .background_executor()
+                    .spawn(async move {
+                        let conn = db::open_connection(&db_path)
+                            .with_context(|| format!("open db {}", db_path.display()))?;
+                        familybook::fbook::export::export_fbook(&conn, &assets_path, &out_path)
+                            .map(|m| (m, out_path))
+                    })
+                    .await;
+
+                this.update(&mut cx, |this: &mut GpuiRoot, cx: &mut Context<GpuiRoot>| {
+                    this.fbook_busy = false;
+                    match result {
+                        Ok((manifest, path)) => {
+                            let _ = open::that_detached(&path);
+                            let t = i18n::t(this.lang);
+                            this.set_info(format!(
+                                "{}: {} ({} personas, {} archivos): {}",
+                                t.status_fbook_exported,
+                                manifest.root_person_name.as_deref().unwrap_or(""),
+                                manifest.persons_count,
+                                manifest.media_count,
+                                path.display()
+                            ));
+                        }
+                        Err(e) => this.set_error(format!("export .fbook: {e:#}")),
+                    }
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+    }
+
     pub(crate) fn restore_auto_backup(&mut self, backup_path: PathBuf) -> Result<()> {
         self.auto_backup_restore_confirm = None;
         restore_full_zip_archive(&backup_path, &self.db_path, &self.assets_path)?;
 
-        self.tree.family_tree = None;
-        self.tree.pedigree = None;
-        self.tree.layout = None;
-        self.explorer.person_detail = None;
-        self.explorer.person_media.clear();
-        self.explorer.person_media_filter = 0;
-        self.explorer.person_media_selected_key = None;
-        self.explorer.person_notes.clear();
-        self.explorer.person_sources.clear();
-        self.explorer.person_memories.clear();
-        self.explorer.person_timeline.clear();
-        self.conn.result = None;
-        self.historical.loaded = false;
-        self.historical.events.clear();
-        self.dedupe_loaded = false;
-        self.dedupe_candidates.clear();
-        self.sync.loaded = false;
-        self.sync.runs.clear();
-        self.sync.queue_count = 0;
-        self.book_loaded = false;
-        self.book_markdown = None;
-        self.db_status = None;
-        self.dna.loaded = false;
-        self.dna.person_id = None;
-        self.dna.summary = None;
-        self.dna.ethnicity = None;
-        self.dna.matches = None;
-        self.dna.painter = None;
-        self.dna.haplogroups = None;
-        self.dna.traits = None;
-
-        self.load_people_lookup()
-            .context("reload people after auto backup restore")?;
-
-        if !self.explorer.root_person_id.trim().is_empty() {
-            let requested_root = self.explorer.root_person_id.clone();
-            if self.load_tree_for_root(requested_root).is_err()
-                && let Some(first) = self.explorer.person_lookup.first()
-            {
-                let _ = self.load_tree_for_root(first.person_id.clone());
-            }
-        }
-
-        if let Some(selected) = self.explorer.selected_person_id.clone() {
-            self.explorer.person_edit.mode = false;
-            if let Ok(snapshot) = Self::load_person_detail_snapshot(&self.db_path, &selected) {
-                self.apply_person_detail_snapshot(snapshot);
-            }
-        }
+        self.reset_in_memory_state();
+        self.reload_after_import()
+            .context("reload after auto backup restore")?;
 
         self.set_info(format!(
             "Automatic backup restored: {}. Data reloaded.",

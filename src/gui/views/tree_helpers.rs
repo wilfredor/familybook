@@ -284,6 +284,7 @@ pub(crate) fn edge_points(
     card_half_w: f32,
     from_card_bottom_offset: f32,
     to_card_bottom_offset: f32,
+    curved: bool,
 ) -> Vec<NodePoint> {
     match role {
         EdgeRole::Spouse | EdgeRole::Sibling => {
@@ -298,23 +299,50 @@ pub(crate) fn edge_points(
         }
         EdgeRole::Parent | EdgeRole::Child => {
             let going_down = to_center.y >= from_center.y;
-            let start_y = if going_down {
+            let p0_y = if going_down {
                 from_center.y + from_card_bottom_offset
             } else {
                 from_center.y - radius
             };
-            let end_y = if going_down {
+            let p3_y = if going_down {
                 to_center.y - radius
             } else {
                 to_center.y + to_card_bottom_offset
             };
-            let mid_y = (start_y + end_y) / 2.0;
-            vec![
-                NodePoint::new(from_center.x, start_y),
-                NodePoint::new(from_center.x, mid_y),
-                NodePoint::new(to_center.x, mid_y),
-                NodePoint::new(to_center.x, end_y),
-            ]
+            if curved {
+                let gap = (p3_y - p0_y).abs().max(1.0);
+                let ctrl = gap * 0.45;
+                let (p1_y, p2_y) = if going_down {
+                    (p0_y + ctrl, p3_y - ctrl)
+                } else {
+                    (p0_y - ctrl, p3_y + ctrl)
+                };
+                const STEPS: usize = 8;
+                let mut pts = Vec::with_capacity(STEPS + 1);
+                for i in 0..=STEPS {
+                    let t = i as f32 / STEPS as f32;
+                    let u = 1.0 - t;
+                    let x = u*u*u * from_center.x
+                        + 3.0*u*u*t * from_center.x
+                        + 3.0*u*t*t * to_center.x
+                        + t*t*t * to_center.x;
+                    let y = u*u*u * p0_y
+                        + 3.0*u*u*t * p1_y
+                        + 3.0*u*t*t * p2_y
+                        + t*t*t * p3_y;
+                    pts.push(NodePoint::new(x, y));
+                }
+                pts
+            } else {
+                // Straight: vertical from parent → horizontal → vertical to child
+                let mid_y = (p0_y + p3_y) / 2.0;
+                vec![
+                    NodePoint::new(from_center.x, p0_y),
+                    NodePoint::new(from_center.x, mid_y),
+                    NodePoint::new(to_center.x, mid_y),
+                    NodePoint::new(to_center.x, p3_y),
+                ]
+            }
         }
     }
 }

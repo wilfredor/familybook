@@ -1,5 +1,9 @@
 pub mod analysis;
+pub mod clustering;
+pub mod kinship;
 pub mod parser;
+pub mod relationship_calc;
+pub mod roh;
 
 pub use parser::{
     DnaFormat, DnaHaplogroupsInput, DnaSegment, detect_format, parse_dna_csv,

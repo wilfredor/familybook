@@ -205,11 +205,20 @@ impl GpuiRoot {
                     cx.notify();
                 }
             }
+            AppMessage::ExportFbook => {
+                self.export_fbook(cx);
+            }
             AppMessage::ImportBackup => {
                 if let Err(e) = self.import_backup() {
                     self.set_error(format!("import backup: {e:#}"));
                     cx.notify();
                 }
+            }
+            AppMessage::ImportFbook => {
+                if let Err(e) = self.import_fbook(cx) {
+                    self.set_error(format!("import .fbook: {e:#}"));
+                }
+                cx.notify();
             }
             AppMessage::ImportGedcom => {
                 self.import_gedcom_file(cx);
@@ -232,11 +241,47 @@ impl GpuiRoot {
             }
 
             // ─── DNA ─────────────────────────────────────────────────────────────
+            AppMessage::SetMatchesFilter(f) => {
+                self.dna.matches_filter   = f;
+                self.dna.matches_page     = 0;
+                self.dna.matches_selected = None;
+                cx.notify();
+            }
+            AppMessage::SetMatchesSort(col) => {
+                if self.dna.matches_sort_col == col {
+                    self.dna.matches_sort_asc = !self.dna.matches_sort_asc;
+                } else {
+                    self.dna.matches_sort_col = col;
+                    // cM defaults descending; everything else ascending
+                    self.dna.matches_sort_asc = col != 0;
+                }
+                self.dna.matches_page     = 0;
+                self.dna.matches_selected = None;
+                cx.notify();
+            }
+            AppMessage::SetMatchesPage(p) => {
+                self.dna.matches_page = p;
+                cx.notify();
+            }
+            AppMessage::SelectMatch(name) => {
+                self.dna.matches_selected = name;
+                cx.notify();
+            }
             AppMessage::LoadDnaForPerson(pid) => {
                 self.load_dna_for_person(pid, cx);
             }
             AppMessage::SetDnaTab(tab) => {
                 self.dna.tab = tab;
+                // Auto-load SNP markers when entering the Markers tab for the first time.
+                if tab == 6 && self.dna.snp_rows.is_empty() && !self.dna.snp_loading {
+                    if self.dna.person_id.is_some() {
+                        self.load_snp_markers(String::new(), 0, cx);
+                    }
+                }
+                // Auto-load trait DB on first visit to Tab 7.
+                if tab == 7 && self.dna.trait_db_rows.is_empty() && !self.dna.trait_db_loading {
+                    self.load_trait_db(String::new(), 0, cx);
+                }
                 cx.notify();
             }
             AppMessage::ImportDnaSegments => {
@@ -253,6 +298,127 @@ impl GpuiRoot {
             }
             AppMessage::ToggleDnaPersonPicker => {
                 self.dna.person_picker_open = !self.dna.person_picker_open;
+                cx.notify();
+            }
+            AppMessage::LoadSnpMarkers { filter, page } => {
+                self.load_snp_markers(filter, page, cx);
+            }
+            AppMessage::SetSnpPage(page) => {
+                let filter = self.dna.snp_filter.clone();
+                self.load_snp_markers(filter, page, cx);
+            }
+            AppMessage::SelectChromosome(chr_opt) => {
+                match chr_opt {
+                    Some(chr) => {
+                        self.load_chromosome_detail(chr, cx);
+                    }
+                    None => {
+                        self.dna.selected_chromosome = None;
+                        self.dna.chr_snps = Vec::new();
+                        self.dna.selected_snp_idx = None;
+                        cx.notify();
+                    }
+                }
+            }
+            AppMessage::SelectSnpRow(idx) => {
+                self.dna.selected_snp_idx = idx;
+                cx.notify();
+            }
+            AppMessage::LoadRoh => {
+                self.load_roh(cx);
+            }
+            AppMessage::LoadTraitDb { filter, page } => {
+                self.load_trait_db(filter, page, cx);
+            }
+            AppMessage::SetTraitDbPage(page) => {
+                let filter = self.dna.trait_db_filter.clone();
+                self.load_trait_db(filter, page, cx);
+            }
+            AppMessage::SelectTraitRow(idx) => {
+                self.dna.trait_db_selected = idx;
+                cx.notify();
+            }
+            AppMessage::OpenTraitForm(idx) => {
+                self.open_trait_form(idx, cx);
+            }
+            AppMessage::CloseTraitForm => {
+                self.dna.trait_form_open = false;
+                self.dna.trait_form_error = None;
+                cx.notify();
+            }
+            AppMessage::SaveTraitForm => {
+                self.save_trait_form(cx);
+            }
+            AppMessage::DeleteTrait { rsid, category, trait_name, allele } => {
+                self.delete_trait(rsid, category, trait_name, allele, cx);
+            }
+            AppMessage::SetTraitFormCategory(cat) => {
+                self.dna.trait_form_category = cat;
+                cx.notify();
+            }
+            AppMessage::SelectKinshipMatch(idx) => {
+                self.dna.kinship_selected = idx;
+                cx.notify();
+            }
+            AppMessage::ComputeTriangulation => {
+                if let Some(ref matches_resp) = self.dna.matches {
+                    let groups = familybook::dna::kinship::find_triangulation_groups(
+                        &matches_resp.items,
+                    );
+                    self.dna.tri_groups   = groups;
+                    self.dna.tri_computed = true;
+                    self.dna.kinship_show_tri = true;
+                }
+                cx.notify();
+            }
+            AppMessage::ToggleKinshipPanel => {
+                self.dna.kinship_show_tri = !self.dna.kinship_show_tri;
+                cx.notify();
+            }
+            AppMessage::ImportTraitsCsv => {
+                self.import_traits_csv(cx);
+            }
+            AppMessage::DismissTraitImportResult => {
+                self.dna.trait_import_result = None;
+                cx.notify();
+            }
+            AppMessage::LoadSnpGenomeStats => {
+                self.load_snp_genome_stats(cx);
+            }
+            AppMessage::ComputeClusters => {
+                if let Some(ref resp) = self.dna.matches {
+                    let min_match = self.dna.cluster_min_match_cm;
+                    let min_seg   = self.dna.cluster_min_seg_cm;
+                    let (clusters, _stats) =
+                        familybook::dna::clustering::compute_clusters(&resp.items, min_match, min_seg);
+                    self.dna.clusters          = clusters;
+                    self.dna.clusters_computed = true;
+                    self.dna.cluster_selected  = None;
+                }
+                cx.notify();
+            }
+            AppMessage::SelectCluster(idx) => {
+                self.dna.cluster_selected = idx;
+                cx.notify();
+            }
+            AppMessage::ToggleClusterSingletons => {
+                self.dna.cluster_show_singletons = !self.dna.cluster_show_singletons;
+                cx.notify();
+            }
+            AppMessage::SelectBrowserChromosome(chr) => {
+                self.dna.browser_selected_chr = chr;
+                cx.notify();
+            }
+            AppMessage::DownloadSnpAnnotations => {
+                self.start_snp_annotation_download(cx);
+            }
+            AppMessage::SnpAnnotationProgress(done, total) => {
+                self.dna.snp_annot_progress = Some((done, total));
+                cx.notify();
+            }
+            AppMessage::DismissSnpAnnotResult => {
+                self.dna.snp_annot_result   = None;
+                self.dna.snp_annot_progress = None;
                 cx.notify();
             }
 

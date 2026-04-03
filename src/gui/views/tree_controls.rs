@@ -1,6 +1,4 @@
-use super::*;
-
-use gpui::{Context, Window};
+use gpui::{Context, IntoElement, Window, div, prelude::*, px};
 
 use crate::gui::{GpuiRoot, i18n};
 use super::tree_types::format_zoom_percent;
@@ -107,6 +105,28 @@ impl GpuiRoot {
                                     this.tree.drag_button = None;
                                     this.tree.drag_start_cursor = None;
                                 }
+                                cx.notify();
+                            })),
+                    )
+                    .child(
+                        div()
+                            .id("toggle_curved_edges")
+                            .px_2()
+                            .py_1()
+                            .border_1()
+                            .border_color(theme.tokens.colors.border.default)
+                            .when(self.tree.curved_edges, |this| {
+                                this.bg(theme.tokens.colors.bg.selected)
+                            })
+                            .when(!self.tree.curved_edges, |this| {
+                                this.bg(theme.tokens.colors.bg.panel)
+                            })
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .text_xs()
+                            .child(if self.tree.curved_edges { "Curvas" } else { "Rectas" })
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.tree.curved_edges = !this.tree.curved_edges;
                                 cx.notify();
                             })),
                     )

@@ -103,6 +103,7 @@ impl GpuiRoot {
                 Some("M") | Some("m") => gpui::rgb(0x5a9fd4),
                 _ => theme.tokens.colors.text.secondary.into(),
             };
+            let is_root = matches!(node.role, NodeRole::Root);
             let border_color: gpui::Hsla = if is_selected {
                 theme.tokens.colors.accent.default
             } else {
@@ -121,11 +122,11 @@ impl GpuiRoot {
             );
             let pid = node.person_id.clone();
 
-            let portrait_path_str: Option<String> = node
-                .portrait_url
-                .as_deref()
-                .filter(|p| std::path::Path::new(p).exists())
-                .map(str::to_string);
+            let portrait_path = if node.has_portrait {
+                node.portrait_url.as_deref()
+            } else {
+                None
+            };
 
             let circle = self.render_tree_node_circle(
                 radius,
@@ -133,17 +134,22 @@ impl GpuiRoot {
                 border_color,
                 role_fill,
                 initials,
-                portrait_path_str.as_deref(),
+                portrait_path,
                 zoom_scale,
             );
 
             // Card: screen-scaled with zoom, with accent bar at top.
+            let card_border_color: gpui::Hsla = if is_root {
+                gpui::rgb(0xC8A84B).into()
+            } else {
+                border_color
+            };
             let accent_bar = div()
                 .w_full()
                 .h(px(accent_h))
                 .rounded_t(px((card_corner - 1.0).max(2.0)))
-                .bg(border_color);
-            let mut card = div()
+                .bg(card_border_color);
+            let card = div()
                 .id(("node", node_idx))
                 .absolute()
                 .left(px(center.x - card_w * 0.5))
@@ -154,13 +160,13 @@ impl GpuiRoot {
                 .flex_col()
                 .items_center()
                 .rounded(px(card_corner))
-                .border_1()
-                .border_color(border_color)
+                .border_color(card_border_color)
                 .bg(theme.tokens.colors.bg.panel)
                 .shadow_sm()
                 .child(accent_bar)
                 .child(div().h(px(spacer_h)))
                 .child(circle);
+            let mut card = if is_root { card.border_2() } else { card.border_1() };
 
             if self.tree.zoom >= 0.52 {
                 let mut name_block = div()
@@ -324,10 +330,7 @@ impl GpuiRoot {
             return None;
         }
         let family = self.tree.family_tree.as_ref()?;
-        let all_spouses: Vec<_> = family_level_nodes(family, "spouse")
-            .iter()
-            .cloned()
-            .collect();
+        let all_spouses = family_level_nodes(family, "spouse").to_vec();
         if all_spouses.len() <= 1 {
             return None;
         }

@@ -15,6 +15,9 @@ pub(crate) struct TreeState {
     pub(crate) tree_w: f32,
     pub(crate) tree_h: f32,
 
+    // Edge style
+    pub(crate) curved_edges: bool,
+
     // Pan tool
     pub(crate) hand_tool_enabled: bool,
     pub(crate) dragging: bool,
@@ -79,6 +82,7 @@ impl TreeState {
             pan_y: 0.0,
             tree_w: 0.0,
             tree_h: 0.0,
+            curved_edges: true,
             hand_tool_enabled: false,
             dragging: false,
             drag_moved: false,

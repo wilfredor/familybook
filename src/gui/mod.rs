@@ -304,6 +304,9 @@ pub(crate) struct GpuiRoot {
     pub(crate) book_loaded: bool,
     pub(crate) book_loading: bool,
 
+    // ─── FBook I/O ───────────────────────────────────────────────────────────
+    pub(crate) fbook_busy: bool,
+
     // ─── Theme ───────────────────────────────────────────────────────────────
     pub(crate) theme: crate::gui::theme::AppTheme,
     pub(crate) theme_combo_open: bool,
@@ -371,6 +374,7 @@ impl GpuiRoot {
             book_markdown: None,
             book_loaded: false,
             book_loading: false,
+            fbook_busy: false,
             theme: crate::gui::theme::AppTheme::new(crate::gui::theme::ThemeMode::Dark),
             theme_combo_open: false,
             lang: initial_lang,

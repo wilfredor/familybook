@@ -1,4 +1,5 @@
 pub mod familysearch;
+pub mod snp_download;
 pub mod fs_mapper;
 pub mod historical;
 pub mod oauth;

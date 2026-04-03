@@ -4,6 +4,7 @@
 pub mod db;
 pub mod dna;
 pub mod domain;
+pub mod fbook;
 pub mod gedcom;
 pub mod sync;
 pub mod use_cases;

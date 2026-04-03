@@ -2,7 +2,7 @@ use anyhow::{Context, Result};
 use refinery::embed_migrations;
 use rusqlite::{Connection, OptionalExtension, Transaction, params};
 
-const SCHEMA_VERSION: i64 = 10;
+const SCHEMA_VERSION: i64 = 11;
 const DEFAULT_SYNC_CONFIG: [(&str, &str); 7] = [
     ("sync_stale_person_hours", "24"),
     ("sync_stale_notes_hours", "72"),
@@ -384,6 +384,29 @@ fn apply_migration_v10(tx: &Transaction<'_>) -> Result<()> {
     Ok(())
 }
 
+fn apply_migration_v11(tx: &Transaction<'_>) -> Result<()> {
+    tx.execute_batch(
+        "
+        -- Global SNP annotation cache (downloaded from Ensembl / NCBI).
+        -- Keyed by RSID; not per-person.
+        CREATE TABLE IF NOT EXISTS dna_snp_annotations (
+            rsid                  TEXT PRIMARY KEY,
+            gene                  TEXT,
+            consequence           TEXT,
+            maf                   REAL,
+            minor_allele          TEXT,
+            clinical_significance TEXT,
+            source                TEXT,
+            fetched_at            TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_dna_snp_annotations_gene
+            ON dna_snp_annotations(gene);
+        ",
+    )
+    .context("failed migration v11: create dna_snp_annotations")?;
+    Ok(())
+}
+
 pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
     // Step 1: run embedded SQL migrations. In practice only V1 carries schema,
     // while V2..V9 are reserved placeholders kept to preserve refinery history.
@@ -420,6 +443,9 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
     }
     if current_version < 10 {
         apply_migration_v10(&tx).context("failed to apply migration v10")?;
+    }
+    if current_version < 11 {
+        apply_migration_v11(&tx).context("failed to apply migration v11")?;
     }
 
     tx.execute(

@@ -4,6 +4,8 @@ pub mod dedupe;
 pub mod metadata;
 pub mod dna;
 pub mod dna_segments;
+pub mod dna_snp_annotations;
+pub mod dna_traits_crud;
 pub mod events;
 pub mod export;
 mod export_builder;

@@ -118,8 +118,6 @@ impl GpuiRoot {
             }
         }
 
-        let anchor_indices: std::collections::HashSet<usize> = anchors.iter().map(|(i, _)| *i).collect();
-
         // Determine which anchors are hidden by other anchors. Anchors that are
         // NOT hidden by any other anchor should remain visible (so the user can
         // toggle them back). Anchors hidden by other anchors should remain hidden.

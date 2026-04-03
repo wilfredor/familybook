@@ -1,0 +1,538 @@
+/// DNA Matches tab (tab index 2) — full interactive table.
+///
+/// Layout:
+///   Toolbar   — search input · filter button · stats · sort chips · pagination
+///   Left 60%  — Sortable, paginated table (50 rows/page)
+///   Right 40% — Match detail panel (segments list, metadata, link to Kinship)
+use gpui::{Context, IntoElement, SharedString, div, prelude::*, px, rgb};
+
+use crate::gui::messages::AppMessage;
+use crate::gui::GpuiRoot;
+use familybook::dna::analysis::DnaMatchItem;
+
+const PAGE_SIZE: usize = 50;
+
+// ── colour helpers ────────────────────────────────────────────────────────────
+
+fn side_color(side: Option<&str>) -> u32 {
+    match side {
+        Some("paternal") => 0x3B82F6,
+        Some("maternal") => 0xEC4899,
+        _                => 0x9CA3AF,
+    }
+}
+
+fn side_label(side: Option<&str>) -> &'static str {
+    match side {
+        Some("paternal") => "Pat",
+        Some("maternal") => "Mat",
+        _                => "?",
+    }
+}
+
+fn cm_tier_color(cm: f64) -> u32 {
+    if cm >= 1800.0      { 0xEF4444 } // parent/child
+    else if cm >= 850.0  { 0xF97316 } // sibling / grandparent
+    else if cm >= 450.0  { 0xF59E0B } // 1st cousin range
+    else if cm >= 200.0  { 0x22C55E } // 2nd cousin
+    else if cm >= 90.0   { 0x3B82F6 } // 2nd-3rd cousin
+    else if cm >= 35.0   { 0x6366F1 } // 3rd-4th cousin
+    else                 { 0x9CA3AF } // distant
+}
+
+// ── Sorting ───────────────────────────────────────────────────────────────────
+
+fn sort_matches<'a>(
+    items: &'a [DnaMatchItem],
+    col: u8,
+    asc: bool,
+    filter: &str,
+) -> Vec<&'a DnaMatchItem> {
+    let f = filter.to_lowercase();
+    let mut out: Vec<&DnaMatchItem> = items
+        .iter()
+        .filter(|m| f.is_empty() || m.match_name.to_lowercase().contains(&f))
+        .collect();
+
+    out.sort_by(|a, b| {
+        let ord = match col {
+            1 => a.match_name.cmp(&b.match_name),
+            2 => a.segments_count.unwrap_or(0).cmp(&b.segments_count.unwrap_or(0)),
+            3 => a.predicted_relationship.as_deref().unwrap_or("").cmp(
+                     b.predicted_relationship.as_deref().unwrap_or("")),
+            4 => a.side.as_deref().unwrap_or("").cmp(b.side.as_deref().unwrap_or("")),
+            _ => {// col 0: cM
+                let ca = a.total_cm.unwrap_or(0.0);
+                let cb = b.total_cm.unwrap_or(0.0);
+                cb.partial_cmp(&ca).unwrap_or(std::cmp::Ordering::Equal)
+            }
+        };
+        if asc { ord } else { ord.reverse() }
+    });
+
+    // For col 0 (cM) the closure already handles direction; for others apply flip
+    out
+}
+
+// ── Sort header chip ──────────────────────────────────────────────────────────
+
+fn sort_chip(
+    label: &'static str,
+    col: u8,
+    active_col: u8,
+    asc: bool,
+    theme: &crate::gui::theme::AppTheme,
+    cx: &mut Context<GpuiRoot>,
+) -> impl IntoElement {
+    let is_active = col == active_col;
+    let icon     = if is_active { if asc { " ▲" } else { " ▼" } } else { "" };
+    let c_accent = theme.tokens.colors.accent.default;
+    let c_border = theme.tokens.colors.border.default;
+    let c_panel  = theme.tokens.colors.bg.panel;
+    let c_muted  = theme.tokens.colors.text.muted;
+    let c_inv    = theme.tokens.colors.text.inverse;
+    div()
+        .id(("sort_chip", col as usize))
+        .px_2().py_0p5()
+        .border_1().border_color(c_border)
+        .text_xs().cursor_pointer()
+        .when(is_active, |d| d.bg(c_accent).text_color(c_inv))
+        .when(!is_active, |d| d.bg(c_panel).text_color(c_muted)
+            .hover(move |h| h.bg(c_panel).text_color(c_accent)))
+        .child(format!("{label}{icon}"))
+        .on_click(cx.listener(move |this, _, _, cx| {
+            this.handle_message(AppMessage::SetMatchesSort(col), cx);
+        }))
+}
+
+// ── Main render ───────────────────────────────────────────────────────────────
+
+impl GpuiRoot {
+    pub(crate) fn render_dna_matches_view(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
+        let theme    = &self.theme;
+        let c_border  = theme.tokens.colors.border.default;
+        let c_panel   = theme.tokens.colors.bg.panel;
+        let c_muted   = theme.tokens.colors.text.muted;
+        let c_primary = theme.tokens.colors.text.primary;
+        let c_dis     = theme.tokens.colors.text.disabled;
+        let c_accent  = theme.tokens.colors.accent.default;
+        let c_inv     = theme.tokens.colors.text.inverse;
+        let bg_app    = theme.tokens.colors.bg.app;
+
+        let search_input   = self.dna.matches_search.clone();
+        let filter         = self.dna.matches_filter.clone();
+        let sort_col       = self.dna.matches_sort_col;
+        let sort_asc       = self.dna.matches_sort_asc;
+        let page           = self.dna.matches_page;
+        let selected_name  = self.dna.matches_selected.clone();
+
+        let Some(resp) = self.dna.matches.as_ref() else {
+            return div().size_full().flex().items_center().justify_center()
+                .child(div().text_sm().text_color(c_dis).child("No hay datos de matches cargados."))
+                .into_any_element();
+        };
+
+        // ── Filter + sort ─────────────────────────────────────────────────────
+        let sorted = sort_matches(&resp.items, sort_col, sort_asc, &filter);
+        let total_filtered = sorted.len();
+        let total_pages    = (total_filtered + PAGE_SIZE - 1).max(1) / PAGE_SIZE;
+        let page           = page.min(total_pages.saturating_sub(1));
+        let page_items: Vec<&DnaMatchItem> = sorted
+            .into_iter()
+            .skip(page * PAGE_SIZE)
+            .take(PAGE_SIZE)
+            .collect();
+
+        // ── Toolbar ───────────────────────────────────────────────────────────
+        let stats_label = if filter.is_empty() {
+            format!("{} matches", resp.items.len())
+        } else {
+            format!("{} / {} matches", total_filtered, resp.items.len())
+        };
+
+        let toolbar = div()
+            .px_3().py_2()
+            .bg(c_panel).border_b_1().border_color(c_border)
+            .flex().flex_col().gap_1()
+            // Row 1: search + stats
+            .child(
+                div().flex().flex_row().items_center().gap_2()
+                    .child(div().flex_1().max_w(px(220.0)).child(search_input))
+                    .child(
+                        div()
+                            .id("matches_filter_btn")
+                            .px_2().py_1().border_1().border_color(c_border)
+                            .bg(c_panel).text_xs().cursor_pointer()
+                            .text_color(c_accent)
+                            .hover(move |h| h.bg(c_panel))
+                            .child("Filtrar")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                let q = this.dna.matches_search.read(cx).content().trim().to_string();
+                                this.handle_message(AppMessage::SetMatchesFilter(q), cx);
+                            })),
+                    )
+                    .child(
+                        div().text_xs().text_color(c_muted).child(stats_label),
+                    )
+                    .child(
+                        div().ml_auto().text_xs().text_color(c_dis)
+                            .child(format!("pág {} / {}", page + 1, total_pages.max(1))),
+                    ),
+            )
+            // Row 2: sort chips
+            .child(
+                div().flex().flex_row().gap_1().items_center()
+                    .child(div().text_xs().text_color(c_dis).child("Orden:"))
+                    .child(sort_chip("cM", 0, sort_col, sort_asc, theme, cx))
+                    .child(sort_chip("Nombre", 1, sort_col, sort_asc, theme, cx))
+                    .child(sort_chip("Segs", 2, sort_col, sort_asc, theme, cx))
+                    .child(sort_chip("Relación", 3, sort_col, sort_asc, theme, cx))
+                    .child(sort_chip("Lado", 4, sort_col, sort_asc, theme, cx)),
+            );
+
+        // ── Table ─────────────────────────────────────────────────────────────
+        let tbl_header = div()
+            .px_2().py_1()
+            .bg(c_panel).border_b_1().border_color(c_border)
+            .flex().flex_row().gap_1().text_xs().text_color(c_muted)
+            .child(div().w(px(28.0)).child("#"))
+            .child(div().flex_1().child("Nombre"))
+            .child(div().w(px(62.0)).child("cM"))
+            .child(div().w(px(42.0)).child("Segs"))
+            .child(div().w(px(95.0)).child("Relación"))
+            .child(div().w(px(36.0)).child("Lado"));
+
+        let mut tbl_body = div()
+            .id("matches_tbl_scroll")
+            .overflow_scroll()
+            .scrollbar_width(px(6.0))
+            .flex().flex_col();
+
+        if page_items.is_empty() {
+            tbl_body = tbl_body.child(
+                div().p_4().flex().items_center().justify_center()
+                    .child(div().text_xs().text_color(c_dis)
+                        .child("Sin resultados para el filtro actual.")),
+            );
+        }
+
+        for (i, m) in page_items.iter().enumerate() {
+            let global_rank = page * PAGE_SIZE + i + 1;
+            let row_bg      = if i % 2 == 0 { bg_app } else { c_panel };
+            let is_selected = selected_name.as_deref() == Some(m.match_name.as_str());
+            let cm_val      = m.total_cm.unwrap_or(0.0);
+            let cm_str      = if cm_val > 0.0 { format!("{cm_val:.0}") } else { "—".to_string() };
+            let segs_str    = m.segments_count.map(|s| s.to_string()).unwrap_or_else(|| "—".to_string());
+            let rel_str     = m.predicted_relationship.as_deref().unwrap_or("—");
+            let rel_display = if rel_str.len() > 14 { format!("{}…", &rel_str[..13]) } else { rel_str.to_string() };
+            let s_color     = side_color(m.side.as_deref());
+            let s_label     = side_label(m.side.as_deref());
+            let cm_color    = cm_tier_color(cm_val);
+            let name_str    = m.match_name.clone();
+            let name_display = if name_str.len() > 24 {
+                format!("{}…", &name_str[..23])
+            } else {
+                name_str.clone()
+            };
+
+            let row = div()
+                .id(SharedString::from(format!("match_row_{i}")))
+                .px_2().py_1()
+                .border_b_1().border_color(c_border)
+                .cursor_pointer()
+                .when(is_selected, |d| d.bg(c_accent))
+                .when(!is_selected, |d| d.bg(row_bg)
+                    .hover(move |h| h.bg(c_panel)))
+                .flex().flex_row().items_center().gap_1()
+                // Rank
+                .child(
+                    div().w(px(28.0)).text_xs()
+                        .text_color(if is_selected { c_inv } else { c_dis })
+                        .child(format!("{global_rank}")),
+                )
+                // Name
+                .child(
+                    div().flex_1().text_xs()
+                        .text_color(if is_selected { c_inv } else { c_primary })
+                        .child(name_display),
+                )
+                // cM with tier dot
+                .child(
+                    div().w(px(62.0)).flex().flex_row().items_center().gap_1()
+                        .child(
+                            div().w(px(6.0)).h(px(6.0)).rounded_full()
+                                .bg(gpui::Rgba::from(rgb(cm_color))),
+                        )
+                        .child(
+                            div().text_xs()
+                                .text_color(if is_selected { c_inv } else { c_primary })
+                                .child(cm_str),
+                        ),
+                )
+                // Segments
+                .child(
+                    div().w(px(42.0)).text_xs()
+                        .text_color(if is_selected { c_inv } else { c_muted })
+                        .child(segs_str),
+                )
+                // Relationship
+                .child(
+                    div().w(px(95.0)).text_xs()
+                        .text_color(if is_selected { c_inv } else { c_muted })
+                        .child(rel_display),
+                )
+                // Side badge
+                .child(
+                    div().w(px(36.0))
+                        .child(
+                            div().px_1().rounded(px(2.0))
+                                .bg(gpui::Rgba::from(rgb(s_color)))
+                                .text_xs().text_color(gpui::Hsla::from(rgb(0xFFFFFFu32)))
+                                .child(s_label),
+                        ),
+                )
+                .on_click({
+                    let name_key = name_str.clone();
+                    cx.listener(move |this, _, _, cx| {
+                        let new_sel = if this.dna.matches_selected.as_deref() == Some(&name_key) {
+                            None
+                        } else {
+                            Some(name_key.clone())
+                        };
+                        this.handle_message(AppMessage::SelectMatch(new_sel), cx);
+                    })
+                });
+
+            tbl_body = tbl_body.child(row);
+        }
+
+        // ── Pagination bar ────────────────────────────────────────────────────
+        let pagination = div()
+            .px_2().py_1()
+            .bg(c_panel).border_t_1().border_color(c_border)
+            .flex().flex_row().items_center().gap_1()
+            .child(
+                div()
+                    .id("matches_prev_btn")
+                    .px_2().py_0p5().border_1().border_color(c_border)
+                    .text_xs().cursor_pointer()
+                    .text_color(if page == 0 { c_dis } else { c_accent })
+                    .child("←")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        if this.dna.matches_page > 0 {
+                            this.handle_message(
+                                AppMessage::SetMatchesPage(this.dna.matches_page - 1), cx,
+                            );
+                        }
+                    })),
+            )
+            .child(
+                div().text_xs().text_color(c_muted)
+                    .child(format!("{} – {} de {}",
+                        page * PAGE_SIZE + 1,
+                        (page * PAGE_SIZE + PAGE_SIZE).min(total_filtered),
+                        total_filtered,
+                    )),
+            )
+            .child(
+                div()
+                    .id("matches_next_btn")
+                    .px_2().py_0p5().border_1().border_color(c_border)
+                    .text_xs().cursor_pointer()
+                    .text_color(if page + 1 >= total_pages { c_dis } else { c_accent })
+                    .child("→")
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        let cur = this.dna.matches_page;
+                        if cur + 1 < total_pages {
+                            this.handle_message(AppMessage::SetMatchesPage(cur + 1), cx);
+                        }
+                    })),
+            );
+
+        // ── Left panel ────────────────────────────────────────────────────────
+        let left = div()
+            .flex().flex_col()
+            .w(gpui::relative(0.6))
+            .border_r_1().border_color(c_border)
+            .child(tbl_header)
+            .child(tbl_body)
+            .child(pagination);
+
+        // ── Right panel: detail ───────────────────────────────────────────────
+        let right: gpui::AnyElement = if let Some(ref name) = selected_name {
+            if let Some(m) = resp.items.iter().find(|x| &x.match_name == name) {
+                self.render_match_detail_panel(m, cx)
+            } else {
+                div().flex_grow().flex().items_center().justify_center()
+                    .child(div().text_xs().text_color(c_dis).child("Match no encontrado."))
+                    .into_any_element()
+            }
+        } else {
+            div().flex_grow().flex().items_center().justify_center().flex_col().gap_2()
+                .child(div().text_sm().text_color(c_muted).child("Selecciona un match"))
+                .child(div().text_xs().text_color(c_dis)
+                    .child("para ver sus segmentos y detalles"))
+                .into_any_element()
+        };
+
+        let right_panel = div()
+            .flex().flex_col()
+            .w(gpui::relative(0.4))
+            .child(right);
+
+        div()
+            .size_full().flex().flex_col().bg(bg_app)
+            .child(toolbar)
+            .child(
+                div().flex_grow().overflow_hidden().flex().flex_row()
+                    .child(left)
+                    .child(right_panel),
+            )
+            .into_any_element()
+    }
+
+    // ── Match detail panel ────────────────────────────────────────────────────
+
+    fn render_match_detail_panel(
+        &self,
+        m: &DnaMatchItem,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let theme    = &self.theme;
+        let c_border  = theme.tokens.colors.border.default;
+        let c_panel   = theme.tokens.colors.bg.panel;
+        let c_muted   = theme.tokens.colors.text.muted;
+        let c_primary = theme.tokens.colors.text.primary;
+        let c_dis     = theme.tokens.colors.text.disabled;
+        let c_accent  = theme.tokens.colors.accent.default;
+        let bg_app    = theme.tokens.colors.bg.app;
+
+        let cm_val = m.total_cm.unwrap_or(0.0);
+        let cm_color = cm_tier_color(cm_val);
+        let s_color  = side_color(m.side.as_deref());
+
+        // ── Header ────────────────────────────────────────────────────────────
+        let header = div()
+            .px_3().py_2().bg(c_panel).border_b_1().border_color(c_border)
+            .flex().flex_col().gap_1()
+            .child(
+                div().text_sm().text_color(c_primary).child(m.match_name.clone()),
+            )
+            .child(
+                div().flex().flex_row().flex_wrap().gap_2().items_center()
+                    .when(cm_val > 0.0, |d| d.child(
+                        div().flex().flex_row().items_center().gap_1()
+                            .child(div().w(px(8.0)).h(px(8.0)).rounded_full()
+                                .bg(gpui::Rgba::from(rgb(cm_color))))
+                            .child(div().text_xs().text_color(c_primary)
+                                .child(format!("{cm_val:.1} cM")))
+                    ))
+                    .when(m.segments_count.is_some(), |d| d.child(
+                        div().text_xs().text_color(c_muted)
+                            .child(format!("· {} segs.", m.segments_count.unwrap()))
+                    ))
+                    .when(m.predicted_relationship.is_some(), |d| d.child(
+                        div().text_xs().text_color(c_muted)
+                            .child(format!("· {}", m.predicted_relationship.as_deref().unwrap()))
+                    ))
+                    .when(m.side.is_some(), |d| d.child(
+                        div().px_1().rounded(px(2.0))
+                            .bg(gpui::Rgba::from(rgb(s_color)))
+                            .text_xs().text_color(gpui::Hsla::from(rgb(0xFFFFFFu32)))
+                            .child(m.side.as_deref().unwrap().to_string())
+                    )),
+            );
+
+        // ── Segments table ────────────────────────────────────────────────────
+        let seg_header = div()
+            .px_2().py_1()
+            .bg(c_panel).border_b_1().border_color(c_border)
+            .flex().flex_row().gap_1().text_xs().text_color(c_muted)
+            .child(div().w(px(28.0)).child("Chr"))
+            .child(div().w(px(72.0)).child("Inicio"))
+            .child(div().w(px(72.0)).child("Fin"))
+            .child(div().w(px(52.0)).child("cM"))
+            .child(div().flex_1().child("Ancestría"));
+
+        let mut seg_body = div()
+            .id("match_detail_segs_scroll")
+            .overflow_scroll()
+            .scrollbar_width(px(6.0))
+            .flex().flex_col();
+
+        if m.segments.is_empty() {
+            seg_body = seg_body.child(
+                div().p_3().text_xs().text_color(c_dis)
+                    .child("Sin datos de segmentos."),
+            );
+        }
+
+        for (i, seg) in m.segments.iter().enumerate() {
+            let row_bg    = if i % 2 == 0 { bg_app } else { c_panel };
+            let seg_cm    = seg.centimorgans.map(|v| format!("{v:.1}")).unwrap_or_else(|| "—".to_string());
+            let ancestry  = seg.ancestry.as_deref().unwrap_or("—");
+            let anc_display = if ancestry.len() > 14 { format!("{}…", &ancestry[..13]) } else { ancestry.to_string() };
+            let start_mbp = format!("{:.1}M", seg.start_pos as f64 / 1_000_000.0);
+            let end_mbp   = format!("{:.1}M", seg.end_pos   as f64 / 1_000_000.0);
+
+            seg_body = seg_body.child(
+                div()
+                    .px_2().py_0p5().bg(row_bg)
+                    .border_b_1().border_color(c_border)
+                    .flex().flex_row().items_center().gap_1()
+                    .child(div().w(px(28.0)).text_xs().text_color(c_accent)
+                        .child(seg.chromosome.clone()))
+                    .child(div().w(px(72.0)).text_xs().text_color(c_muted)
+                        .child(start_mbp))
+                    .child(div().w(px(72.0)).text_xs().text_color(c_muted)
+                        .child(end_mbp))
+                    .child(div().w(px(52.0)).text_xs().text_color(c_primary)
+                        .child(seg_cm))
+                    .child(div().flex_1().text_xs().text_color(c_dis)
+                        .child(anc_display)),
+            );
+        }
+
+        // ── Footer buttons ────────────────────────────────────────────────────
+        let footer = div()
+            .px_2().py_2()
+            .bg(c_panel).border_t_1().border_color(c_border)
+            .flex().flex_row().gap_2()
+            .child(
+                div()
+                    .id("match_detail_kinship_btn")
+                    .px_2().py_1().border_1().border_color(c_border)
+                    .bg(c_panel).text_xs().cursor_pointer()
+                    .text_color(c_accent)
+                    .hover(move |h| h.bg(c_panel))
+                    .child("Ver en Kinship →")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.handle_message(AppMessage::SetDnaTab(8), cx);
+                    })),
+            )
+            .child(
+                div()
+                    .id("match_detail_cluster_btn")
+                    .px_2().py_1().border_1().border_color(c_border)
+                    .bg(c_panel).text_xs().cursor_pointer()
+                    .text_color(c_muted)
+                    .hover(move |h| h.bg(c_panel))
+                    .child("Ver en Clusters →")
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.handle_message(AppMessage::SetDnaTab(10), cx);
+                    })),
+            );
+
+        div()
+            .size_full().flex().flex_col()
+            .child(header)
+            .child(
+                div().text_xs().text_color(c_muted).px_3().pt_1()
+                    .child(format!("{} segmentos", m.segments.len())),
+            )
+            .child(seg_header)
+            .child(seg_body)
+            .child(footer)
+            .into_any_element()
+    }
+}

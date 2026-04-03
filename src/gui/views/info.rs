@@ -1,128 +1,391 @@
-use gpui::{Context, IntoElement, div, prelude::*, px};
+/// Info / Dashboard view.
+///
+/// Displays an app-wide overview: stat cards, birth-decade bar chart,
+/// database table counts, and person analytics derived from in-memory data.
+use gpui::{Context, IntoElement, canvas, div, prelude::*, px, rgb};
 
 use crate::gui::{GpuiRoot, i18n};
 
+// ── Year extraction ───────────────────────────────────────────────────────────
+
+/// Pull the first plausible 4-digit year (1200–2100) out of a date string.
+fn extract_year(s: &str) -> Option<i32> {
+    let bytes = s.as_bytes();
+    for i in 0..bytes.len().saturating_sub(3) {
+        if bytes[i].is_ascii_digit() {
+            let slice = &s[i..i + 4];
+            if let Ok(y) = slice.parse::<i32>() {
+                if (1200..=2100).contains(&y) {
+                    return Some(y);
+                }
+            }
+        }
+    }
+    None
+}
+
+/// Group birth years from `person_lookup` into decades, sorted ascending.
+fn birth_decades(lookup: &[familybook::db::people::PersonLookupRow]) -> Vec<(i32, usize)> {
+    let mut map: std::collections::BTreeMap<i32, usize> = Default::default();
+    for p in lookup {
+        if let Some(ref bd) = p.birth_date {
+            if let Some(y) = extract_year(bd) {
+                *map.entry(y / 10 * 10).or_insert(0) += 1;
+            }
+        }
+    }
+    map.into_iter().collect()
+}
+
+// ── Table label helper ────────────────────────────────────────────────────────
+
+fn table_label(table: &str) -> &'static str {
+    match table {
+        "persons"           => "Personas",
+        "relationships"     => "Relaciones",
+        "person_notes"      => "Notas",
+        "person_sources"    => "Fuentes",
+        "person_memories"   => "Memorias",
+        "media_items"       => "Multimedia",
+        "sync_runs"         => "Sincronizaciones",
+        "sync_queue"        => "Cola sync",
+        "dna_segments"      => "Seg. ADN",
+        "dna_raw_snps"      => "SNPs raw",
+        "dna_matches"       => "Matches ADN",
+        "dna_snp_annotations" => "Anotaciones SNP",
+        _                   => "Otro",
+    }
+}
+
+// ── Stat card ────────────────────────────────────────────────────────────────
+
+fn stat_card(
+    value: String,
+    label: &'static str,
+    color: u32,
+    theme: &crate::gui::theme::AppTheme,
+) -> impl IntoElement {
+    let c_border = theme.tokens.colors.border.default;
+    let c_panel  = theme.tokens.colors.bg.panel;
+    let c_muted  = theme.tokens.colors.text.muted;
+    div()
+        .flex_1()
+        .p_3()
+        .bg(c_panel)
+        .border_1()
+        .border_color(c_border)
+        .flex()
+        .flex_col()
+        .gap_1()
+        .child(
+            div()
+                .text_xl()
+                .text_color(gpui::Hsla::from(rgb(color)))
+                .child(value),
+        )
+        .child(
+            div()
+                .text_xs()
+                .text_color(c_muted)
+                .child(label),
+        )
+}
+
+// ── Main render ───────────────────────────────────────────────────────────────
+
 impl GpuiRoot {
     pub(crate) fn render_info(&self, _cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = &self.theme;
-        let t = i18n::t(self.lang);
-        let person_count = self.explorer.person_lookup.len();
-        let counts_section: gpui::AnyElement = if let Some(status) = &self.db_status {
-            fn table_label(table: &str) -> String {
-                match table {
-                    "persons" => "People",
-                    "relationships" => "Relationships",
-                    "person_notes" => "Person notes",
-                    "person_sources" => "Person sources",
-                    "person_memories" => "Person memories",
-                    "media_items" => "Files multimedia",
-                    "sync_runs" => "Sync runs",
-                    "sync_queue" => "Sync queue",
-                    other => other,
-                }
-                .to_string()
+        let theme  = &self.theme;
+        let t      = i18n::t(self.lang);
+        let c_border  = theme.tokens.colors.border.default;
+        let c_panel   = theme.tokens.colors.bg.panel;
+        let c_muted   = theme.tokens.colors.text.muted;
+        let c_primary = theme.tokens.colors.text.primary;
+        let c_dis     = theme.tokens.colors.text.disabled;
+        let c_accent  = theme.tokens.colors.accent.default;
+        let bg_app    = theme.tokens.colors.bg.app;
+
+        let lookup       = &self.explorer.person_lookup;
+        let person_count = lookup.len();
+
+        // ── Person analytics (computed from lookup, no extra DB query) ─────────
+        let with_birth = lookup.iter().filter(|p| p.birth_date.is_some()).count();
+        let with_death = lookup.iter().filter(|p| p.death_date.is_some()).count();
+        let with_fs    = lookup.iter().filter(|p| p.fs_id.is_some()).count();
+        let (earliest_birth, latest_birth) = {
+            let years: Vec<i32> = lookup.iter()
+                .filter_map(|p| p.birth_date.as_ref().and_then(|d| extract_year(d)))
+                .collect();
+            (years.iter().copied().min(), years.iter().copied().max())
+        };
+
+        // ── DB status counts ──────────────────────────────────────────────────
+        let rel_count   = self.db_status.as_ref()
+            .and_then(|s| s.counts.get("relationships").copied())
+            .unwrap_or(0) as usize;
+        let media_count = self.db_status.as_ref()
+            .and_then(|s| s.counts.get("media_items").copied())
+            .unwrap_or(0) as usize;
+        let sync_count  = self.db_status.as_ref()
+            .and_then(|s| s.counts.get("sync_runs").copied())
+            .unwrap_or(0) as usize;
+
+        // ── Births-by-decade data ─────────────────────────────────────────────
+        let decades = birth_decades(lookup);
+        let max_count = decades.iter().map(|(_, c)| *c).max().unwrap_or(1).max(1);
+
+        // ── Top stat cards ────────────────────────────────────────────────────
+        let stat_row = div()
+            .flex().flex_row().gap_2().px_3().pt_3()
+            .child(stat_card(format_count(person_count), "Personas", 0x3B82F6, theme))
+            .child(stat_card(format_count(rel_count),    "Relaciones", 0x10B981, theme))
+            .child(stat_card(format_count(media_count),  "Multimedia", 0x8B5CF6, theme))
+            .child(stat_card(format_count(sync_count),   "Sincron.", 0xF59E0B, theme));
+
+        // ── Birth decade bar chart ────────────────────────────────────────────
+        // Pre-compute bar rectangles (x, y, w, h) in pixels for the canvas.
+        // Chart area: CHART_W × CHART_H pixels with top/bottom padding.
+        const CHART_W: f32 = 560.0;
+        const CHART_H: f32 = 80.0;
+        const PAD_T: f32   = 4.0;
+        const BAR_GAP: f32 = 2.0;
+        let n_bars   = decades.len().max(1);
+        let bar_w_px = ((CHART_W / n_bars as f32) - BAR_GAP).max(4.0);
+        let max_c    = max_count as f32;
+
+        let bar_rects: Vec<(f32, f32, f32, f32)> = decades.iter().enumerate().map(|(i, (_, count))| {
+            let bh = (*count as f32 / max_c) * CHART_H;
+            let x  = i as f32 * (bar_w_px + BAR_GAP);
+            let y  = PAD_T + CHART_H - bh;
+            (x, y, bar_w_px, bh)
+        }).collect();
+
+        let chart_element: gpui::AnyElement = if decades.is_empty() {
+            div().h(px(CHART_H + PAD_T + 4.0)).flex().items_center().justify_center()
+                .child(div().text_xs().text_color(c_dis)
+                    .child("Sin fechas de nacimiento registradas."))
+                .into_any_element()
+        } else {
+            let accent_color = c_accent;
+            let rects = bar_rects.clone();
+
+            canvas(
+                move |_, _, _| {},
+                move |_bounds, _, window: &mut gpui::Window, _| {
+                    for (x, y, bw, bh) in &rects {
+                        if *bh < 0.5 { continue; }
+                        window.paint_quad(gpui::fill(
+                            gpui::Bounds::new(
+                                gpui::point(px(*x), px(*y)),
+                                gpui::size(px(*bw), px(*bh)),
+                            ),
+                            accent_color,
+                        ));
+                    }
+                },
+            )
+            .w(px(CHART_W))
+            .h(px(CHART_H + PAD_T + 4.0))
+            .into_any_element()
+        };
+
+        // Decade label row (below chart — text elements since canvas can't render fonts)
+        let label_row: gpui::AnyElement = if !decades.is_empty() {
+            let n     = decades.len();
+            let mut row = div().flex().flex_row().px_2();
+            for (i, (decade, count)) in decades.iter().enumerate() {
+                // Flex spacer to match bar positions approximately
+                let grow = if i == 0 || i == n - 1 { 1.0 } else { 1.0 };
+                let _ = grow;
+                let label = format!("{}'s\n{}", decade, count);
+                row = row.child(
+                    div()
+                        .flex_1()
+                        .text_color(c_muted)
+                        .text_xs()
+                        .text_center()
+                        .child(label),
+                );
             }
-            let mut count_col = div().flex().flex_col().gap_1();
+            row.into_any_element()
+        } else {
+            div().into_any_element()
+        };
+
+        let chart_section = div()
+            .mx_3().mt_2()
+            .p_2()
+            .bg(c_panel).border_1().border_color(c_border)
+            .flex().flex_col().gap_1()
+            .child(
+                div().text_xs().text_color(c_muted)
+                    .child("Distribución de nacimientos por década"),
+            )
+            .child(chart_element)
+            .child(label_row);
+
+        // ── Two-column lower section ──────────────────────────────────────────
+
+        // Left: DB table counts
+        let db_counts: gpui::AnyElement = if let Some(status) = &self.db_status {
+            let mut col = div().flex().flex_col().gap_0p5();
             let mut sorted: Vec<_> = status.counts.iter().collect();
             sorted.sort_by_key(|(k, _)| k.as_str());
-            for (table, count) in sorted {
-                count_col = count_col.child(
+            for (table, count) in &sorted {
+                let label = table_label(table.as_str());
+                if label == "Otro" { continue; } // skip unknown tables
+                col = col.child(
                     div()
-                        .flex()
-                        .gap_2()
-                        .text_xs()
+                        .flex().flex_row().gap_2().text_xs()
                         .child(
-                            div()
-                                .text_color(theme.tokens.colors.text.muted)
-                                .w(px(200.0))
-                                .child(table_label(table.as_str())),
+                            div().flex_1().text_color(c_muted).child(label),
                         )
                         .child(
-                            div()
-                                .text_color(theme.tokens.colors.text.primary)
-                                .child(count.to_string()),
+                            div().w(px(70.0)).text_color(c_primary)
+                                .child(format_count(*(*count) as usize)),
                         ),
                 );
             }
-            count_col.into_any_element()
+            col.into_any_element()
         } else {
-            div()
-                .text_xs()
-                .text_color(theme.tokens.colors.text.disabled)
-                .child(t.loading_stats)
-                .into_any_element()
+            div().text_xs().text_color(c_dis)
+                .child(t.loading_stats).into_any_element()
         };
 
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .bg(theme.tokens.colors.bg.app)
+        let left_col = div()
+            .w(gpui::relative(0.5))
+            .p_3()
+            .bg(c_panel).border_1().border_color(c_border)
+            .flex().flex_col().gap_1()
             .child(
-                div()
-                    .px_3()
-                    .pt_3()
-                    .pb_1()
-                    .text_sm()
-                    .text_color(theme.tokens.colors.text.primary)
-                    .child(t.about_title),
+                div().text_xs().text_color(c_muted).mb_1()
+                    .child("Tablas de la base de datos"),
             )
+            .child(db_counts);
+
+        // Right: Person analytics
+        let pct = |n: usize| -> String {
+            if person_count == 0 { "—".to_string() }
+            else { format!("{:.0}%", n as f64 / person_count as f64 * 100.0) }
+        };
+
+        fn analytics_row(
+            label: &'static str,
+            value: String,
+            pct_str: String,
+            theme: &crate::gui::theme::AppTheme,
+        ) -> impl IntoElement {
+            let c_muted   = theme.tokens.colors.text.muted;
+            let c_primary = theme.tokens.colors.text.primary;
+            let c_dis     = theme.tokens.colors.text.disabled;
+            div().flex().flex_row().gap_2().text_xs()
+                .child(div().flex_1().text_color(c_muted).child(label))
+                .child(div().w(px(55.0)).text_color(c_primary).child(value))
+                .child(div().w(px(45.0)).text_color(c_dis).child(pct_str))
+        }
+
+        let right_col = div()
+            .w(gpui::relative(0.5))
+            .p_3()
+            .bg(c_panel).border_1().border_color(c_border)
+            .flex().flex_col().gap_1()
+            .child(
+                div().text_xs().text_color(c_muted).mb_1()
+                    .child("Estadísticas de personas"),
+            )
+            .child(analytics_row("Con fecha de nacimiento",
+                format_count(with_birth), pct(with_birth), theme))
+            .child(analytics_row("Con fecha de fallecimiento",
+                format_count(with_death), pct(with_death), theme))
+            .child(analytics_row("Vinculados a FamilySearch",
+                format_count(with_fs), pct(with_fs), theme))
+            .child(
+                div().flex().flex_row().gap_2().text_xs().mt_1()
+                    .child(div().flex_1().text_color(c_muted).child("Nacimiento más antiguo"))
+                    .child(
+                        div().w(px(100.0)).text_color(c_primary)
+                            .child(earliest_birth.map(|y| y.to_string()).unwrap_or_else(|| "—".to_string())),
+                    ),
+            )
+            .child(
+                div().flex().flex_row().gap_2().text_xs()
+                    .child(div().flex_1().text_color(c_muted).child("Nacimiento más reciente"))
+                    .child(
+                        div().w(px(100.0)).text_color(c_primary)
+                            .child(latest_birth.map(|y| y.to_string()).unwrap_or_else(|| "—".to_string())),
+                    ),
+            )
+            .when(self.dna.loaded, |d| {
+                d.child(
+                    div().mt_2().pt_2().border_t_1().border_color(c_border)
+                        .text_xs().text_color(c_muted)
+                        .child(format!("ADN cargado: {}",
+                            self.dna.person_id.as_deref().unwrap_or("—")))
+                )
+                .child(
+                    div().flex().flex_row().gap_2().text_xs()
+                        .child(div().flex_1().text_color(c_muted).child("Matches ADN"))
+                        .child(
+                            div().w(px(100.0)).text_color(c_primary).child(
+                                self.dna.matches.as_ref()
+                                    .map(|m| format_count(m.items.len()))
+                                    .unwrap_or_else(|| "—".to_string()),
+                            ),
+                        ),
+                )
+                .child(
+                    div().flex().flex_row().gap_2().text_xs()
+                        .child(div().flex_1().text_color(c_muted).child("SNPs cargados"))
+                        .child(
+                            div().w(px(100.0)).text_color(c_primary)
+                                .child(format_count(self.dna.snp_total)),
+                        ),
+                )
+            });
+
+        let columns = div()
+            .flex().flex_row().gap_2().mx_3().mt_2()
+            .child(left_col)
+            .child(right_col);
+
+        // ── DB path footer ────────────────────────────────────────────────────
+        let footer = div()
+            .px_3().py_2().mt_2()
+            .border_t_1().border_color(c_border)
+            .flex().flex_row().gap_2().items_center()
+            .child(
+                div().text_xs().text_color(c_muted).child("Base de datos:"),
+            )
+            .child(
+                div().flex_1().text_xs().text_color(c_dis)
+                    .child(self.db_path.display().to_string()),
+            );
+
+        div()
+            .size_full().flex().flex_col().bg(bg_app)
             .child(
                 div()
                     .id("info-scroll")
                     .flex_grow()
                     .overflow_scroll()
-                    .scrollbar_width(gpui::px(8.0))
-                    .flex()
-                    .flex_col()
-                    .px_3()
-                    .pb_3()
-                    .gap_2()
-                    .child(
-                        div()
-                            .p_3()
-                            .bg(theme.tokens.colors.bg.panel)
-                            .border_1()
-                            .border_color(theme.tokens.colors.border.default)
-                            .flex()
-                            .flex_col()
-                            .gap_1()
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(theme.tokens.colors.text.secondary)
-                                    .child(t.about_subtitle),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.text.muted)
-                                    .child(format!("{}: {person_count}", t.people_in_memory)),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.text.muted)
-                                    .child(format!("{}: {}", t.database_label, self.db_path.display())),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .p_3()
-                            .bg(theme.tokens.colors.bg.panel)
-                            .border_1()
-                            .border_color(theme.tokens.colors.border.default)
-                            .flex()
-                            .flex_col()
-                            .gap_1()
-                            .child(
-                                div()
-                                    .text_sm()
-                                    .text_color(theme.tokens.colors.text.secondary)
-                                    .child(t.counts_title),
-                            )
-                            .child(counts_section),
-                    ),
-            ) // close scrollable div
+                    .scrollbar_width(px(8.0))
+                    .flex().flex_col().pb_3()
+                    .child(stat_row)
+                    .child(chart_section)
+                    .child(columns),
+            )
+            .child(footer)
+    }
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+
+fn format_count(n: usize) -> String {
+    if n >= 1_000_000 {
+        format!("{:.1}M", n as f64 / 1_000_000.0)
+    } else if n >= 1_000 {
+        format!("{:.1}k", n as f64 / 1_000.0)
+    } else {
+        n.to_string()
     }
 }

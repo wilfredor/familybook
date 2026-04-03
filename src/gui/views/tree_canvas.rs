@@ -24,6 +24,7 @@ impl GpuiRoot {
         let edge_spouse_child_color: gpui::Rgba = theme.tokens.colors.accent.hover.into();
 
         let layout_for_canvas = layout.clone();
+        let curved_edges = self.tree.curved_edges;
 
         // Build the set of edges replaced by the U-bracket from layout.family_brackets.
         let bracket_skip_edges: std::collections::HashSet<(usize, usize)> = layout
@@ -59,22 +60,8 @@ impl GpuiRoot {
                 // Card box dimensions in screen pixels (scaled with zoom).
                 let card_half_w = CARD_W * 0.5 * zoom_scale;
                 let card_top_offset = CARD_TOP_OFFSET * zoom_scale;
-                let node_card_bottom = |_n: &VisualNode| -> f32 { CARD_BOT_OFFSET * zoom_scale };
+                let card_bottom_px = CARD_BOT_OFFSET * zoom_scale;
                 let anchor_r = CARD_TOP_OFFSET * zoom_scale;
-
-                let paint_segments = |segs: &[(NodePoint, NodePoint)],
-                                      color: gpui::Rgba,
-                                      width: f32,
-                                      window: &mut Window| {
-                    for (a, b) in segs {
-                        let mut builder = PathBuilder::stroke(px(width));
-                        builder.move_to(point(px(a.x), px(a.y)));
-                        builder.line_to(point(px(b.x), px(b.y)));
-                        if let Ok(path) = builder.build() {
-                            window.paint_path(path, color);
-                        }
-                    }
-                };
 
                 // ── Regular edges (skipping bracket-replaced ones) ──────────
                 for edge in &layout.edges {
@@ -105,8 +92,8 @@ impl GpuiRoot {
                         stroke_width = (line_width * 1.18).clamp(1.1, 3.0);
                     }
 
-                    let from_bot = node_card_bottom(from);
-                    let to_bot = node_card_bottom(to);
+                    let from_bot = card_bottom_px;
+                    let to_bot = card_bottom_px;
                     let points = super::tree_helpers::edge_points(
                         edge.role,
                         from_center,
@@ -115,6 +102,7 @@ impl GpuiRoot {
                         card_half_w,
                         from_bot,
                         to_bot,
+                        curved_edges,
                     );
                     let mut builder = PathBuilder::stroke(px(stroke_width));
                     for (idx, p) in points.iter().enumerate() {
@@ -157,7 +145,7 @@ impl GpuiRoot {
                     out
                 };
                 let paint_polyline =
-                    |pts: &Vec<NodePoint>, color: gpui::Rgba, width: f32, window: &mut Window| {
+                    |pts: &[NodePoint], color: gpui::Rgba, width: f32, window: &mut Window| {
                         if pts.is_empty() {
                             return;
                         }
@@ -178,9 +166,7 @@ impl GpuiRoot {
                 // First pass: collect bracket extents (in screen px) so we can resolve horizontal overlaps.
                 struct BracketInfo {
                     rx: f32,
-                    ry: f32,
                     sx: f32,
-                    sy: f32,
                     child_xs: Vec<f32>,
                     root_bottom: f32,
                     spouse_bottom: f32,
@@ -192,9 +178,7 @@ impl GpuiRoot {
                     right_x: f32,
                 }
                 let mut bracket_items: Vec<BracketInfo> = Vec::new();
-                for (_b_i, (root_idx, spouse_idx, child_indices)) in
-                    layout.family_brackets.iter().enumerate()
-                {
+                for (root_idx, spouse_idx, child_indices) in &layout.family_brackets {
                     let Some(root_node) = layout.nodes.get(*root_idx) else {
                         continue;
                     };
@@ -225,8 +209,8 @@ impl GpuiRoot {
                         .next()
                         .unwrap_or(ry + zoom_value * V_SPACING);
 
-                    let root_bottom = ry + node_card_bottom(root_node);
-                    let spouse_bottom = sy + node_card_bottom(spouse_node);
+                    let root_bottom = ry + card_bottom_px;
+                    let spouse_bottom = sy + card_bottom_px;
                     let child_top = child_cy - anchor_r;
                     // Minimum visible gap for U-bracket/bus (proportional to card offsets).
                     let min_gap_px = CARD_TOP_OFFSET * 0.75; // ~36px
@@ -242,9 +226,7 @@ impl GpuiRoot {
 
                     bracket_items.push(BracketInfo {
                         rx,
-                        ry,
                         sx,
-                        sy,
                         child_xs,
                         root_bottom,
                         spouse_bottom,

@@ -119,7 +119,6 @@ impl GpuiRoot {
                                             this.animate_pan_to(target_pan_x, target_pan_y, cx);
                                         }
                                     }
-                                    let t = i18n::t(this.lang);
                                 }
                                 Err(err) => {
                                     this.set_error(format!("Error loading siblings: {err:#}"));
@@ -209,7 +208,6 @@ impl GpuiRoot {
                                         this.animate_pan_to(target_pan_x, target_pan_y, cx);
                                     }
                                 }
-                                let t = i18n::t(this.lang);
                             }
                             Err(err) => {
                                 eprintln!("[expand_parents_from] async ERROR: {err:#}");
@@ -287,7 +285,6 @@ impl GpuiRoot {
                             Ok(list) if list.is_empty() => {
                             }
                             Ok(list) => {
-                                let n = list.len();
                                 this.tree.expanded_children_nodes.insert(person_id.clone());
                                 this.tree.collapsed_children_nodes.remove(&person_id);
                                 this.tree.children_cache.insert(person_id.clone(), list);
@@ -310,7 +307,6 @@ impl GpuiRoot {
                                         this.animate_pan_to(target_pan_x, target_pan_y, cx);
                                     }
                                 }
-                                let t = i18n::t(this.lang);
                             }
                             Err(err) => {
                                 this.set_error(format!("Error loading children: {err:#}"));

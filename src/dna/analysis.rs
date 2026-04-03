@@ -747,6 +747,328 @@ fn build_painter_segment(
     }
 }
 
+// ---------------------------------------------------------------------------
+// Raw SNP listing & chromosome counts (for Markers / SNP Encyclopedia tab)
+// ---------------------------------------------------------------------------
+
+/// One row in the SNP encyclopedia table.
+#[derive(Debug, Clone, Serialize)]
+pub struct DnaSnpRow {
+    pub rsid: String,
+    pub chromosome: String,
+    pub position: i64,
+    pub genotype: String,
+    /// Trait name from `dna_traits`, if any SNP association exists.
+    pub trait_name: Option<String>,
+    pub effect: Option<String>,
+    pub category: Option<String>,
+    /// Gene symbol from `dna_snp_annotations` (downloaded from Ensembl).
+    pub gene: Option<String>,
+    /// Most severe variant consequence (e.g. "missense_variant").
+    pub consequence: Option<String>,
+    /// Global minor allele frequency.
+    pub maf: Option<f64>,
+    /// Minor allele nucleotide.
+    pub minor_allele: Option<String>,
+    /// Clinical significance string (e.g. "likely_pathogenic; benign").
+    pub clinical_significance: Option<String>,
+}
+
+/// SNP count per chromosome (for the chromosome ideogram density overlay).
+#[derive(Debug, Clone, Serialize)]
+pub struct DnaChromosomeCount {
+    pub chromosome: String,
+    pub snp_count: i64,
+}
+
+/// Returns a paginated, optionally-filtered list of raw SNPs for a person,
+/// along with the total matching count (for pagination).
+///
+/// `filter` is matched against rsid (case-insensitive LIKE) or chromosome
+/// (exact). Pass `""` to return all SNPs.
+pub fn get_raw_snps_filtered(
+    conn: &Connection,
+    person_id: &str,
+    filter: &str,
+    page: usize,
+    page_size: usize,
+) -> Result<(Vec<DnaSnpRow>, usize)> {
+    let offset = (page * page_size) as i64;
+    let limit = page_size as i64;
+
+    if filter.is_empty() {
+        let total: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM dna_raw_snps WHERE person_id = ?1",
+                params![person_id],
+                |r| r.get(0),
+            )
+            .context("count snps total")?;
+
+        let mut stmt = conn
+            .prepare(
+                "SELECT s.rsid, s.chromosome, s.position, s.genotype,
+                        t.trait_name, t.effect, t.category,
+                        a.gene, a.consequence, a.maf, a.minor_allele, a.clinical_significance
+                 FROM dna_raw_snps s
+                 LEFT JOIN (
+                     SELECT rsid, trait_name, effect, category
+                     FROM dna_traits GROUP BY rsid
+                 ) t ON t.rsid = s.rsid
+                 LEFT JOIN dna_snp_annotations a ON a.rsid = s.rsid
+                 WHERE s.person_id = ?1
+                 ORDER BY CAST(s.chromosome AS INTEGER), s.position
+                 LIMIT ?2 OFFSET ?3",
+            )
+            .context("prepare snps all")?;
+
+        let rows = stmt
+            .query_map(params![person_id, limit, offset], |row| {
+                Ok(DnaSnpRow {
+                    rsid: row.get(0)?,
+                    chromosome: row.get(1)?,
+                    position: row.get(2)?,
+                    genotype: row.get(3)?,
+                    trait_name: row.get(4)?,
+                    effect: row.get(5)?,
+                    category: row.get(6)?,
+                    gene: row.get(7)?,
+                    consequence: row.get(8)?,
+                    maf: row.get(9)?,
+                    minor_allele: row.get(10)?,
+                    clinical_significance: row.get(11)?,
+                })
+            })
+            .context("query snps all")?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .context("collect snps all")?;
+
+        Ok((rows, total as usize))
+    } else {
+        let filter_like = format!("%{}%", filter.to_lowercase());
+
+        let total: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM dna_raw_snps
+                 WHERE person_id = ?1
+                   AND (LOWER(rsid) LIKE ?2 OR chromosome = ?3)",
+                params![person_id, &filter_like, filter],
+                |r| r.get(0),
+            )
+            .context("count snps filtered")?;
+
+        let mut stmt = conn
+            .prepare(
+                "SELECT s.rsid, s.chromosome, s.position, s.genotype,
+                        t.trait_name, t.effect, t.category,
+                        a.gene, a.consequence, a.maf, a.minor_allele, a.clinical_significance
+                 FROM dna_raw_snps s
+                 LEFT JOIN (
+                     SELECT rsid, trait_name, effect, category
+                     FROM dna_traits GROUP BY rsid
+                 ) t ON t.rsid = s.rsid
+                 LEFT JOIN dna_snp_annotations a ON a.rsid = s.rsid
+                 WHERE s.person_id = ?1
+                   AND (LOWER(s.rsid) LIKE ?2 OR s.chromosome = ?3)
+                 ORDER BY CAST(s.chromosome AS INTEGER), s.position
+                 LIMIT ?4 OFFSET ?5",
+            )
+            .context("prepare snps filtered")?;
+
+        let rows = stmt
+            .query_map(
+                params![person_id, &filter_like, filter, limit, offset],
+                |row| {
+                    Ok(DnaSnpRow {
+                        rsid: row.get(0)?,
+                        chromosome: row.get(1)?,
+                        position: row.get(2)?,
+                        genotype: row.get(3)?,
+                        trait_name: row.get(4)?,
+                        effect: row.get(5)?,
+                        category: row.get(6)?,
+                        gene: row.get(7)?,
+                        consequence: row.get(8)?,
+                        maf: row.get(9)?,
+                        minor_allele: row.get(10)?,
+                        clinical_significance: row.get(11)?,
+                    })
+                },
+            )
+            .context("query snps filtered")?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .context("collect snps filtered")?;
+
+        Ok((rows, total as usize))
+    }
+}
+
+/// One SNP record for the chromosome detail view (all SNPs on a single chromosome).
+#[derive(Debug, Clone, Serialize)]
+pub struct DnaChromosomeSnp {
+    pub rsid: String,
+    pub position: i64,
+    pub genotype: String,
+    /// True if heterozygous (two different alleles).
+    pub heterozygous: bool,
+    pub trait_name: Option<String>,
+    pub effect: Option<String>,
+}
+
+/// Returns all SNPs for a specific chromosome, ordered by position.
+/// Used to draw tick marks in the chromosome detail view.
+pub fn get_snps_for_chromosome(
+    conn: &Connection,
+    person_id: &str,
+    chromosome: &str,
+) -> Result<Vec<DnaChromosomeSnp>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT s.rsid, s.position, s.genotype,
+                    t.trait_name, t.effect
+             FROM dna_raw_snps s
+             LEFT JOIN (SELECT rsid, trait_name, effect FROM dna_traits GROUP BY rsid) t
+               ON t.rsid = s.rsid
+             WHERE s.person_id = ?1 AND s.chromosome = ?2
+             ORDER BY s.position",
+        )
+        .context("prepare get_snps_for_chromosome")?;
+
+    let rows = stmt
+        .query_map(params![person_id, chromosome], |row| {
+            let genotype: String = row.get(2)?;
+            let heterozygous = is_heterozygous(&genotype);
+            Ok(DnaChromosomeSnp {
+                rsid: row.get(0)?,
+                position: row.get(1)?,
+                genotype,
+                heterozygous,
+                trait_name: row.get(3)?,
+                effect: row.get(4)?,
+            })
+        })
+        .context("query get_snps_for_chromosome")?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .context("collect get_snps_for_chromosome")?;
+
+    Ok(rows)
+}
+
+/// Returns true when the genotype has two different alleles.
+fn is_heterozygous(genotype: &str) -> bool {
+    if genotype.len() != 2 || genotype.contains('-') {
+        return false;
+    }
+    let mut chars = genotype.chars();
+    let a = chars.next();
+    let b = chars.next();
+    a != b
+}
+
+/// Returns SNP counts per chromosome for the ideogram density overlay.
+pub fn get_snp_chromosome_counts(
+    conn: &Connection,
+    person_id: &str,
+) -> Result<Vec<DnaChromosomeCount>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT chromosome, COUNT(*) AS cnt
+             FROM dna_raw_snps
+             WHERE person_id = ?1
+             GROUP BY chromosome
+             ORDER BY CAST(chromosome AS INTEGER), chromosome",
+        )
+        .context("prepare snp_chr_counts")?;
+
+    let rows = stmt
+        .query_map(params![person_id], |row| {
+            Ok(DnaChromosomeCount {
+                chromosome: row.get(0)?,
+                snp_count: row.get(1)?,
+            })
+        })
+        .context("query snp_chr_counts")?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .context("collect snp_chr_counts")?;
+
+    Ok(rows)
+}
+
+// ── Genome-wide SNP quality-control statistics ─────────────────────────────
+
+/// Platform-level QC statistics for a person's raw SNP data.
+#[derive(Debug, Clone, Serialize)]
+pub struct SnpGenomeStats {
+    /// Total SNPs loaded (all rows in dna_raw_snps for this person).
+    pub total_snps: i64,
+    /// SNPs with a valid non-missing call (genotype doesn't contain '-').
+    pub called_snps: i64,
+    /// SNPs that are missing/no-call.
+    pub missing_snps: i64,
+    /// called / total (0.0–1.0).
+    pub typing_rate: f64,
+    /// Heterozygous SNPs (two distinct alleles, e.g. "AT", "CG").
+    pub het_snps: i64,
+    /// Homozygous SNPs (identical alleles, e.g. "AA", "TT").
+    pub hom_snps: i64,
+    /// het / called (0.0–1.0).
+    pub het_rate: f64,
+    /// Number of distinct chromosomes with ≥1 SNP.
+    pub chromosomes_with_data: i64,
+    /// Total unique rsIDs with a trait annotation (joined to dna_traits).
+    pub annotated_snps: i64,
+}
+
+pub fn get_snp_genome_stats(conn: &Connection, person_id: &str) -> Result<SnpGenomeStats> {
+    // Single-pass aggregate query: count total, missing, het, hom, chromosomes.
+    let (total, called, missing, het, hom, chrs): (i64, i64, i64, i64, i64, i64) = conn
+        .query_row(
+            "SELECT
+                COUNT(*) AS total,
+                COUNT(CASE WHEN genotype NOT LIKE '%-%' THEN 1 END) AS called,
+                COUNT(CASE WHEN genotype LIKE '%-%' THEN 1 END) AS missing,
+                COUNT(CASE WHEN LENGTH(genotype)=2
+                              AND SUBSTR(genotype,1,1) != SUBSTR(genotype,2,1)
+                              AND genotype NOT LIKE '%-%' THEN 1 END) AS het,
+                COUNT(CASE WHEN LENGTH(genotype)=2
+                              AND SUBSTR(genotype,1,1)  = SUBSTR(genotype,2,1)
+                              AND genotype NOT LIKE '%-%' THEN 1 END) AS hom,
+                COUNT(DISTINCT chromosome) AS chrs
+             FROM dna_raw_snps
+             WHERE person_id = ?1",
+            params![person_id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+        )
+        .context("query snp_genome_stats")?;
+
+    // Count annotated SNPs (rsids present in dna_traits).
+    let annotated: i64 = conn
+        .query_row(
+            "SELECT COUNT(DISTINCT s.rsid)
+             FROM dna_raw_snps s
+             INNER JOIN dna_traits t ON t.rsid = s.rsid
+             WHERE s.person_id = ?1",
+            params![person_id],
+            |r| r.get(0),
+        )
+        .context("query annotated snp count")?;
+
+    let typing_rate = if total > 0 { called as f64 / total as f64 } else { 0.0 };
+    let het_rate    = if called > 0 { het    as f64 / called as f64 } else { 0.0 };
+
+    Ok(SnpGenomeStats {
+        total_snps: total,
+        called_snps: called,
+        missing_snps: missing,
+        typing_rate,
+        het_snps: het,
+        hom_snps: hom,
+        het_rate,
+        chromosomes_with_data: chrs,
+        annotated_snps: annotated,
+    })
+}
+
 pub fn get_dna_painter(conn: &Connection, person_id: &str) -> Result<DnaPainterResponse> {
     let raw_segs = load_painter_segments(conn, person_id)?;
     let all_traits = load_painter_traits(conn, person_id)?;

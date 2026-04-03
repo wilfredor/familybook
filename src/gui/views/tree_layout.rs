@@ -363,8 +363,14 @@ pub(crate) fn insert_node(
                 existing.gender = person.gender.clone();
             }
             if !existing.has_portrait && person.portrait_url.is_some() {
-                existing.has_portrait = true;
-                existing.portrait_url = person.portrait_url.clone();
+                let exists = person
+                    .portrait_url
+                    .as_deref()
+                    .is_some_and(|p| std::path::Path::new(p).exists());
+                if exists {
+                    existing.has_portrait = true;
+                    existing.portrait_url = person.portrait_url.clone();
+                }
             }
             if existing.years_label.is_none() {
                 existing.years_label = person_year_span(person);
@@ -383,7 +389,10 @@ pub(crate) fn insert_node(
         role,
         is_stub: person.is_stub == 1,
         gender: person.gender.clone(),
-        has_portrait: person.portrait_url.is_some(),
+        has_portrait: person
+            .portrait_url
+            .as_deref()
+            .is_some_and(|p| std::path::Path::new(p).exists()),
         portrait_url: person.portrait_url.clone(),
         years_label: person_year_span(person),
         has_parents: person.has_parents,
@@ -412,7 +421,7 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
     }
     let padding_px: f32 = 12.0;
     // Small extra vertical breathing room to improve separation of distant generations.
-    let vertical_extra_factor: f32 = 1.15;
+    let vertical_extra_factor: f32 = 1.40;
     // Cards are now zoom-scaled on screen, so overlap constraints should be kept
     // in world units (not divided by zoom) to preserve stable geometry while zooming.
     let needed_gap_world = CARD_W + padding_px;
@@ -433,9 +442,9 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
         let rows: Vec<f32> = gens.iter().map(|g| (*g as f32) * V_SPACING).collect();
         let center_y = rows.iter().sum::<f32>() / (rows.len() as f32);
 
-        // Per-generation vertical gap scaling
-        const V_GEN_FACTOR: f32 = 0.30; // stronger multiplier for vertical spacing
-        const V_GEN_POW: f32 = 1.25; // non-linear exponent for distant generations
+        // Per-generation vertical gap scaling (0 = uniform spacing, no extra for deep gens)
+        const V_GEN_FACTOR: f32 = 0.0;
+        const V_GEN_POW: f32 = 1.25; // only used when V_GEN_FACTOR > 0
         const MAX_EFFECTIVE_GEN_MAG: u32 = 512;
 
         let mut new_rows: Vec<f32> = Vec::with_capacity(rows.len());
@@ -509,69 +518,14 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
         bracket_groups.push(members);
     }
 
-    // Build downward adjacency (parent -> child) based on y positions so we can estimate subtree sizes.
-    let mut adj: Vec<Vec<usize>> = vec![Vec::new(); n];
-    for e in &layout.edges {
-        if e.from < n && e.to < n {
-            let from_y = layout.nodes[e.from].center.y;
-            let to_y = layout.nodes[e.to].center.y;
-            if to_y > from_y {
-                adj[e.from].push(e.to);
-            } else if from_y > to_y {
-                adj[e.to].push(e.from);
-            }
-        }
-    }
+    // All nodes get equal weight; weight_factor=0.0 makes per-node sizing a no-op.
+    let weights: Vec<f32> = vec![1.0; n];
 
-    // Compute descendant counts per node (simple BFS), capped to avoid oversized weights.
-    let mut desc_count: Vec<usize> = vec![0; n];
-    for i in 0..n {
-        let mut visited_d = vec![false; n];
-        let mut stack = vec![i];
-        visited_d[i] = true;
-        let mut count = 0usize;
-        while let Some(cur) = stack.pop() {
-            for &ch in &adj[cur] {
-                if !visited_d[ch] {
-                    visited_d[ch] = true;
-                    count += 1;
-                    stack.push(ch);
-                }
-            }
-        }
-        desc_count[i] = count;
-    }
-
-    // Weight function: compute a lightweight float weight per node based on descendant count.
-    // Use a small factor so nodes with more descendants get extra space but not whole extra card widths.
-    let max_extra = 6usize;
-    // Keep subtree weighting stable across zoom levels, so zoom behaves like a camera.
-    let weight_factor: f32 = 0.08;
-    let weights: Vec<f32> = desc_count
-        .iter()
-        .map(|&c| 1.0 + (c.min(max_extra) as f32) * weight_factor)
-        .collect();
-
-    let mut visited = vec![false; n];
-    for i in 0..n {
-        if visited[i] {
-            continue;
-        }
-        let mut stack = vec![i];
-        visited[i] = true;
-        let mut comp = Vec::new();
-        while let Some(cur) = stack.pop() {
-            comp.push(cur);
-            for j in 0..n {
-                if !visited[j] {
-                    // check vertical overlap using recomputed extents
-                    if !(y_bot[cur] < y_top[j] || y_bot[j] < y_top[cur]) {
-                        visited[j] = true;
-                        stack.push(j);
-                    }
-                }
-            }
-        }
+    // After the vertical pass, adjacent rows are separated by at least needed_v_gap_world,
+    // so vertically-overlapping components map exactly to generation rows already in gen_map.
+    // Iterating gen_map is O(n log n) vs the O(n²) BFS this replaces.
+    for (_gen, comp) in &gen_map {
+        let comp_set: std::collections::HashSet<usize> = comp.iter().copied().collect();
         if comp.len() <= 1 {
             continue;
         }
@@ -604,14 +558,14 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
         use std::collections::HashSet;
         let mut seen_groups: HashSet<usize> = HashSet::new();
         let mut groups_in_comp: Vec<Vec<usize>> = Vec::new();
-        for &node_idx in &comp {
+        for &node_idx in comp {
             if let Some(gid) = node_group[node_idx] {
                 if seen_groups.insert(gid) {
                     // include the bracket group, but only members that are in this component
                     let members = bracket_groups[gid]
                         .iter()
                         .copied()
-                        .filter(|m| comp.contains(m))
+                        .filter(|m| comp_set.contains(m))
                         .collect::<Vec<_>>();
                     if !members.is_empty() {
                         groups_in_comp.push(members);
@@ -680,7 +634,7 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
         if groups_in_comp.len() > 1 {
             // build group bounds in the current order and compute an average generation per group
             let mut group_bounds: Vec<(f32, f32, Vec<usize>, f32)> = Vec::new();
-            const GEN_GAP_FACTOR: f32 = 0.20; // extra gap per generation (tunable)
+            const GEN_GAP_FACTOR: f32 = 0.0; // no extra gap per generation
             for &grp_idx in &order {
                 let members = groups_in_comp[grp_idx].clone();
                 let left = members
@@ -764,6 +718,7 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
             }
         }
     }
+
 }
 
 #[cfg(test)]
