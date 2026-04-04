@@ -115,8 +115,8 @@ pub(crate) enum AppMessage {
     SetPedigreeDepth(usize),
     /// Switch the tree layout presentation.
     SetTreeLayoutMode(crate::gui::views::tree::TreeLayoutMode),
-    /// Enable or disable the hand/pan tool.
-    SetHandTool(bool),
+    /// Switch the fan-chart presentation variant.
+    SetTreeFanChartStyle(crate::gui::views::tree::FanChartStyle),
     /// Export the tree as SVG.
     ExportTreeSvg,
     /// Export the tree as PDF.

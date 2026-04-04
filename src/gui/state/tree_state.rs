@@ -4,7 +4,7 @@ use familybook::db::tree::{FamilyTree, PedigreeTree};
 use gpui::MouseButton;
 use gpui::Pixels;
 
-use crate::gui::views::tree::{GraphLayout, TreeLayoutMode};
+use crate::gui::views::tree::{FanChartStyle, GraphLayout, TreeLayoutMode};
 
 #[derive(Debug)]
 pub(crate) struct TreeState {
@@ -18,9 +18,9 @@ pub(crate) struct TreeState {
     // Edge style
     pub(crate) curved_edges: bool,
     pub(crate) layout_mode: TreeLayoutMode,
+    pub(crate) fan_chart_style: FanChartStyle,
 
-    // Pan tool
-    pub(crate) hand_tool_enabled: bool,
+    // Pan / drag
     pub(crate) dragging: bool,
     pub(crate) drag_moved: bool,
     pub(crate) drag_button: Option<MouseButton>,
@@ -57,11 +57,33 @@ pub(crate) struct TreeState {
     pub(crate) active_spouse_id: Option<String>,
     pub(crate) spouse_menu_open: bool,
 
+    // Extra-spouse expansion (non-root nodes show their spouse on ⚭ click)
+    pub(crate) expanded_spouses: std::collections::HashSet<String>,
+    pub(crate) spouses_cache:
+        std::collections::HashMap<String, Vec<familybook::db::tree::PersonSummary>>,
+    /// Person whose non-root spouse picker is currently open.
+    pub(crate) node_spouse_menu_open: Option<String>,
+    /// All available spouses per non-root person, loaded when picker opens.
+    pub(crate) node_spouses_available:
+        std::collections::HashMap<String, Vec<familybook::db::tree::PersonSummary>>,
+    /// Shared children per non-root couple, keyed by (person_id, spouse_id).
+    /// Outer key = non-root person_id; inner key = spouse_id.
+    pub(crate) couple_children_cache: std::collections::HashMap<
+        String,
+        std::collections::HashMap<String, Vec<familybook::db::tree::PersonSummary>>,
+    >,
+
     // Auto-enrich tracking
     pub(crate) last_auto_enriched_root: Option<String>,
 
+    // Layout mode combobox
+    pub(crate) layout_combo_open: bool,
+
     // Node inline add menu
     pub(crate) node_add_menu_open: Option<String>,
+
+    // Hover tracking (which card the cursor is over)
+    pub(crate) hovered_node_idx: Option<usize>,
 
     // Path highlight (from Connections view)
     pub(crate) highlighted_path_ids: std::collections::HashSet<String>,
@@ -88,7 +110,7 @@ impl TreeState {
             tree_h: 0.0,
             curved_edges: true,
             layout_mode: TreeLayoutMode::Standard,
-            hand_tool_enabled: false,
+            fan_chart_style: FanChartStyle::Traditional,
             dragging: false,
             drag_moved: false,
             drag_button: None,
@@ -109,8 +131,15 @@ impl TreeState {
             collapsed_children_nodes: std::collections::HashSet::new(),
             active_spouse_id: None,
             spouse_menu_open: false,
+            expanded_spouses: std::collections::HashSet::new(),
+            spouses_cache: std::collections::HashMap::new(),
+            node_spouse_menu_open: None,
+            node_spouses_available: std::collections::HashMap::new(),
+            couple_children_cache: std::collections::HashMap::new(),
             last_auto_enriched_root: None,
+            layout_combo_open: false,
             node_add_menu_open: None,
+            hovered_node_idx: None,
             highlighted_path_ids: std::collections::HashSet::new(),
             tree_loading: false,
             family_tree: None,

@@ -70,7 +70,9 @@ pub fn list_people(
             ORDER BY p.name COLLATE NOCASE, p.person_id
             LIMIT ?1 OFFSET ?2"
         );
-        let mut stmt = conn.prepare(&sql).context("prepare list_people")?;
+        let mut stmt = conn
+            .prepare_cached(&sql)
+            .context("prepare_cached list_people")?;
 
         stmt.query_map(params![limit, offset], map_row)
             .context("query list_people")?
@@ -85,7 +87,9 @@ pub fn list_people(
             ORDER BY p.name COLLATE NOCASE, p.person_id
             LIMIT ?3 OFFSET ?4"
         );
-        let mut stmt = conn.prepare(&sql).context("prepare list_people (search)")?;
+        let mut stmt = conn
+            .prepare_cached(&sql)
+            .context("prepare_cached list_people (search)")?;
 
         stmt.query_map(params![pattern, pattern, limit, offset], map_row)
             .context("query list_people (search)")?
@@ -117,7 +121,7 @@ pub fn count_people(conn: &Connection, query: &str) -> Result<i64> {
 
 pub fn list_people_lookup(conn: &Connection) -> Result<Vec<PersonLookupRow>> {
     let mut stmt = conn
-        .prepare(
+        .prepare_cached(
             "
             SELECT p.person_id, p.name, p.birth_date, p.death_date,
                    pei.external_id AS fs_id
@@ -128,7 +132,7 @@ pub fn list_people_lookup(conn: &Connection) -> Result<Vec<PersonLookupRow>> {
             ORDER BY p.name COLLATE NOCASE, p.person_id
             ",
         )
-        .context("prepare list_people_lookup")?;
+        .context("prepare_cached list_people_lookup")?;
 
     let rows = stmt
         .query_map([], |row| {
@@ -153,7 +157,9 @@ pub fn get_person(conn: &Connection, person_id: &str) -> Result<Option<PersonRow
         "{SELECT_CLAUSE}
         WHERE p.person_id = ?1"
     );
-    let mut stmt = conn.prepare(&sql).context("prepare get_person")?;
+    let mut stmt = conn
+        .prepare_cached(&sql)
+        .context("prepare_cached get_person")?;
 
     stmt.query_row(rusqlite::params![person_id], |row| map_row(row))
         .optional()
@@ -178,7 +184,7 @@ pub fn find_name_candidates(
     let pattern = search_term.to_lowercase();
 
     let mut stmt = conn
-        .prepare(
+        .prepare_cached(
             "
             SELECT
                 p.person_id,

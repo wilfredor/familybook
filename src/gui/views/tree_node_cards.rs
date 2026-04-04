@@ -230,87 +230,61 @@ impl GpuiRoot {
                 let pid_click = pid.clone();
                 card = card.on_click(cx.listener(move |this, _, _, cx| {
                     if !this.tree.drag_moved {
-                        this.select_root_from_node(pid_click.clone(), cx);
+                        if is_root {
+                            this.select_root_from_node(pid_click.clone(), cx);
+                        } else {
+                            this.select_person_for_view(pid_click.clone(), cx);
+                        }
                     }
                 }));
             }
 
-            // ♥ button in top-left corner — only on the ACTIVE spouse's card
-            // (or the first visible spouse when showing all), and only when
-            // there are multiple possible spouses to choose from.
-            if matches!(node.role, NodeRole::Spouse) {
-                let all_spouses_count = self
-                    .tree
-                    .family_tree
-                    .as_ref()
-                    .map(|f| family_level_nodes(f, "spouse").len())
-                    .unwrap_or(0);
-                let is_active_spouse = match &self.tree.active_spouse_id {
-                    Some(id) => id == &node.person_id,
-                    None => layout
-                        .nodes
-                        .iter()
-                        .find(|n| matches!(n.role, NodeRole::Spouse))
-                        .is_some_and(|first| first.person_id == node.person_id),
-                };
-                if all_spouses_count > 1 && is_active_spouse {
-                    let menu_open_now = self.tree.spouse_menu_open;
-                    let heart_size = (18.0 * zoom_scale).clamp(14.0, 34.0);
-                    let btn_x = center.x - card_w / 2.0 + (3.0 * zoom_scale).clamp(2.0, 8.0);
-                    let btn_y = center.y - card_top_offset + (7.0 * zoom_scale).clamp(3.0, 14.0);
-                    let heart_id = gpui::SharedString::from(format!("spouse-heart-{node_idx}"));
-                    let heart = div()
-                        .id(heart_id)
-                        .absolute()
-                        .left(px(btn_x))
-                        .top(px(btn_y))
-                        .w(px(heart_size))
-                        .h(px(heart_size))
-                        .rounded_full()
-                        .border_1()
-                        .border_color(theme.tokens.colors.accent.default)
-                        .bg(if menu_open_now {
-                            theme.tokens.colors.accent.default
-                        } else {
-                            theme.tokens.colors.bg.panel
-                        })
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .text_size(px((10.0 * zoom_scale).clamp(8.0, 18.0)))
-                        .text_color(if menu_open_now {
-                            theme.tokens.colors.text.inverse
-                        } else {
-                            theme.tokens.colors.accent.default
-                        })
-                        .cursor_pointer()
-                        .hover(|h| h.opacity(0.8))
-                        .child("♥")
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |this, _, _, cx| {
-                                cx.stop_propagation();
-                                this.tree.spouse_menu_open = !this.tree.spouse_menu_open;
-                                cx.notify();
-                            }),
-                        );
-                    node_elements.push(heart.into_any_element());
-                }
-            }
+            // Transparent hover zone: covers the card + the surrounding button area so that
+            // moving the cursor from the card edge to an overlay button keeps `is_hovered` true
+            // (no flicker). Inserted BEFORE the card so it sits beneath everything and never
+            // intercepts clicks meant for the card or buttons.
+            let btn_pad = (18.0 * zoom_scale).clamp(14.0, 34.0); // matches expand button size
+            let zone_left = center.x - card_w * 0.5 - btn_pad * 0.5;
+            let zone_top = center.y - card_top_offset - btn_pad * 0.5;
+            let zone_w = card_w + btn_pad;
+            let zone_h = card_top_offset + CARD_BOT_OFFSET * zoom_scale + btn_pad;
+            let zone_id = gpui::SharedString::from(format!("node-zone-{node_idx}"));
+            let hover_zone = div()
+                .id(zone_id)
+                .absolute()
+                .left(px(zone_left))
+                .top(px(zone_top))
+                .w(px(zone_w))
+                .h(px(zone_h))
+                .on_hover(cx.listener(move |this, hovered, _, cx| {
+                    let new = if *hovered { Some(node_idx) } else { None };
+                    if this.tree.hovered_node_idx != new {
+                        this.tree.hovered_node_idx = new;
+                        cx.notify();
+                    }
+                }));
 
-            // ♥ on root card — shows when there are multiple spouses
+            let node_menu_open = self.tree.node_spouse_menu_open.as_deref() == Some(pid.as_str());
+            let is_hovered = self.tree.hovered_node_idx == Some(node_idx) || node_menu_open;
+
+            // ⚭ button — built now but pushed AFTER the card so it renders on top.
+            let mut heart_element: Option<gpui::AnyElement> = None;
+
+            let spouse_menu_open = self.tree.spouse_menu_open;
+            let heart_size = (18.0 * zoom_scale).clamp(14.0, 34.0);
+            let btn_x = center.x + card_w / 2.0 - heart_size / 2.0;
+            let btn_y = center.y - card_top_offset + (7.0 * zoom_scale).clamp(3.0, 14.0);
+
             if is_root {
+                // ⚭ on root card — opens multi-spouse picker (only when >1 spouse)
                 let all_spouses_count = self
                     .tree
                     .family_tree
                     .as_ref()
                     .map(|f| family_level_nodes(f, "spouse").len())
                     .unwrap_or(0);
-                if all_spouses_count > 1 {
+                if (is_hovered || spouse_menu_open) && all_spouses_count > 1 {
                     let menu_open_now = self.tree.spouse_menu_open;
-                    let heart_size = (18.0 * zoom_scale).clamp(14.0, 34.0);
-                    let btn_x = center.x + card_w / 2.0 - heart_size / 2.0;
-                    let btn_y = center.y - card_top_offset + (7.0 * zoom_scale).clamp(3.0, 14.0);
                     let heart_id = gpui::SharedString::from(format!("root-heart-{node_idx}"));
                     let heart = div()
                         .id(heart_id)
@@ -338,7 +312,7 @@ impl GpuiRoot {
                         })
                         .cursor_pointer()
                         .hover(|h| h.opacity(0.8))
-                        .child("♥")
+                        .child("⚭")
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
@@ -347,8 +321,49 @@ impl GpuiRoot {
                                 cx.notify();
                             }),
                         );
-                    node_elements.push(heart.into_any_element());
+                    heart_element = Some(heart.into_any_element());
                 }
+            } else if is_hovered && node.has_spouse {
+                // ⚭ on non-root card — opens spouse picker or toggles directly.
+                let spouse_active = self.tree.expanded_spouses.contains(&pid)
+                    || self.tree.node_spouse_menu_open.as_deref() == Some(pid.as_str());
+                let heart_id = gpui::SharedString::from(format!("node-heart-{node_idx}"));
+                let pid_heart = pid.clone();
+                let heart = div()
+                    .id(heart_id)
+                    .absolute()
+                    .left(px(btn_x))
+                    .top(px(btn_y))
+                    .w(px(heart_size))
+                    .h(px(heart_size))
+                    .rounded_full()
+                    .border_1()
+                    .border_color(theme.tokens.colors.accent.default)
+                    .bg(if spouse_active {
+                        theme.tokens.colors.accent.default
+                    } else {
+                        theme.tokens.colors.bg.panel
+                    })
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(px((10.0 * zoom_scale).clamp(8.0, 18.0)))
+                    .text_color(if spouse_active {
+                        theme.tokens.colors.text.inverse
+                    } else {
+                        theme.tokens.colors.accent.default
+                    })
+                    .cursor_pointer()
+                    .hover(|h| h.opacity(0.8))
+                    .child("⚭")
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.toggle_spouse_for_node(pid_heart.clone(), cx);
+                        }),
+                    );
+                heart_element = Some(heart.into_any_element());
             }
 
             // Action buttons — visible at zoom >= 0.52
@@ -357,14 +372,24 @@ impl GpuiRoot {
             // ↑ / ↓ expand buttons: built as standalone scene elements so they
             // are siblings of the card (not children), ensuring hit-testing works even
             // though they overlap the circle's edge from outside the card bounds.
-            let (expand_up_el, expand_dn_el) =
-                self.render_tree_node_expand_buttons(node_idx, node, layout, center, &pid, cx);
+            // Only built when the card is hovered (or the node's menu is open).
+            let (expand_up_el, expand_dn_el) = if is_hovered {
+                self.render_tree_node_expand_buttons(node_idx, node, layout, center, &pid, cx)
+            } else {
+                (None, None)
+            };
 
-            // Always push the card to node_elements (no special z-ordering needed since menu is standalone)
+            // Hover zone goes first (lowest z-order) so it doesn't block clicks.
+            node_elements.push(hover_zone.into_any_element());
+            // Card next, then heart on top.
             node_elements.push(card.into_any_element());
+            if let Some(h) = heart_element {
+                node_elements.push(h);
+            }
 
-            // Standalone action buttons and menu (outside the card, as absolute scene elements)
-            if self.tree.zoom >= 0.52 {
+            // Standalone action buttons and menu (outside the card, as absolute scene elements).
+            // Always render when menu is open; otherwise only when hovered.
+            if self.tree.zoom >= 0.52 && (is_hovered || is_menu_open) {
                 let (plus_el, sib_el, menu_el) = self.render_tree_node_action_buttons(
                     node_idx,
                     node,
@@ -442,6 +467,7 @@ impl GpuiRoot {
             .unwrap_or(100.0);
 
         let mut menu = div()
+            .id("spouse-picker-menu")
             .absolute()
             .left(px(menu_x))
             .top(px(menu_y))
@@ -453,7 +479,15 @@ impl GpuiRoot {
             .border_color(theme.tokens.colors.border.default)
             .rounded(px(5.0))
             .shadow_md()
-            .py_1();
+            .py_1()
+            // Stop mouse_down from reaching the tree scene so it doesn't close
+            // the menu before the picker item's on_click handler fires.
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|_, _, _, cx| {
+                    cx.stop_propagation();
+                }),
+            );
 
         // "All spouses" option
         let all_active = self.tree.active_spouse_id.is_none();
@@ -513,6 +547,142 @@ impl GpuiRoot {
                     .child(label)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.set_active_spouse(Some(sp_pid.clone()), cx);
+                    })),
+            );
+        }
+
+        Some(menu.into_any_element())
+    }
+
+    /// Builds the spouse picker for a non-root node (opened by ⚭ on any non-root card).
+    pub(crate) fn render_tree_node_spouse_picker(
+        &self,
+        layout: &GraphLayout,
+        cx: &mut Context<Self>,
+    ) -> Option<gpui::AnyElement> {
+        use crate::gui::i18n;
+        let theme = &self.theme;
+        let t = i18n::t(self.lang);
+        let person_id = self.tree.node_spouse_menu_open.as_ref()?;
+        let available = self.tree.node_spouses_available.get(person_id)?;
+        if available.is_empty() {
+            return None;
+        }
+
+        let zoom_scale = self.tree.zoom.max(0.01);
+        let card_w = CARD_W * zoom_scale;
+        let card_top_offset = CARD_TOP_OFFSET * zoom_scale;
+        let heart_size = (18.0 * zoom_scale).clamp(14.0, 34.0);
+
+        // Anchor below the ⚭ button of the matching card.
+        let anchor_node = layout.nodes.iter().find(|n| n.person_id == *person_id);
+        let (menu_x, menu_y) = if let Some(node) = anchor_node {
+            let sc = self.world_to_scene(node.center);
+            let btn_x = sc.x.round() + card_w / 2.0 - heart_size / 2.0;
+            let btn_y = sc.y.round() - card_top_offset + (7.0 * zoom_scale).clamp(3.0, 14.0);
+            (btn_x - 80.0, btn_y + heart_size + 4.0)
+        } else {
+            (80.0, 100.0)
+        };
+
+        let pid_outer = person_id.clone();
+        let mut menu = div()
+            .id("node-spouse-picker-menu")
+            .absolute()
+            .left(px(menu_x))
+            .top(px(menu_y))
+            .min_w(px(160.0))
+            .flex()
+            .flex_col()
+            .bg(theme.tokens.colors.bg.app)
+            .border_1()
+            .border_color(theme.tokens.colors.border.default)
+            .rounded(px(5.0))
+            .shadow_md()
+            .py_1()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|_, _, _, cx| {
+                    cx.stop_propagation();
+                }),
+            );
+
+        let current_shown = self.tree.spouses_cache.get(person_id).and_then(|v| {
+            if v.len() == 1 {
+                Some(v[0].person_id.clone())
+            } else {
+                None
+            }
+        });
+
+        // "All" option (only shown when there are multiple spouses already loaded and
+        // the user might want to switch from "one" to "all").
+        if available.len() > 1 {
+            let all_active = self
+                .tree
+                .spouses_cache
+                .get(person_id)
+                .map(|v| v.len() > 1)
+                .unwrap_or(false);
+            let pid_all = pid_outer.clone();
+            menu = menu.child(
+                div()
+                    .id("node-spouse-menu-all")
+                    .px_2()
+                    .py_1()
+                    .text_xs()
+                    .cursor_pointer()
+                    .text_color(if all_active {
+                        theme.tokens.colors.accent.default
+                    } else {
+                        theme.tokens.colors.text.secondary
+                    })
+                    .when(all_active, |d| d.bg(theme.tokens.colors.bg.selected))
+                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                    .child(if all_active {
+                        format!("✓ {}", t.all_spouses)
+                    } else {
+                        t.all_spouses.to_string()
+                    })
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.set_node_active_spouse(pid_all.clone(), None, cx);
+                    })),
+            );
+        }
+
+        for (i, sp) in available.iter().enumerate() {
+            let sp_pid = sp.person_id.clone();
+            let sp_name = sp
+                .name
+                .as_deref()
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .map(str::to_string)
+                .unwrap_or_else(|| sp.person_id.clone());
+            let is_active = current_shown.as_deref() == Some(sp_pid.as_str());
+            let label = if is_active {
+                format!("✓ {sp_name}")
+            } else {
+                sp_name
+            };
+            let pid_item = pid_outer.clone();
+            menu = menu.child(
+                div()
+                    .id(("node-spouse-menu-item", i))
+                    .px_2()
+                    .py_1()
+                    .text_xs()
+                    .cursor_pointer()
+                    .text_color(if is_active {
+                        theme.tokens.colors.accent.default
+                    } else {
+                        theme.tokens.colors.text.secondary
+                    })
+                    .when(is_active, |d| d.bg(theme.tokens.colors.bg.selected))
+                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                    .child(label)
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.set_node_active_spouse(pid_item.clone(), Some(sp_pid.clone()), cx);
                     })),
             );
         }

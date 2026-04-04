@@ -14,7 +14,7 @@ pub(super) fn load_person_detail_person(
     person_id: &str,
 ) -> Result<Option<PersonDetailPerson>> {
     let mut stmt = conn
-        .prepare(
+        .prepare_cached(
             "
             SELECT p.person_id, p.name, p.gender, p.lifespan,
                    p.birth_date, p.birth_place, p.death_date, p.death_place,
@@ -34,7 +34,7 @@ pub(super) fn load_person_detail_person(
             WHERE p.person_id = ?1
             ",
         )
-        .context("prepare get_person_detail person")?;
+        .context("prepare_cached get_person_detail person")?;
 
     stmt.query_row(params![person_id], |row| {
         let portrait_local_path: Option<String> = row.get(10)?;
@@ -87,7 +87,7 @@ pub(super) fn list_person_detail_notes(
     person_id: &str,
 ) -> Result<Vec<(Option<String>, Option<String>)>> {
     let mut stmt = conn
-        .prepare(
+        .prepare_cached(
             "
             SELECT subject, text_value
             FROM person_notes
@@ -95,7 +95,7 @@ pub(super) fn list_person_detail_notes(
             ORDER BY updated_at DESC, note_key
             ",
         )
-        .context("prepare get_person_detail notes")?;
+        .context("prepare_cached get_person_detail notes")?;
 
     let rows = stmt
         .query_map(params![person_id], |row| {
@@ -120,7 +120,7 @@ pub(super) fn list_person_detail_relationships(
     // Query direct relationships PLUS inferred reverse relationships so that
     // stub / partially-synced people still show their family graph.
     let mut stmt = conn
-        .prepare(
+        .prepare_cached(
             "
             SELECT relation_type, related_person_id, fs_relationship_id
             FROM relationships
@@ -234,8 +234,8 @@ pub(super) fn list_related_people(
     );
 
     let mut stmt = conn
-        .prepare(&sql)
-        .context("prepare get_person_detail related_people")?;
+        .prepare_cached(&sql)
+        .context("prepare_cached get_person_detail related_people")?;
     let rows = stmt
         .query_map(params_from_iter(related_ids.iter()), |row| {
             let portrait_local_path: Option<String> = row.get(6)?;

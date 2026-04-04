@@ -31,7 +31,7 @@ fn list_legacy_person_facts(
     person_id: &str,
 ) -> Result<Vec<UnifiedPersonFactRow>> {
     let mut stmt = conn
-        .prepare(
+        .prepare_cached(
             "
             SELECT seq, fact_type, date_original, place_original, value_json
             FROM person_facts
@@ -39,7 +39,7 @@ fn list_legacy_person_facts(
             ORDER BY seq
             ",
         )
-        .context("prepare list legacy person facts")?;
+        .context("prepare_cached list legacy person facts")?;
 
     let rows = stmt
         .query_map(params![person_id], |row| {

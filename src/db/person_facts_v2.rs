@@ -90,7 +90,7 @@ pub fn insert_person_fact(
 /// Lists all facts for a person, ordered by `sort_order`.
 pub fn list_person_facts(conn: &Connection, person_id: &str) -> Result<Vec<PersonFactRow>> {
     let mut stmt = conn
-        .prepare(
+        .prepare_cached(
             "
             SELECT id, person_id, fact_type, date_original, date_normalized,
                    date_qualifier, place_original, place_normalized, value,
@@ -100,7 +100,7 @@ pub fn list_person_facts(conn: &Connection, person_id: &str) -> Result<Vec<Perso
             ORDER BY sort_order ASC, id ASC
             ",
         )
-        .context("prepare list_person_facts")?;
+        .context("prepare_cached list_person_facts")?;
 
     let rows = stmt
         .query_map(params![person_id], map_row)
@@ -118,7 +118,7 @@ pub fn get_primary_fact(
     fact_type: &str,
 ) -> Result<Option<PersonFactRow>> {
     let mut stmt = conn
-        .prepare(
+        .prepare_cached(
             "
             SELECT id, person_id, fact_type, date_original, date_normalized,
                    date_qualifier, place_original, place_normalized, value,
@@ -129,7 +129,7 @@ pub fn get_primary_fact(
             LIMIT 1
             ",
         )
-        .context("prepare get_primary_fact")?;
+        .context("prepare_cached get_primary_fact")?;
 
     let mut rows = stmt
         .query_map(params![person_id, fact_type], map_row)

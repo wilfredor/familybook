@@ -18,6 +18,8 @@ impl GpuiRoot {
 
         let scene = match self.tree.layout_mode {
             TreeLayoutMode::Fan => self.render_tree_fan_scene(cx),
+            TreeLayoutMode::Symbols => self.render_tree_symbol_scene(cx),
+            TreeLayoutMode::Landscape => self.render_tree_landscape_scene(cx),
             TreeLayoutMode::Standard => {
                 // Zoom should scale the full tree scene (cards, avatars and connectors),
                 // not only edge strokes.
@@ -62,10 +64,6 @@ impl GpuiRoot {
                     .on_mouse_up(MouseButton::Middle, cx.listener(Self::on_tree_mouse_up))
                     .on_mouse_up(MouseButton::Right, cx.listener(Self::on_tree_mouse_up));
 
-                if self.tree.hand_tool_enabled {
-                    scene = scene.cursor_move();
-                }
-
                 if let Some(layout) = layout.as_ref() {
                     let node_elements = self.render_tree_node_cards(
                         layout,
@@ -77,6 +75,9 @@ impl GpuiRoot {
                     scene = scene.children(node_elements);
 
                     if let Some(picker) = self.render_tree_spouse_picker(layout, cx) {
+                        scene = scene.child(picker);
+                    }
+                    if let Some(picker) = self.render_tree_node_spouse_picker(layout, cx) {
                         scene = scene.child(picker);
                     }
                 } else {

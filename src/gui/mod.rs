@@ -39,10 +39,10 @@ pub(crate) mod fs_config;
 pub(crate) mod fs_settings;
 pub(crate) mod historical_edit_ops;
 pub(crate) mod historical_ops;
-pub(crate) mod link_ops;
 pub(crate) mod i18n;
 pub(crate) mod input;
 pub(crate) mod input_element;
+pub(crate) mod link_ops;
 pub(crate) mod messages;
 pub(crate) mod people_lookup_ops;
 pub(crate) mod person_edit_ops;
@@ -342,15 +342,9 @@ impl GpuiRoot {
         db_path: PathBuf,
         assets_path: PathBuf,
         startup_error: Option<String>,
+        initial_lang: i18n::Lang,
         cx: &mut Context<Self>,
     ) -> Self {
-        // Load persisted language preference from DB metadata.
-        let initial_lang = db::open_connection(&db_path)
-            .ok()
-            .and_then(|conn| db::metadata::get(&conn, "ui_lang").ok().flatten())
-            .map(|code| i18n::Lang::from_code(&code))
-            .unwrap_or_default();
-
         let search_input = cx.new(|cx| GpuiTextInput::new(cx, "Search person..."));
         let tree_search_input = cx.new(|cx| GpuiTextInput::new(cx, "Search root by name or ID"));
         let global_search_input = cx.new(|cx| GpuiTextInput::new(cx, "Buscar persona…"));

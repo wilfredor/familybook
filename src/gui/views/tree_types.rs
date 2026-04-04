@@ -42,6 +42,7 @@ pub(crate) struct VisualNode {
     pub(crate) years_label: Option<String>,
     pub(crate) has_parents: bool,
     pub(crate) has_children: bool,
+    pub(crate) has_spouse: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -70,7 +71,16 @@ pub(crate) enum GenderTone {
 pub(crate) enum TreeLayoutMode {
     #[default]
     Standard,
+    Landscape,
     Fan,
+    Symbols,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum FanChartStyle {
+    #[default]
+    Traditional,
+    FamilySearch,
 }
 
 pub(crate) fn pick_save_path(default_name: &str) -> Option<PathBuf> {

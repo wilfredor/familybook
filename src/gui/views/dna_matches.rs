@@ -546,7 +546,10 @@ impl GpuiRoot {
                 )
                 // Link-status dot: green=accepted, amber=suggestion, dark=none
                 .child({
-                    let link_color: u32 = match self.dna.matches_ui.link_status_map
+                    let link_color: u32 = match self
+                        .dna
+                        .matches_ui
+                        .link_status_map
                         .get(m.match_name.as_str())
                         .map(|s| s.as_str())
                     {
@@ -555,11 +558,20 @@ impl GpuiRoot {
                         _ => 0u32,
                     };
                     let show_link_dot = link_color != 0;
-                    div().w(px(14.0)).flex().items_center().justify_center()
-                        .when(show_link_dot, move |d| d.child(
-                            div().w(px(6.0)).h(px(6.0)).rounded_full()
-                                .bg(gpui::Rgba::from(rgb(link_color))),
-                        ))
+                    div()
+                        .w(px(14.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .when(show_link_dot, move |d| {
+                            d.child(
+                                div()
+                                    .w(px(6.0))
+                                    .h(px(6.0))
+                                    .rounded_full()
+                                    .bg(gpui::Rgba::from(rgb(link_color))),
+                            )
+                        })
                 })
                 .on_click({
                     let name_key = name_str.clone();
@@ -1069,26 +1081,46 @@ impl GpuiRoot {
 
         // ── Tree-link section ─────────────────────────────────────────────────
         let link_match_name = m.match_name.clone();
-        let link_loading    = self.dna.matches_ui.link_loading;
-        let link_cands      = &self.dna.matches_ui.link_candidates;
+        let link_loading = self.dna.matches_ui.link_loading;
+        let link_cands = &self.dna.matches_ui.link_candidates;
 
         let link_title_row = {
             let mn = link_match_name.clone();
             div()
-                .px_3().pt_2().pb_1()
-                .bg(c_panel).border_b_1().border_color(c_border)
-                .flex().flex_row().items_center()
-                .child(div().flex_1().text_xs().text_color(c_muted).child(t.link_section_title))
+                .px_3()
+                .pt_2()
+                .pb_1()
+                .bg(c_panel)
+                .border_b_1()
+                .border_color(c_border)
+                .flex()
+                .flex_row()
+                .items_center()
+                .child(
+                    div()
+                        .flex_1()
+                        .text_xs()
+                        .text_color(c_muted)
+                        .child(t.link_section_title),
+                )
                 .child(
                     div()
                         .id("link_suggest_btn")
-                        .px_2().py_0p5().border_1().border_color(c_border)
-                        .text_xs().cursor_pointer().text_color(c_accent)
+                        .px_2()
+                        .py_0p5()
+                        .border_1()
+                        .border_color(c_border)
+                        .text_xs()
+                        .cursor_pointer()
+                        .text_color(c_accent)
                         .hover(move |h| h.bg(c_panel))
                         .child(t.link_suggest_btn)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.handle_message(
-                                AppMessage::SuggestMatchLinks { match_name: mn.clone() }, cx,
+                                AppMessage::SuggestMatchLinks {
+                                    match_name: mn.clone(),
+                                },
+                                cx,
                             );
                         })),
                 )
@@ -1097,14 +1129,12 @@ impl GpuiRoot {
         let mut link_body = div().flex().flex_col().px_3().py_1();
 
         if link_loading {
-            link_body = link_body.child(
-                div().text_xs().text_color(c_dis).child(t.link_loading),
-            );
+            link_body = link_body.child(div().text_xs().text_color(c_dis).child(t.link_loading));
         } else {
             for (i, (cand, status)) in link_cands.iter().enumerate() {
-                let pid   = cand.person_id.clone();
+                let pid = cand.person_id.clone();
                 let cname = cand.name.clone();
-                let by    = cand.birth_year;
+                let by = cand.birth_year;
                 let score = cand.score;
                 let reason = cand.reason.clone();
                 let status_s = status.clone();
@@ -1119,62 +1149,104 @@ impl GpuiRoot {
                 let dot_color: u32 = match status_s.as_str() {
                     "accepted" => 0x22C55Eu32,
                     "deferred" => 0x6B7280u32,
-                    _          => 0xF59E0Bu32,
+                    _ => 0xF59E0Bu32,
                 };
 
-                let accept_mn  = mn.clone(); let accept_pid = pid.clone();
-                let reject_mn  = mn.clone(); let reject_pid = pid.clone();
+                let accept_mn = mn.clone();
+                let accept_pid = pid.clone();
+                let reject_mn = mn.clone();
+                let reject_pid = pid.clone();
 
                 let cand_row = div()
                     .id(SharedString::from(format!("link_cand_{i}")))
-                    .px_2().py_1()
+                    .px_2()
+                    .py_1()
                     .bg(if i % 2 == 0 { bg_app } else { c_panel })
-                    .border_b_1().border_color(c_border)
-                    .flex().flex_col().gap_1()
+                    .border_b_1()
+                    .border_color(c_border)
+                    .flex()
+                    .flex_col()
+                    .gap_1()
                     .child(
-                        div().flex().flex_row().items_center().gap_1()
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap_1()
                             .child(
-                                div().w(px(6.0)).h(px(6.0)).rounded_full()
+                                div()
+                                    .w(px(6.0))
+                                    .h(px(6.0))
+                                    .rounded_full()
                                     .bg(gpui::Rgba::from(rgb(dot_color))),
                             )
-                            .child(div().flex_1().text_xs().text_color(c_primary).child(name_label))
-                            .child(div().text_xs().text_color(c_dis)
-                                .child(format!("{score:.0}")))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .text_xs()
+                                    .text_color(c_primary)
+                                    .child(name_label),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(c_dis)
+                                    .child(format!("{score:.0}")),
+                            ),
                     )
-                    .when(!reason.is_empty(), |d| d.child(
-                        div().text_xs().text_color(c_dis).child(reason),
-                    ))
+                    .when(!reason.is_empty(), |d| {
+                        d.child(div().text_xs().text_color(c_dis).child(reason))
+                    })
                     .when(status_s != "accepted", |d| {
                         d.child(
-                            div().flex().flex_row().gap_1()
+                            div()
+                                .flex()
+                                .flex_row()
+                                .gap_1()
                                 .child(
                                     div()
                                         .id(SharedString::from(format!("link_accept_{i}")))
-                                        .px_2().py_0p5().border_1().border_color(c_border)
-                                        .text_xs().cursor_pointer().text_color(c_accent)
+                                        .px_2()
+                                        .py_0p5()
+                                        .border_1()
+                                        .border_color(c_border)
+                                        .text_xs()
+                                        .cursor_pointer()
+                                        .text_color(c_accent)
                                         .hover(move |h| h.bg(c_panel))
                                         .child(t.link_accept_btn)
                                         .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.handle_message(AppMessage::AcceptMatchLink {
-                                                match_name: accept_mn.clone(),
-                                                candidate_person_id: accept_pid.clone(),
-                                            }, cx);
-                                        }))
+                                            this.handle_message(
+                                                AppMessage::AcceptMatchLink {
+                                                    match_name: accept_mn.clone(),
+                                                    candidate_person_id: accept_pid.clone(),
+                                                },
+                                                cx,
+                                            );
+                                        })),
                                 )
                                 .child(
                                     div()
                                         .id(SharedString::from(format!("link_reject_{i}")))
-                                        .px_2().py_0p5().border_1().border_color(c_border)
-                                        .text_xs().cursor_pointer().text_color(c_muted)
+                                        .px_2()
+                                        .py_0p5()
+                                        .border_1()
+                                        .border_color(c_border)
+                                        .text_xs()
+                                        .cursor_pointer()
+                                        .text_color(c_muted)
                                         .hover(move |h| h.bg(c_panel))
                                         .child(t.link_reject_btn)
                                         .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.handle_message(AppMessage::RejectMatchLink {
-                                                match_name: reject_mn.clone(),
-                                                candidate_person_id: reject_pid.clone(),
-                                            }, cx);
-                                        }))
-                                )
+                                            this.handle_message(
+                                                AppMessage::RejectMatchLink {
+                                                    match_name: reject_mn.clone(),
+                                                    candidate_person_id: reject_pid.clone(),
+                                                },
+                                                cx,
+                                            );
+                                        })),
+                                ),
                         )
                     });
 
@@ -1186,25 +1258,34 @@ impl GpuiRoot {
             if has_pending {
                 let mn_defer = link_match_name.clone();
                 link_body = link_body.child(
-                    div().flex().flex_row().justify_end().pt_1()
-                        .child(
-                            div()
-                                .id("link_defer_btn")
-                                .px_2().py_0p5().border_1().border_color(c_border)
-                                .text_xs().cursor_pointer().text_color(c_dis)
-                                .hover(move |h| h.bg(c_panel))
-                                .child(t.link_defer_btn)
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.handle_message(AppMessage::DeferMatchLink {
+                    div().flex().flex_row().justify_end().pt_1().child(
+                        div()
+                            .id("link_defer_btn")
+                            .px_2()
+                            .py_0p5()
+                            .border_1()
+                            .border_color(c_border)
+                            .text_xs()
+                            .cursor_pointer()
+                            .text_color(c_dis)
+                            .hover(move |h| h.bg(c_panel))
+                            .child(t.link_defer_btn)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.handle_message(
+                                    AppMessage::DeferMatchLink {
                                         match_name: mn_defer.clone(),
-                                    }, cx);
-                                }))
-                        )
+                                    },
+                                    cx,
+                                );
+                            })),
+                    ),
                 );
             }
         }
 
-        let tree_link_section = div().flex().flex_col()
+        let tree_link_section = div()
+            .flex()
+            .flex_col()
             .child(link_title_row)
             .child(link_body);
 

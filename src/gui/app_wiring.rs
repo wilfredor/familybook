@@ -32,6 +32,16 @@ impl AssetSource for FamilybookAssets {
             .strip_prefix("assets/")
             .unwrap_or_else(|| path.trim_start_matches('/'));
 
+        // Serve dynamically generated fan-chart label SVGs from the in-memory cache.
+        if let Some(key_str) = relative.strip_prefix("fan-labels/") {
+            if let Ok(key) = key_str.parse::<u64>() {
+                if let Ok(cache) = crate::gui::views::tree_fan::FAN_LABEL_SVG_CACHE.lock() {
+                    return Ok(cache.get(&key).map(|b| Cow::Owned(b.clone())));
+                }
+            }
+            return Ok(None);
+        }
+
         // Built-in app brand icons, always available regardless of assets_path.
         match relative {
             "app/icon_32x32.png" => return Ok(Some(Cow::Borrowed(APP_ICON_32))),
@@ -243,7 +253,15 @@ fn run_inner(db_path: PathBuf, assets_path: PathBuf, startup_error: Option<Strin
                     let db_path = db_for_window.clone();
                     let assets_path = assets_for_window.clone();
                     let startup_error = startup_error.clone();
-                    cx.new(move |cx| GpuiRoot::new(db_path, assets_path, startup_error.clone(), cx))
+                    cx.new(move |cx| {
+                        GpuiRoot::new(
+                            db_path,
+                            assets_path,
+                            startup_error.clone(),
+                            initial_lang,
+                            cx,
+                        )
+                    })
                 },
             )
             .map(|_| ())

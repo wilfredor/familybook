@@ -33,13 +33,17 @@ fn main() -> Result<()> {
 
     let cli = Cli::parse();
 
-    if let Err(err) = create_startup_backup(&cli.db_path, &cli.assets_path) {
-        eprintln!("failed to create startup backup: {err:#}");
-        return gui::run_with_error(
-            cli.db_path,
-            cli.assets_path,
-            format!("Error creating automatic backup at startup: {err:#}"),
-        );
+    // Backup runs in background — does not block the window from opening.
+    // If prepare_database fails below, restore_latest_backup will use the
+    // most recent backup from a prior session, which is acceptable.
+    {
+        let backup_db = cli.db_path.clone();
+        let backup_assets = cli.assets_path.clone();
+        std::thread::spawn(move || {
+            if let Err(err) = create_startup_backup(&backup_db, &backup_assets) {
+                log::warn!("startup backup failed (non-fatal): {err:#}");
+            }
+        });
     }
 
     match prepare_database(&cli.db_path) {

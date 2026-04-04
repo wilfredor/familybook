@@ -146,10 +146,11 @@ impl GpuiRoot {
             }
             AppMessage::SetTreeLayoutMode(mode) => {
                 self.tree.layout_mode = mode;
+                self.set_layout_animated(self.compose_tree_graph_layout(), cx);
                 cx.notify();
             }
-            AppMessage::SetHandTool(enabled) => {
-                self.tree.hand_tool_enabled = enabled;
+            AppMessage::SetTreeFanChartStyle(style) => {
+                self.tree.fan_chart_style = style;
                 cx.notify();
             }
             AppMessage::ExportTreeSvg => {
@@ -592,16 +593,26 @@ impl GpuiRoot {
             AppMessage::SuggestMatchLinks { match_name } => {
                 self.suggest_match_links(match_name, cx);
             }
-            AppMessage::AcceptMatchLink { match_name, candidate_person_id } => {
+            AppMessage::AcceptMatchLink {
+                match_name,
+                candidate_person_id,
+            } => {
                 self.accept_match_link(match_name, candidate_person_id, cx);
             }
-            AppMessage::RejectMatchLink { match_name, candidate_person_id } => {
+            AppMessage::RejectMatchLink {
+                match_name,
+                candidate_person_id,
+            } => {
                 self.reject_match_link(match_name, candidate_person_id, cx);
             }
             AppMessage::DeferMatchLink { match_name } => {
                 self.defer_match_links(match_name, cx);
             }
-            AppMessage::MatchLinksLoaded { match_name, candidates, status_map } => {
+            AppMessage::MatchLinksLoaded {
+                match_name,
+                candidates,
+                status_map,
+            } => {
                 // Only apply if the match is still selected.
                 if self.dna.matches_ui.selected.as_deref() == Some(&match_name) {
                     self.dna.matches_ui.link_candidates = candidates;

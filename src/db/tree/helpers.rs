@@ -34,7 +34,16 @@ pub(super) const PERSON_SUMMARY_SELECT: &str = "
                SELECT 1 FROM relationships r
                WHERE r.related_person_id = p.person_id
                  AND r.relation_type IN ('father', 'mother', 'parent')
-           ) AS has_children
+           ) AS has_children,
+           EXISTS(
+               SELECT 1 FROM relationships r
+               WHERE r.person_id = p.person_id
+                 AND r.relation_type IN ('spouse', 'spouses')
+            ) OR EXISTS(
+               SELECT 1 FROM relationships r
+               WHERE r.related_person_id = p.person_id
+                 AND r.relation_type IN ('spouse', 'spouses')
+           ) AS has_spouse
     FROM persons p
     LEFT JOIN person_sync_state pss ON pss.person_id = p.person_id
 ";
@@ -44,7 +53,9 @@ pub(super) fn load_person_summary(
     person_id: &str,
 ) -> Result<Option<PersonSummary>> {
     let sql = format!("{PERSON_SUMMARY_SELECT} WHERE p.person_id = ?1");
-    conn.query_row(&sql, params![person_id], map_person_summary_row)
+    conn.prepare_cached(&sql)
+        .context("prepare_cached load_person_summary")?
+        .query_row(params![person_id], map_person_summary_row)
         .optional()
         .with_context(|| format!("query person summary for {person_id}"))
 }
@@ -61,8 +72,8 @@ pub(super) fn load_person_summaries(
     let placeholders = vec!["?"; unique_ids.len()].join(", ");
     let sql = format!("{PERSON_SUMMARY_SELECT} WHERE p.person_id IN ({placeholders})");
     let mut stmt = conn
-        .prepare(&sql)
-        .context("prepare load_person_summaries")?;
+        .prepare_cached(&sql)
+        .context("prepare_cached load_person_summaries")?;
 
     let rows = stmt
         .query_map(params_from_iter(unique_ids.iter()), map_person_summary_row)
@@ -112,6 +123,7 @@ pub(super) fn map_person_summary_row(row: &rusqlite::Row<'_>) -> rusqlite::Resul
         portrait_url,
         has_parents: row.get::<_, i64>(8).unwrap_or(0) != 0,
         has_children: row.get::<_, i64>(9).unwrap_or(0) != 0,
+        has_spouse: row.get::<_, i64>(10).unwrap_or(0) != 0,
     })
 }
 
@@ -145,7 +157,7 @@ pub(super) struct ParentIds {
 pub(super) fn load_parent_ids(conn: &Connection, person_id: &str) -> Result<ParentIds> {
     // Fetch father/mother/parent links with the parent's gender for generic 'parent' rows
     let mut stmt = conn
-        .prepare(
+        .prepare_cached(
             "
             SELECT r.relation_type, r.related_person_id, p.gender
             FROM relationships r
@@ -155,7 +167,7 @@ pub(super) fn load_parent_ids(conn: &Connection, person_id: &str) -> Result<Pare
             ORDER BY r.relation_type, r.related_person_id
             ",
         )
-        .context("prepare load_parent_ids")?;
+        .context("prepare_cached load_parent_ids")?;
 
     let rows = stmt
         .query_map(params![person_id], |row| {

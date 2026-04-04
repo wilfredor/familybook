@@ -5,8 +5,8 @@ use rusqlite::Connection;
 /// Returns `Ok(None)` if the key does not exist.
 pub fn get(conn: &Connection, key: &str) -> Result<Option<String>> {
     let mut stmt = conn
-        .prepare("SELECT value FROM metadata WHERE key = ?1 LIMIT 1")
-        .context("prepare metadata SELECT")?;
+        .prepare_cached("SELECT value FROM metadata WHERE key = ?1 LIMIT 1")
+        .context("prepare_cached metadata SELECT")?;
     let mut rows = stmt.query([key]).context("query metadata SELECT")?;
     if let Some(row) = rows.next().context("advance metadata SELECT rows")? {
         let value: String = row.get(0).context("read metadata value column")?;

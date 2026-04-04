@@ -14,6 +14,7 @@ pub struct PersonSummary {
     pub portrait_url: Option<String>,
     pub has_parents: bool,
     pub has_children: bool,
+    pub has_spouse: bool,
 }
 
 #[derive(Debug, Serialize, Clone)]

@@ -1,40 +1,47 @@
 use super::*;
 
 impl GpuiRoot {
+    pub(crate) fn export_svg_to_path(&mut self, path: &std::path::Path) -> Result<()> {
+        crate::tree_export::export_svg(
+            self.tree.pedigree.as_ref(),
+            self.tree.family_tree.as_ref(),
+            path,
+        )
+        .with_context(|| format!("exportar svg {}", path.display()))?;
+
+        let _ = open::that_detached(path);
+        let t = i18n::t(self.lang);
+        self.set_info(format!("{}: {}", t.status_svg_exported, path.display()));
+        Ok(())
+    }
+
+    pub(crate) fn export_pdf_to_path(&mut self, path: &std::path::Path) -> Result<()> {
+        crate::tree_export::export_pdf(
+            self.tree.pedigree.as_ref(),
+            self.tree.family_tree.as_ref(),
+            path,
+        )
+        .with_context(|| format!("exportar pdf {}", path.display()))?;
+
+        let _ = open::that_detached(path);
+        let t = i18n::t(self.lang);
+        self.set_info(format!("{}: {}", t.status_pdf_exported, path.display()));
+        Ok(())
+    }
+
+    /// Legacy synchronous export — only safe to call outside any animation context.
     pub(crate) fn export_svg(&mut self) -> Result<()> {
         let Some(path) = pick_save_path("familybook-tree.svg") else {
             return Ok(());
         };
-
-        crate::tree_export::export_svg(
-            self.tree.pedigree.as_ref(),
-            self.tree.family_tree.as_ref(),
-            &path,
-        )
-        .with_context(|| format!("exportar svg {}", path.display()))?;
-
-        let _ = open::that_detached(&path);
-        let t = i18n::t(self.lang);
-        self.set_info(format!("{}: {}", t.status_svg_exported, path.display()));
-        Ok(())
+        self.export_svg_to_path(&path)
     }
 
     pub(crate) fn export_pdf(&mut self) -> Result<()> {
         let Some(path) = pick_save_path("familybook-tree.pdf") else {
             return Ok(());
         };
-
-        crate::tree_export::export_pdf(
-            self.tree.pedigree.as_ref(),
-            self.tree.family_tree.as_ref(),
-            &path,
-        )
-        .with_context(|| format!("exportar pdf {}", path.display()))?;
-
-        let _ = open::that_detached(&path);
-        let t = i18n::t(self.lang);
-        self.set_info(format!("{}: {}", t.status_pdf_exported, path.display()));
-        Ok(())
+        self.export_pdf_to_path(&path)
     }
 
     pub(crate) fn print_tree(&mut self) -> Result<()> {

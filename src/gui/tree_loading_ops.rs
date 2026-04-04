@@ -1,6 +1,19 @@
 use super::*;
 
 impl GpuiRoot {
+    pub(crate) fn compose_tree_graph_layout(&self) -> Option<crate::gui::views::tree::GraphLayout> {
+        layout_from_sources(
+            self.tree.pedigree.as_ref(),
+            self.tree.family_tree.as_ref(),
+            &self.tree.siblings_cache,
+            &self.tree.ancestors_cache,
+            &self.tree.children_cache,
+            &self.tree.spouses_cache,
+            &self.tree.couple_children_cache,
+            self.tree.active_spouse_id.as_deref(),
+        )
+    }
+
     pub(crate) fn load_tree_for_root(&mut self, root_id: String) -> Result<()> {
         let normalized_root = root_id.trim().to_uppercase();
         let snapshot = Self::load_tree_snapshot(
@@ -47,14 +60,11 @@ impl GpuiRoot {
 
         self.tree.collapsed_ancestors_nodes.clear();
         self.tree.collapsed_children_nodes.clear();
-        self.tree.layout = layout_from_sources(
-            self.tree.pedigree.as_ref(),
-            self.tree.family_tree.as_ref(),
-            &self.tree.siblings_cache,
-            &self.tree.ancestors_cache,
-            &self.tree.children_cache,
-            self.tree.active_spouse_id.as_deref(),
-        );
+        self.tree.expanded_spouses.clear();
+        self.tree.spouses_cache.clear();
+        self.tree.node_spouse_menu_open = None;
+        self.tree.node_spouses_available.clear();
+        self.tree.layout = self.compose_tree_graph_layout();
         self.explorer.root_person_id = snapshot.root_person_id.clone();
         self.explorer.selected_person_id = Some(snapshot.root_person_id);
         Ok(())
@@ -70,19 +80,10 @@ impl GpuiRoot {
     }
 
     pub(crate) fn set_active_spouse(&mut self, spouse_id: Option<String>, cx: &mut Context<Self>) {
+        self.clear_non_root_spouse_views(None);
         self.tree.active_spouse_id = spouse_id.clone();
         self.tree.spouse_menu_open = false;
-        self.set_layout_animated(
-            layout_from_sources(
-                self.tree.pedigree.as_ref(),
-                self.tree.family_tree.as_ref(),
-                &self.tree.siblings_cache,
-                &self.tree.ancestors_cache,
-                &self.tree.children_cache,
-                self.tree.active_spouse_id.as_deref(),
-            ),
-            cx,
-        );
+        self.set_layout_animated(self.compose_tree_graph_layout(), cx);
         let msg = match &spouse_id {
             None => "Mostrando todas las parejas".to_string(),
             Some(id) => {
@@ -117,7 +118,7 @@ impl GpuiRoot {
         let snapshot = familybook::use_cases::load_tree::load(&conn, root_id, depth)
             .context("load tree snapshot")?;
 
-        Self::persist_default_root_person_id_value(db_path, root_id)?;
+        Self::persist_default_root_person_id_value(&conn, root_id)?;
         Ok(TreeLoadSnapshot {
             root_person_id: root_id.to_string(),
             family_tree: snapshot.family_tree,
@@ -213,17 +214,12 @@ impl GpuiRoot {
                                 this.tree.children_cache = children_cache;
                                 this.tree.collapsed_ancestors_nodes.clear();
                                 this.tree.collapsed_children_nodes.clear();
-                                this.set_layout_animated(
-                                    layout_from_sources(
-                                        this.tree.pedigree.as_ref(),
-                                        this.tree.family_tree.as_ref(),
-                                        &this.tree.siblings_cache,
-                                        &this.tree.ancestors_cache,
-                                        &this.tree.children_cache,
-                                        this.tree.active_spouse_id.as_deref(),
-                                    ),
-                                    cx,
-                                );
+                                this.tree.expanded_spouses.clear();
+                                this.tree.spouses_cache.clear();
+                                this.tree.node_spouse_menu_open = None;
+                                this.tree.node_spouses_available.clear();
+                                this.tree.couple_children_cache.clear();
+                                this.set_layout_animated(this.compose_tree_graph_layout(), cx);
                                 this.explorer.root_person_id = root.clone();
                                 this.animate_pan_to(0.0, 0.0, cx);
                                 // Automatically enrich any stub nodes visible in this tree
@@ -265,11 +261,9 @@ impl GpuiRoot {
     }
 
     pub(crate) fn persist_default_root_person_id_value(
-        db_path: &Path,
+        conn: &rusqlite::Connection,
         root_person_id: &str,
     ) -> Result<()> {
-        let conn = db::open_connection(db_path)
-            .with_context(|| format!("open db {}", db_path.display()))?;
         conn.execute(
             "INSERT INTO metadata(key, value) VALUES('default_root_person_id', ?1)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value",

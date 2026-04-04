@@ -1,6 +1,7 @@
 use gpui::{Context, IntoElement, MouseButton, div, prelude::*, px};
 
-use super::tree_types::{EdgeRole, GraphLayout, NodePoint, VisualNode};
+use super::tree_helpers::layout_relative_flags;
+use super::tree_types::{GraphLayout, NodePoint, VisualNode};
 use crate::gui::views::person_form::FormContext;
 use crate::gui::{CARD_BOT_OFFSET, CARD_TOP_OFFSET, GpuiRoot, i18n};
 
@@ -33,36 +34,14 @@ impl GpuiRoot {
 
         let node_has_parents = node.has_parents;
         let node_has_children = node.has_children;
-        let node_y = node.center.y;
-        let mut parents_in_layout = false;
-        let mut children_in_layout = false;
-        let mut non_root_parent_in_layout = false;
-        for edge in &layout.edges {
-            if !matches!(edge.role, EdgeRole::Parent | EdgeRole::Child) {
-                continue;
-            }
-            let other_idx = if edge.from == node_idx {
-                Some(edge.to)
-            } else if edge.to == node_idx {
-                Some(edge.from)
-            } else {
-                None
-            };
-            let Some(other_idx) = other_idx else {
-                continue;
-            };
-            let Some(other_node) = layout.nodes.get(other_idx) else {
-                continue;
-            };
-            if other_node.center.y < node_y - 0.1 {
-                parents_in_layout = true;
-                if other_node.person_id != self.explorer.root_person_id {
-                    non_root_parent_in_layout = true;
-                }
-            } else if other_node.center.y > node_y + 0.1 {
-                children_in_layout = true;
-            }
-        }
+        let relatives = layout_relative_flags(
+            layout,
+            node_idx,
+            Some(self.explorer.root_person_id.as_str()),
+        );
+        let parents_in_layout = relatives.has_parent;
+        let children_in_layout = relatives.has_child;
+        let non_root_parent_in_layout = relatives.has_non_excluded_parent;
 
         let ancestors_expanded = self.tree.expanded_ancestors.contains(pid);
         let children_node_expanded = self.tree.expanded_children_nodes.contains(pid);
@@ -119,7 +98,6 @@ impl GpuiRoot {
                     .on_mouse_down(
                         MouseButton::Left,
                         cx.listener(move |this, _, _, cx| {
-                            eprintln!("[button] ↑ mouse_down for {}", pid_expand_up);
                             cx.stop_propagation();
                             this.expand_parents_from(pid_expand_up.clone(), cx);
                         }),

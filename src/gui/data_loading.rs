@@ -126,6 +126,11 @@ impl GpuiRoot {
             self.tree.pedigree.as_ref(),
             self.tree.family_tree.as_ref(),
             &self.tree.siblings_cache,
+            &self.tree.ancestors_cache,
+            &self.tree.children_cache,
+            &self.tree.spouses_cache,
+            &self.tree.couple_children_cache,
+            self.tree.active_spouse_id.as_deref(),
         );
         self.explorer.root_person_id = snapshot.root_person_id.clone();
         self.explorer.selected_person_id = Some(snapshot.root_person_id);
@@ -138,7 +143,7 @@ impl GpuiRoot {
         let snapshot = familybook::use_cases::load_tree::load(&conn, root_id, depth)
             .context("load tree snapshot")?;
 
-        Self::persist_default_root_person_id_value(db_path, root_id)?;
+        Self::persist_default_root_person_id_value(&conn, root_id)?;
         Ok(TreeLoadSnapshot {
             root_person_id: root_id.to_string(),
             family_tree: snapshot.family_tree,
@@ -185,10 +190,16 @@ impl GpuiRoot {
                                 this.tree.pedigree = snapshot.pedigree;
                                 this.tree.expanded_siblings.clear();
                                 this.tree.siblings_cache.clear();
+                                this.tree.expanded_spouses.clear();
+                                this.tree.spouses_cache.clear();
                                 this.set_layout_animated(layout_from_sources(
                                     this.tree.pedigree.as_ref(),
                                     this.tree.family_tree.as_ref(),
                                     &this.tree.siblings_cache,
+                                    &this.tree.ancestors_cache,
+                                    &this.tree.children_cache,
+                                    &this.tree.spouses_cache,
+                                    this.tree.active_spouse_id.as_deref(),
                                 ), cx);
                                 this.explorer.root_person_id = root.clone();
                                 this.animate_pan_to(0.0, 0.0, cx);
@@ -229,9 +240,7 @@ impl GpuiRoot {
         .detach();
     }
 
-    pub(super) fn persist_default_root_person_id_value(db_path: &Path, root_person_id: &str) -> Result<()> {
-        let conn = db::open_connection(db_path)
-            .with_context(|| format!("open db {}", db_path.display()))?;
+    pub(super) fn persist_default_root_person_id_value(conn: &rusqlite::Connection, root_person_id: &str) -> Result<()> {
         conn.execute(
             "INSERT INTO metadata(key, value) VALUES('default_root_person_id', ?1)
              ON CONFLICT(key) DO UPDATE SET value = excluded.value",

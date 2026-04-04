@@ -23,6 +23,25 @@ impl GpuiRoot {
         cx.notify();
     }
 
+    /// Animates the pan so the root node (NodeRole::Root) is centered on screen.
+    pub(crate) fn center_on_root(&mut self, cx: &mut Context<Self>) {
+        use crate::gui::views::tree_types::NodeRole;
+        let Some(layout) = self.visible_layout() else {
+            return;
+        };
+        let Some(root_node) = layout
+            .nodes
+            .iter()
+            .find(|n| matches!(n.role, NodeRole::Root))
+        else {
+            return;
+        };
+        let zoom = self.tree.zoom;
+        let tx = -root_node.center.x * zoom;
+        let ty = -root_node.center.y * zoom;
+        self.animate_pan_to(tx, ty, cx);
+    }
+
     pub(crate) fn on_zoom_reset(
         &mut self,
         _event: &gpui::ClickEvent,
@@ -44,7 +63,7 @@ impl GpuiRoot {
             return;
         }
         self.tree.pan_animating = true;
-        let _ = cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+        cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
             let mut cx = cx.clone();
             async move {
                 loop {
@@ -78,7 +97,8 @@ impl GpuiRoot {
                     }
                 }
             }
-        });
+        })
+        .detach();
     }
 
     pub(crate) fn on_tree_scroll(
@@ -150,6 +170,10 @@ impl GpuiRoot {
             self.tree.spouse_menu_open = false;
             cx.notify();
         }
+        if self.tree.node_spouse_menu_open.is_some() {
+            self.tree.node_spouse_menu_open = None;
+            cx.notify();
+        }
         self.tree.dragging = true;
         self.tree.drag_moved = false;
         self.tree.drag_button = Some(event.button);
@@ -211,6 +235,13 @@ impl GpuiRoot {
         cx.notify();
     }
 
+    /// Selects a person and loads their details without changing the tree root.
+    pub(crate) fn select_person_for_view(&mut self, person_id: String, cx: &mut Context<Self>) {
+        self.explorer.selected_person_id = Some(person_id.clone());
+        self.load_person_detail_for_id(person_id, cx);
+        cx.notify();
+    }
+
     pub(crate) fn set_layout_animated(
         &mut self,
         new_layout: Option<crate::gui::views::tree::GraphLayout>,
@@ -229,90 +260,16 @@ impl GpuiRoot {
         let mut target = new_layout.unwrap();
         // Reflow target layout to avoid card overlaps based on current zoom/tree size.
         crate::gui::views::tree::reflow_graph_layout(&mut target, self.tree.zoom, self.tree.tree_w);
-
-        let start = self.tree.layout.clone().unwrap_or_else(|| target.clone());
-        self.tree.layout_prev = Some(start.clone());
-        self.tree.layout_target = Some(target.clone());
-        self.tree.layout_anim_t = 0.0;
-        self.tree.layout_animating = true;
-        // Set immediate layout to start so render has something stable while animating.
-        self.tree.layout = Some(start.clone());
+        // Strict invariant mode:
+        // 1) cards may never overlap
+        // 2) connections may never cross during a transition
+        // Interpolating node positions breaks (2) by creating invalid intermediate
+        // frames, so tree layout changes snap immediately after reflow.
+        self.tree.layout = Some(target);
+        self.tree.layout_prev = None;
+        self.tree.layout_target = None;
+        self.tree.layout_anim_t = 1.0;
+        self.tree.layout_animating = false;
         cx.notify();
-
-        let duration_ms: u64 = 220;
-        let start_instant = std::time::Instant::now();
-        cx.spawn(
-            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-                let mut cx = cx.clone();
-                async move {
-                    loop {
-                        cx.background_executor()
-                            .timer(std::time::Duration::from_millis(16))
-                            .await;
-                        let elapsed = start_instant.elapsed().as_millis() as u64;
-                        let t_raw = (elapsed as f32) / (duration_ms as f32);
-                        let t = t_raw.clamp(0.0, 1.0);
-                        let ease = 1.0 - (1.0 - t).powf(3.0);
-                        let keep_going = this
-                            .update(&mut cx, |this, cx| {
-                                if !this.tree.layout_animating {
-                                    return false;
-                                }
-                                if let (Some(start), Some(target)) = (
-                                    this.tree.layout_prev.as_ref(),
-                                    this.tree.layout_target.as_ref(),
-                                ) {
-                                    this.tree.layout =
-                                        Some(this.interpolate_layout(start, target, ease));
-                                } else {
-                                    this.tree.layout = this.tree.layout_target.clone();
-                                }
-                                if t >= 1.0 {
-                                    this.tree.layout_animating = false;
-                                    this.tree.layout_prev = None;
-                                    this.tree.layout_target = None;
-                                    cx.notify();
-                                    return false;
-                                }
-                                cx.notify();
-                                true
-                            })
-                            .unwrap_or(false);
-                        if !keep_going {
-                            break;
-                        }
-                    }
-                }
-            },
-        )
-        .detach();
-    }
-
-    fn interpolate_layout(
-        &self,
-        start: &crate::gui::views::tree::GraphLayout,
-        end: &crate::gui::views::tree::GraphLayout,
-        t: f32,
-    ) -> crate::gui::views::tree::GraphLayout {
-        let mut start_pos: std::collections::HashMap<String, crate::gui::views::tree::NodePoint> =
-            std::collections::HashMap::new();
-        for n in &start.nodes {
-            start_pos.insert(n.person_id.clone(), n.center);
-        }
-        let mut nodes = Vec::new();
-        for end_node in &end.nodes {
-            let pid = &end_node.person_id;
-            let s_center = start_pos.get(pid).copied().unwrap_or(end_node.center);
-            let x = s_center.x + (end_node.center.x - s_center.x) * t;
-            let y = s_center.y + (end_node.center.y - s_center.y) * t;
-            let mut node = end_node.clone();
-            node.center = crate::gui::views::tree::NodePoint::new(x, y);
-            nodes.push(node);
-        }
-        crate::gui::views::tree::GraphLayout {
-            nodes,
-            edges: end.edges.clone(),
-            family_brackets: end.family_brackets.clone(),
-        }
     }
 }

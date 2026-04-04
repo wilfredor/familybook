@@ -21,13 +21,9 @@ impl GpuiRoot {
         let conn = db::open_connection(db_path)
             .with_context(|| format!("open db {}", db_path.display()))?;
         let people = db::people::list_people_lookup(&conn).context("list people lookup")?;
-        let default_root: Option<String> = conn
-            .query_row(
-                "SELECT value FROM metadata WHERE key = 'default_root_person_id' LIMIT 1",
-                [],
-                |row| row.get(0),
-            )
-            .ok();
+        let default_root: Option<String> = db::metadata::get(&conn, "default_root_person_id")
+            .ok()
+            .flatten();
 
         let has_person =
             |person_id: &str| people.iter().any(|person| person.person_id == person_id);

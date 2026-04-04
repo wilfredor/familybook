@@ -19,7 +19,7 @@ pub fn get_tree_family(conn: &Connection, root_id: &str) -> Result<Option<Family
     let mut children = Vec::new();
 
     let mut stmt = conn
-        .prepare(
+        .prepare_cached(
             "
             SELECT relation_type, related_person_id
             FROM relationships
@@ -37,7 +37,7 @@ pub fn get_tree_family(conn: &Connection, root_id: &str) -> Result<Option<Family
                 related_person_id
             ",
         )
-        .context("prepare get_tree_family relationships")?;
+        .context("prepare_cached get_tree_family relationships")?;
 
     let rows = stmt
         .query_map(params![root_id], |row| {
@@ -58,7 +58,7 @@ pub fn get_tree_family(conn: &Connection, root_id: &str) -> Result<Option<Family
 
     // Also read inverse links so one-sided relationship rows still appear in the tree.
     let mut rev_stmt = conn
-        .prepare(
+        .prepare_cached(
             "
             SELECT relation_type, person_id
             FROM relationships
@@ -67,7 +67,7 @@ pub fn get_tree_family(conn: &Connection, root_id: &str) -> Result<Option<Family
             ORDER BY relation_type, person_id
             ",
         )
-        .context("prepare get_tree_family inverse relationships")?;
+        .context("prepare_cached get_tree_family inverse relationships")?;
     let rev_rows = rev_stmt
         .query_map(params![root_id], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
@@ -101,6 +101,60 @@ pub fn get_tree_family(conn: &Connection, root_id: &str) -> Result<Option<Family
     let people_map = load_person_summaries(conn, &related_ids)
         .context("load related person summaries for get_tree_family")?;
 
+    let spouse_order: HashMap<String, usize> = spouses
+        .iter()
+        .enumerate()
+        .map(|(idx, spouse_id)| (spouse_id.clone(), idx))
+        .collect();
+    let mut child_coparent_by_child_id = HashMap::new();
+    for child_id in &children {
+        if let Some(coparent_id) =
+            infer_child_coparent_for_root(conn, root_id, child_id, &spouse_order)?
+        {
+            child_coparent_by_child_id.insert(child_id.clone(), coparent_id);
+        }
+    }
+    let explicit_preferred_spouse_id = infer_preferred_spouse_for_root(conn, root_id, &spouses)?;
+    let mut shared_child_count_by_spouse: HashMap<String, usize> = HashMap::new();
+    for spouse_id in child_coparent_by_child_id.values() {
+        *shared_child_count_by_spouse
+            .entry(spouse_id.clone())
+            .or_insert(0) += 1;
+    }
+    spouses.sort_by(|left_id, right_id| {
+        let left_children = shared_child_count_by_spouse
+            .get(left_id)
+            .copied()
+            .unwrap_or(0);
+        let right_children = shared_child_count_by_spouse
+            .get(right_id)
+            .copied()
+            .unwrap_or(0);
+        let left_preferred = explicit_preferred_spouse_id.as_deref() == Some(left_id.as_str());
+        let right_preferred = explicit_preferred_spouse_id.as_deref() == Some(right_id.as_str());
+        right_children
+            .cmp(&left_children)
+            .then_with(|| right_preferred.cmp(&left_preferred))
+            .then_with(|| {
+                let left_label = people_map
+                    .get(left_id)
+                    .and_then(|person| person.name.as_deref())
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .unwrap_or(left_id.as_str())
+                    .to_lowercase();
+                let right_label = people_map
+                    .get(right_id)
+                    .and_then(|person| person.name.as_deref())
+                    .map(str::trim)
+                    .filter(|value| !value.is_empty())
+                    .unwrap_or(right_id.as_str())
+                    .to_lowercase();
+                left_label.cmp(&right_label)
+            })
+            .then_with(|| left_id.cmp(right_id))
+    });
+    let preferred_spouse_id = explicit_preferred_spouse_id.or_else(|| spouses.first().cloned());
     let levels = vec![
         TreeLevel {
             label: "Parents".to_string(),
@@ -119,22 +173,6 @@ pub fn get_tree_family(conn: &Connection, root_id: &str) -> Result<Option<Family
             nodes: people_for_ids(&children, &people_map),
         },
     ];
-
-    let spouse_order: HashMap<String, usize> = spouses
-        .iter()
-        .enumerate()
-        .map(|(idx, spouse_id)| (spouse_id.clone(), idx))
-        .collect();
-    let mut child_coparent_by_child_id = HashMap::new();
-    for child_id in &children {
-        if let Some(coparent_id) =
-            infer_child_coparent_for_root(conn, root_id, child_id, &spouse_order)?
-        {
-            child_coparent_by_child_id.insert(child_id.clone(), coparent_id);
-        }
-    }
-    let preferred_spouse_id = infer_preferred_spouse_for_root(conn, root_id, &spouses)?
-        .or_else(|| spouses.first().cloned());
 
     Ok(Some(FamilyTree {
         root_person_id: root.person_id.clone(),
@@ -166,7 +204,7 @@ fn infer_child_coparent_for_root(
 
     // Direct parent rows from child -> parent
     let mut direct_stmt = conn
-        .prepare(
+        .prepare_cached(
             "
             SELECT DISTINCT related_person_id
             FROM relationships
@@ -174,7 +212,7 @@ fn infer_child_coparent_for_root(
               AND relation_type IN ('father', 'mother', 'parent')
             ",
         )
-        .context("prepare infer_child_coparent direct parents")?;
+        .context("prepare_cached infer_child_coparent direct parents")?;
     let direct_rows = direct_stmt
         .query_map(params![child_id], |row| row.get::<_, String>(0))
         .context("query infer_child_coparent direct parents")?;
@@ -187,7 +225,7 @@ fn infer_child_coparent_for_root(
 
     // Inverse parent rows from parent -> child
     let mut inverse_stmt = conn
-        .prepare(
+        .prepare_cached(
             "
             SELECT DISTINCT person_id
             FROM relationships
@@ -195,7 +233,7 @@ fn infer_child_coparent_for_root(
               AND relation_type IN ('child', 'children')
             ",
         )
-        .context("prepare infer_child_coparent inverse parents")?;
+        .context("prepare_cached infer_child_coparent inverse parents")?;
     let inverse_rows = inverse_stmt
         .query_map(params![child_id], |row| row.get::<_, String>(0))
         .context("query infer_child_coparent inverse parents")?;
@@ -225,7 +263,7 @@ fn infer_preferred_spouse_for_root(
     }
 
     let mut stmt = conn
-        .prepare(
+        .prepare_cached(
             "
             SELECT value_json
             FROM relationships
@@ -234,7 +272,7 @@ fn infer_preferred_spouse_for_root(
             ORDER BY updated_at DESC
             ",
         )
-        .context("prepare infer_preferred_spouse_for_root payload")?;
+        .context("prepare_cached infer_preferred_spouse_for_root payload")?;
     let rows = stmt
         .query_map(params![root_id], |row| row.get::<_, String>(0))
         .context("query infer_preferred_spouse_for_root payload")?;

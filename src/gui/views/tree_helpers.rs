@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use familybook::db::people::PersonLookupRow;
 use familybook::db::tree::{FamilyTree, PersonSummary};
 
-use super::tree_types::{EdgeRole, GenderTone, NodePoint, NodeRole, VisualEdge};
+use super::tree_types::{EdgeRole, GenderTone, GraphLayout, NodePoint, NodeRole, VisualEdge};
 use crate::gui::{NAME_LINE_CHARS, NAME_MAX_CHARS};
 
 use gpui::rgb;
@@ -14,6 +14,87 @@ pub(crate) fn family_level_nodes<'a>(tree: &'a FamilyTree, key: &str) -> &'a [Pe
         .find(|level| level.label.to_lowercase().contains(key))
         .map(|level| level.nodes.as_slice())
         .unwrap_or(&[])
+}
+
+#[derive(Debug, Default, Clone, Copy)]
+pub(crate) struct LayoutRelativeFlags {
+    pub(crate) has_parent: bool,
+    pub(crate) has_non_excluded_parent: bool,
+    pub(crate) has_child: bool,
+    pub(crate) has_non_excluded_child: bool,
+}
+
+pub(crate) fn layout_parent_child_edges(layout: &GraphLayout) -> Vec<VisualEdge> {
+    let bracket_edge_count = layout
+        .family_brackets
+        .iter()
+        .map(|(_, _, children)| children.len() * 2)
+        .sum::<usize>();
+    let mut edges = Vec::with_capacity(layout.edges.len() + bracket_edge_count);
+    edges.extend(
+        layout
+            .edges
+            .iter()
+            .copied()
+            .filter(|edge| matches!(edge.role, EdgeRole::Parent | EdgeRole::Child)),
+    );
+    for (root_idx, spouse_idx, children) in &layout.family_brackets {
+        for &child_idx in children {
+            edges.push(VisualEdge {
+                from: *root_idx,
+                to: child_idx,
+                role: EdgeRole::Child,
+            });
+            edges.push(VisualEdge {
+                from: *spouse_idx,
+                to: child_idx,
+                role: EdgeRole::Child,
+            });
+        }
+    }
+    edges
+}
+
+pub(crate) fn layout_relative_flags(
+    layout: &GraphLayout,
+    node_idx: usize,
+    exclude_person_id: Option<&str>,
+) -> LayoutRelativeFlags {
+    let Some(node) = layout.nodes.get(node_idx) else {
+        return LayoutRelativeFlags::default();
+    };
+    let node_y = node.center.y;
+    let mut flags = LayoutRelativeFlags::default();
+
+    for edge in layout_parent_child_edges(layout) {
+        let other_idx = if edge.from == node_idx {
+            Some(edge.to)
+        } else if edge.to == node_idx {
+            Some(edge.from)
+        } else {
+            None
+        };
+        let Some(other_idx) = other_idx else {
+            continue;
+        };
+        let Some(other) = layout.nodes.get(other_idx) else {
+            continue;
+        };
+        let is_excluded = exclude_person_id == Some(other.person_id.as_str());
+        if other.center.y < node_y - 0.1 {
+            flags.has_parent = true;
+            if !is_excluded {
+                flags.has_non_excluded_parent = true;
+            }
+        } else if other.center.y > node_y + 0.1 {
+            flags.has_child = true;
+            if !is_excluded {
+                flags.has_non_excluded_child = true;
+            }
+        }
+    }
+
+    flags
 }
 
 pub(crate) fn dedupe_edges(edges: &mut Vec<VisualEdge>) {
@@ -163,11 +244,11 @@ pub(crate) fn gender_tone(gender: Option<&str>) -> Option<GenderTone> {
     if normalized.is_empty() {
         return None;
     }
-    if normalized.starts_with('m') || normalized.contains("male") || normalized.contains("masc") {
-        return Some(GenderTone::Male);
-    }
     if normalized.starts_with('f') || normalized.contains("female") || normalized.contains("fem") {
         return Some(GenderTone::Female);
+    }
+    if normalized.starts_with('m') || normalized == "male" || normalized.contains("masc") {
+        return Some(GenderTone::Male);
     }
     None
 }
@@ -254,6 +335,19 @@ pub(crate) fn extract_last_year_from_text(value: &str) -> Option<i32> {
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gender_tone_keeps_female_from_matching_male_substring() {
+        assert_eq!(gender_tone(Some("female")), Some(GenderTone::Female));
+        assert_eq!(gender_tone(Some("male")), Some(GenderTone::Male));
+        assert_eq!(gender_tone(Some("masculino")), Some(GenderTone::Male));
+        assert_eq!(gender_tone(Some("femenino")), Some(GenderTone::Female));
+    }
 }
 
 pub(crate) fn pedigree_slot_x(slot: u32, generation: u32, max_gen: u32) -> f32 {
@@ -354,5 +448,64 @@ pub(crate) fn edge_points(
                 ]
             }
         }
+    }
+}
+
+pub(crate) fn routed_parent_child_edge_points(
+    from_center: NodePoint,
+    to_center: NodePoint,
+    radius: f32,
+    from_card_bottom_offset: f32,
+    to_card_bottom_offset: f32,
+    curved: bool,
+    lane_y: f32,
+) -> Vec<NodePoint> {
+    let going_down = to_center.y >= from_center.y;
+    let p0_y = if going_down {
+        from_center.y + from_card_bottom_offset
+    } else {
+        from_center.y - radius
+    };
+    let p3_y = if going_down {
+        to_center.y - radius
+    } else {
+        to_center.y + to_card_bottom_offset
+    };
+    let lane_min = p0_y.min(p3_y) + 1.0;
+    let lane_max = p0_y.max(p3_y) - 1.0;
+    let lane_y = if lane_min <= lane_max {
+        lane_y.clamp(lane_min, lane_max)
+    } else {
+        (p0_y + p3_y) * 0.5
+    };
+
+    if curved {
+        const STEPS: usize = 8;
+        let p0 = NodePoint::new(from_center.x, p0_y);
+        let p1 = NodePoint::new(from_center.x, lane_y);
+        let p2 = NodePoint::new(to_center.x, lane_y);
+        let p3 = NodePoint::new(to_center.x, p3_y);
+        let mut pts = Vec::with_capacity(STEPS + 1);
+        for i in 0..=STEPS {
+            let t = i as f32 / STEPS as f32;
+            let u = 1.0 - t;
+            let x = u * u * u * p0.x
+                + 3.0 * u * u * t * p1.x
+                + 3.0 * u * t * t * p2.x
+                + t * t * t * p3.x;
+            let y = u * u * u * p0.y
+                + 3.0 * u * u * t * p1.y
+                + 3.0 * u * t * t * p2.y
+                + t * t * t * p3.y;
+            pts.push(NodePoint::new(x, y));
+        }
+        pts
+    } else {
+        vec![
+            NodePoint::new(from_center.x, p0_y),
+            NodePoint::new(from_center.x, lane_y),
+            NodePoint::new(to_center.x, lane_y),
+            NodePoint::new(to_center.x, p3_y),
+        ]
     }
 }

@@ -2,6 +2,7 @@ use std::collections::VecDeque;
 
 use crate::gui::GpuiRoot;
 
+use super::tree_helpers::layout_relative_flags;
 use super::tree_types::{EdgeRole, GraphLayout, NodeRole, VisualEdge};
 
 impl GpuiRoot {
@@ -315,13 +316,11 @@ impl GpuiRoot {
     /// Common logic for detecting visible relatives in a given direction.
     ///
     /// `upward` – `true` means looking for nodes above (parents); `false` for nodes below (children).
-    /// `filter_parent_child_edges` – when `true`, only edges with `EdgeRole::Parent | EdgeRole::Child` are considered.
     /// `exclude_root` – when `true`, the root person is excluded from results.
     fn node_has_visible_relative_in_direction(
         &self,
         person_id: &str,
         upward: bool,
-        filter_parent_child_edges: bool,
         exclude_root: bool,
     ) -> bool {
         let Some(layout) = self.visible_layout() else {
@@ -330,46 +329,31 @@ impl GpuiRoot {
         let Some(node_idx) = layout.nodes.iter().position(|n| n.person_id == person_id) else {
             return false;
         };
-        let node_y = layout.nodes[node_idx].center.y;
-        layout.edges.iter().any(|edge| {
-            if filter_parent_child_edges && !matches!(edge.role, EdgeRole::Parent | EdgeRole::Child)
-            {
-                return false;
-            }
-            let other_idx = if edge.from == node_idx {
-                Some(edge.to)
-            } else if edge.to == node_idx {
-                Some(edge.from)
+        let excluded = exclude_root.then_some(self.explorer.root_person_id.as_str());
+        let flags = layout_relative_flags(&layout, node_idx, excluded);
+        if upward {
+            if exclude_root {
+                flags.has_non_excluded_parent
             } else {
-                None
-            };
-            let Some(other_idx) = other_idx else {
-                return false;
-            };
-            let Some(other) = layout.nodes.get(other_idx) else {
-                return false;
-            };
-            if exclude_root && other.person_id == self.explorer.root_person_id {
-                return false;
+                flags.has_parent
             }
-            if upward {
-                other.center.y < node_y - 0.1
-            } else {
-                other.center.y > node_y + 0.1
-            }
-        })
+        } else if exclude_root {
+            flags.has_non_excluded_child
+        } else {
+            flags.has_child
+        }
     }
 
     #[allow(dead_code)]
     pub(crate) fn node_has_visible_relative(&self, person_id: &str, search_above: bool) -> bool {
-        self.node_has_visible_relative_in_direction(person_id, search_above, true, false)
+        self.node_has_visible_relative_in_direction(person_id, search_above, false)
     }
 
     pub(crate) fn node_has_visible_non_root_parent(&self, person_id: &str) -> bool {
-        self.node_has_visible_relative_in_direction(person_id, true, true, true)
+        self.node_has_visible_relative_in_direction(person_id, true, true)
     }
 
     pub(crate) fn node_has_visible_non_root_child(&self, person_id: &str) -> bool {
-        self.node_has_visible_relative_in_direction(person_id, false, false, true)
+        self.node_has_visible_relative_in_direction(person_id, false, true)
     }
 }

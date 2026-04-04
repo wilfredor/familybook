@@ -6,6 +6,10 @@
 use anyhow::{Context, Result};
 use rusqlite::Connection;
 
+/// Bump this whenever SCHEMA_SQL changes so existing databases skip the
+/// expensive `execute_batch` on normal (already-migrated) startups.
+const SCHEMA_VERSION: i64 = 14;
+
 const DEFAULT_SYNC_CONFIG: [(&str, &str); 7] = [
     ("sync_stale_person_hours", "24"),
     ("sync_stale_notes_hours", "72"),
@@ -27,6 +31,19 @@ pub(super) fn configure_connection(conn: &Connection) -> Result<()> {
 }
 
 pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
+    // Fast path: if the schema is already at the current version, skip the
+    // expensive execute_batch (parsing ~100 SQL statements on every startup).
+    let stored_version: Option<i64> = conn
+        .query_row(
+            "SELECT CAST(value AS INTEGER) FROM metadata WHERE key = 'schema_version' LIMIT 1",
+            [],
+            |row| row.get(0),
+        )
+        .ok();
+    if stored_version == Some(SCHEMA_VERSION) {
+        return Ok(());
+    }
+
     let tx = conn.transaction().context("open schema transaction")?;
 
     tx.execute_batch(SCHEMA_SQL).context("create schema")?;
@@ -40,6 +57,14 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
         )
         .with_context(|| format!("seed metadata key {key}"))?;
     }
+
+    // Record current schema version so the next startup takes the fast path.
+    tx.execute(
+        "INSERT INTO metadata(key, value) VALUES('schema_version', ?1)
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+        rusqlite::params![SCHEMA_VERSION.to_string()],
+    )
+    .context("write schema_version")?;
 
     tx.commit().context("commit schema")?;
     Ok(())
@@ -454,4 +479,21 @@ CREATE TABLE IF NOT EXISTS person_external_ids (
     UNIQUE(person_id, source_system)
 );
 CREATE INDEX IF NOT EXISTS idx_person_external_ids_person ON person_external_ids(person_id);
+
+-- ── Performance indexes ────────────────────────────────────────────────────────
+
+-- Speeds up the portrait subquery in PERSON_SUMMARY_SELECT (one correlated
+-- subquery per row in every tree/explorer load).
+CREATE INDEX IF NOT EXISTS idx_media_items_portrait
+    ON media_items(person_id, media_role);
+
+-- Speeds up ORDER BY p.name COLLATE NOCASE in list_people_lookup.
+CREATE INDEX IF NOT EXISTS idx_persons_name_nocase
+    ON persons(name COLLATE NOCASE);
+
+-- Speeds up all inverse relationship lookups (related_person_id = ?):
+-- PERSON_SUMMARY_SELECT EXISTS subqueries, get_tree_family inverse pass,
+-- list_person_detail_relationships UNIONs, get_person_direct_children/parents.
+CREATE INDEX IF NOT EXISTS idx_relationships_related
+    ON relationships(related_person_id, relation_type);
 ";
