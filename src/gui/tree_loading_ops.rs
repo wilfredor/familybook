@@ -2,7 +2,7 @@ use super::*;
 
 impl GpuiRoot {
     pub(crate) fn compose_tree_graph_layout(&self) -> Option<crate::gui::views::tree::GraphLayout> {
-        layout_from_sources(
+        let mut layout = layout_from_sources(
             self.tree.pedigree.as_ref(),
             self.tree.family_tree.as_ref(),
             &self.tree.siblings_cache,
@@ -11,7 +11,9 @@ impl GpuiRoot {
             &self.tree.spouses_cache,
             &self.tree.couple_children_cache,
             self.tree.active_spouse_id.as_deref(),
-        )
+        )?;
+        crate::gui::views::tree::reflow_graph_layout(&mut layout, self.tree.zoom, self.tree.tree_w);
+        Some(layout)
     }
 
     pub(crate) fn load_tree_for_root(&mut self, root_id: String) -> Result<()> {

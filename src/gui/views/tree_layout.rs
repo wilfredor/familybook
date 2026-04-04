@@ -775,6 +775,202 @@ const fn role_priority(role: NodeRole) -> u8 {
     }
 }
 
+fn uncross_disjoint_parent_rows(layout: &mut GraphLayout) {
+    #[derive(Clone)]
+    struct ParentUnit {
+        members: Vec<usize>,
+        sort_key: f32,
+        anchor_x: f32,
+    }
+
+    let mut row_nodes: std::collections::BTreeMap<i32, Vec<usize>> =
+        std::collections::BTreeMap::new();
+    for (idx, node) in layout.nodes.iter().enumerate() {
+        let row = (node.center.y / V_SPACING).round() as i32;
+        row_nodes.entry(row).or_default().push(idx);
+    }
+
+    let mut row_brackets: std::collections::BTreeMap<i32, Vec<(usize, usize, f32)>> =
+        std::collections::BTreeMap::new();
+
+    for (left_parent, right_parent, children) in &layout.family_brackets {
+        if children.is_empty() {
+            continue;
+        }
+        let Some(left_node) = layout.nodes.get(*left_parent) else {
+            continue;
+        };
+        let Some(right_node) = layout.nodes.get(*right_parent) else {
+            continue;
+        };
+        let parent_row = (left_node.center.y / V_SPACING).round() as i32;
+        let right_row = (right_node.center.y / V_SPACING).round() as i32;
+        if parent_row != right_row {
+            continue;
+        }
+
+        let mut child_sum = 0.0f32;
+        let mut child_count = 0usize;
+        for child_idx in children {
+            let Some(child) = layout.nodes.get(*child_idx) else {
+                continue;
+            };
+            child_sum += child.center.x;
+            child_count += 1;
+        }
+        if child_count == 0 {
+            continue;
+        }
+
+        let child_centroid_x = child_sum / child_count as f32;
+        row_brackets.entry(parent_row).or_default().push((
+            *left_parent,
+            *right_parent,
+            child_centroid_x,
+        ));
+    }
+
+    for (row, nodes_on_row) in row_nodes {
+        if nodes_on_row.len() < 3 {
+            continue;
+        }
+        let Some(brackets_on_row) = row_brackets.get(&row) else {
+            continue;
+        };
+
+        let mut claimed: std::collections::HashSet<usize> = std::collections::HashSet::new();
+        let mut adjacency: std::collections::HashMap<usize, Vec<usize>> =
+            std::collections::HashMap::new();
+        let mut units: Vec<ParentUnit> = Vec::new();
+
+        for (left_parent, right_parent, _child_centroid_x) in brackets_on_row {
+            if left_parent == right_parent {
+                claimed.insert(*left_parent);
+                continue;
+            }
+            claimed.insert(*left_parent);
+            claimed.insert(*right_parent);
+            adjacency
+                .entry(*left_parent)
+                .or_default()
+                .push(*right_parent);
+            adjacency
+                .entry(*right_parent)
+                .or_default()
+                .push(*left_parent);
+        }
+
+        let mut claimed_nodes: Vec<usize> = claimed.iter().copied().collect();
+        claimed_nodes.sort_by(|left_idx, right_idx| {
+            layout.nodes[*left_idx]
+                .center
+                .x
+                .total_cmp(&layout.nodes[*right_idx].center.x)
+        });
+        let mut visited: std::collections::HashSet<usize> = std::collections::HashSet::new();
+
+        for start_idx in claimed_nodes {
+            if !visited.insert(start_idx) {
+                continue;
+            }
+            let mut stack = vec![start_idx];
+            let mut members = vec![start_idx];
+            while let Some(node_idx) = stack.pop() {
+                for neighbor_idx in adjacency.get(&node_idx).into_iter().flatten() {
+                    if visited.insert(*neighbor_idx) {
+                        stack.push(*neighbor_idx);
+                        members.push(*neighbor_idx);
+                    }
+                }
+            }
+
+            members.sort_by(|left_idx, right_idx| {
+                layout.nodes[*left_idx]
+                    .center
+                    .x
+                    .total_cmp(&layout.nodes[*right_idx].center.x)
+            });
+            let member_set: std::collections::HashSet<usize> = members.iter().copied().collect();
+            let mut sort_sum = 0.0f32;
+            let mut sort_count = 0usize;
+            for (left_parent, right_parent, child_centroid_x) in brackets_on_row {
+                if member_set.contains(left_parent) && member_set.contains(right_parent) {
+                    sort_sum += *child_centroid_x;
+                    sort_count += 1;
+                }
+            }
+            let anchor_x = members
+                .iter()
+                .map(|idx| layout.nodes[*idx].center.x)
+                .sum::<f32>()
+                / members.len() as f32;
+            let sort_key = if sort_count > 0 {
+                sort_sum / sort_count as f32
+            } else {
+                anchor_x
+            };
+            units.push(ParentUnit {
+                members,
+                sort_key,
+                anchor_x,
+            });
+        }
+
+        if units.is_empty() {
+            continue;
+        }
+
+        for node_idx in &nodes_on_row {
+            if claimed.contains(node_idx) {
+                continue;
+            }
+            let anchor_x = layout.nodes[*node_idx].center.x;
+            units.push(ParentUnit {
+                members: vec![*node_idx],
+                sort_key: anchor_x,
+                anchor_x,
+            });
+        }
+
+        units.sort_by(|left, right| {
+            left.sort_key
+                .total_cmp(&right.sort_key)
+                .then_with(|| left.anchor_x.total_cmp(&right.anchor_x))
+        });
+
+        let row_center_x = nodes_on_row
+            .iter()
+            .map(|idx| layout.nodes[*idx].center.x)
+            .sum::<f32>()
+            / nodes_on_row.len() as f32;
+        let total_slots = units
+            .iter()
+            .map(|unit| unit.members.len())
+            .sum::<usize>()
+            .max(1);
+        let start_x = row_center_x - (total_slots.saturating_sub(1) as f32) * H_SPACING * 0.5;
+
+        let mut slot = 0usize;
+        for unit in units {
+            for member_idx in unit.members {
+                layout.nodes[member_idx].center.x = start_x + slot as f32 * H_SPACING;
+                slot += 1;
+            }
+        }
+    }
+}
+
+fn order_pairs_have_inversion(order_pairs: &[(f32, f32)]) -> bool {
+    let mut max_bottom_x = f32::NEG_INFINITY;
+    for &(_, bottom_x) in order_pairs {
+        if bottom_x + 0.01 < max_bottom_x {
+            return true;
+        }
+        max_bottom_x = max_bottom_x.max(bottom_x);
+    }
+    false
+}
+
 pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: f32) {
     // Ensure non-overlapping card rectangles for nodes whose vertical extents overlap.
     if zoom <= 0.0 {
@@ -811,7 +1007,15 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
         }
     }
 
-    let mut connector_intervals_by_band: std::collections::HashMap<(i32, i32), Vec<(f32, f32)>> =
+    #[derive(Clone, Copy)]
+    struct BandConnector {
+        left_x: f32,
+        right_x: f32,
+        top_order_x: f32,
+        bottom_order_x: f32,
+    }
+
+    let mut connector_intervals_by_band: std::collections::HashMap<(i32, i32), Vec<BandConnector>> =
         std::collections::HashMap::new();
     for edge in &layout.edges {
         if !matches!(edge.role, EdgeRole::Parent | EdgeRole::Child) {
@@ -833,13 +1037,20 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
         } else {
             (row_b, row_a)
         };
+        let (top_order_x, bottom_order_x) = if from.center.y <= to.center.y {
+            (from.center.x, to.center.x)
+        } else {
+            (to.center.x, from.center.x)
+        };
         connector_intervals_by_band
             .entry(band_key)
             .or_default()
-            .push((
-                from.center.x.min(to.center.x),
-                from.center.x.max(to.center.x),
-            ));
+            .push(BandConnector {
+                left_x: from.center.x.min(to.center.x),
+                right_x: from.center.x.max(to.center.x),
+                top_order_x,
+                bottom_order_x,
+            });
     }
     for (root_idx, spouse_idx, children) in &layout.family_brackets {
         if children.is_empty() {
@@ -876,42 +1087,59 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
             .iter()
             .map(|child| child.center.x)
             .fold(f32::NEG_INFINITY, f32::max);
+        let child_centroid_x =
+            child_nodes.iter().map(|child| child.center.x).sum::<f32>() / child_nodes.len() as f32;
         let left = root.center.x.min(spouse.center.x).min(child_left);
         let right = root.center.x.max(spouse.center.x).max(child_right);
         connector_intervals_by_band
             .entry(band_key)
             .or_default()
-            .push((left, right));
+            .push(BandConnector {
+                left_x: left,
+                right_x: right,
+                top_order_x: root.center.x.min(spouse.center.x),
+                bottom_order_x: child_centroid_x,
+            });
     }
 
     let mut required_gap_by_band: std::collections::HashMap<(i32, i32), f32> =
         std::collections::HashMap::new();
-    for (band_key, intervals) in connector_intervals_by_band {
-        if intervals.is_empty() {
+    for (band_key, connectors) in connector_intervals_by_band {
+        if connectors.is_empty() {
             continue;
         }
-        let mut sorted = intervals;
-        sorted.sort_by(|(left_a, right_a), (left_b, right_b)| {
-            left_a
-                .total_cmp(left_b)
-                .then_with(|| right_a.total_cmp(right_b))
+        let mut sorted = connectors;
+        sorted.sort_by(|left, right| {
+            left.top_order_x
+                .total_cmp(&right.top_order_x)
+                .then_with(|| left.bottom_order_x.total_cmp(&right.bottom_order_x))
+                .then_with(|| left.left_x.total_cmp(&right.left_x))
+                .then_with(|| left.right_x.total_cmp(&right.right_x))
         });
-        let mut layers_last_right: Vec<f32> = Vec::new();
-        for (left_x, right_x) in sorted {
-            let mut assigned = false;
-            for last_right in &mut layers_last_right {
-                if left_x > *last_right + CONNECTOR_OVERLAP_BUFFER_WORLD {
-                    *last_right = right_x;
-                    assigned = true;
-                    break;
+        let order_pairs: Vec<(f32, f32)> = sorted
+            .iter()
+            .map(|connector| (connector.top_order_x, connector.bottom_order_x))
+            .collect();
+        let layer_count = if order_pairs_have_inversion(&order_pairs) {
+            sorted.len()
+        } else {
+            let mut layers_last_right: Vec<f32> = Vec::new();
+            for connector in sorted {
+                let mut assigned = false;
+                for last_right in &mut layers_last_right {
+                    if connector.left_x > *last_right + CONNECTOR_OVERLAP_BUFFER_WORLD {
+                        *last_right = connector.right_x;
+                        assigned = true;
+                        break;
+                    }
+                }
+                if !assigned {
+                    layers_last_right.push(connector.right_x);
                 }
             }
-            if !assigned {
-                layers_last_right.push(right_x);
-            }
-        }
-        let extra_gap =
-            (layers_last_right.len().saturating_sub(1) as f32) * CONNECTOR_LAYER_GAP_WORLD;
+            layers_last_right.len()
+        };
+        let extra_gap = (layer_count.saturating_sub(1) as f32) * CONNECTOR_LAYER_GAP_WORLD;
         required_gap_by_band.insert(band_key, needed_v_gap_world + extra_gap);
     }
 
@@ -1207,6 +1435,8 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
             }
         }
     }
+
+    uncross_disjoint_parent_rows(layout);
 }
 
 #[cfg(test)]
@@ -1269,5 +1499,56 @@ mod tests {
         for window in xs.windows(2) {
             assert!(window[1] - window[0] >= CARD_W + 12.0);
         }
+    }
+
+    #[test]
+    fn reflow_groups_parent_pairs_by_child_order_to_avoid_crossings() {
+        let mut layout = GraphLayout {
+            nodes: vec![
+                test_node("aj", -345.0, -2.0 * V_SPACING),
+                test_node("pd", -115.0, -2.0 * V_SPACING),
+                test_node("jd", 115.0, -2.0 * V_SPACING),
+                test_node("me", 345.0, -2.0 * V_SPACING),
+                test_node("justino", -180.0, -V_SPACING),
+                test_node("maria_antonia", 180.0, -V_SPACING),
+            ],
+            edges: Vec::new(),
+            family_brackets: vec![(0, 2, vec![4]), (1, 3, vec![5])],
+        };
+
+        reflow_graph_layout(&mut layout, 1.0, 1200.0);
+
+        let mut ordered_ids: Vec<(&str, f32)> = layout
+            .nodes
+            .iter()
+            .filter(|node| matches!(node.person_id.as_str(), "aj" | "pd" | "jd" | "me"))
+            .map(|node| (node.person_id.as_str(), node.center.x))
+            .collect();
+        ordered_ids.sort_by(|left, right| left.1.total_cmp(&right.1));
+        let ordered_ids: Vec<&str> = ordered_ids
+            .iter()
+            .map(|(person_id, _)| *person_id)
+            .collect();
+
+        let aj_pos = ordered_ids
+            .iter()
+            .position(|person_id| *person_id == "aj")
+            .unwrap();
+        let jd_pos = ordered_ids
+            .iter()
+            .position(|person_id| *person_id == "jd")
+            .unwrap();
+        let pd_pos = ordered_ids
+            .iter()
+            .position(|person_id| *person_id == "pd")
+            .unwrap();
+        let me_pos = ordered_ids
+            .iter()
+            .position(|person_id| *person_id == "me")
+            .unwrap();
+
+        assert_eq!(aj_pos.abs_diff(jd_pos), 1);
+        assert_eq!(pd_pos.abs_diff(me_pos), 1);
+        assert!(aj_pos.max(jd_pos) < pd_pos.min(me_pos));
     }
 }

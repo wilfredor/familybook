@@ -41,6 +41,25 @@ fn bracket_arm_curve_points(
     out
 }
 
+fn strict_layer_offset(layer_idx: usize, layer_count: usize, gap: f32) -> f32 {
+    if layer_count <= 1 {
+        0.0
+    } else {
+        (((layer_count - 1) as f32) * 0.5 - layer_idx as f32) * gap
+    }
+}
+
+fn order_pairs_have_inversion(order_pairs: &[(f32, f32)]) -> bool {
+    let mut max_bottom_x = f32::NEG_INFINITY;
+    for &(_, bottom_x) in order_pairs {
+        if bottom_x + 0.01 < max_bottom_x {
+            return true;
+        }
+        max_bottom_x = max_bottom_x.max(bottom_x);
+    }
+    false
+}
+
 impl GpuiRoot {
     /// Builds the canvas layer that paints all edge lines and family bracket connectors.
     pub(crate) fn render_tree_canvas_layer(
@@ -121,9 +140,12 @@ impl GpuiRoot {
                     bottom_y: f32,
                     left_x: f32,
                     right_x: f32,
+                    top_order_x: f32,
+                    bottom_order_x: f32,
                     base_lane_y: f32,
                     stroke_color: gpui::Rgba,
                     stroke_width: f32,
+                    use_curved: bool,
                 }
 
                 let mut routed_parent_child_edges: Vec<RoutedParentChildEdge> = Vec::new();
@@ -177,6 +199,11 @@ impl GpuiRoot {
                         } else {
                             (row_b, row_a)
                         };
+                        let (top_order_x, bottom_order_x) = if from.center.y <= to.center.y {
+                            (from_center.x, to_center.x)
+                        } else {
+                            (to_center.x, from_center.x)
+                        };
                         let route_idx = routed_parent_child_edges.len();
                         routed_parent_child_edges.push(RoutedParentChildEdge {
                             from_center,
@@ -185,9 +212,12 @@ impl GpuiRoot {
                             bottom_y: p0_y.max(p3_y),
                             left_x: from_center.x.min(to_center.x),
                             right_x: from_center.x.max(to_center.x),
+                            top_order_x,
+                            bottom_order_x,
                             base_lane_y: (p0_y + p3_y) * 0.5,
                             stroke_color,
                             stroke_width,
+                            use_curved: curved_edges,
                         });
                         lane_groups
                             .entry(key)
@@ -309,6 +339,9 @@ impl GpuiRoot {
                     left_x: f32,
                     right_x: f32,
                     lane_offset_px: f32,
+                    top_order_x: f32,
+                    bottom_order_x: f32,
+                    use_curved: bool,
                 }
                 let mut bracket_items: Vec<BracketInfo> = Vec::new();
                 for (root_idx, spouse_idx, child_indices) in &layout.family_brackets {
@@ -336,6 +369,8 @@ impl GpuiRoot {
                     }
                     let child_xs: Vec<f32> =
                         child_nodes.iter().map(|n| scene_x(n.center.x)).collect();
+                    let child_centroid_x =
+                        child_xs.iter().sum::<f32>() / child_xs.len().max(1) as f32;
                     let child_cy = child_nodes
                         .iter()
                         .map(|n| scene_y(n.center.y))
@@ -386,6 +421,9 @@ impl GpuiRoot {
                         left_x,
                         right_x,
                         lane_offset_px: 0.0,
+                        top_order_x: rx.min(sx),
+                        bottom_order_x: child_centroid_x,
+                        use_curved: curved_edges,
                     });
                     lane_groups
                         .entry(row_key)
@@ -400,66 +438,104 @@ impl GpuiRoot {
 
                     let mut ordered = group.clone();
                     ordered.sort_by(|a, b| {
-                        let (left_a, right_a) = match *a {
+                        let (top_a, bottom_a, left_a, right_a) = match *a {
                             ConnectorLaneRef::Regular(idx) => (
-                                routed_parent_child_edges[idx].left_x,
-                                routed_parent_child_edges[idx].right_x,
-                            ),
-                            ConnectorLaneRef::Bracket(idx) => {
-                                (bracket_items[idx].left_x, bracket_items[idx].right_x)
-                            }
-                        };
-                        let (left_b, right_b) = match *b {
-                            ConnectorLaneRef::Regular(idx) => (
-                                routed_parent_child_edges[idx].left_x,
-                                routed_parent_child_edges[idx].right_x,
-                            ),
-                            ConnectorLaneRef::Bracket(idx) => {
-                                (bracket_items[idx].left_x, bracket_items[idx].right_x)
-                            }
-                        };
-                        left_a
-                            .total_cmp(&left_b)
-                            .then_with(|| right_a.total_cmp(&right_b))
-                    });
-
-                    let mut layers_last_right: Vec<f32> = Vec::new();
-                    let mut assignments: HashMap<usize, usize> = HashMap::new();
-                    for lane_ref in &ordered {
-                        let (index_key, left_x, right_x) = match *lane_ref {
-                            ConnectorLaneRef::Regular(idx) => (
-                                idx << 1,
+                                routed_parent_child_edges[idx].top_order_x,
+                                routed_parent_child_edges[idx].bottom_order_x,
                                 routed_parent_child_edges[idx].left_x,
                                 routed_parent_child_edges[idx].right_x,
                             ),
                             ConnectorLaneRef::Bracket(idx) => (
-                                (idx << 1) | 1,
+                                bracket_items[idx].top_order_x,
+                                bracket_items[idx].bottom_order_x,
                                 bracket_items[idx].left_x,
                                 bracket_items[idx].right_x,
                             ),
                         };
-                        let mut assigned_layer = None;
-                        for (layer_idx, last_right) in layers_last_right.iter_mut().enumerate() {
-                            if left_x > *last_right + EDGE_OVERLAP_BUFFER_PX {
-                                *last_right = right_x;
-                                assigned_layer = Some(layer_idx);
-                                break;
-                            }
-                        }
-                        let layer_idx = match assigned_layer {
-                            Some(layer) => layer,
-                            None => {
-                                layers_last_right.push(right_x);
-                                layers_last_right.len() - 1
-                            }
+                        let (top_b, bottom_b, left_b, right_b) = match *b {
+                            ConnectorLaneRef::Regular(idx) => (
+                                routed_parent_child_edges[idx].top_order_x,
+                                routed_parent_child_edges[idx].bottom_order_x,
+                                routed_parent_child_edges[idx].left_x,
+                                routed_parent_child_edges[idx].right_x,
+                            ),
+                            ConnectorLaneRef::Bracket(idx) => (
+                                bracket_items[idx].top_order_x,
+                                bracket_items[idx].bottom_order_x,
+                                bracket_items[idx].left_x,
+                                bracket_items[idx].right_x,
+                            ),
                         };
-                        assignments.insert(index_key, layer_idx);
-                    }
+                        top_a
+                            .total_cmp(&top_b)
+                            .then_with(|| bottom_a.total_cmp(&bottom_b))
+                            .then_with(|| left_a.total_cmp(&left_b))
+                            .then_with(|| right_a.total_cmp(&right_b))
+                    });
 
-                    let max_step = if layers_last_right.len() <= 1 {
+                    let order_pairs: Vec<(f32, f32)> = ordered
+                        .iter()
+                        .map(|lane_ref| match *lane_ref {
+                            ConnectorLaneRef::Regular(idx) => (
+                                routed_parent_child_edges[idx].top_order_x,
+                                routed_parent_child_edges[idx].bottom_order_x,
+                            ),
+                            ConnectorLaneRef::Bracket(idx) => (
+                                bracket_items[idx].top_order_x,
+                                bracket_items[idx].bottom_order_x,
+                            ),
+                        })
+                        .collect();
+                    let group_has_inversion = order_pairs_have_inversion(&order_pairs);
+                    let mut assignments: HashMap<usize, usize> = HashMap::new();
+                    let layer_count = if group_has_inversion {
+                        for (layer_idx, lane_ref) in ordered.iter().enumerate() {
+                            let index_key = match *lane_ref {
+                                ConnectorLaneRef::Regular(idx) => idx << 1,
+                                ConnectorLaneRef::Bracket(idx) => (idx << 1) | 1,
+                            };
+                            assignments.insert(index_key, layer_idx);
+                        }
+                        ordered.len()
+                    } else {
+                        let mut layers_last_right: Vec<f32> = Vec::new();
+                        for lane_ref in &ordered {
+                            let (index_key, left_x, right_x) = match *lane_ref {
+                                ConnectorLaneRef::Regular(idx) => (
+                                    idx << 1,
+                                    routed_parent_child_edges[idx].left_x,
+                                    routed_parent_child_edges[idx].right_x,
+                                ),
+                                ConnectorLaneRef::Bracket(idx) => (
+                                    (idx << 1) | 1,
+                                    bracket_items[idx].left_x,
+                                    bracket_items[idx].right_x,
+                                ),
+                            };
+                            let mut assigned_layer = None;
+                            for (layer_idx, last_right) in layers_last_right.iter_mut().enumerate()
+                            {
+                                if left_x > *last_right + EDGE_OVERLAP_BUFFER_PX {
+                                    *last_right = right_x;
+                                    assigned_layer = Some(layer_idx);
+                                    break;
+                                }
+                            }
+                            let layer_idx = match assigned_layer {
+                                Some(layer) => layer,
+                                None => {
+                                    layers_last_right.push(right_x);
+                                    layers_last_right.len() - 1
+                                }
+                            };
+                            assignments.insert(index_key, layer_idx);
+                        }
+                        layers_last_right.len()
+                    };
+                    let max_step = if layer_count <= 1 {
                         0.0
                     } else {
-                        ((layers_last_right.len() - 1).div_ceil(2)) as f32
+                        (layer_count.saturating_sub(1) as f32) * 0.5
                     };
                     let group_half_span = group
                         .iter()
@@ -482,6 +558,7 @@ impl GpuiRoot {
                     } else {
                         EDGE_LAYER_GAP_PX
                     };
+                    let group_curved = curved_edges && layer_count <= 1 && !group_has_inversion;
 
                     for lane_ref in group {
                         let index_key = match *lane_ref {
@@ -489,16 +566,7 @@ impl GpuiRoot {
                             ConnectorLaneRef::Bracket(idx) => (idx << 1) | 1,
                         };
                         let layer_idx = assignments.get(&index_key).copied().unwrap_or(0);
-                        let offset = if layer_idx == 0 {
-                            0.0
-                        } else {
-                            let n = ((layer_idx + 1) / 2) as f32;
-                            if layer_idx % 2 == 1 {
-                                n * adaptive_gap
-                            } else {
-                                -n * adaptive_gap
-                            }
-                        };
+                        let offset = strict_layer_offset(layer_idx, layer_count, adaptive_gap);
                         match *lane_ref {
                             ConnectorLaneRef::Regular(idx) => {
                                 let item = &mut routed_parent_child_edges[idx];
@@ -510,9 +578,11 @@ impl GpuiRoot {
                                 } else {
                                     item.base_lane_y = (item.top_y + item.bottom_y) * 0.5;
                                 }
+                                item.use_curved = group_curved;
                             }
                             ConnectorLaneRef::Bracket(idx) => {
                                 bracket_items[idx].lane_offset_px = offset;
+                                bracket_items[idx].use_curved = group_curved;
                             }
                         }
                     }
@@ -525,10 +595,10 @@ impl GpuiRoot {
                         card_top_offset,
                         card_bottom_px,
                         card_bottom_px,
-                        curved_edges,
+                        item.use_curved,
                         item.base_lane_y,
                     );
-                    if !curved_edges && points.len() > 2 {
+                    if !item.use_curved && points.len() > 2 {
                         for seg in points.windows(2) {
                             let mut builder = PathBuilder::stroke(px(item.stroke_width));
                             builder.move_to(point(px(seg[0].x), px(seg[0].y)));
@@ -614,6 +684,7 @@ impl GpuiRoot {
                     // Render brackets in original order using the shared lane offset.
                     for item in bracket_items.iter() {
                         let offset_px = item.lane_offset_px;
+                        let use_curved = item.use_curved;
                         let mut bracket_y = item.base_bracket_y + offset_px;
                         let mut bus_y = item.base_bus_y + offset_px;
 
@@ -635,7 +706,7 @@ impl GpuiRoot {
                         }
 
                         // Points for left side (root -> midpoint)
-                        if curved_edges {
+                        if use_curved {
                             let left_curve = bracket_arm_curve_points(
                                 item.rx,
                                 item.root_bottom,
@@ -654,7 +725,7 @@ impl GpuiRoot {
                         }
 
                         // Points for right side (spouse -> midpoint)
-                        if curved_edges {
+                        if use_curved {
                             let right_curve = bracket_arm_curve_points(
                                 item.sx,
                                 item.spouse_bottom,
@@ -673,7 +744,7 @@ impl GpuiRoot {
                         }
 
                         // Curved drop from midpoint to bus
-                        if curved_edges {
+                        if use_curved {
                             let mid_to_bus = sample_cubic(
                                 NodePoint::new(item.mid_x, bracket_y),
                                 NodePoint::new(
@@ -698,7 +769,7 @@ impl GpuiRoot {
                         // the child to avoid detached stems.
                         if item.child_xs.len() == 1 {
                             let cx = item.child_xs[0];
-                            if curved_edges {
+                            if use_curved {
                                 let vertical_span = (item.child_top - bus_y).abs().max(1.0);
                                 let dx = cx - item.mid_x;
                                 let bow = if dx.abs() < 12.0 {
@@ -778,7 +849,7 @@ impl GpuiRoot {
 
                             for (child_idx, &cx) in item.child_xs.iter().enumerate() {
                                 let bus_x = bus_anchor_by_child_idx[child_idx];
-                                if curved_edges {
+                                if use_curved {
                                     let vertical_span = (item.child_top - bus_y).abs().max(1.0);
                                     let dx = cx - bus_x;
                                     let bow = if dx.abs() < 10.0 {
@@ -832,7 +903,78 @@ impl GpuiRoot {
 
 #[cfg(test)]
 mod tests {
-    use super::{bracket_arm_curve_points, bracket_horizontal_extent};
+    use super::{
+        bracket_arm_curve_points, bracket_horizontal_extent, order_pairs_have_inversion,
+        strict_layer_offset,
+    };
+    use crate::gui::views::tree_types::NodePoint;
+
+    fn orthogonal_single_child_bracket_segments(
+        rx: f32,
+        sx: f32,
+        root_bottom: f32,
+        spouse_bottom: f32,
+        mid_x: f32,
+        bracket_y: f32,
+        bus_y: f32,
+        child_x: f32,
+        child_top: f32,
+    ) -> Vec<(NodePoint, NodePoint)> {
+        vec![
+            (
+                NodePoint::new(rx, root_bottom),
+                NodePoint::new(rx, bracket_y),
+            ),
+            (
+                NodePoint::new(rx, bracket_y),
+                NodePoint::new(mid_x, bracket_y),
+            ),
+            (
+                NodePoint::new(sx, spouse_bottom),
+                NodePoint::new(sx, bracket_y),
+            ),
+            (
+                NodePoint::new(sx, bracket_y),
+                NodePoint::new(mid_x, bracket_y),
+            ),
+            (
+                NodePoint::new(mid_x, bracket_y),
+                NodePoint::new(mid_x, bus_y),
+            ),
+            (NodePoint::new(mid_x, bus_y), NodePoint::new(child_x, bus_y)),
+            (
+                NodePoint::new(child_x, bus_y),
+                NodePoint::new(child_x, child_top),
+            ),
+        ]
+    }
+
+    fn proper_axis_aligned_intersection(
+        a0: NodePoint,
+        a1: NodePoint,
+        b0: NodePoint,
+        b1: NodePoint,
+    ) -> bool {
+        let a_vertical = (a0.x - a1.x).abs() < 0.001;
+        let b_vertical = (b0.x - b1.x).abs() < 0.001;
+        if a_vertical == b_vertical {
+            return false;
+        }
+
+        let (vertical0, vertical1, horizontal0, horizontal1) = if a_vertical {
+            (a0, a1, b0, b1)
+        } else {
+            (b0, b1, a0, a1)
+        };
+        let vx = vertical0.x;
+        let hy = horizontal0.y;
+        let v_top = vertical0.y.min(vertical1.y);
+        let v_bottom = vertical0.y.max(vertical1.y);
+        let h_left = horizontal0.x.min(horizontal1.x);
+        let h_right = horizontal0.x.max(horizontal1.x);
+
+        vx > h_left + 0.001 && vx < h_right - 0.001 && hy > v_top + 0.001 && hy < v_bottom - 0.001
+    }
 
     #[test]
     fn bracket_extent_includes_midpoint_for_single_child() {
@@ -863,6 +1005,61 @@ mod tests {
         for point in right_to_mid {
             assert!((115.0..=230.0).contains(&point.x));
             assert!((0.0..=96.0).contains(&point.y));
+        }
+    }
+
+    #[test]
+    fn strict_layer_offset_orders_layers_monotonically() {
+        let gap = 40.0;
+
+        assert_eq!(strict_layer_offset(0, 2, gap), 20.0);
+        assert_eq!(strict_layer_offset(1, 2, gap), -20.0);
+        assert_eq!(strict_layer_offset(0, 3, gap), 40.0);
+        assert_eq!(strict_layer_offset(1, 3, gap), 0.0);
+        assert_eq!(strict_layer_offset(2, 3, gap), -40.0);
+    }
+
+    #[test]
+    fn order_pairs_have_inversion_detects_crossed_band_order() {
+        assert!(!order_pairs_have_inversion(&[(0.0, 10.0), (20.0, 30.0)]));
+        assert!(order_pairs_have_inversion(&[(0.0, 30.0), (20.0, 10.0)]));
+    }
+
+    #[test]
+    fn layered_orthogonal_brackets_do_not_cross_when_parent_pairs_interleave() {
+        let base_bracket_y = 60.0;
+        let base_bus_y = 150.0;
+        let gap = 40.0;
+        let left_offset = strict_layer_offset(0, 2, gap);
+        let right_offset = strict_layer_offset(1, 2, gap);
+
+        let left_segments = orthogonal_single_child_bracket_segments(
+            -345.0,
+            115.0,
+            0.0,
+            0.0,
+            -115.0,
+            base_bracket_y + left_offset,
+            base_bus_y + left_offset,
+            -180.0,
+            220.0,
+        );
+        let right_segments = orthogonal_single_child_bracket_segments(
+            -115.0,
+            345.0,
+            0.0,
+            0.0,
+            115.0,
+            base_bracket_y + right_offset,
+            base_bus_y + right_offset,
+            180.0,
+            220.0,
+        );
+
+        for (a0, a1) in &left_segments {
+            for (b0, b1) in &right_segments {
+                assert!(!proper_axis_aligned_intersection(*a0, *a1, *b0, *b1));
+            }
         }
     }
 }
