@@ -149,124 +149,28 @@ impl GpuiRoot {
         // Spacer
         top_bar = top_bar.child(div().flex_1());
 
-        // Import button — wrapped in relative so dropdown floats over content
-        {
-            let mut import_wrapper = div().relative().child(
-                div()
-                    .id("dna_import_menu_btn")
-                    .px_2()
-                    .py_1()
-                    .border_1()
-                    .border_color(c_border)
-                    .bg(if import_menu_open {
-                        c_bg_hover
-                    } else {
-                        c_bg_panel
-                    })
-                    .text_xs()
-                    .text_color(c_accent)
-                    .cursor_pointer()
-                    .hover(move |h| h.bg(c_bg_hover))
-                    .child(format!("{} {import_arrow}", t.dna_import_btn))
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::ToggleDnaImportMenu, cx);
-                    })),
-            );
-            if import_menu_open {
-                import_wrapper = import_wrapper.child(
-                    div()
-                        .absolute()
-                        .top(px(32.0))
-                        .right(px(0.0))
-                        .border_1()
-                        .border_color(c_border)
-                        .bg(c_bg_panel)
-                        .rounded(px(4.0))
-                        .shadow_md()
-                        .flex()
-                        .flex_col()
-                        .w(px(260.0))
-                        .child(
-                            div()
-                                .px_3()
-                                .py_1()
-                                .text_size(px(9.0))
-                                .text_color(c_dim)
-                                .child(t.dna_by_person),
-                        )
-                        .child(
-                            make_import_item(
-                                "dna_import_file_btn",
-                                "↑ ADN en bruto (23andMe, FTDNA, Ancestry…)",
-                                !loading,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if this.dna.loading { return; }
-                                this.handle_message(AppMessage::OpenDnaImportPicker(0), cx);
-                            })),
-                        )
-                        .child(
-                            make_import_item("dna_import_matches_btn", "↑ Lista de matches (CSV)", !loading)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    if this.dna.loading { return; }
-                                    this.handle_message(AppMessage::OpenDnaImportPicker(2), cx);
-                                })),
-                        )
-                        .child(
-                            make_import_item("dna_import_segments_btn", "↑ Segmentos IBD (CSV)", !loading)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    if this.dna.loading { return; }
-                                    this.handle_message(AppMessage::OpenDnaImportPicker(1), cx);
-                                })),
-                        )
-                        .child(
-                            div()
-                                .px_3()
-                                .py_1()
-                                .text_size(px(9.0))
-                                .text_color(c_dim)
-                                .border_t_1()
-                                .border_color(c_border)
-                                .child("FamilySearch"),
-                        )
-                        .child({
-                            let fs_ok = self.fs.fs_connected && loaded && !loading;
-                            make_import_item(
-                                "dna_import_fs_matches_btn",
-                                "↑ Matches desde FamilySearch",
-                                fs_ok,
-                            )
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if !this.fs.fs_connected || this.dna.loading { return; }
-                                this.dna.import_menu_open = false;
-                                this.handle_message(AppMessage::ImportDnaMatchesFromFs, cx);
-                            }))
-                        })
-                        .child(
-                            div()
-                                .px_3()
-                                .py_1()
-                                .text_size(px(9.0))
-                                .text_color(c_dim)
-                                .border_t_1()
-                                .border_color(c_border)
-                                .child(t.dna_global_ref),
-                        )
-                        .child(
-                            make_import_item("dna_import_traits_csv_btn", "↑ Rasgos / Traits (CSV)", true)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.dna.import_menu_open = false;
-                                    this.handle_message(AppMessage::ImportTraitsCsv, cx);
-                                })),
-                        ),
-                );
-            }
-            top_bar = top_bar.child(import_wrapper);
-        }
+        // Import button — dropdown rendered at root level to avoid being clipped
+        top_bar = top_bar.child(
+            div()
+                .id("dna_import_menu_btn")
+                .px_2()
+                .py_1()
+                .border_1()
+                .border_color(c_border)
+                .bg(if import_menu_open { c_bg_hover } else { c_bg_panel })
+                .text_xs()
+                .text_color(c_accent)
+                .cursor_pointer()
+                .hover(move |h| h.bg(c_bg_hover))
+                .child(format!("{} {import_arrow}", t.dna_import_btn))
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.handle_message(AppMessage::ToggleDnaImportMenu, cx);
+                })),
+        );
 
-        // Export button (only when loaded) — wrapped in relative so dropdown floats
+        // Export button (dropdown rendered at root level)
         if loaded {
-            let mut export_wrapper = div().relative().child(
+            top_bar = top_bar.child(
                 div()
                     .id("dna_export_menu_btn")
                     .px_2()
@@ -287,44 +191,6 @@ impl GpuiRoot {
                         this.handle_message(AppMessage::ToggleDnaExportMenu, cx);
                     })),
             );
-            if export_menu_open {
-                let export_enabled = loaded && !export_loading;
-                export_wrapper = export_wrapper.child(
-                    div()
-                        .absolute()
-                        .top(px(32.0))
-                        .right(px(0.0))
-                        .border_1()
-                        .border_color(c_border)
-                        .bg(c_bg_panel)
-                        .rounded(px(4.0))
-                        .shadow_md()
-                        .flex()
-                        .flex_col()
-                        .w(px(260.0))
-                        .child(
-                            div()
-                                .id("dna_export_csv_btn")
-                                .px_3()
-                                .py_1()
-                                .text_xs()
-                                .cursor_pointer()
-                                .border_b_1()
-                                .border_color(c_border)
-                                .when(export_enabled, move |d| {
-                                    d.text_color(c_accent).hover(move |h| h.bg(c_bg_hover))
-                                })
-                                .when(!export_enabled, |d| d.text_color(c_dim))
-                                .child(t.dna_export_csv_btn)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.dna.export_menu_open = false;
-                                    if !this.dna.loaded || this.dna.export_loading { return; }
-                                    this.handle_message(AppMessage::ExportDnaCsv, cx);
-                                })),
-                        ),
-                );
-            }
-            top_bar = top_bar.child(export_wrapper);
         }
 
         // ── TOP SECTION (bar + dropdowns + picker) ────────────────────────────
@@ -496,7 +362,67 @@ impl GpuiRoot {
 
         // ── Not-loaded state ──────────────────────────────────────────────────
         if !loaded {
-            return div()
+            // Build import dropdown for the not-loaded path too
+            let import_panel_nl: Option<gpui::Div> = if import_menu_open {
+                let fs_ok = self.fs.fs_connected && !loading;
+                Some(
+                    div()
+                        .absolute()
+                        .top(px(32.0))
+                        .right(px(8.0))
+                        .border_1()
+                        .border_color(c_border)
+                        .bg(c_bg_panel)
+                        .rounded(px(4.0))
+                        .shadow_md()
+                        .flex()
+                        .flex_col()
+                        .w(px(260.0))
+                        .child(div().px_3().py_1().text_size(px(9.0)).text_color(c_dim).child(t.dna_by_person))
+                        .child(
+                            make_import_item("dna_import_file_btn_nl", "↑ ADN en bruto (23andMe, FTDNA, Ancestry…)", !loading)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if this.dna.loading { return; }
+                                    this.handle_message(AppMessage::OpenDnaImportPicker(0), cx);
+                                })),
+                        )
+                        .child(
+                            make_import_item("dna_import_matches_btn_nl", "↑ Lista de matches (CSV)", !loading)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if this.dna.loading { return; }
+                                    this.handle_message(AppMessage::OpenDnaImportPicker(2), cx);
+                                })),
+                        )
+                        .child(
+                            make_import_item("dna_import_segments_btn_nl", "↑ Segmentos IBD (CSV)", !loading)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if this.dna.loading { return; }
+                                    this.handle_message(AppMessage::OpenDnaImportPicker(1), cx);
+                                })),
+                        )
+                        .child(div().px_3().py_1().text_size(px(9.0)).text_color(c_dim).border_t_1().border_color(c_border).child("FamilySearch"))
+                        .child(
+                            make_import_item("dna_import_fs_matches_btn_nl", "↑ Matches desde FamilySearch", fs_ok)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if !this.fs.fs_connected || this.dna.loading { return; }
+                                    this.dna.import_menu_open = false;
+                                    this.handle_message(AppMessage::ImportDnaMatchesFromFs, cx);
+                                })),
+                        )
+                        .child(div().px_3().py_1().text_size(px(9.0)).text_color(c_dim).border_t_1().border_color(c_border).child(t.dna_global_ref))
+                        .child(
+                            make_import_item("dna_import_traits_csv_btn_nl", "↑ Rasgos / Traits (CSV)", true)
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.dna.import_menu_open = false;
+                                    this.handle_message(AppMessage::ImportTraitsCsv, cx);
+                                })),
+                        ),
+                )
+            } else {
+                None
+            };
+            let mut not_loaded_root = div()
+                .relative()
                 .size_full()
                 .flex()
                 .flex_col()
@@ -513,8 +439,9 @@ impl GpuiRoot {
                         } else {
                             "Importa el ADN de una persona para comenzar."
                         })),
-                )
-                .into_any_element();
+                );
+            if let Some(p) = import_panel_nl { not_loaded_root = not_loaded_root.child(p); }
+            return not_loaded_root.into_any_element();
         }
 
         // ── TAB BAR (5 primary + ··· overflow) ───────────────────────────────
@@ -606,12 +533,13 @@ impl GpuiRoot {
                 })),
         );
 
-        // Overflow dropdown
+        // ── Overflow dropdown (built here, added as overlay at root) ─────────
+        let mut overflow_panel: Option<gpui::Div> = None;
         if tab_overflow_open {
-            let mut overflow_dropdown = div()
+            let mut od = div()
                 .absolute()
+                .top(px(60.0))  // below top_bar (~32px) + tab_bar (~28px)
                 .right(px(12.0))
-                .mt(px(28.0)) // push below the tab bar
                 .border_1()
                 .border_color(c_border)
                 .bg(c_bg_panel)
@@ -620,10 +548,9 @@ impl GpuiRoot {
                 .flex_col()
                 .w(px(160.0))
                 .shadow_md();
-
             for (idx, label) in secondary_tabs {
                 let is_active = tab == idx;
-                overflow_dropdown = overflow_dropdown.child(
+                od = od.child(
                     div()
                         .id(("dna_overflow_tab", idx as usize))
                         .px_3()
@@ -644,8 +571,134 @@ impl GpuiRoot {
                         })),
                 );
             }
-            tab_bar = tab_bar.child(overflow_dropdown);
+            overflow_panel = Some(od);
         }
+
+        // ── Import dropdown panel (added as overlay at root) ──────────────────
+        let import_panel: Option<gpui::Div> = if import_menu_open {
+            let fs_ok = self.fs.fs_connected && loaded && !loading;
+            Some(
+                div()
+                    .absolute()
+                    .top(px(32.0))
+                    .right(px(92.0)) // to the left of export button
+                    .border_1()
+                    .border_color(c_border)
+                    .bg(c_bg_panel)
+                    .rounded(px(4.0))
+                    .shadow_md()
+                    .flex()
+                    .flex_col()
+                    .w(px(260.0))
+                    .child(
+                        div()
+                            .px_3()
+                            .py_1()
+                            .text_size(px(9.0))
+                            .text_color(c_dim)
+                            .child(t.dna_by_person),
+                    )
+                    .child(
+                        make_import_item("dna_import_file_btn", "↑ ADN en bruto (23andMe, FTDNA, Ancestry…)", !loading)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.dna.loading { return; }
+                                this.handle_message(AppMessage::OpenDnaImportPicker(0), cx);
+                            })),
+                    )
+                    .child(
+                        make_import_item("dna_import_matches_btn", "↑ Lista de matches (CSV)", !loading)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.dna.loading { return; }
+                                this.handle_message(AppMessage::OpenDnaImportPicker(2), cx);
+                            })),
+                    )
+                    .child(
+                        make_import_item("dna_import_segments_btn", "↑ Segmentos IBD (CSV)", !loading)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.dna.loading { return; }
+                                this.handle_message(AppMessage::OpenDnaImportPicker(1), cx);
+                            })),
+                    )
+                    .child(
+                        div()
+                            .px_3()
+                            .py_1()
+                            .text_size(px(9.0))
+                            .text_color(c_dim)
+                            .border_t_1()
+                            .border_color(c_border)
+                            .child("FamilySearch"),
+                    )
+                    .child(
+                        make_import_item("dna_import_fs_matches_btn", "↑ Matches desde FamilySearch", fs_ok)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if !this.fs.fs_connected || this.dna.loading { return; }
+                                this.dna.import_menu_open = false;
+                                this.handle_message(AppMessage::ImportDnaMatchesFromFs, cx);
+                            })),
+                    )
+                    .child(
+                        div()
+                            .px_3()
+                            .py_1()
+                            .text_size(px(9.0))
+                            .text_color(c_dim)
+                            .border_t_1()
+                            .border_color(c_border)
+                            .child(t.dna_global_ref),
+                    )
+                    .child(
+                        make_import_item("dna_import_traits_csv_btn", "↑ Rasgos / Traits (CSV)", true)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.dna.import_menu_open = false;
+                                this.handle_message(AppMessage::ImportTraitsCsv, cx);
+                            })),
+                    ),
+            )
+        } else {
+            None
+        };
+
+        // ── Export dropdown panel (added as overlay at root) ──────────────────
+        let export_panel: Option<gpui::Div> = if export_menu_open {
+            let export_enabled = loaded && !export_loading;
+            Some(
+                div()
+                    .absolute()
+                    .top(px(32.0))
+                    .right(px(8.0))
+                    .border_1()
+                    .border_color(c_border)
+                    .bg(c_bg_panel)
+                    .rounded(px(4.0))
+                    .shadow_md()
+                    .flex()
+                    .flex_col()
+                    .w(px(260.0))
+                    .child(
+                        div()
+                            .id("dna_export_csv_btn")
+                            .px_3()
+                            .py_1()
+                            .text_xs()
+                            .cursor_pointer()
+                            .border_b_1()
+                            .border_color(c_border)
+                            .when(export_enabled, move |d| {
+                                d.text_color(c_accent).hover(move |h| h.bg(c_bg_hover))
+                            })
+                            .when(!export_enabled, |d| d.text_color(c_dim))
+                            .child(t.dna_export_csv_btn)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.dna.export_menu_open = false;
+                                if !this.dna.loaded || this.dna.export_loading { return; }
+                                this.handle_message(AppMessage::ExportDnaCsv, cx);
+                            })),
+                    ),
+            )
+        } else {
+            None
+        };
 
         // ── Content ───────────────────────────────────────────────────────────
         let content: gpui::AnyElement = match tab {
@@ -663,14 +716,22 @@ impl GpuiRoot {
             _ => div().into_any_element(),
         };
 
-        div()
+        // Root div: .relative() so all absolute overlays are anchored here.
+        // Dropdowns rendered LAST so they paint on top of tab content.
+        let mut root = div()
+            .relative()
             .size_full()
             .flex()
             .flex_col()
             .bg(c_bg_app)
             .child(top_section)
             .child(tab_bar)
-            .child(div().flex_grow().overflow_hidden().child(content))
-            .into_any_element()
+            .child(div().flex_grow().overflow_hidden().child(content));
+
+        if let Some(p) = import_panel { root = root.child(p); }
+        if let Some(p) = export_panel { root = root.child(p); }
+        if let Some(p) = overflow_panel { root = root.child(p); }
+
+        root.into_any_element()
     }
 }

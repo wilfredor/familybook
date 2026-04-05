@@ -1,6 +1,15 @@
-use super::export::GedcomData;
+use super::export::{GedcomData, SourceRec};
 
 pub(super) fn build_gedcom_lines(data: &GedcomData) -> Vec<String> {
+    // Build a stable sorted list of source xrefs for shared SOUR records
+    let mut source_keys: Vec<&String> = data.sources.keys().collect();
+    source_keys.sort();
+    let source_xref: std::collections::HashMap<&str, String> = source_keys
+        .iter()
+        .enumerate()
+        .map(|(i, k)| (k.as_str(), format!("@S{:04}@", i + 1)))
+        .collect();
+
     let mut lines: Vec<String> = vec![
         "0 HEAD".to_string(),
         "1 SOUR FamilyBook".to_string(),
@@ -68,6 +77,32 @@ pub(super) fn build_gedcom_lines(data: &GedcomData) -> Vec<String> {
                 lines.push(format!("1 FAMC {fxref}"));
             }
         }
+
+        // NOTE records for this person
+        if let Some(notes) = data.person_notes.get(&p.person_id) {
+            for note in notes {
+                let text = note.text_value.as_deref().unwrap_or("").trim();
+                if text.is_empty() {
+                    continue;
+                }
+                // Subject as NOTE prefix if present
+                let full_text = if let Some(subj) = note.subject.as_deref().filter(|s| !s.is_empty()) {
+                    format!("{subj}: {text}")
+                } else {
+                    text.to_string()
+                };
+                emit_note_lines(&mut lines, 1, &full_text);
+            }
+        }
+
+        // SOUR references for this person
+        if let Some(keys) = data.person_source_keys.get(&p.person_id) {
+            for key in keys {
+                if let Some(sxref) = source_xref.get(key.as_str()) {
+                    lines.push(format!("1 SOUR {sxref}"));
+                }
+            }
+        }
     }
 
     // FAM records
@@ -118,8 +153,58 @@ pub(super) fn build_gedcom_lines(data: &GedcomData) -> Vec<String> {
         }
     }
 
+    // Shared SOUR records (deduplicated)
+    for key in &source_keys {
+        let Some(sxref) = source_xref.get(key.as_str()) else { continue; };
+        let Some(src) = data.sources.get(*key) else { continue; };
+        emit_sour_record(&mut lines, sxref, src);
+    }
+
     lines.push("0 TRLR".to_string());
     lines
+}
+
+/// Emit a top-level `0 @Sxxx@ SOUR` record with available fields.
+fn emit_sour_record(lines: &mut Vec<String>, sxref: &str, src: &SourceRec) {
+    lines.push(format!("0 {sxref} SOUR"));
+    if let Some(t) = src.title.as_deref().filter(|v| !v.is_empty()) {
+        lines.push(format!("1 TITL {}", gedcom_clean(t)));
+    }
+    if let Some(a) = src.author.as_deref().filter(|v| !v.is_empty()) {
+        lines.push(format!("1 AUTH {}", gedcom_clean(a)));
+    }
+    if let Some(p) = src.publisher.as_deref().filter(|v| !v.is_empty()) {
+        let publ = if let Some(y) = src.year_published {
+            format!("{p}, {y}")
+        } else {
+            gedcom_clean(p)
+        };
+        lines.push(format!("1 PUBL {publ}"));
+    }
+    if let Some(pg) = src.page_reference.as_deref().filter(|v| !v.is_empty()) {
+        lines.push(format!("1 PAGE {}", gedcom_clean(pg)));
+    }
+    if let Some(repo) = src.repository.as_deref().filter(|v| !v.is_empty()) {
+        lines.push(format!("1 REPO {}", gedcom_clean(repo)));
+    }
+    if let Some(cit) = src.citation.as_deref().filter(|v| !v.is_empty()) {
+        emit_note_lines(lines, 1, cit);
+    }
+    if let Some(url) = src.url.as_deref().filter(|v| !v.is_empty()) {
+        lines.push(format!("1 _URL {}", gedcom_clean(url)));
+    }
+}
+
+/// Emit `{level} NOTE first_line` plus `{level+1} CONT subsequent_lines`.
+fn emit_note_lines(lines: &mut Vec<String>, level: u8, text: &str) {
+    let mut note_lines = text.lines();
+    if let Some(first) = note_lines.next() {
+        lines.push(format!("{level} NOTE {}", gedcom_clean(first)));
+        let cont_level = level + 1;
+        for cont in note_lines {
+            lines.push(format!("{cont_level} CONT {}", gedcom_clean(cont)));
+        }
+    }
 }
 
 /// Build GEDCOM NAME tag from structured given_name + surname fields.

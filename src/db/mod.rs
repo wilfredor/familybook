@@ -1,3 +1,4 @@
+pub mod anniversaries;
 pub mod book;
 pub mod case_events;
 pub mod cases;
@@ -17,6 +18,9 @@ pub mod haplogroup_db;
 pub mod import;
 pub mod mappers;
 pub mod media;
+pub mod media_blobs;
+pub mod places;
+pub mod places_seed;
 pub mod metadata;
 pub mod notes;
 pub mod people;
@@ -24,6 +28,7 @@ pub mod person_detail;
 pub mod person_facts;
 pub mod person_facts_v2;
 pub mod person_names;
+pub mod relationship_facts;
 pub mod relationships;
 pub mod repository;
 pub mod runs;
@@ -70,6 +75,8 @@ pub fn run_startup_repairs(db_path: &std::path::Path) -> Result<()> {
     let mut conn = open_connection(db_path)?;
     repair_person_display_names(&mut conn)?;
     repair_gedcom_person_sync_state(&mut conn)?;
+    // Seed places DB on first use (no-op if already populated).
+    let _ = places::seed_if_empty(&conn);
     Ok(())
 }
 

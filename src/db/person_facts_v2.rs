@@ -138,6 +138,62 @@ pub fn get_primary_fact(
     rows.next().transpose().context("map get_primary_fact row")
 }
 
+/// Insert a raw fact with only date_original, place_original, and value (no normalization).
+/// Returns the new row id.
+pub fn insert_raw_fact(
+    conn: &Connection,
+    person_id: &str,
+    fact_type: &str,
+    date_original: Option<&str>,
+    place_original: Option<&str>,
+    value: Option<&str>,
+) -> Result<i64> {
+    // Place after existing facts for this person
+    let sort_order: i64 = conn
+        .query_row(
+            "SELECT COALESCE(MAX(sort_order), -1) + 1 FROM person_facts_v2 WHERE person_id = ?1",
+            params![person_id],
+            |row| row.get(0),
+        )
+        .unwrap_or(0);
+
+    conn.execute(
+        "INSERT INTO person_facts_v2
+            (person_id, fact_type, date_original, place_original, value, is_primary, sort_order)
+         VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6)",
+        params![person_id, fact_type, date_original, place_original, value, sort_order],
+    )
+    .context("insert_raw_fact")?;
+    Ok(conn.last_insert_rowid())
+}
+
+/// Update an existing fact row (by id). Only updates the editable user fields.
+pub fn update_fact(
+    conn: &Connection,
+    id: i64,
+    fact_type: &str,
+    date_original: Option<&str>,
+    place_original: Option<&str>,
+    value: Option<&str>,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE person_facts_v2
+         SET fact_type = ?2, date_original = ?3, place_original = ?4, value = ?5,
+             updated_at = datetime('now')
+         WHERE id = ?1",
+        params![id, fact_type, date_original, place_original, value],
+    )
+    .context("update_fact")?;
+    Ok(())
+}
+
+/// Delete a fact row by id.
+pub fn delete_fact(conn: &Connection, id: i64) -> Result<()> {
+    conn.execute("DELETE FROM person_facts_v2 WHERE id = ?1", params![id])
+        .context("delete_fact")?;
+    Ok(())
+}
+
 // ---------------------------------------------------------------------------
 // Row -> domain conversion
 // ---------------------------------------------------------------------------

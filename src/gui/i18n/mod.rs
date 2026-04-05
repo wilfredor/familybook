@@ -1127,6 +1127,20 @@ pub struct Translations {
     // ── Settings — startup preferences ────────────────────────────────────────
     pub setting_reopen_last_project: &'static str,
     pub setting_reopen_last_project_desc: &'static str,
+
+    // ── Anniversaries view (F28) ──────────────────────────────────────────────
+    pub anniversaries_title: &'static str,
+    pub anniversaries_window_label: &'static str,
+    pub anniversaries_empty: &'static str,
+    pub anniversaries_today: &'static str,
+    pub anniversaries_tomorrow: &'static str,
+    pub anniversaries_in_days: &'static str,
+    pub anniversaries_event_birth: &'static str,
+    pub anniversaries_event_death: &'static str,
+    pub anniversaries_event_marriage: &'static str,
+    pub anniversaries_years_ago: &'static str,
+    pub anniversaries_age_would_be: &'static str,
+    pub menu_anniversaries: &'static str,
 }
 
 /// Returns the translations for the given language.

@@ -1056,4 +1056,18 @@ pub(super) static ES: Translations = Translations {
     // Configuración — preferencias de inicio
     setting_reopen_last_project: "Reabrir último proyecto al iniciar",
     setting_reopen_last_project_desc: "Abre automáticamente el último archivo .fbook al iniciar la aplicación.",
+
+    // Aniversarios (F28)
+    anniversaries_title: "Aniversarios",
+    anniversaries_window_label: "Próximos",
+    anniversaries_empty: "No hay aniversarios en este período.",
+    anniversaries_today: "Hoy",
+    anniversaries_tomorrow: "Mañana",
+    anniversaries_in_days: "En {n} días",
+    anniversaries_event_birth: "Nacimiento",
+    anniversaries_event_death: "Fallecimiento",
+    anniversaries_event_marriage: "Matrimonio",
+    anniversaries_years_ago: "hace {n} años",
+    anniversaries_age_would_be: "cumpliría {n} años",
+    menu_anniversaries: "Aniversarios",
 };

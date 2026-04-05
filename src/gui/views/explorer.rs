@@ -160,22 +160,40 @@ impl GpuiRoot {
             self.explorer.people_last_filter = filter.clone();
             self.explorer.people_page = 0;
         }
-        let filtered: Vec<_> = if filter.is_empty() {
-            self.explorer.person_lookup.iter().collect()
-        } else {
-            self.explorer
-                .person_lookup
-                .iter()
-                .filter(|p| {
-                    p.name
-                        .as_deref()
-                        .unwrap_or("")
-                        .to_lowercase()
-                        .contains(&filter)
-                        || p.person_id.to_lowercase().contains(&filter)
-                })
-                .collect()
-        };
+        let filter_deceased = self.explorer.filter_deceased;
+        let filter_gender = self.explorer.filter_gender.clone();
+        let filter_panel_open = self.explorer.filter_panel_open;
+        let has_active_filters = filter_deceased != 0 || filter_gender.is_some();
+
+        let filtered: Vec<_> = self
+            .explorer
+            .person_lookup
+            .iter()
+            .filter(|p| {
+                // Text search: name or ID
+                if !filter.is_empty()
+                    && !p.name.as_deref().unwrap_or("").to_lowercase().contains(&filter)
+                    && !p.person_id.to_lowercase().contains(&filter)
+                    && !p.birth_place.as_deref().unwrap_or("").to_lowercase().contains(&filter)
+                {
+                    return false;
+                }
+                // Deceased filter
+                match filter_deceased {
+                    1 => { if p.death_date.as_deref().map_or(false, |d| !d.is_empty()) { return false; } }
+                    2 => { if p.death_date.as_deref().map_or(true, |d| d.is_empty()) { return false; } }
+                    _ => {}
+                }
+                // Gender filter
+                if let Some(ref g) = filter_gender {
+                    let pg = p.gender.as_deref().unwrap_or("");
+                    let first = pg.chars().next().map(|c| c.to_ascii_uppercase());
+                    let want = g.chars().next().map(|c| c.to_ascii_uppercase());
+                    if first != want { return false; }
+                }
+                true
+            })
+            .collect();
         let total = filtered.len();
         let start = self.explorer.people_page * ITEMS_PER_PAGE;
         // Clamp to valid range in case the current page is beyond the filtered total
@@ -264,7 +282,8 @@ impl GpuiRoot {
                                 )),
                         ),
                 )
-                .child(search_entity.clone()),
+                .child(search_entity.clone())
+                .child(self.render_explorer_filter_row(filter_panel_open, has_active_filters, filter_gender.as_deref(), filter_deceased, cx)),
         );
 
         let mut rows = div()
@@ -662,5 +681,146 @@ impl GpuiRoot {
                     .scrollbar_width(gpui::px(8.0))
                     .child(detail_panel),
             )
+    }
+
+    pub(crate) fn render_explorer_filter_row(
+        &self,
+        filter_panel_open: bool,
+        has_active_filters: bool,
+        filter_gender: Option<&str>,
+        filter_deceased: u8,
+        cx: &mut gpui::Context<Self>,
+    ) -> gpui::AnyElement {
+        let theme = &self.theme;
+        let _t = i18n::t(self.lang);
+
+        // Toggle button label
+        let toggle_label = if filter_panel_open { "▲ Filtros" } else { "▼ Filtros" };
+        let toggle_variant = if has_active_filters {
+            ButtonVariant::Subtle
+        } else {
+            ButtonVariant::Ghost
+        };
+
+        let toggle_btn = button(theme, toggle_label, toggle_variant, ControlSize::Xs, false)
+            .id("filter_toggle_btn")
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.handle_message(AppMessage::ToggleExplorerFilterPanel, cx);
+            }));
+
+        let clear_btn = button(theme, "✕ Limpiar", ButtonVariant::Ghost, ControlSize::Xs, false)
+            .id("filter_clear_btn")
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.handle_message(AppMessage::ClearExplorerFilters, cx);
+            }));
+
+        // Header row: toggle + optional clear
+        let header = div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap_1()
+            .px_2()
+            .py_1()
+            .child(toggle_btn)
+            .when(has_active_filters, |d| d.child(clear_btn));
+
+        if !filter_panel_open {
+            return header.into_any_element();
+        }
+
+        // --- Expanded filter panel ---
+        let text_muted = theme.tokens.colors.text.secondary;
+        let border_color = theme.tokens.colors.border.default;
+
+        // Gender pills
+        let gender_pills = {
+            let cur = filter_gender;
+
+            let make_pill = |label: &'static str, value: Option<&'static str>, id: &'static str, cx: &mut gpui::Context<GpuiRoot>| {
+                let active = cur == value;
+                button(
+                    theme,
+                    label,
+                    if active { ButtonVariant::Subtle } else { ButtonVariant::Ghost },
+                    ControlSize::Xs,
+                    active,
+                )
+                .id(id)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.handle_message(AppMessage::SetFilterGender(value.map(|s| s.to_string())), cx);
+                }))
+            };
+
+            div()
+                .flex()
+                .flex_row()
+                .gap_1()
+                .items_center()
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(text_muted)
+                        .child("Sexo:"),
+                )
+                .child(make_pill("Todos", None, "fg_all", cx))
+                .child(make_pill("M", Some("M"), "fg_male", cx))
+                .child(make_pill("F", Some("F"), "fg_female", cx))
+        };
+
+        // Deceased status pills
+        let status_pills = {
+            let make_pill = |label: &'static str, value: u8, id: &'static str, cx: &mut gpui::Context<GpuiRoot>| {
+                let active = filter_deceased == value;
+                button(
+                    theme,
+                    label,
+                    if active { ButtonVariant::Subtle } else { ButtonVariant::Ghost },
+                    ControlSize::Xs,
+                    active,
+                )
+                .id(id)
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.handle_message(AppMessage::SetFilterDeceased(value), cx);
+                }))
+            };
+
+            div()
+                .flex()
+                .flex_row()
+                .gap_1()
+                .items_center()
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(text_muted)
+                        .child("Estado:"),
+                )
+                .child(make_pill("Todos", 0, "fd_all", cx))
+                .child(make_pill("Vivos", 1, "fd_living", cx))
+                .child(make_pill("Fallecidos", 2, "fd_deceased", cx))
+        };
+
+        div()
+            .flex()
+            .flex_col()
+            .gap_0p5()
+            .child(header)
+            .child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .px_2()
+                    .py_2()
+                    .mx_2()
+                    .mb_1()
+                    .rounded_md()
+                    .border_1()
+                    .border_color(border_color)
+                    .child(gender_pills)
+                    .child(status_pills),
+            )
+            .into_any_element()
     }
 }

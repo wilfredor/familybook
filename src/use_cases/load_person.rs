@@ -4,6 +4,7 @@ use anyhow::Result;
 use rusqlite::Connection;
 
 use crate::db::media::{MediaItemRow, PersonMemoryRow, PersonNoteRow};
+use crate::db::media_blobs::MediaBlobRow;
 use crate::db::person_detail::PersonDetail;
 use crate::db::sources::RichPersonSourceRow;
 use crate::db::timeline::TimelineEntry;
@@ -12,6 +13,8 @@ use crate::db::timeline::TimelineEntry;
 pub struct PersonSnapshot {
     pub detail: Option<Arc<PersonDetail>>,
     pub media: Vec<MediaItemRow>,
+    pub media_blobs: Vec<MediaBlobRow>,
+    pub profile_blob_id: Option<i64>,
     pub notes: Vec<PersonNoteRow>,
     pub sources: Vec<RichPersonSourceRow>,
     pub memories: Vec<PersonMemoryRow>,
@@ -30,6 +33,22 @@ pub fn load(conn: &Connection, person_id: &str) -> Result<PersonSnapshot> {
         Err(err) => {
             eprintln!("list_person_media failed for {person_id}: {err:#}");
             Vec::new()
+        }
+    };
+
+    let media_blobs = match crate::db::media_blobs::list_person_media_blobs(conn, person_id) {
+        Ok(items) => items,
+        Err(err) => {
+            eprintln!("list_person_media_blobs failed for {person_id}: {err:#}");
+            Vec::new()
+        }
+    };
+
+    let profile_blob_id = match crate::db::media_blobs::get_portrait_blob_id(conn, person_id) {
+        Ok(id) => id,
+        Err(err) => {
+            eprintln!("get_portrait_blob_id failed for {person_id}: {err:#}");
+            None
         }
     };
 
@@ -69,6 +88,8 @@ pub fn load(conn: &Connection, person_id: &str) -> Result<PersonSnapshot> {
     Ok(PersonSnapshot {
         detail,
         media,
+        media_blobs,
+        profile_blob_id,
         notes,
         sources,
         memories,

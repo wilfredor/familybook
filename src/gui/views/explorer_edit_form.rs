@@ -1,6 +1,6 @@
-use gpui::{IntoElement, div, prelude::*, px, rgb};
+use gpui::{IntoElement, MouseButton, div, prelude::*, px, rgb};
 
-use crate::gui::{GpuiRoot, i18n};
+use crate::gui::{GpuiRoot, i18n, messages::AppMessage};
 
 impl GpuiRoot {
     pub(crate) fn render_person_edit_section(
@@ -11,6 +11,8 @@ impl GpuiRoot {
         let t = i18n::t(self.lang);
         let edit_mode = self.explorer.person_edit.mode;
         let edit_name_input = self.explorer.person_edit.input_name.clone();
+        let edit_given_name_input = self.explorer.person_edit.input_given_name.clone();
+        let edit_surname_input = self.explorer.person_edit.input_surname.clone();
         let edit_gender = self.explorer.person_edit.gender.clone();
         let edit_birth_date_input = self.explorer.person_edit.input_birth_date.clone();
         let edit_birth_place_input = self.explorer.person_edit.input_birth_place.clone();
@@ -32,6 +34,22 @@ impl GpuiRoot {
         );
         let edit_blocking = self.explorer.person_edit.validation.blocking.clone();
         let edit_warnings = self.explorer.person_edit.validation.warnings.clone();
+        let birth_query = self
+            .explorer
+            .person_edit
+            .input_birth_place
+            .read(cx)
+            .content()
+            .to_string();
+        let death_query = self
+            .explorer
+            .person_edit
+            .input_death_place
+            .read(cx)
+            .content()
+            .to_string();
+        let birth_suggestions = self.explorer.places_birth_suggestions.clone();
+        let death_suggestions = self.explorer.places_death_suggestions.clone();
         if edit_mode {
             div()
                 .p_3()
@@ -60,6 +78,39 @@ impl GpuiRoot {
                                 .child(t.name_label),
                         )
                         .child(edit_name_input),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .gap_2()
+                        .child(
+                            div()
+                                .flex_1()
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.text.muted)
+                                        .child("Nombre(s)"),
+                                )
+                                .child(edit_given_name_input),
+                        )
+                        .child(
+                            div()
+                                .flex_1()
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.text.muted)
+                                        .child("Apellido(s)"),
+                                )
+                                .child(edit_surname_input),
+                        ),
                 )
                 .child(
                     div()
@@ -203,7 +254,54 @@ impl GpuiRoot {
                                         .text_color(theme.tokens.colors.text.muted)
                                         .child(t.birth_place),
                                 )
-                                .child(edit_birth_place_input),
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_row()
+                                        .gap_1()
+                                        .child(div().flex_1().child(edit_birth_place_input))
+                                        .child(
+                                            div()
+                                                .id("places-search-birth")
+                                                .px_1()
+                                                .py_0p5()
+                                                .border_1()
+                                                .border_color(theme.tokens.colors.border.default)
+                                                .text_xs()
+                                                .cursor_pointer()
+                                                .text_color(theme.tokens.colors.text.muted)
+                                                .child("🔍")
+                                                .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
+                                                    this.handle_message(AppMessage::PlacesSearchBirth(birth_query.clone()), cx);
+                                                })),
+                                        ),
+                                )
+                                .when(!birth_suggestions.is_empty(), |d| {
+                                    d.child(
+                                        div()
+                                            .flex()
+                                            .flex_col()
+                                            .border_1()
+                                            .border_color(theme.tokens.colors.border.default)
+                                            .bg(theme.tokens.colors.bg.app)
+                                            .children(birth_suggestions.iter().enumerate().map(|(i, place)| {
+                                                let text = place.display_path.clone();
+                                                let text2 = text.clone();
+                                                div()
+                                                    .id(("places-birth-item", i))
+                                                    .px_2()
+                                                    .py_0p5()
+                                                    .text_xs()
+                                                    .cursor_pointer()
+                                                    .text_color(theme.tokens.colors.text.primary)
+                                                    .hover(|s| s.bg(theme.tokens.colors.bg.selected))
+                                                    .child(text2)
+                                                    .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
+                                                        this.handle_message(AppMessage::PlacesSelectBirth(text.clone()), cx);
+                                                    }))
+                                            }))
+                                    )
+                                }),
                         ),
                 )
                 .child(
@@ -237,7 +335,54 @@ impl GpuiRoot {
                                         .text_color(theme.tokens.colors.text.muted)
                                         .child(t.death_place),
                                 )
-                                .child(edit_death_place_input),
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_row()
+                                        .gap_1()
+                                        .child(div().flex_1().child(edit_death_place_input))
+                                        .child(
+                                            div()
+                                                .id("places-search-death")
+                                                .px_1()
+                                                .py_0p5()
+                                                .border_1()
+                                                .border_color(theme.tokens.colors.border.default)
+                                                .text_xs()
+                                                .cursor_pointer()
+                                                .text_color(theme.tokens.colors.text.muted)
+                                                .child("🔍")
+                                                .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
+                                                    this.handle_message(AppMessage::PlacesSearchDeath(death_query.clone()), cx);
+                                                })),
+                                        ),
+                                )
+                                .when(!death_suggestions.is_empty(), |d| {
+                                    d.child(
+                                        div()
+                                            .flex()
+                                            .flex_col()
+                                            .border_1()
+                                            .border_color(theme.tokens.colors.border.default)
+                                            .bg(theme.tokens.colors.bg.app)
+                                            .children(death_suggestions.iter().enumerate().map(|(i, place)| {
+                                                let text = place.display_path.clone();
+                                                let text2 = text.clone();
+                                                div()
+                                                    .id(("places-death-item", i))
+                                                    .px_2()
+                                                    .py_0p5()
+                                                    .text_xs()
+                                                    .cursor_pointer()
+                                                    .text_color(theme.tokens.colors.text.primary)
+                                                    .hover(|s| s.bg(theme.tokens.colors.bg.selected))
+                                                    .child(text2)
+                                                    .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
+                                                        this.handle_message(AppMessage::PlacesSelectDeath(text.clone()), cx);
+                                                    }))
+                                            }))
+                                    )
+                                }),
                         ),
                 )
                 // Inline validation messages

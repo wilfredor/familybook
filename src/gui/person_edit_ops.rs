@@ -9,6 +9,33 @@ impl GpuiRoot {
         self.explorer.person_edit.input_name.update(cx, |input, _| {
             input.set_content(detail.person.name.clone().unwrap_or_default());
         });
+        // Load given_name / surname from person_names preferred row
+        if let Ok(conn) = db::open_connection(&self.db_path) {
+            if let Ok(Some(name_row)) =
+                db::person_names::get_preferred_name(&conn, &detail.person.person_id)
+            {
+                let gn = name_row.given_name.clone().unwrap_or_default();
+                let sn = name_row.surname.clone().unwrap_or_default();
+                self.explorer
+                    .person_edit
+                    .input_given_name
+                    .update(cx, |i, _| i.set_content(gn));
+                self.explorer
+                    .person_edit
+                    .input_surname
+                    .update(cx, |i, _| i.set_content(sn));
+            } else {
+                // Clear if no structured name row
+                self.explorer
+                    .person_edit
+                    .input_given_name
+                    .update(cx, |i, _| i.set_content(String::new()));
+                self.explorer
+                    .person_edit
+                    .input_surname
+                    .update(cx, |i, _| i.set_content(String::new()));
+            }
+        }
         self.explorer.person_edit.gender = detail
             .person
             .gender
@@ -90,6 +117,22 @@ impl GpuiRoot {
                 .content()
                 .to_string(),
         );
+        let given_name = normalize(
+            self.explorer
+                .person_edit
+                .input_given_name
+                .read(cx)
+                .content()
+                .to_string(),
+        );
+        let surname_val = normalize(
+            self.explorer
+                .person_edit
+                .input_surname
+                .read(cx)
+                .content()
+                .to_string(),
+        );
         let gender = {
             let g = self.explorer.person_edit.gender.trim().to_string();
             if g.is_empty() || g == "U" {
@@ -154,6 +197,19 @@ impl GpuiRoot {
             self.set_error(format!("save person {person_id}: {err:#}"));
             cx.notify();
             return;
+        }
+
+        // Persist given_name / surname to person_names preferred row.
+        if given_name.is_some() || surname_val.is_some() {
+            if let Err(err) = db::person_names::upsert_preferred_name_parts(
+                &conn,
+                &person_id,
+                given_name.as_deref(),
+                surname_val.as_deref(),
+            ) {
+                // Non-fatal — log but continue
+                eprintln!("upsert_preferred_name_parts: {err:#}");
+            }
         }
 
         self.explorer.person_edit.mode = false;

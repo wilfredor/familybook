@@ -126,6 +126,40 @@ pub fn get_preferred_name(conn: &Connection, person_id: &str) -> Result<Option<P
         .context("map get_preferred_name row")
 }
 
+/// Update given_name / surname on the preferred name row.
+/// If a preferred row exists, update it; otherwise insert a new preferred birth-name row.
+pub fn upsert_preferred_name_parts(
+    conn: &Connection,
+    person_id: &str,
+    given_name: Option<&str>,
+    surname: Option<&str>,
+) -> Result<()> {
+    let existing = get_preferred_name(conn, person_id)?;
+    if let Some(row) = existing {
+        conn.execute(
+            "UPDATE person_names SET given_name = ?2, surname = ?3 WHERE id = ?1",
+            params![row.id, given_name, surname],
+        )
+        .context("update preferred name parts")?;
+    } else {
+        // Build full_text from the parts so the name is visible even without a `name` field
+        let full = match (given_name, surname) {
+            (Some(g), Some(s)) => format!("{g} {s}"),
+            (Some(g), None) => g.to_string(),
+            (None, Some(s)) => s.to_string(),
+            _ => String::new(),
+        };
+        conn.execute(
+            "INSERT INTO person_names
+                (person_id, name_type, preferred, full_text, given_name, surname)
+             VALUES (?1, 'birth', 1, ?2, ?3, ?4)",
+            params![person_id, full, given_name, surname],
+        )
+        .context("insert preferred name parts")?;
+    }
+    Ok(())
+}
+
 impl NameType {
     fn from_db_str(s: &str) -> Self {
         match s {

@@ -45,6 +45,74 @@ pub struct GedcomFamily {
     pub children: Vec<String>,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GedcomHeader {
+    /// Value of HEAD > SOUR (the exporting software identifier).
+    pub source: String,
+    /// Value of HEAD > SOUR > NAME (human-readable software name).
+    pub source_name: Option<String>,
+    /// Value of HEAD > SOUR > VERS (software version).
+    pub source_version: Option<String>,
+    /// Value of HEAD > CHAR (character encoding declared in the file).
+    pub encoding: Option<String>,
+    /// Value of HEAD > GEDC > VERS (GEDCOM standard version, e.g. "5.5.1").
+    pub gedcom_version: Option<String>,
+}
+
+/// Parse only the HEAD record of a GEDCOM file.
+pub fn parse_gedcom_header(bytes: &[u8]) -> Result<GedcomHeader> {
+    let lines = parse_gedcom_bytes(bytes)?;
+    Ok(build_header_from_lines(&lines))
+}
+
+fn build_header_from_lines(lines: &[GedcomLine]) -> GedcomHeader {
+    let mut header = GedcomHeader {
+        source: String::new(),
+        source_name: None,
+        source_version: None,
+        encoding: None,
+        gedcom_version: None,
+    };
+    let mut in_head = false;
+    let mut in_sour = false;
+    let mut in_gedc = false;
+
+    for line in lines {
+        if line.level == 0 {
+            if line.tag == "HEAD" {
+                in_head = true;
+            } else {
+                break; // First non-HEAD level-0 record — stop scanning
+            }
+            continue;
+        }
+        if !in_head {
+            continue;
+        }
+        if line.level == 1 {
+            in_sour = line.tag == "SOUR";
+            in_gedc = line.tag == "GEDC";
+            if in_sour {
+                header.source = line.value.clone();
+            } else if line.tag == "CHAR" {
+                header.encoding = non_empty(line.value.as_str());
+            }
+        } else if line.level == 2 {
+            if in_sour {
+                if line.tag == "NAME" {
+                    header.source_name = non_empty(line.value.as_str());
+                } else if line.tag == "VERS" {
+                    header.source_version = non_empty(line.value.as_str());
+                }
+            } else if in_gedc && line.tag == "VERS" {
+                header.gedcom_version = non_empty(line.value.as_str());
+            }
+        }
+    }
+
+    header
+}
+
 pub fn parse_gedcom_bytes(bytes: &[u8]) -> Result<Vec<GedcomLine>> {
     let text = decode_gedcom_text(bytes)?;
 
@@ -93,6 +161,21 @@ pub fn parse_gedcom_bytes(bytes: &[u8]) -> Result<Vec<GedcomLine>> {
 pub fn parse_gedcom_records(bytes: &[u8]) -> Result<(Vec<GedcomIndividual>, Vec<GedcomFamily>)> {
     let lines = parse_gedcom_bytes(bytes)?;
     build_records_from_lines(&lines)
+}
+
+/// Parse a GEDCOM file and return the raw lines, individuals, families, and header in one pass.
+pub fn parse_gedcom_full(
+    bytes: &[u8],
+) -> Result<(
+    Vec<GedcomLine>,
+    Vec<GedcomIndividual>,
+    Vec<GedcomFamily>,
+    GedcomHeader,
+)> {
+    let lines = parse_gedcom_bytes(bytes)?;
+    let header = build_header_from_lines(&lines);
+    let (individuals, families) = build_records_from_lines(&lines)?;
+    Ok((lines, individuals, families, header))
 }
 
 pub fn build_records_from_lines(

@@ -34,10 +34,11 @@ pub(crate) struct SyncSnapshot {
 pub(crate) struct PersonDetailSnapshot {
     pub(crate) detail: Option<Arc<PersonDetail>>,
     pub(crate) media: Vec<familybook::db::media::MediaItemRow>,
+    pub(crate) media_blobs: Vec<familybook::db::media_blobs::MediaBlobRow>,
+    pub(crate) profile_blob_id: Option<i64>,
     pub(crate) notes: Vec<familybook::db::media::PersonNoteRow>,
     pub(crate) sources: Vec<familybook::db::sources::RichPersonSourceRow>,
     pub(crate) memories: Vec<familybook::db::media::PersonMemoryRow>,
-    pub(crate) timeline: Vec<familybook::db::timeline::TimelineEntry>,
     pub(crate) siblings: Vec<familybook::db::tree::PersonSummary>,
 }
 

@@ -7,6 +7,30 @@ use gpui::{AppContext, Context, Entity};
 use crate::gui::views::person_form::PersonFormState;
 use crate::gui::{GpuiRoot, GpuiTextInput, PersonEditState, PersonEditValidation};
 
+/// State for the marriage date/place inline editor (F32).
+#[derive(Debug)]
+pub(crate) struct MarriageEditorState {
+    pub(crate) open: bool,
+    /// The spouse's person_id this edit is for.
+    pub(crate) spouse_id: Option<String>,
+    pub(crate) date_input: Entity<GpuiTextInput>,
+    pub(crate) place_input: Entity<GpuiTextInput>,
+    pub(crate) error: Option<String>,
+}
+
+/// State for the inline fact (event) editor modal (Fase 30).
+#[derive(Debug)]
+pub(crate) struct FactEditorState {
+    pub(crate) open: bool,
+    /// None = new fact; Some(id) = editing existing row
+    pub(crate) editing_id: Option<i64>,
+    pub(crate) fact_type: String,
+    pub(crate) date_input: Entity<GpuiTextInput>,
+    pub(crate) place_input: Entity<GpuiTextInput>,
+    pub(crate) value_input: Entity<GpuiTextInput>,
+    pub(crate) error: Option<String>,
+}
+
 /// State for the inline note editor modal.
 /// State for the source editor modal (Fase 17).
 #[derive(Debug)]
@@ -63,15 +87,36 @@ pub(crate) struct ExplorerState {
 
     // Person media/notes/etc.
     pub(crate) person_media: Vec<familybook::db::media::MediaItemRow>,
+    pub(crate) person_media_blobs: Vec<familybook::db::media_blobs::MediaBlobRow>,
+    /// Extracted temp paths for image blobs (blob_id → PathBuf).
+    pub(crate) media_blob_cache: std::collections::HashMap<i64, std::path::PathBuf>,
+    /// Portrait blob id for the currently displayed person.
+    pub(crate) profile_blob_id: Option<i64>,
+    /// Cached portrait temp path (extracted from the profile blob).
+    pub(crate) portrait_blob_path: Option<std::path::PathBuf>,
+    /// Hover state for media blob tiles.
+    pub(crate) hovered_media_blob: Option<i64>,
+    /// Pending delete confirmation for a media blob.
+    pub(crate) confirm_delete_media_blob: Option<(String, i64)>,
     pub(crate) person_notes: Vec<familybook::db::media::PersonNoteRow>,
     pub(crate) person_sources: Vec<familybook::db::sources::RichPersonSourceRow>,
     pub(crate) person_memories: Vec<familybook::db::media::PersonMemoryRow>,
     pub(crate) person_timeline: Vec<familybook::db::timeline::TimelineEntry>,
+    pub(crate) timeline_loaded: bool,
+    pub(crate) timeline_loading: bool,
     pub(crate) person_siblings: Vec<familybook::db::tree::PersonSummary>,
+    /// Marriage facts for the current person's spouse relationships.
+    pub(crate) marriage_facts: Vec<familybook::db::relationship_facts::RelationshipFactRow>,
+    /// Marriage date/place inline editor.
+    pub(crate) marriage_editor: MarriageEditorState,
 
     // Quick inline place editing (facts panel)
     pub(crate) quick_birth_place_input: Entity<GpuiTextInput>,
     pub(crate) quick_death_place_input: Entity<GpuiTextInput>,
+
+    // Places autocomplete (edit form)
+    pub(crate) places_birth_suggestions: Vec<familybook::db::places::PlaceRow>,
+    pub(crate) places_death_suggestions: Vec<familybook::db::places::PlaceRow>,
 
     // Batch selection
     pub(crate) batch_mode: bool,
@@ -86,10 +131,27 @@ pub(crate) struct ExplorerState {
     pub(crate) person_media_selected_key: Option<String>,
     pub(crate) people_last_filter: String,
 
+    // Advanced filters (F29)
+    /// 0 = all, 1 = living (no death_date), 2 = deceased (has death_date)
+    pub(crate) filter_deceased: u8,
+    /// None = all genders; Some("M") / Some("F") for specific
+    pub(crate) filter_gender: Option<String>,
+    /// Whether the filter panel is expanded
+    pub(crate) filter_panel_open: bool,
+
+    // Hover state for relative rows (hover-reveal delete button)
+    pub(crate) hovered_relative: Option<String>,
+    // Historical events expanded in the timeline (key = "year_title", cleared on person change)
+    pub(crate) expanded_historical_events: std::collections::HashSet<String>,
+
     // Delete confirmation dialogs
     pub(crate) person_delete_confirm: Option<String>,
     pub(crate) rel_delete_confirm: Option<(String, String, String)>,
     pub(crate) note_delete_confirm: Option<(String, String)>, // (person_id, note_key)
+
+    // Fact editor (Fase 30)
+    pub(crate) fact_editor: FactEditorState,
+    pub(crate) fact_delete_confirm: Option<(String, i64)>, // (person_id, fact_id)
 
     // Note editor
     pub(crate) note_editor: NoteEditorState,
@@ -119,7 +181,9 @@ impl ExplorerState {
             cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · ABT 1960 · BEF 1980"));
         let pf_death_place = cx.new(|cx| GpuiTextInput::new(cx, "City, Country..."));
 
-        let person_edit_input_name = cx.new(|cx| GpuiTextInput::new(cx, "Name"));
+        let person_edit_input_name = cx.new(|cx| GpuiTextInput::new(cx, "Nombre completo"));
+        let person_edit_input_given_name = cx.new(|cx| GpuiTextInput::new(cx, "Nombre(s)…"));
+        let person_edit_input_surname = cx.new(|cx| GpuiTextInput::new(cx, "Apellido(s)…"));
         let person_edit_input_birth_date =
             cx.new(|cx| GpuiTextInput::new(cx, "Ej: 15 MAR 1935 · ABT 1920"));
         let person_edit_input_birth_place = cx.new(|cx| GpuiTextInput::new(cx, "City, Country..."));
@@ -138,6 +202,8 @@ impl ExplorerState {
             person_edit: PersonEditState {
                 mode: false,
                 input_name: person_edit_input_name,
+                input_given_name: person_edit_input_given_name,
+                input_surname: person_edit_input_surname,
                 gender: "U".to_string(),
                 input_birth_date: person_edit_input_birth_date,
                 input_birth_place: person_edit_input_birth_place,
@@ -147,13 +213,31 @@ impl ExplorerState {
                 auto_edit_after_load: false,
             },
             person_media: Vec::new(),
+            person_media_blobs: Vec::new(),
+            media_blob_cache: std::collections::HashMap::new(),
+            profile_blob_id: None,
+            portrait_blob_path: None,
+            hovered_media_blob: None,
+            confirm_delete_media_blob: None,
             person_notes: Vec::new(),
             person_sources: Vec::new(),
             person_memories: Vec::new(),
             person_timeline: Vec::new(),
+            timeline_loaded: false,
+            timeline_loading: false,
             person_siblings: Vec::new(),
+            marriage_facts: Vec::new(),
+            marriage_editor: MarriageEditorState {
+                open: false,
+                spouse_id: None,
+                date_input: cx.new(|cx| GpuiTextInput::new(cx, "Fecha de matrimonio…")),
+                place_input: cx.new(|cx| GpuiTextInput::new(cx, "Lugar de matrimonio…")),
+                error: None,
+            },
             quick_birth_place_input: cx.new(|cx| GpuiTextInput::new(cx, "Birth place…")),
             quick_death_place_input: cx.new(|cx| GpuiTextInput::new(cx, "Death place…")),
+            places_birth_suggestions: Vec::new(),
+            places_death_suggestions: Vec::new(),
             batch_mode: false,
             batch_selected: std::collections::HashSet::new(),
             batch_birth_place_input: cx.new(|cx| GpuiTextInput::new(cx, "Birth place…")),
@@ -163,9 +247,24 @@ impl ExplorerState {
             person_media_filter: 0,
             person_media_selected_key: None,
             people_last_filter: String::new(),
+            filter_deceased: 0,
+            filter_gender: None,
+            filter_panel_open: false,
+            hovered_relative: None,
+            expanded_historical_events: std::collections::HashSet::new(),
             person_delete_confirm: None,
             rel_delete_confirm: None,
             note_delete_confirm: None,
+            fact_editor: FactEditorState {
+                open: false,
+                editing_id: None,
+                fact_type: "occupation".to_string(),
+                date_input: cx.new(|cx| GpuiTextInput::new(cx, "Ej: 1920 · ABT 1935…")),
+                place_input: cx.new(|cx| GpuiTextInput::new(cx, "Lugar del evento…")),
+                value_input: cx.new(|cx| GpuiTextInput::new(cx, "Descripción / valor…")),
+                error: None,
+            },
+            fact_delete_confirm: None,
             note_editor: NoteEditorState {
                 open: false,
                 editing_key: None,

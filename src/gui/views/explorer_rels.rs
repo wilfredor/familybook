@@ -76,11 +76,35 @@ impl GpuiRoot {
         let row_id = format!("{rel_kind}_row_{}", r.related_person_id);
         let name_id = format!("{rel_kind}_name_{}", r.related_person_id);
         let btn_id = format!("{rel_kind}_unlink_{}", r.related_person_id);
+        let hover_pid = r.related_person_id.clone();
+        let hover_pid_leave = r.related_person_id.clone();
+        let is_row_hovered = self.explorer.hovered_relative.as_deref()
+            == Some(r.related_person_id.as_str());
         let sync_btn_id = format!("{rel_kind}_sync_{}", r.related_person_id);
         let is_fs_stub = maybe_name.is_none()
             && !crate::gui::is_local_person(&r.related_person_id)
             && rel_summary.map_or(true, |p| p.is_stub != 0);
         let is_syncing = syncing_ids.contains(&r.related_person_id);
+
+        // Compute bio summary string for hover-reveal (lifespan or raw dates).
+        let bio_hint: Option<String> = if is_row_hovered {
+            rel_summary.and_then(|s| {
+                if let Some(ls) = s.lifespan.as_deref().filter(|v| !v.is_empty()) {
+                    return Some(ls.to_string());
+                }
+                let b = s.birth_date.as_deref().unwrap_or("").trim();
+                let d = s.death_date.as_deref().unwrap_or("").trim();
+                match (!b.is_empty(), !d.is_empty()) {
+                    (true, true) => Some(format!("{b} – {d}")),
+                    (true, false) => Some(format!("n. {b}")),
+                    (false, true) => Some(format!("† {d}")),
+                    _ => None,
+                }
+            })
+        } else {
+            None
+        };
+
         let name_el: gpui::AnyElement = if let Some(pname) = maybe_name {
             let pid_for_hover = r.related_person_id.clone();
             let hover_key = format!("{rel_kind}-id-{}", r.related_person_id);
@@ -160,6 +184,19 @@ impl GpuiRoot {
             .py_0p5()
             .bg(theme.tokens.colors.bg.app)
             .rounded(px(4.0))
+            .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                let new_hover = if *hovered { Some(hover_pid.clone()) } else { None };
+                // Only clear if this row was the one hovered (avoid clearing sibling rows)
+                if !*hovered {
+                    if this.explorer.hovered_relative.as_deref() == Some(hover_pid_leave.as_str()) {
+                        this.explorer.hovered_relative = None;
+                        cx.notify();
+                    }
+                } else {
+                    this.explorer.hovered_relative = new_hover;
+                    cx.notify();
+                }
+            }))
             .child(name_el);
         if is_fs_stub {
             if is_syncing {
@@ -191,20 +228,36 @@ impl GpuiRoot {
                 );
             }
         }
-        row = row.child(
-            button(theme, "✕", ButtonVariant::Danger, ControlSize::Xs, false)
-                .id(SharedString::from(btn_id))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.handle_message(
-                        AppMessage::ConfirmDeleteRel {
-                            person_id: unlink_pid.clone(),
-                            relation_type: unlink_rt.clone(),
-                            related_person_id: unlink_rid.clone(),
-                        },
-                        cx,
-                    );
-                })),
-        );
+        // Hover-reveal bio: show lifespan/dates between name and unlink button.
+        if let Some(bio) = bio_hint {
+            row = row.child(
+                div()
+                    .text_xs()
+                    .text_color(theme.tokens.colors.text.muted)
+                    .flex_shrink_0()
+                    .child(bio),
+            );
+        }
+
+        if is_row_hovered {
+            row = row.child(
+                button(theme, "✕", ButtonVariant::Danger, ControlSize::Xs, false)
+                    .id(SharedString::from(btn_id))
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.handle_message(
+                            AppMessage::ConfirmDeleteRel {
+                                person_id: unlink_pid.clone(),
+                                relation_type: unlink_rt.clone(),
+                                related_person_id: unlink_rid.clone(),
+                            },
+                            cx,
+                        );
+                    })),
+            );
+        } else {
+            // Reserve space so layout doesn't shift on hover
+            row = row.child(div().w(px(24.0)));
+        }
         row.into_any_element()
     }
 

@@ -27,6 +27,26 @@ pub(super) struct RelRec {
     pub(super) related_person_id: String,
 }
 
+#[derive(Debug)]
+pub(super) struct NoteRec {
+    pub(super) subject: Option<String>,
+    pub(super) text_value: Option<String>,
+    pub(super) note_type: String,
+}
+
+#[derive(Debug)]
+pub(super) struct SourceRec {
+    pub(super) source_key: String,
+    pub(super) title: Option<String>,
+    pub(super) author: Option<String>,
+    pub(super) publisher: Option<String>,
+    pub(super) year_published: Option<i64>,
+    pub(super) citation: Option<String>,
+    pub(super) url: Option<String>,
+    pub(super) page_reference: Option<String>,
+    pub(super) repository: Option<String>,
+}
+
 pub(super) struct GedcomData {
     pub(super) persons: Vec<PersonRec>,
     pub(super) structured_names: HashMap<String, (Option<String>, Option<String>)>,
@@ -35,6 +55,12 @@ pub(super) struct GedcomData {
     pub(super) families: BTreeMap<(String, String), HashSet<String>>,
     pub(super) person_xref: HashMap<String, String>,
     pub(super) fam_xref: HashMap<(String, String), String>,
+    /// person_id → list of notes
+    pub(super) person_notes: HashMap<String, Vec<NoteRec>>,
+    /// person_id → list of source keys
+    pub(super) person_source_keys: HashMap<String, Vec<String>>,
+    /// source_key → source record (deduplicated shared SOUR records)
+    pub(super) sources: HashMap<String, SourceRec>,
 }
 
 pub fn export_gedcom(conn: &Connection) -> Result<Vec<u8>> {
@@ -269,6 +295,77 @@ fn load_gedcom_data(conn: &Connection) -> Result<GedcomData> {
         .map(|(i, k)| (k.clone(), format!("@F{:04}@", i + 1)))
         .collect();
 
+    // Load non-private notes per person
+    let mut notes_stmt = conn
+        .prepare(
+            "SELECT person_id, subject, text_value, note_type
+             FROM person_notes
+             WHERE is_private = 0
+             ORDER BY person_id, sort_order",
+        )
+        .context("prepare export_gedcom person_notes")?;
+    let mut person_notes: HashMap<String, Vec<NoteRec>> = HashMap::new();
+    {
+        let rows = notes_stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    NoteRec {
+                        subject: row.get(1)?,
+                        text_value: row.get(2)?,
+                        note_type: row.get::<_, Option<String>>(3)?.unwrap_or_else(|| "general".to_string()),
+                    },
+                ))
+            })
+            .context("query person_notes for gedcom")?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .context("collect person_notes for gedcom")?;
+        for (pid, note) in rows {
+            person_notes.entry(pid).or_default().push(note);
+        }
+    }
+
+    // Load sources per person (deduplicated by source_key for shared SOUR records)
+    let mut src_stmt = conn
+        .prepare(
+            "SELECT person_id, source_key, title, author, publisher,
+                    year_published, citation, url, page_reference, repository
+             FROM person_sources
+             ORDER BY person_id, source_key",
+        )
+        .context("prepare export_gedcom person_sources")?;
+    let mut person_source_keys: HashMap<String, Vec<String>> = HashMap::new();
+    let mut sources: HashMap<String, SourceRec> = HashMap::new();
+    {
+        let rows = src_stmt
+            .query_map([], |row| {
+                Ok((
+                    row.get::<_, String>(0)?,
+                    SourceRec {
+                        source_key: row.get(1)?,
+                        title: row.get(2)?,
+                        author: row.get(3)?,
+                        publisher: row.get(4)?,
+                        year_published: row.get(5)?,
+                        citation: row.get(6)?,
+                        url: row.get(7)?,
+                        page_reference: row.get(8)?,
+                        repository: row.get(9)?,
+                    },
+                ))
+            })
+            .context("query person_sources for gedcom")?
+            .collect::<rusqlite::Result<Vec<_>>>()
+            .context("collect person_sources for gedcom")?;
+        for (pid, src) in rows {
+            person_source_keys
+                .entry(pid)
+                .or_default()
+                .push(src.source_key.clone());
+            sources.entry(src.source_key.clone()).or_insert(src);
+        }
+    }
+
     Ok(GedcomData {
         persons,
         structured_names,
@@ -277,5 +374,8 @@ fn load_gedcom_data(conn: &Connection) -> Result<GedcomData> {
         families,
         person_xref,
         fam_xref,
+        person_notes,
+        person_source_keys,
+        sources,
     })
 }

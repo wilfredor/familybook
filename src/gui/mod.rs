@@ -164,7 +164,8 @@ actions!(
         MenuImportGedcom,
         MenuImportBackup,
         MenuImportFromFs,
-        MenuVerifyDb
+        MenuVerifyDb,
+        MenuGoAnniversaries
     ]
 );
 
@@ -226,6 +227,7 @@ pub(crate) enum View {
     Info,
     Settings,
     Map,
+    Anniversaries,
 }
 
 impl View {
@@ -244,6 +246,7 @@ impl View {
             View::Info => "Information",
             View::Settings => "Settings",
             View::Map => "Map",
+            View::Anniversaries => "Anniversaries",
         }
     }
 }
@@ -341,6 +344,10 @@ pub(crate) struct PersonEditValidation {
 pub(crate) struct PersonEditState {
     pub(crate) mode: bool,
     pub(crate) input_name: Entity<GpuiTextInput>,
+    /// Separate given-name field (FamilySearch-style name parts).
+    pub(crate) input_given_name: Entity<GpuiTextInput>,
+    /// Separate surname field.
+    pub(crate) input_surname: Entity<GpuiTextInput>,
     pub(crate) gender: String,
     pub(crate) input_birth_date: Entity<GpuiTextInput>,
     pub(crate) input_birth_place: Entity<GpuiTextInput>,
@@ -395,6 +402,16 @@ pub(crate) enum ProjectSaveRequestKind {
 pub(crate) struct PendingProjectSave {
     pub(crate) path: PathBuf,
     pub(crate) kind: ProjectSaveRequestKind,
+}
+
+/// Holds parsed GEDCOM data + preview waiting for user confirmation before
+/// the actual DB import is performed (F26).
+#[derive(Debug, Clone)]
+pub(crate) struct GedcomPendingImport {
+    pub(crate) gedcom_path: PathBuf,
+    pub(crate) project_path: PathBuf,
+    pub(crate) source_label: String,
+    pub(crate) preview: familybook::gedcom::importer::GedcomPreview,
 }
 
 #[derive(Debug)]
@@ -452,10 +469,17 @@ pub(crate) struct GpuiRoot {
     pub(crate) stats_longevity_expanded: bool,
     pub(crate) stats_surnames_expanded: bool,
 
-    // ─── Book ────────────────────────────────────────────────────────────────
+    // ─── Book (Fase 25) ──────────────────────────────────────────────────────
     pub(crate) book_markdown: Option<String>,
+    pub(crate) book_structured: Option<familybook::db::book::BookStructuredView>,
     pub(crate) book_loaded: bool,
     pub(crate) book_loading: bool,
+    /// 0 = visual preview, 1 = Markdown source
+    pub(crate) book_view_tab: u8,
+    /// Custom book introduction text prepended to the generated Markdown.
+    pub(crate) book_intro_input: Entity<GpuiTextInput>,
+    /// Currently highlighted person in the book preview (TOC click).
+    pub(crate) book_selected_pid: Option<String>,
 
     // ─── FBook I/O ───────────────────────────────────────────────────────────
     pub(crate) fbook_busy: bool,
@@ -493,6 +517,18 @@ pub(crate) struct GpuiRoot {
     pub(crate) confirm_close_project: bool,
     pub(crate) pending_project_action: Option<PendingProjectAction>,
     pub(crate) continue_pending_project_action_after_save: bool,
+
+    // ─── GEDCOM import preview (F26) ─────────────────────────────────────────
+    pub(crate) gedcom_pending_import: Option<GedcomPendingImport>,
+    /// Per-conflict resolution choices: xref → ConflictResolution.
+    pub(crate) gedcom_conflict_resolutions: std::collections::HashMap<String, familybook::gedcom::importer::ConflictResolution>,
+
+    // ─── Anniversaries (F28) ─────────────────────────────────────────────────
+    pub(crate) anniversaries: Vec<familybook::db::anniversaries::AnniversaryEntry>,
+    pub(crate) anniversaries_loaded: bool,
+    pub(crate) anniversaries_loading: bool,
+    /// How many days ahead to show (7, 30, 90).
+    pub(crate) anniversaries_window: u32,
 }
 
 impl GpuiRoot {
@@ -563,8 +599,12 @@ impl GpuiRoot {
             stats_longevity_expanded: true,
             stats_surnames_expanded: true,
             book_markdown: None,
+            book_structured: None,
             book_loaded: false,
             book_loading: false,
+            book_view_tab: 0,
+            book_intro_input: cx.new(|cx| GpuiTextInput::new(cx, "Prólogo / introducción personalizada…")),
+            book_selected_pid: None,
             fbook_busy: false,
             current_fbook_path: None,
             project_dirty: false,
@@ -588,6 +628,12 @@ impl GpuiRoot {
             confirm_close_project: false,
             pending_project_action: None,
             continue_pending_project_action_after_save: false,
+            gedcom_pending_import: None,
+            gedcom_conflict_resolutions: std::collections::HashMap::new(),
+            anniversaries: Vec::new(),
+            anniversaries_loaded: false,
+            anniversaries_loading: false,
+            anniversaries_window: 30,
         };
 
         cx.set_global(crate::gui::theme::ThemeMode::Dark);

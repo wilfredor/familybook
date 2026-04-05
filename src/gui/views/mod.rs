@@ -1,4 +1,6 @@
+pub(crate) mod anniversaries;
 pub(crate) mod book;
+pub(crate) mod gedcom_preview_modal;
 pub(crate) mod connections;
 pub(crate) mod connections_hub;
 pub(crate) mod connections_hub_helpers;

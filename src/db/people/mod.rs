@@ -34,6 +34,10 @@ pub struct PersonLookupRow {
     pub death_date: Option<String>,
     /// FamilySearch external ID, if linked (`source_system = 'familysearch'`).
     pub fs_id: Option<String>,
+    /// Gender code from `persons.gender` ("M", "F", or other).
+    pub gender: Option<String>,
+    /// Birth place from `persons.birth_place`.
+    pub birth_place: Option<String>,
 }
 
 /// Lightweight row used by the geographic map view.

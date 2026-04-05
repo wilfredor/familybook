@@ -3,6 +3,7 @@ use crate::domain::text::trim_to_option;
 
 pub(super) fn normalize_fact(
     seq: i64,
+    fact_id: Option<i64>,
     fact_type: &str,
     date_original: Option<&str>,
     place_original: Option<&str>,
@@ -22,6 +23,7 @@ pub(super) fn normalize_fact(
 
     Some(PersonFact {
         seq,
+        fact_id,
         fact_type,
         fact_label,
         fact_group,

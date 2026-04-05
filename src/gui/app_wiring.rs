@@ -18,7 +18,7 @@ use super::{
     MenuEditUndo, MenuExportDnaAll, MenuExportDnaEthnicity, MenuExportDnaMatches,
     MenuExportDnaSegments, MenuExportDnaTraits, MenuExportGedcom, MenuExportSqlite,
     MenuExportTreePdf, MenuExportTreeSvg, MenuExportZip, MenuImportBackup, MenuImportFromFs,
-    MenuImportGedcom, MenuVerifyDb,
+    MenuGoAnniversaries, MenuImportGedcom, MenuVerifyDb,
 };
 
 /// Asset source that maps `/assets/<rel>` virtual paths to real files under `assets_path`.
@@ -231,6 +231,7 @@ pub(crate) fn build_menus(lang: Lang) -> Vec<Menu> {
                 MenuItem::separator(),
                 MenuItem::action(t.menu_book, MenuGoBook),
                 MenuItem::action(t.menu_data, MenuGoData),
+                MenuItem::action(t.menu_anniversaries, MenuGoAnniversaries),
             ],
         },
         Menu {
@@ -266,6 +267,7 @@ pub(crate) fn setup_native_app_menu(cx: &mut App, lang: Lang) {
     cx.on_action(|_: &MenuGoSync, cx| navigate_active_window_to(View::Sync, cx));
     cx.on_action(|_: &MenuGoData, cx| navigate_active_window_to(View::Data, cx));
     cx.on_action(|_: &MenuGoDedupe, cx| navigate_active_window_to(View::Dedupe, cx));
+    cx.on_action(|_: &MenuGoAnniversaries, cx| navigate_active_window_to(View::Anniversaries, cx));
     cx.on_action(|_: &MenuGoInfo, cx| navigate_active_window_to(View::Info, cx));
     cx.on_action(|_: &MenuGoSettings, cx| navigate_active_window_to(View::Settings, cx));
     cx.on_action(|_: &MenuReportBug, cx| {

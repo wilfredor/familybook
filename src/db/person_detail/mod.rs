@@ -38,6 +38,8 @@ pub struct PersonDetailPerson {
 #[derive(Debug, Serialize, Clone)]
 pub struct PersonFact {
     pub seq: i64,
+    /// Row id in `person_facts_v2`, if the fact came from that table (None for legacy/FS facts).
+    pub fact_id: Option<i64>,
     pub fact_type: String,
     pub fact_label: String,
     pub fact_group: String,

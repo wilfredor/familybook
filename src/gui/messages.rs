@@ -45,6 +45,11 @@ pub(crate) enum AppMessage {
     CloseRelLinkMode,
     /// Confirm linking an existing person (after searching).
     DoLinkExistingPerson(String),
+    /// Toggle expand/collapse of a historical event in the timeline.
+    /// Key is "{year}_{title}" — stable for the lifetime of the person view.
+    ToggleHistoricalEvent(String),
+    /// Set the hovered relative row (None = no row hovered).
+    HoverRelative(Option<String>),
     /// Open the relationship-delete confirmation dialog.
     ConfirmDeleteRel {
         person_id: String,
@@ -84,6 +89,18 @@ pub(crate) enum AppMessage {
     /// Quick inline set of birth/death place from the facts panel (no full edit mode needed).
     QuickSetBirthPlace(String, String), // (person_id, place)
     QuickSetDeathPlace(String, String), // (person_id, place)
+
+    // ─── Places autocomplete (Fase 24) ─────────────────────────────────────────
+    /// Trigger a places DB search for the birth place field.
+    PlacesSearchBirth(String),
+    /// Trigger a places DB search for the death place field.
+    PlacesSearchDeath(String),
+    /// User selected a suggestion for birth place — fill the input and clear list.
+    PlacesSelectBirth(String),
+    /// User selected a suggestion for death place — fill the input and clear list.
+    PlacesSelectDeath(String),
+    /// Dismiss all places suggestions without selecting.
+    PlacesDismiss,
 
     // ─── Matches view (tab 2) ───────────────────────────────────────────────────
     /// Apply a name filter to the matches table (resets page + selection).
@@ -142,10 +159,26 @@ pub(crate) enum AppMessage {
     SetMediaPage(usize),
     /// Select a media item by key.
     SelectMedia(Option<String>),
-    /// Import a local file and attach it to a person's media gallery.
+    /// Import a local file and attach it to a person's media gallery (stored as BLOB).
     ImportLocalMediaFile(String), // person_id
     /// Remove a locally attached media item (only items with status='local').
     DeleteLocalMediaItem(String, String), // (person_id, media_key)
+    /// Hover state for media blob tiles.
+    HoverMediaBlob(Option<i64>),
+    /// Open delete confirmation for a media blob.
+    ConfirmDeleteMediaBlob { person_id: String, blob_id: i64 },
+    /// Dismiss media blob delete confirmation.
+    DismissDeleteMediaBlobConfirm,
+    /// Execute media blob deletion.
+    ExecuteDeleteMediaBlob { person_id: String, blob_id: i64 },
+    /// Set a media blob as the person's profile portrait.
+    SetProfileMedia { person_id: String, blob_id: i64 },
+    /// Clear the person's profile portrait blob.
+    ClearProfileMedia { person_id: String },
+    /// Promote a media blob to a source library entry.
+    PromoteMediaToSource { person_id: String, blob_id: i64 },
+    /// Open a media blob (extract to temp and open with system app).
+    OpenMediaBlob { person_id: String, blob_id: i64 },
 
     // ─── Project management ─────────────────────────────────────────────────
     /// Quick save to current_fbook_path, or picker if none
@@ -492,6 +525,10 @@ pub(crate) enum AppMessage {
     ExportBookPdf,
     /// Export a family group sheet for the given person as an HTML file.
     ExportFamilyGroupSheet(String),
+    /// Switch book view tab: 0 = visual preview, 1 = Markdown source.
+    SetBookViewTab(u8),
+    /// Scroll/highlight the given person_id in the visual book preview.
+    BookScrollToPerson(String),
 
     // ─── Sync / FamilySearch ────────────────────────────────────────────────────
     /// Start a FamilySearch sync operation.
@@ -620,4 +657,77 @@ pub(crate) enum AppMessage {
     HighlightPathInTree(Vec<String>),
     /// Clear the current path highlight in the tree.
     ClearTreePathHighlight,
+
+    // ─── GEDCOM Import Preview (F26) ───────────────────────────────────────────
+    /// Set the resolution for a single conflict (xref → resolution).
+    GedcomSetResolution {
+        xref: String,
+        resolution: familybook::gedcom::importer::ConflictResolution,
+    },
+    /// User confirmed the import — run the actual DB write with current resolutions.
+    GedcomConfirmImport,
+    /// User cancelled the preview modal — discard the pending import.
+    GedcomCancelPreview,
+
+    // ─── Explorer Advanced Filters (F29) ─────────────────────────────────────
+    /// Toggle the filter panel in the Explorer.
+    ToggleExplorerFilterPanel,
+    /// Set deceased filter: 0 = all, 1 = living, 2 = deceased.
+    SetFilterDeceased(u8),
+    /// Set gender filter: None = all, Some("M") / Some("F").
+    SetFilterGender(Option<String>),
+    /// Clear all advanced filters and reset to showing all.
+    ClearExplorerFilters,
+
+    // ─── Fact Editor (F30) ───────────────────────────────────────────────────
+    /// Open the fact editor. None = new fact; Some(id) = edit existing.
+    OpenFactEditor(Option<i64>),
+    /// Close the fact editor without saving.
+    CloseFactEditor,
+    /// Change the fact_type field in the editor.
+    SetFactEditorType(String),
+    /// Save the current fact (insert or update).
+    SaveFact,
+    /// DB write completed — reload person detail.
+    FactSaved,
+    /// Request delete confirmation for a fact.
+    ConfirmDeleteFact(String, i64), // (person_id, fact_id)
+    /// Confirmed — execute the delete.
+    DeleteFact(String, i64),
+    /// Dismiss delete confirmation without deleting.
+    CancelDeleteFact,
+    /// DB delete completed — reload person detail.
+    FactDeleted,
+    /// Attach a media blob to the fact currently being edited (or saved blob_id + fact_id).
+    AttachBlobToFact(i64, i64), // (blob_id, fact_id)
+    /// Detach a media blob from its fact.
+    DetachBlobFromFact(i64), // blob_id
+
+    // ─── Marriage editor (F32) ────────────────────────────────────────────
+    /// Load marriage facts for the current person (called after detail load).
+    LoadMarriageFacts,
+    /// Marriage facts loaded from DB.
+    MarriageFactsLoaded(Vec<familybook::db::relationship_facts::RelationshipFactRow>),
+    /// Open the inline editor for a spouse's marriage date/place.
+    OpenMarriageEditor(String), // spouse_id
+    /// Close without saving.
+    CloseMarriageEditor,
+    /// Save the marriage fact to DB.
+    SaveMarriageFact,
+    /// DB write completed.
+    MarriageFactSaved,
+
+    // ─── Timeline on-demand (F31 revisión) ───────────────────────────────────
+    /// Trigger async load of the timeline for the current person.
+    LoadTimeline,
+    /// Timeline loaded from DB.
+    TimelineLoaded(Vec<familybook::db::timeline::TimelineEntry>),
+
+    // ─── Anniversaries (F28) ──────────────────────────────────────────────────
+    /// Trigger async load of upcoming anniversaries.
+    LoadAnniversaries,
+    /// Anniversaries query completed.
+    AnniversariesLoaded(Vec<familybook::db::anniversaries::AnniversaryEntry>),
+    /// Change the look-ahead window (days).
+    AnniversariesSetWindow(u32),
 }

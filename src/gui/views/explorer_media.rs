@@ -1,10 +1,11 @@
-use gpui::{IntoElement, SharedString, div, prelude::*, px};
+use gpui::{IntoElement, SharedString, div, img, prelude::*, px};
 
 use super::explorer_media_detail::{
     clean_media_title, render_media_audio_card, render_media_doc_card, render_media_image_card,
     render_media_video_card,
 };
 use crate::gui::{GpuiRoot, i18n};
+use crate::gui::messages::AppMessage;
 
 impl GpuiRoot {
     pub(crate) fn render_media_gallery(
@@ -191,6 +192,7 @@ impl GpuiRoot {
 
             let pid_import = fs_person_id.clone();
             let mut gallery = div()
+                .relative()
                 .p_3()
                 .bg(theme.tokens.colors.bg.panel)
                 .mb_2()
@@ -781,6 +783,384 @@ impl GpuiRoot {
                         .text_color(theme.tokens.colors.text.muted)
                         .child(t.no_items_filter),
                 );
+            }
+
+            // ── Media blobs section (locally imported, stored as BLOB) ──
+            let blobs = &self.explorer.person_media_blobs;
+            if !blobs.is_empty() && is_local_person {
+                let profile_id = self.explorer.profile_blob_id;
+                let hovered_blob = self.explorer.hovered_media_blob;
+                let confirm_blob = self.explorer.confirm_delete_media_blob.clone();
+
+                gallery = gallery.child(
+                    div()
+                        .mt_2()
+                        .text_xs()
+                        .text_color(theme.tokens.colors.text.muted)
+                        .child("Archivos locales"),
+                );
+
+                let mut blob_row = div().flex().flex_row().flex_wrap().gap(px(TILE_GAP));
+
+                for blob in blobs {
+                    let bid = blob.id;
+                    let pid = blob.person_id.clone();
+                    let is_image = blob.is_image();
+                    let is_hovered = hovered_blob == Some(bid);
+                    let is_profile = profile_id == Some(bid);
+                    let cached_path = self.explorer.media_blob_cache.get(&bid).cloned();
+
+                    // Thumbnail
+                    let thumb: gpui::AnyElement = if is_image {
+                        if let Some(ref p) = cached_path {
+                            let arc: std::sync::Arc<std::path::Path> =
+                                std::sync::Arc::from(p.as_path());
+                            div()
+                                .w(px(IMG_TILE))
+                                .h(px(IMG_TILE))
+                                .overflow_hidden()
+                                .rounded(px(4.0))
+                                .flex_shrink_0()
+                                .child(
+                                    img(arc)
+                                        .w(px(IMG_TILE))
+                                        .h(px(IMG_TILE))
+                                        .object_fit(gpui::ObjectFit::Cover),
+                                )
+                                .into_any_element()
+                        } else {
+                            render_media_image_card(None, false, IMG_TILE, theme, t)
+                        }
+                    } else if blob.is_audio() {
+                        render_media_audio_card(&format!("{bid}"), &blob.ext_hint(), IMG_TILE, theme, None)
+                    } else if blob.is_video() {
+                        render_media_video_card(&format!("{bid}"), &blob.ext_hint(), IMG_TILE, theme, None)
+                    } else {
+                        let (icon, label) = if blob.is_pdf() {
+                            ("📄", "PDF")
+                        } else {
+                            ("📎", "Archivo")
+                        };
+                        render_media_doc_card(
+                            icon, label,
+                            theme.tokens.colors.status.warning,
+                            &blob.ext_hint(), IMG_TILE, theme,
+                        )
+                    };
+
+                    // Footer
+                    let name_short: String = blob.filename.chars().take(28).collect();
+                    let size_kb = blob.size_bytes / 1024;
+                    let size_str = if size_kb < 1024 {
+                        format!("{size_kb} KB")
+                    } else {
+                        format!("{:.1} MB", size_kb as f32 / 1024.0)
+                    };
+
+                    let pid_open = pid.clone();
+                    let pid_del = pid.clone();
+                    let pid_profile = pid.clone();
+                    let pid_profile_clear = pid.clone();
+                    let pid_source = pid.clone();
+
+                    let mut footer = div()
+                        .w(px(IMG_TILE))
+                        .overflow_hidden()
+                        .flex()
+                        .flex_col()
+                        .gap_0p5()
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.secondary)
+                                .overflow_hidden()
+                                .child(name_short),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.disabled)
+                                .child(size_str),
+                        );
+
+                    // Profile badge
+                    if is_profile {
+                        footer = footer.child(
+                            div()
+                                .px_1()
+                                .rounded(px(3.0))
+                                .bg(theme.tokens.colors.status.success.opacity(0.15))
+                                .text_xs()
+                                .text_color(theme.tokens.colors.status.success)
+                                .child("★ Perfil"),
+                        );
+                    }
+
+                    // Open button (for non-image or click to open)
+                    footer = footer.child(
+                        div()
+                            .id(SharedString::from(format!("blob-open-{bid}")))
+                            .mt_0p5()
+                            .px_2()
+                            .py_0p5()
+                            .rounded(px(3.0))
+                            .bg(theme.tokens.colors.border.default)
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.secondary)
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.border.strong))
+                            .child(t.open_file)
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.handle_message(
+                                    AppMessage::OpenMediaBlob {
+                                        person_id: pid_open.clone(),
+                                        blob_id: bid,
+                                    },
+                                    cx,
+                                );
+                            })),
+                    );
+
+                    // Set/clear profile (images only)
+                    if is_image {
+                        if is_profile {
+                            footer = footer.child(
+                                div()
+                                    .id(SharedString::from(format!("blob-unprofile-{bid}")))
+                                    .px_2()
+                                    .py_0p5()
+                                    .rounded(px(3.0))
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                    .child("Quitar perfil")
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.handle_message(
+                                            AppMessage::ClearProfileMedia {
+                                                person_id: pid_profile_clear.clone(),
+                                            },
+                                            cx,
+                                        );
+                                    })),
+                            );
+                        } else {
+                            footer = footer.child(
+                                div()
+                                    .id(SharedString::from(format!("blob-profile-{bid}")))
+                                    .px_2()
+                                    .py_0p5()
+                                    .rounded(px(3.0))
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.accent.default)
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(theme.tokens.colors.accent.default.opacity(0.08)))
+                                    .child("Usar como perfil")
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.handle_message(
+                                            AppMessage::SetProfileMedia {
+                                                person_id: pid_profile.clone(),
+                                                blob_id: bid,
+                                            },
+                                            cx,
+                                        );
+                                    })),
+                            );
+                        }
+                    }
+
+                    // Use as source
+                    footer = footer.child(
+                        div()
+                            .id(SharedString::from(format!("blob-src-{bid}")))
+                            .px_2()
+                            .py_0p5()
+                            .rounded(px(3.0))
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .cursor_pointer()
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                            .child("Usar como fuente")
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.handle_message(
+                                    AppMessage::PromoteMediaToSource {
+                                        person_id: pid_source.clone(),
+                                        blob_id: bid,
+                                    },
+                                    cx,
+                                );
+                            })),
+                    );
+
+                    // Delete button (hover-reveal, same pattern as F21)
+                    if is_hovered {
+                        footer = footer.child(
+                            div()
+                                .id(SharedString::from(format!("blob-del-{bid}")))
+                                .px_2()
+                                .py_0p5()
+                                .rounded(px(3.0))
+                                .text_xs()
+                                .text_color(theme.tokens.colors.status.error.opacity(0.8))
+                                .cursor_pointer()
+                                .hover(|h| h.bg(theme.tokens.colors.status.error.opacity(0.1)))
+                                .child("✕ Eliminar")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.handle_message(
+                                        AppMessage::ConfirmDeleteMediaBlob {
+                                            person_id: pid_del.clone(),
+                                            blob_id: bid,
+                                        },
+                                        cx,
+                                    );
+                                })),
+                        );
+                    } else {
+                        footer = footer.child(div().h(px(22.0))); // space reserve
+                    }
+
+                    let tile = div()
+                        .id(SharedString::from(format!("blob-tile-{bid}")))
+                        .w(px(IMG_TILE + 4.0))
+                        .flex()
+                        .flex_col()
+                        .gap(px(3.0))
+                        .p_0p5()
+                        .rounded(px(4.0))
+                        .overflow_hidden()
+                        .when(is_profile, |d| {
+                            d.border_1()
+                                .border_color(theme.tokens.colors.status.success.opacity(0.5))
+                        })
+                        .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
+                            let new_val = if *hovered { Some(bid) } else { None };
+                            if *hovered {
+                                this.explorer.hovered_media_blob = new_val;
+                            } else if this.explorer.hovered_media_blob == Some(bid) {
+                                this.explorer.hovered_media_blob = None;
+                            }
+                            cx.notify();
+                        }))
+                        .child(thumb)
+                        .child(footer);
+
+                    blob_row = blob_row.child(tile);
+                }
+
+                gallery = gallery.child(blob_row);
+
+                // Popover confirm delete for blobs
+                if let Some((ref dpid, dbid)) = confirm_blob {
+                    let dpid = dpid.clone();
+                    let dpid2 = dpid.clone();
+                    let blob_name = self
+                        .explorer
+                        .person_media_blobs
+                        .iter()
+                        .find(|b| b.id == dbid)
+                        .map(|b| b.filename.clone())
+                        .unwrap_or_default();
+
+                    let panel = div()
+                        .id("blob_del_confirm_panel")
+                        .w(px(300.0))
+                        .p_4()
+                        .bg(theme.tokens.colors.bg.panel)
+                        .border_1()
+                        .border_color(theme.tokens.colors.border.strong)
+                        .rounded(px(8.0))
+                        .shadow_lg()
+                        .flex()
+                        .flex_col()
+                        .gap_3()
+                        .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_weight(gpui::FontWeight::MEDIUM)
+                                .text_color(theme.tokens.colors.text.primary)
+                                .child("Eliminar archivo"),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.secondary)
+                                .child(format!(
+                                    "¿Eliminar \"{blob_name}\" permanentemente?"
+                                )),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .gap_2()
+                                .justify_end()
+                                .child(
+                                    div()
+                                        .id("blob_del_cancel")
+                                        .px_3()
+                                        .py_1()
+                                        .border_1()
+                                        .border_color(theme.tokens.colors.border.default)
+                                        .bg(theme.tokens.colors.bg.app)
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.text.secondary)
+                                        .cursor_pointer()
+                                        .rounded(px(4.0))
+                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                        .child(t.cancel)
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.handle_message(
+                                                AppMessage::DismissDeleteMediaBlobConfirm,
+                                                cx,
+                                            );
+                                        })),
+                                )
+                                .child(
+                                    div()
+                                        .id("blob_del_confirm")
+                                        .px_3()
+                                        .py_1()
+                                        .bg(theme.tokens.colors.status.error)
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.text.inverse)
+                                        .cursor_pointer()
+                                        .rounded(px(4.0))
+                                        .hover(|h| h.bg(theme.tokens.colors.status.error.opacity(0.8)))
+                                        .child("Eliminar")
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.handle_message(
+                                                AppMessage::ExecuteDeleteMediaBlob {
+                                                    person_id: dpid.clone(),
+                                                    blob_id: dbid,
+                                                },
+                                                cx,
+                                            );
+                                        })),
+                                ),
+                        );
+
+                    let backdrop = div()
+                        .id("blob_del_backdrop")
+                        .absolute()
+                        .inset_0()
+                        .bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.4 })
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.handle_message(AppMessage::DismissDeleteMediaBlobConfirm, cx);
+                        }));
+
+                    // Append overlay to gallery (gallery has .relative() from its parent)
+                    gallery = gallery.child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(backdrop)
+                            .child(div().relative().child(panel)),
+                    );
+                    let _ = dpid2; // suppress unused warning
+                }
             }
 
             gallery.into_any_element()

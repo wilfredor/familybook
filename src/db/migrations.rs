@@ -8,7 +8,7 @@ use rusqlite::Connection;
 
 /// Bump this whenever SCHEMA_SQL changes so existing databases skip the
 /// expensive `execute_batch` on normal (already-migrated) startups.
-const SCHEMA_VERSION: i64 = 20;
+const SCHEMA_VERSION: i64 = 21;
 
 const DEFAULT_SYNC_CONFIG: [(&str, &str); 7] = [
     ("sync_stale_person_hours", "24"),
@@ -154,6 +154,48 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
         );",
     );
 
+    // Idempotent additions for media blobs + portrait (schema — Fase 22).
+    let _ = tx.execute(
+        "ALTER TABLE persons ADD COLUMN portrait_blob_id INTEGER",
+        [],
+    );
+    let _ = tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS media_blobs (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            person_id   TEXT NOT NULL,
+            filename    TEXT NOT NULL,
+            mime_type   TEXT NOT NULL,
+            size_bytes  INTEGER NOT NULL DEFAULT 0,
+            data        BLOB NOT NULL,
+            created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+        );
+        CREATE INDEX IF NOT EXISTS idx_media_blobs_person ON media_blobs(person_id);",
+    );
+
+    // Idempotent places table + persons place-id columns (Fase 24).
+    let _ = tx.execute(
+        "ALTER TABLE persons ADD COLUMN birth_place_id INTEGER",
+        [],
+    );
+    let _ = tx.execute(
+        "ALTER TABLE persons ADD COLUMN death_place_id INTEGER",
+        [],
+    );
+    let _ = tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS places (
+            id           INTEGER PRIMARY KEY AUTOINCREMENT,
+            slug         TEXT UNIQUE NOT NULL,
+            name         TEXT NOT NULL,
+            alt_names    TEXT NOT NULL DEFAULT '',
+            place_type   TEXT NOT NULL DEFAULT 'city',
+            parent_id    INTEGER REFERENCES places(id) ON DELETE SET NULL,
+            country_code TEXT,
+            valid_from   INTEGER,
+            valid_to     INTEGER
+        );
+        CREATE INDEX IF NOT EXISTS idx_places_name ON places(name);",
+    );
+
     // Idempotent column additions for person_notes (schema v19 — Fase 16).
     let _ = tx.execute(
         "ALTER TABLE person_notes ADD COLUMN note_type TEXT DEFAULT 'general'",
@@ -165,6 +207,12 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
     );
     let _ = tx.execute(
         "ALTER TABLE person_notes ADD COLUMN sort_order INTEGER DEFAULT 0",
+        [],
+    );
+
+    // Idempotent: fact_id column on media_blobs (schema v21 — Fase 31).
+    let _ = tx.execute(
+        "ALTER TABLE media_blobs ADD COLUMN fact_id INTEGER REFERENCES person_facts_v2(id) ON DELETE SET NULL",
         [],
     );
 
@@ -201,16 +249,18 @@ CREATE TABLE IF NOT EXISTS metadata (
 );
 
 CREATE TABLE IF NOT EXISTS persons (
-    person_id   TEXT PRIMARY KEY,
-    name        TEXT,
-    gender      TEXT,
-    lifespan    TEXT,
-    birth_date  TEXT,
-    birth_place TEXT,
-    death_date  TEXT,
-    death_place TEXT,
-    raw_json    TEXT NOT NULL DEFAULT '{}',
-    updated_at  TEXT NOT NULL
+    person_id      TEXT PRIMARY KEY,
+    name           TEXT,
+    gender         TEXT,
+    lifespan       TEXT,
+    birth_date     TEXT,
+    birth_place    TEXT,
+    birth_place_id INTEGER,
+    death_date     TEXT,
+    death_place    TEXT,
+    death_place_id INTEGER,
+    raw_json       TEXT NOT NULL DEFAULT '{}',
+    updated_at     TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS person_facts (
@@ -702,6 +752,21 @@ CREATE TABLE IF NOT EXISTS case_events (
     FOREIGN KEY (case_id) REFERENCES research_cases(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_case_events_case ON case_events(case_id, created_at);
+
+-- ── Places (Fase 24) ─────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS places (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug         TEXT UNIQUE NOT NULL,
+    name         TEXT NOT NULL,
+    alt_names    TEXT NOT NULL DEFAULT '',
+    place_type   TEXT NOT NULL DEFAULT 'city',
+    parent_id    INTEGER REFERENCES places(id) ON DELETE SET NULL,
+    country_code TEXT,
+    valid_from   INTEGER,
+    valid_to     INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_places_name ON places(name);
 
 -- ── Performance indexes ────────────────────────────────────────────────────────
 

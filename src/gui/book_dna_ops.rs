@@ -17,22 +17,25 @@ impl GpuiRoot {
                     .background_executor()
                     .spawn(async move {
                         let conn = db::open_connection(&db_path)?;
-                        let root_id = if root_person_id.trim().is_empty() {
+                        let root_id: Option<&str> = if root_person_id.trim().is_empty() {
                             None
                         } else {
                             Some(root_person_id.as_str())
                         };
                         let markdown = db::book::generate_book_markdown(&conn, root_id, "es")
-                            .context("generate book")?;
-                        Ok::<_, anyhow::Error>(markdown)
+                            .context("generate book markdown")?;
+                        let structured = db::book::generate_book_structured(&conn, root_id, "es")
+                            .context("generate book structured")?;
+                        Ok::<_, anyhow::Error>((markdown, structured))
                     })
                     .await;
 
                 this.update(&mut cx, |this, cx| {
                     this.book_loading = false;
                     match result {
-                        Ok(markdown) => {
+                        Ok((markdown, structured)) => {
                             this.book_markdown = Some(markdown);
+                            this.book_structured = Some(structured);
                             this.book_loaded = true;
                         }
                         Err(err) => this.set_error(format!("book: {err:#}")),

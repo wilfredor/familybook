@@ -29,6 +29,7 @@ impl Render for GpuiRoot {
                 View::Info => self.render_info(cx).into_any_element(),
                 View::Settings => div().size_full().into_any_element(), // unreachable — Settings is now an overlay
                 View::Map => self.render_map_view(cx).into_any_element(),
+                View::Anniversaries => self.render_anniversaries(cx).into_any_element(),
             }
         };
         let has_modal = self.explorer.person_form.is_some();
@@ -103,6 +104,11 @@ impl Render for GpuiRoot {
 
         if self.settings_open {
             root = root.child(self.render_settings_overlay(&cx.entity(), window, cx));
+        }
+
+        if let Some(pending) = self.gedcom_pending_import.clone() {
+            let theme = self.theme.clone();
+            root = root.child(self.render_gedcom_preview_modal(&pending, &theme, cx));
         }
 
         if let Some(notice) = self.notice.clone() {

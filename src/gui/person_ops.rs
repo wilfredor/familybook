@@ -20,10 +20,11 @@ impl GpuiRoot {
         Ok(PersonDetailSnapshot {
             detail: snapshot.detail,
             media: snapshot.media,
+            media_blobs: snapshot.media_blobs,
+            profile_blob_id: snapshot.profile_blob_id,
             notes: snapshot.notes,
             sources: snapshot.sources,
             memories: snapshot.memories,
-            timeline: snapshot.timeline,
             siblings,
         })
     }
@@ -46,11 +47,42 @@ impl GpuiRoot {
         }
         self.explorer.person_detail = snapshot.detail;
         self.explorer.person_media = snapshot.media;
+
+        // Extract image blobs to temp files for GPUI rendering.
+        self.explorer.media_blob_cache.clear();
+        self.explorer.portrait_blob_path = None;
+        self.explorer.profile_blob_id = snapshot.profile_blob_id;
+        if let Ok(conn) = familybook::db::open_connection(&self.db_path) {
+            for blob in &snapshot.media_blobs {
+                if blob.is_image() {
+                    if let Ok(path) = familybook::db::media_blobs::extract_blob_to_temp(
+                        &conn,
+                        blob.id,
+                        &blob.filename,
+                        &self.db_path,
+                    ) {
+                        // If this is the profile blob, cache its portrait path too.
+                        if Some(blob.id) == snapshot.profile_blob_id {
+                            self.explorer.portrait_blob_path = Some(path.clone());
+                        }
+                        self.explorer.media_blob_cache.insert(blob.id, path);
+                    }
+                }
+            }
+            // If profile is set but wasn't extracted yet (non-image won't get a portrait path)
+            // we still store the blob_id so the UI can show it.
+        }
+        self.explorer.person_media_blobs = snapshot.media_blobs;
+
         self.explorer.person_notes = snapshot.notes;
         self.explorer.person_sources = snapshot.sources;
         self.explorer.person_memories = snapshot.memories;
-        self.explorer.person_timeline = snapshot.timeline;
+        self.explorer.person_timeline.clear();
+        self.explorer.timeline_loaded = false;
+        self.explorer.timeline_loading = false;
         self.explorer.person_siblings = snapshot.siblings;
+        // Load marriage facts for the newly loaded person.
+        self.handle_message(crate::gui::messages::AppMessage::LoadMarriageFacts, cx);
     }
 
     pub(crate) fn load_person_detail_for_id(&mut self, person_id: String, cx: &mut Context<Self>) {
@@ -93,6 +125,12 @@ impl GpuiRoot {
         self.explorer.person_detail = None;
         self.explorer.person_detail_loading = true;
         self.explorer.person_media.clear();
+        self.explorer.person_media_blobs.clear();
+        self.explorer.media_blob_cache.clear();
+        self.explorer.profile_blob_id = None;
+        self.explorer.portrait_blob_path = None;
+        self.explorer.hovered_media_blob = None;
+        self.explorer.confirm_delete_media_blob = None;
         self.explorer.person_media_page = 0;
         self.explorer.person_media_filter = 0;
         self.explorer.person_media_selected_key = None;
@@ -100,8 +138,12 @@ impl GpuiRoot {
         self.explorer.person_sources.clear();
         self.explorer.person_memories.clear();
         self.explorer.person_timeline.clear();
+        self.explorer.timeline_loaded = false;
+        self.explorer.timeline_loading = false;
+        self.explorer.expanded_historical_events.clear();
         // Dismiss any open relationship link panel and its state
         self.rel_link.mode = None;
+        self.explorer.hovered_relative = None;
         self.explorer.rel_delete_confirm = None;
         self.explorer.person_delete_confirm = None;
         self.explorer.person_edit.validation = PersonEditValidation::default();

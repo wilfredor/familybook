@@ -15,6 +15,9 @@ impl GpuiRoot {
                 if view == View::Map && !self.map_people_loaded {
                     self.load_map_people_async(cx);
                 }
+                if view == View::Anniversaries && !self.anniversaries_loaded {
+                    self.handle_message(AppMessage::LoadAnniversaries, cx);
+                }
                 cx.notify();
             }
 
@@ -70,6 +73,18 @@ impl GpuiRoot {
             }
             AppMessage::DoLinkExistingPerson(related_pid) => {
                 self.do_link_existing_person(related_pid, cx);
+            }
+            AppMessage::ToggleHistoricalEvent(key) => {
+                if self.explorer.expanded_historical_events.contains(&key) {
+                    self.explorer.expanded_historical_events.remove(&key);
+                } else {
+                    self.explorer.expanded_historical_events.insert(key);
+                }
+                cx.notify();
+            }
+            AppMessage::HoverRelative(pid) => {
+                self.explorer.hovered_relative = pid;
+                cx.notify();
             }
             AppMessage::ConfirmDeleteRel {
                 person_id,
@@ -285,6 +300,47 @@ impl GpuiRoot {
                 }
             }
 
+            // ─── Places autocomplete (Fase 24) ──────────────────────────────────
+            AppMessage::PlacesSearchBirth(query) => {
+                if query.trim().len() >= 2 {
+                    if let Ok(conn) = familybook::db::open_connection(&self.db_path) {
+                        self.explorer.places_birth_suggestions =
+                            familybook::db::places::search_places(&conn, &query)
+                                .unwrap_or_default();
+                    }
+                } else {
+                    self.explorer.places_birth_suggestions.clear();
+                }
+                cx.notify();
+            }
+            AppMessage::PlacesSearchDeath(query) => {
+                if query.trim().len() >= 2 {
+                    if let Ok(conn) = familybook::db::open_connection(&self.db_path) {
+                        self.explorer.places_death_suggestions =
+                            familybook::db::places::search_places(&conn, &query)
+                                .unwrap_or_default();
+                    }
+                } else {
+                    self.explorer.places_death_suggestions.clear();
+                }
+                cx.notify();
+            }
+            AppMessage::PlacesSelectBirth(text) => {
+                self.explorer.person_edit.input_birth_place.update(cx, |i, _| i.set_content(text));
+                self.explorer.places_birth_suggestions.clear();
+                cx.notify();
+            }
+            AppMessage::PlacesSelectDeath(text) => {
+                self.explorer.person_edit.input_death_place.update(cx, |i, _| i.set_content(text));
+                self.explorer.places_death_suggestions.clear();
+                cx.notify();
+            }
+            AppMessage::PlacesDismiss => {
+                self.explorer.places_birth_suggestions.clear();
+                self.explorer.places_death_suggestions.clear();
+                cx.notify();
+            }
+
             // ─── Tree ────────────────────────────────────────────────────────────
             AppMessage::LoadTreeForRoot(root_id) => {
                 self.load_tree_for_root_async(root_id, false, cx);
@@ -377,6 +433,33 @@ impl GpuiRoot {
             }
             AppMessage::DeleteLocalMediaItem(person_id, media_key) => {
                 self.delete_local_media_item(person_id, media_key, cx);
+            }
+            AppMessage::HoverMediaBlob(id) => {
+                self.explorer.hovered_media_blob = id;
+                cx.notify();
+            }
+            AppMessage::ConfirmDeleteMediaBlob { person_id, blob_id } => {
+                self.explorer.confirm_delete_media_blob = Some((person_id, blob_id));
+                cx.notify();
+            }
+            AppMessage::DismissDeleteMediaBlobConfirm => {
+                self.explorer.confirm_delete_media_blob = None;
+                cx.notify();
+            }
+            AppMessage::ExecuteDeleteMediaBlob { person_id, blob_id } => {
+                self.execute_delete_media_blob(person_id, blob_id, cx);
+            }
+            AppMessage::SetProfileMedia { person_id, blob_id } => {
+                self.set_profile_media(person_id, blob_id, cx);
+            }
+            AppMessage::ClearProfileMedia { person_id } => {
+                self.clear_profile_media(person_id, cx);
+            }
+            AppMessage::PromoteMediaToSource { person_id, blob_id } => {
+                self.promote_media_to_source(person_id, blob_id, cx);
+            }
+            AppMessage::OpenMediaBlob { person_id, blob_id } => {
+                self.open_media_blob(person_id, blob_id, cx);
             }
 
             // ─── Backup / Data ───────────────────────────────────────────────────
@@ -667,8 +750,18 @@ impl GpuiRoot {
             }
             AppMessage::OpenDnaImportPicker(import_type) => {
                 self.dna.import_menu_open = false;
-                self.dna.import_picker_open = true;
                 self.dna.import_pending_type = import_type;
+                // If a person is already selected in the Explorer, use them directly
+                // without showing the picker — the user already chose who they're working on.
+                if let Some(pid) = self.explorer.selected_person_id.clone() {
+                    if let Err(e) = self.run_pending_dna_import(pid, import_type, cx) {
+                        self.set_error(format!("Error importando ADN: {e:#}"));
+                    }
+                    cx.notify();
+                    return;
+                }
+                // No person selected — fall back to the picker
+                self.dna.import_picker_open = true;
                 self.dna.person_search.update(cx, |i, _| i.set_content(""));
                 cx.notify();
             }
@@ -1325,6 +1418,14 @@ impl GpuiRoot {
             AppMessage::ExportFamilyGroupSheet(pid) => {
                 self.export_family_group_sheet_async(pid, cx);
             }
+            AppMessage::SetBookViewTab(tab) => {
+                self.book_view_tab = tab;
+                cx.notify();
+            }
+            AppMessage::BookScrollToPerson(pid) => {
+                self.book_selected_pid = Some(pid);
+                cx.notify();
+            }
 
             // ─── Sync / FamilySearch ──────────────────────────────────────────────
             AppMessage::StartSync => {
@@ -1716,6 +1817,404 @@ impl GpuiRoot {
                 self.tree.highlighted_path_ids.clear();
                 cx.notify();
             }
+
+            // ─── GEDCOM Import Preview (F26) ──────────────────────────────────
+            AppMessage::GedcomSetResolution { xref, resolution } => {
+                self.gedcom_conflict_resolutions.insert(xref, resolution);
+                cx.notify();
+            }
+            AppMessage::GedcomConfirmImport => {
+                self.confirm_gedcom_import(cx);
+            }
+            AppMessage::GedcomCancelPreview => {
+                self.gedcom_pending_import = None;
+                self.gedcom_conflict_resolutions.clear();
+                cx.notify();
+            }
+
+            // ── Explorer Advanced Filters (F29) ───────────────────────────
+            AppMessage::ToggleExplorerFilterPanel => {
+                self.explorer.filter_panel_open = !self.explorer.filter_panel_open;
+                cx.notify();
+            }
+            AppMessage::SetFilterDeceased(val) => {
+                self.explorer.filter_deceased = val;
+                self.explorer.people_page = 0;
+                cx.notify();
+            }
+            AppMessage::SetFilterGender(val) => {
+                self.explorer.filter_gender = val;
+                self.explorer.people_page = 0;
+                cx.notify();
+            }
+            AppMessage::ClearExplorerFilters => {
+                self.explorer.filter_deceased = 0;
+                self.explorer.filter_gender = None;
+                self.explorer.people_page = 0;
+                cx.notify();
+            }
+
+            // ── Fact Editor (F30) ─────────────────────────────────────────
+            AppMessage::OpenFactEditor(fact_id_opt) => {
+                match fact_id_opt {
+                    None => {
+                        // New fact — clear inputs
+                        self.explorer.fact_editor.editing_id = None;
+                        self.explorer.fact_editor.fact_type = "occupation".to_string();
+                        self.explorer.fact_editor.error = None;
+                        self.explorer.fact_editor.date_input.update(cx, |i, _| i.set_content(""));
+                        self.explorer.fact_editor.place_input.update(cx, |i, _| i.set_content(""));
+                        self.explorer.fact_editor.value_input.update(cx, |i, _| i.set_content(""));
+                    }
+                    Some(fact_id) => {
+                        // Edit existing — find in person_detail.facts
+                        let found = self.explorer.person_detail.as_ref()
+                            .and_then(|d| d.facts.iter().find(|f| f.fact_id == Some(fact_id)).cloned());
+                        if let Some(fact) = found {
+                            self.explorer.fact_editor.editing_id = Some(fact_id);
+                            self.explorer.fact_editor.fact_type = fact.fact_type.clone();
+                            self.explorer.fact_editor.error = None;
+                            let date = fact.date_original.clone().unwrap_or_default();
+                            let place = fact.place_original.clone().unwrap_or_default();
+                            let value = fact.fact_value.clone().unwrap_or_default();
+                            self.explorer.fact_editor.date_input.update(cx, |i, _| i.set_content(&date));
+                            self.explorer.fact_editor.place_input.update(cx, |i, _| i.set_content(&place));
+                            self.explorer.fact_editor.value_input.update(cx, |i, _| i.set_content(&value));
+                        } else {
+                            return; // fact not found, ignore
+                        }
+                    }
+                }
+                self.explorer.fact_editor.open = true;
+                cx.notify();
+            }
+            AppMessage::CloseFactEditor => {
+                self.explorer.fact_editor.open = false;
+                cx.notify();
+            }
+            AppMessage::SetFactEditorType(ft) => {
+                self.explorer.fact_editor.fact_type = ft;
+                cx.notify();
+            }
+            AppMessage::SaveFact => {
+                let Some(person_id) = self.explorer.selected_person_id.clone() else { return; };
+                let fact_type = self.explorer.fact_editor.fact_type.clone();
+                let date_val = self.explorer.fact_editor.date_input.read(cx).content().to_string();
+                let place_val = self.explorer.fact_editor.place_input.read(cx).content().to_string();
+                let value_val = self.explorer.fact_editor.value_input.read(cx).content().to_string();
+                let editing_id = self.explorer.fact_editor.editing_id;
+                let db_path = self.db_path.clone();
+
+                let date_opt = if date_val.trim().is_empty() { None } else { Some(date_val.trim().to_string()) };
+                let place_opt = if place_val.trim().is_empty() { None } else { Some(place_val.trim().to_string()) };
+                let value_opt = if value_val.trim().is_empty() { None } else { Some(value_val.trim().to_string()) };
+
+                cx.spawn(move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                    let mut cx = cx.clone();
+                    async move {
+                        let result = cx.background_executor().spawn(async move {
+                            let conn = familybook::db::open_connection(&db_path)?;
+                            if let Some(id) = editing_id {
+                                familybook::db::person_facts_v2::update_fact(
+                                    &conn, id, &fact_type,
+                                    date_opt.as_deref(), place_opt.as_deref(), value_opt.as_deref(),
+                                )?;
+                            } else {
+                                familybook::db::person_facts_v2::insert_raw_fact(
+                                    &conn, &person_id, &fact_type,
+                                    date_opt.as_deref(), place_opt.as_deref(), value_opt.as_deref(),
+                                )?;
+                            }
+                            anyhow::Ok(())
+                        }).await;
+                        let _ = this.update(&mut cx, |root, cx| {
+                            root.explorer.fact_editor.open = false;
+                            match result {
+                                Ok(_) => root.handle_message(AppMessage::FactSaved, cx),
+                                Err(e) => {
+                                    root.explorer.fact_editor.error = Some(format!("{e:#}"));
+                                    root.explorer.fact_editor.open = true;
+                                    cx.notify();
+                                }
+                            }
+                        });
+                    }
+                }).detach();
+            }
+            AppMessage::FactSaved => {
+                // Reload person detail to pick up the new/updated fact
+                if let Some(pid) = self.explorer.selected_person_id.clone() {
+                    self.load_person_detail_for_id(pid, cx);
+                }
+                cx.notify();
+            }
+            AppMessage::ConfirmDeleteFact(person_id, fact_id) => {
+                self.explorer.fact_delete_confirm = Some((person_id, fact_id));
+                cx.notify();
+            }
+            AppMessage::DeleteFact(person_id, fact_id) => {
+                let db_path = self.db_path.clone();
+                cx.spawn(move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                    let mut cx = cx.clone();
+                    async move {
+                        let result = cx.background_executor().spawn(async move {
+                            let conn = familybook::db::open_connection(&db_path)?;
+                            familybook::db::person_facts_v2::delete_fact(&conn, fact_id)?;
+                            anyhow::Ok(person_id)
+                        }).await;
+                        let _ = this.update(&mut cx, |root, cx| {
+                            root.explorer.fact_delete_confirm = None;
+                            match result {
+                                Ok(_) => root.handle_message(AppMessage::FactDeleted, cx),
+                                Err(e) => root.set_error(format!("delete fact: {e:#}")),
+                            }
+                        });
+                    }
+                }).detach();
+            }
+            AppMessage::CancelDeleteFact => {
+                self.explorer.fact_delete_confirm = None;
+                cx.notify();
+            }
+            AppMessage::FactDeleted => {
+                if let Some(pid) = self.explorer.selected_person_id.clone() {
+                    self.load_person_detail_for_id(pid, cx);
+                }
+                cx.notify();
+            }
+            AppMessage::AttachBlobToFact(blob_id, fact_id) => {
+                let db_path = self.db_path.clone();
+                cx.spawn(move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                    let mut cx = cx.clone();
+                    async move {
+                        let result = cx.background_executor().spawn(async move {
+                            let conn = familybook::db::open_connection(&db_path)?;
+                            familybook::db::media_blobs::set_blob_fact(&conn, blob_id, Some(fact_id))?;
+                            anyhow::Ok(())
+                        }).await;
+                        let _ = this.update(&mut cx, |root, cx| {
+                            if let Err(e) = result { root.set_error(format!("attach media: {e:#}")); }
+                            // Reload media blobs list
+                            if let Some(pid) = root.explorer.selected_person_id.clone() {
+                                root.load_person_detail_for_id(pid, cx);
+                            }
+                            cx.notify();
+                        });
+                    }
+                }).detach();
+            }
+            AppMessage::DetachBlobFromFact(blob_id) => {
+                let db_path = self.db_path.clone();
+                cx.spawn(move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                    let mut cx = cx.clone();
+                    async move {
+                        let result = cx.background_executor().spawn(async move {
+                            let conn = familybook::db::open_connection(&db_path)?;
+                            familybook::db::media_blobs::set_blob_fact(&conn, blob_id, None)?;
+                            anyhow::Ok(())
+                        }).await;
+                        let _ = this.update(&mut cx, |root, cx| {
+                            if let Err(e) = result { root.set_error(format!("detach media: {e:#}")); }
+                            if let Some(pid) = root.explorer.selected_person_id.clone() {
+                                root.load_person_detail_for_id(pid, cx);
+                            }
+                            cx.notify();
+                        });
+                    }
+                }).detach();
+            }
+
+            // ── Marriage editor (F32) ─────────────────────────────────────
+            AppMessage::LoadMarriageFacts => {
+                let Some(pid) = self.explorer.selected_person_id.clone() else { return; };
+                let db_path = self.db_path.clone();
+                cx.spawn(move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                    let mut cx = cx.clone();
+                    async move {
+                        let result = cx.background_executor().spawn(async move {
+                            let conn = familybook::db::open_connection(&db_path)?;
+                            familybook::db::relationship_facts::list_for_person(&conn, &pid)
+                        }).await;
+                        let _ = this.update(&mut cx, |root, cx| {
+                            match result {
+                                Ok(facts) => root.handle_message(AppMessage::MarriageFactsLoaded(facts), cx),
+                                Err(e) => root.set_error(format!("load marriage facts: {e:#}")),
+                            }
+                        });
+                    }
+                }).detach();
+            }
+            AppMessage::MarriageFactsLoaded(facts) => {
+                self.explorer.marriage_facts = facts;
+                cx.notify();
+            }
+            AppMessage::LoadTimeline => {
+                if self.explorer.timeline_loading || self.explorer.timeline_loaded {
+                    return;
+                }
+                let Some(person_id) = self.explorer.selected_person_id.clone() else {
+                    return;
+                };
+                self.explorer.timeline_loading = true;
+                cx.notify();
+                let db_path = self.db_path.clone();
+                cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                    let mut cx = cx.clone();
+                    async move {
+                        let pid = person_id.clone();
+                        let result = cx.background_executor()
+                            .spawn(async move {
+                                let conn = familybook::db::open_connection(&db_path)?;
+                                let entries = familybook::db::timeline::get_person_timeline(&conn, &pid)?
+                                    .unwrap_or_default();
+                                anyhow::Ok(entries)
+                            })
+                            .await;
+                        this.update(&mut cx, |this, cx| {
+                            this.explorer.timeline_loading = false;
+                            match result {
+                                Ok(entries) => {
+                                    this.handle_message(AppMessage::TimelineLoaded(entries), cx);
+                                }
+                                Err(err) => {
+                                    this.set_error(format!("load timeline: {err:#}"));
+                                    cx.notify();
+                                }
+                            }
+                        }).ok();
+                    }
+                }).detach();
+            }
+            AppMessage::TimelineLoaded(entries) => {
+                self.explorer.person_timeline = entries;
+                self.explorer.timeline_loaded = true;
+                self.explorer.timeline_loading = false;
+                cx.notify();
+            }
+            AppMessage::OpenMarriageEditor(spouse_id) => {
+                // Pre-fill if a marriage fact already exists
+                let existing = self.explorer.marriage_facts.iter()
+                    .find(|f| f.related_person_id == spouse_id && f.fact_type == "marriage")
+                    .cloned();
+                let date = existing.as_ref().and_then(|f| f.date_original.clone()).unwrap_or_default();
+                let place = existing.as_ref().and_then(|f| f.place_original.clone()).unwrap_or_default();
+                self.explorer.marriage_editor.date_input.update(cx, |i, _| i.set_content(&date));
+                self.explorer.marriage_editor.place_input.update(cx, |i, _| i.set_content(&place));
+                self.explorer.marriage_editor.spouse_id = Some(spouse_id);
+                self.explorer.marriage_editor.error = None;
+                self.explorer.marriage_editor.open = true;
+                cx.notify();
+            }
+            AppMessage::CloseMarriageEditor => {
+                self.explorer.marriage_editor.open = false;
+                cx.notify();
+            }
+            AppMessage::SaveMarriageFact => {
+                let Some(person_id) = self.explorer.selected_person_id.clone() else { return; };
+                let Some(spouse_id) = self.explorer.marriage_editor.spouse_id.clone() else { return; };
+                let date_val = self.explorer.marriage_editor.date_input.read(cx).content().trim().to_string();
+                let place_val = self.explorer.marriage_editor.place_input.read(cx).content().trim().to_string();
+                let db_path = self.db_path.clone();
+                let date_opt = if date_val.is_empty() { None } else { Some(date_val) };
+                let place_opt = if place_val.is_empty() { None } else { Some(place_val) };
+
+                cx.spawn(move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                    let mut cx = cx.clone();
+                    async move {
+                        let result = cx.background_executor().spawn(async move {
+                            let conn = familybook::db::open_connection(&db_path)?;
+                            // Upsert for both directions of the relationship
+                            familybook::db::relationship_facts::upsert_marriage_fact(
+                                &conn, &person_id, &spouse_id,
+                                date_opt.as_deref(), place_opt.as_deref(),
+                            )?;
+                            familybook::db::relationship_facts::upsert_marriage_fact(
+                                &conn, &spouse_id, &person_id,
+                                date_opt.as_deref(), place_opt.as_deref(),
+                            )?;
+                            anyhow::Ok(())
+                        }).await;
+                        let _ = this.update(&mut cx, |root, cx| {
+                            root.explorer.marriage_editor.open = false;
+                            match result {
+                                Ok(_) => {
+                                    root.mark_project_dirty();
+                                    root.handle_message(AppMessage::MarriageFactSaved, cx);
+                                }
+                                Err(e) => {
+                                    root.explorer.marriage_editor.error = Some(format!("{e:#}"));
+                                    root.explorer.marriage_editor.open = true;
+                                    cx.notify();
+                                }
+                            }
+                        });
+                    }
+                }).detach();
+            }
+            AppMessage::MarriageFactSaved => {
+                if let Some(pid) = self.explorer.selected_person_id.clone() {
+                    self.handle_message(AppMessage::LoadMarriageFacts, cx);
+                    let _ = pid; // marriage facts reload is sufficient, no need to reload full detail
+                }
+                cx.notify();
+            }
+
+            // ── Anniversaries (F28) ────────────────────────────────────────
+            AppMessage::LoadAnniversaries => {
+                if self.anniversaries_loading { return; }
+                self.anniversaries_loading = true;
+                self.anniversaries_loaded = false;
+                cx.notify();
+                let db_path = self.db_path.clone();
+                let window = self.anniversaries_window;
+                cx.spawn(move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                    let mut cx = cx.clone();
+                    async move {
+                        let result = cx.background_executor().spawn(async move {
+                            let conn = familybook::db::open_connection(&db_path)?;
+                            let (today_month, today_day) = get_today_month_day(&conn)?;
+                            familybook::db::anniversaries::get_upcoming_anniversaries(
+                                &conn, today_month, today_day, window,
+                            )
+                        }).await;
+                        let _ = this.update(&mut cx, |root, cx| {
+                            root.anniversaries_loading = false;
+                            match result {
+                                Ok(entries) => root.handle_message(
+                                    AppMessage::AnniversariesLoaded(entries), cx,
+                                ),
+                                Err(err) => root.set_error(format!("anniversaries: {err:#}")),
+                            }
+                            cx.notify();
+                        });
+                    }
+                }).detach();
+            }
+            AppMessage::AnniversariesLoaded(entries) => {
+                self.anniversaries = entries;
+                self.anniversaries_loaded = true;
+                self.anniversaries_loading = false;
+                cx.notify();
+            }
+            AppMessage::AnniversariesSetWindow(days) => {
+                self.anniversaries_window = days;
+                self.anniversaries_loaded = false;
+                self.handle_message(AppMessage::LoadAnniversaries, cx);
+            }
         }
     }
+}
+
+fn get_today_month_day(
+    conn: &rusqlite::Connection,
+) -> anyhow::Result<(u32, u32)> {
+    let date_str: String = conn.query_row(
+        "SELECT strftime('%m-%d', 'now', 'localtime')",
+        [],
+        |row| row.get(0),
+    )?;
+    let parts: Vec<&str> = date_str.splitn(2, '-').collect();
+    let month = parts.first().and_then(|s| s.parse::<u32>().ok()).unwrap_or(1);
+    let day = parts.get(1).and_then(|s| s.parse::<u32>().ok()).unwrap_or(1);
+    Ok((month, day))
 }

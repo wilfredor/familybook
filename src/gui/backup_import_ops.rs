@@ -289,21 +289,19 @@ impl GpuiRoot {
                     cx.notify();
                     return;
                 }
-                if let Err(err) = self.import_gedcom_from_path(gedcom_path, cx) {
-                    self.set_error(format!("importar GEDCOM: {err:#}"));
-                    cx.notify();
-                    return;
-                }
-                if let Err(err) = self.seed_project_metadata(
-                    &project_path,
-                    Some("gedcom"),
-                    Some(&source_label),
+                // Show the preview modal — actual import happens in confirm_gedcom_import().
+                if let Err(err) = self.import_gedcom_from_path(
+                    gedcom_path,
+                    project_path,
+                    source_label,
+                    cx,
                 ) {
-                    self.set_error(format!("metadata GEDCOM: {err:#}"));
+                    self.set_error(format!("preview GEDCOM: {err:#}"));
                     cx.notify();
                     return;
                 }
-                self.save_fbook_to_path(project_path, cx);
+                // Do NOT call seed_project_metadata or save_fbook_to_path here —
+                // those are called in confirm_gedcom_import() after user confirms.
             }
             PendingProjectAction::NewProjectFromBackup {
                 project_path,
@@ -532,50 +530,121 @@ impl GpuiRoot {
         Ok(())
     }
 
+    /// Parse the GEDCOM file, run a dry-run preview, and open the confirmation modal.
+    /// Actual DB writes happen only when the user clicks "Importar" in the modal.
     fn import_gedcom_from_path(
         &mut self,
-        path: PathBuf,
+        gedcom_path: PathBuf,
+        project_path: PathBuf,
+        source_label: String,
         cx: &mut Context<GpuiRoot>,
     ) -> Result<()> {
-        let created_scratch_workspace = !self.workspace_active;
-        if created_scratch_workspace {
-            self.recreate_empty_project_database()
-                .context("preparar proyecto vacío")?;
-            self.reset_in_memory_state();
-            self.current_fbook_path = None;
-            self.sync_project_root_inputs(cx);
-        }
+        let bytes = std::fs::read(&gedcom_path)
+            .with_context(|| format!("leer {}", gedcom_path.display()))?;
 
-        let bytes = std::fs::read(&path).with_context(|| format!("leer {}", path.display()))?;
+        let (lines, individuals, families, _header) =
+            familybook::gedcom::parser::parse_gedcom_full(&bytes)
+                .context("parsear GEDCOM")?;
 
-        let (individuals, families) = familybook::gedcom::parser::parse_gedcom_records(&bytes)
-            .context("parsear GEDCOM")?;
+        let platform = familybook::gedcom::platform::detect_platform(&lines);
 
-        let report = db::open_connection(&self.db_path)
-            .and_then(|conn| familybook::gedcom::importer::import_gedcom(&conn, &individuals, &families))
-            .context("importar GEDCOM")?;
+        let preview = db::open_connection(&self.db_path)
+            .and_then(|conn| {
+                familybook::gedcom::importer::preview_gedcom(
+                    &conn,
+                    &individuals,
+                    &families,
+                    platform,
+                )
+            })
+            .context("preview GEDCOM")?;
 
-        self.load_people_lookup_async(false, cx);
+        self.gedcom_pending_import = Some(crate::gui::GedcomPendingImport {
+            gedcom_path,
+            project_path,
+            source_label,
+            preview,
+        });
+        self.gedcom_conflict_resolutions.clear();
+
+        // Navigate to Explorer so the modal overlay has a real view beneath it.
         self.activate_workspace(View::Explorer);
-        if created_scratch_workspace {
-            self.current_fbook_path = None;
-        }
-        let t = i18n::t(self.lang);
-        self.set_info(format!(
-            "{}: {} {}, {} {}, {} {}, {} {}",
-            t.gedcom_imported_label,
-            report.created,
-            t.gedcom_created,
-            report.updated,
-            t.gedcom_updated,
-            report.skipped,
-            t.gedcom_skipped,
-            report.errors.len(),
-            t.gedcom_errors_label,
-        ));
 
         cx.notify();
         Ok(())
+    }
+
+    /// Called when the user confirms the GEDCOM import preview modal.
+    pub(crate) fn confirm_gedcom_import(&mut self, cx: &mut Context<GpuiRoot>) {
+        let Some(pending) = self.gedcom_pending_import.take() else {
+            return;
+        };
+        let resolutions = std::mem::take(&mut self.gedcom_conflict_resolutions);
+
+        let bytes = match std::fs::read(&pending.gedcom_path) {
+            Ok(b) => b,
+            Err(err) => {
+                self.set_error(format!("leer GEDCOM: {err:#}"));
+                cx.notify();
+                return;
+            }
+        };
+
+        let parse_result = familybook::gedcom::parser::parse_gedcom_full(&bytes);
+        let (lines, individuals, families, _header) = match parse_result {
+            Ok(r) => r,
+            Err(err) => {
+                self.set_error(format!("parsear GEDCOM: {err:#}"));
+                cx.notify();
+                return;
+            }
+        };
+
+        let platform = familybook::gedcom::platform::detect_platform(&lines);
+
+        let result = db::open_connection(&self.db_path).and_then(|conn| {
+            familybook::gedcom::importer::import_gedcom_with_opts(
+                &conn,
+                &individuals,
+                &families,
+                &platform,
+                &resolutions,
+            )
+        });
+
+        match result {
+            Ok(report) => {
+                if let Err(err) = self.seed_project_metadata(
+                    &pending.project_path,
+                    Some("gedcom"),
+                    Some(&pending.source_label),
+                ) {
+                    self.set_error(format!("metadata GEDCOM: {err:#}"));
+                    cx.notify();
+                    return;
+                }
+                self.save_fbook_to_path(pending.project_path.clone(), cx);
+                self.load_people_lookup_async(false, cx);
+                let t = i18n::t(self.lang);
+                self.set_info(format!(
+                    "{}: {} {}, {} {}, {} {}, {} {}",
+                    t.gedcom_imported_label,
+                    report.created,
+                    t.gedcom_created,
+                    report.updated,
+                    t.gedcom_updated,
+                    report.skipped,
+                    t.gedcom_skipped,
+                    report.errors.len(),
+                    t.gedcom_errors_label,
+                ));
+            }
+            Err(err) => {
+                self.set_error(format!("importar GEDCOM: {err:#}"));
+            }
+        }
+
+        cx.notify();
     }
 
     /// Open a file picker, read the GEDCOM file, parse and import it.
@@ -755,6 +824,14 @@ impl GpuiRoot {
         self.explorer.person_timeline.clear();
         self.explorer.people_page = 0;
         self.explorer.people_last_filter.clear();
+        self.explorer.hovered_relative = None;
+        self.explorer.expanded_historical_events.clear();
+        self.explorer.hovered_media_blob = None;
+        self.explorer.confirm_delete_media_blob = None;
+        self.explorer.person_media_blobs.clear();
+        self.explorer.media_blob_cache.clear();
+        self.explorer.profile_blob_id = None;
+        self.explorer.portrait_blob_path = None;
         self.explorer.person_delete_confirm = None;
         self.explorer.rel_delete_confirm = None;
         self.explorer.person_form = None;
@@ -801,6 +878,8 @@ impl GpuiRoot {
         self.book_loaded = false;
         self.book_loading = false;
         self.book_markdown = None;
+        self.book_structured = None;
+        self.book_selected_pid = None;
         self.db_status = None;
         self.db_status_loading = false;
         self.dna.loaded = false;
@@ -818,6 +897,8 @@ impl GpuiRoot {
         self.pending_project_action = None;
         self.continue_pending_project_action_after_save = false;
         self.workspace_recovery_mode = false;
+        self.gedcom_pending_import = None;
+        self.gedcom_conflict_resolutions.clear();
     }
 
     fn sync_project_root_inputs(&mut self, cx: &mut Context<GpuiRoot>) {

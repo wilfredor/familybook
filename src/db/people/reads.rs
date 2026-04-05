@@ -215,7 +215,8 @@ pub fn list_people_lookup(conn: &Connection) -> Result<Vec<PersonLookupRow>> {
                        )
                    ) AS name,
                    p.birth_date, p.death_date,
-                   pei.external_id AS fs_id
+                   pei.external_id AS fs_id,
+                   p.gender, p.birth_place
             FROM persons p
             LEFT JOIN person_external_ids pei
                    ON pei.person_id = p.person_id
@@ -233,6 +234,8 @@ pub fn list_people_lookup(conn: &Connection) -> Result<Vec<PersonLookupRow>> {
                 birth_date: row.get(2)?,
                 death_date: row.get(3)?,
                 fs_id: row.get(4)?,
+                gender: row.get(5)?,
+                birth_place: row.get(6)?,
             })
         })
         .context("query list_people_lookup")?

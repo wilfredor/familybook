@@ -93,6 +93,7 @@ pub(super) fn list_person_detail_facts(
     for row in rows {
         if let Some(normalized) = normalizers::normalize_fact(
             row.seq,
+            row.fact_id,
             &row.fact_type,
             row.date_original.as_deref(),
             row.place_original.as_deref(),

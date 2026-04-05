@@ -24,7 +24,7 @@ Aplicación nativa de genealogía familiar con árbol interactivo, análisis de 
 
 - **Branch:** `main` — 0 errores, 0 warnings
 - **Schema:** `SCHEMA_VERSION=20` (v17=`dna_conflicts`, v18=`mrca_hypotheses`+`case_events`, v19=`person_notes` columns, v20=`person_sources` columns + `source_fact_links` + `source_library`)
-- **Fases completadas:** 0–20 ✅
+- **Fases completadas:** 0–28 ✅
 - **Flujo .fbook:** WS0–WS10 ✅
 - **Settings Zed-style:** Fase 0–3 ✅; Fase 4 ⬜ opcional
 
@@ -149,7 +149,7 @@ cx.spawn(move |this: WeakEntity<Self>, cx: &mut AsyncApp| async move {
 
 ---
 
-## Fases completadas ✅ (0–20)
+## Fases completadas ✅ (0–31)
 
 | Fase | Descripción |
 |------|-------------|
@@ -174,6 +174,17 @@ cx.spawn(move |this: WeakEntity<Self>, cx: &mut AsyncApp| async move {
 | 18 | Árbol de Descendientes — `TreeLayoutMode::Descendants`; BFS; layout hojas→padres centrados |
 | 19 | Family Group Sheet — exporta ficha familiar HTML; botón "Sheet" en cabecera del explorador |
 | 20 | Hermanos en ficha de persona — `person_siblings` en snapshot + `ExplorerState`; `render_rels_siblings_section` entre Padres y Cónyuge |
+| 21 | Hover-reveal en familiares + popover confirmación desvinculación — `hovered_relative`; overlay `.absolute().inset_0()` |
+| 22 | Media BLOB — `media_blobs` table + `portrait_blob_id`; import BLOB; profile badge; hover-reveal delete; promote to source |
+| 23 | Timeline histórico colapsable — `expanded_historical_events: HashSet<String>`; toggle ▶/▼ por evento histórico |
+| 24 | Base de datos de Lugares — `places` table pre-poblada VE/ES; autocomplete `PlacesSearch*`; `places_seed.rs` |
+| 25 | Vista Libro — `book.rs` visual preview + Markdown source + export PDF via pandoc |
+| 26 | Importación GEDCOM multi-plataforma — detección Ancestry/FS/Gramps/MacFamilyTree; dry-run preview modal; resolución de conflictos por xref |
+| 27 | Exportación GEDCOM con notas y fuentes — `NoteRec`/`SourceRec` en `GedcomData`; `1 NOTE`/`2 CONT`; shared `0 @Sxxx@ SOUR` records |
+| 28 | Panel de Aniversarios — `db/anniversaries.rs`; vista `View::Anniversaries`; ventana 7/30/90 días; grupos por día; nacimientos/fallecimientos/matrimonios |
+| 29 | Filtros avanzados Explorer — `filter_deceased: u8`, `filter_gender: Option<String>`, `filter_panel_open`; pills Sexo/Estado; filtrado en memoria sobre `person_lookup` |
+| 30 | CRUD Hechos adicionales — `person_facts_v2` write helpers; `FactEditorState`; modal con tipo-pills + fecha/lugar/valor; ✎/✕ inline en ficha; `fact_id: Option<i64>` en `PersonFact` |
+| 31 | Timeline agrupado · DNA auto-persona · Campos FS extras · Media adjunta a hecho — timeline histórico agrupa por año con ▶/▼; DNA import usa persona ya seleccionada; bautismo/entierro/ocupación/religión con quick-add; `fact_id` en `media_blobs` (schema v21); adjuntar imagen desde editor de hecho |
 
 ---
 
@@ -199,6 +210,172 @@ cx.spawn(move |this: WeakEntity<Self>, cx: &mut AsyncApp| async move {
 ## Pendiente ⬜
 
 - **Settings Fase 4** _(opcional)_: navegación teclado sidebar, deep links, subpágina OAuth avanzada
+
+---
+
+## Fases planificadas (próximas)
+
+> Fases 21–28 completadas. Ver tabla de fases completadas arriba.
+
+### Fase 21 — UX ficha de persona: hover-reveal en familiares + popover confirmación desvinculación ✅
+
+**Problema:** En la ficha de persona la sección de familiares muestra el botón "eliminar" siempre visible (ocupa espacio y confunde), y al confirmar desvinculación aparece un banner en la parte superior que deforma el layout de la ficha.
+
+**Solución:**
+1. **Hover-reveal:** El botón de eliminar/desvincular solo se muestra cuando el mouse está sobre la fila del familiar. Usar `on_mouse_enter` / `on_mouse_leave` con estado hover local por `person_id` en `ExplorerState` (ej. `hovered_relative: Option<i64>`).
+2. **Popover de confirmación:** Reemplazar el banner top-bar por un popover anclado a la fila (o centrado en la ficha) con dos botones: "Cancelar" y "Desvincular". Estado en `ExplorerState`: `confirm_unlink_relative: Option<(i64, RelationshipKind)>`. El popover usa el patrón overlay ya establecido (`.absolute()` relativo al contenedor de la sección).
+3. **Semántica de eliminación:** La desvinculación elimina directamente el registro de la tabla `relationships`. No hay degradación de confianza — si se desvincula, se borra.
+
+**Archivos afectados:**
+- `src/gui/views/explorer_rels_siblings.rs` (y demás `explorer_rels_*.rs`)
+- `src/gui/state/explorer_state.rs` — agregar campos `hovered_relative: Option<i64>` + `confirm_unlink_relative: Option<(i64, RelationshipKind)>`
+- `src/gui/messages.rs` — variantes `HoverRelative(Option<i64>)`, `ConfirmUnlinkRelative(i64, RelationshipKind)`, `CancelUnlinkRelative`, `ExecuteUnlinkRelative(i64, RelationshipKind)`
+
+---
+
+### Fase 22 — Media: tipos múltiples, agregar/eliminar + foto de perfil + vinculación a fuentes
+
+**Problema:** La galería de media permite importar archivos locales pero no cubre el ciclo completo: tipos más allá de imagen, eliminar con confirmación, seleccionar foto de perfil, ni vincular un item de media como fuente de evidencia.
+
+**Tipos de media soportados:** imagen (jpg, png, webp, heic), documento (pdf), audio (mp3, m4a, wav), video corto (mp4, mov). El tipo se infiere de la extensión al importar.
+
+**Almacenamiento:** Los archivos se guardan como `BLOB` en SQLite dentro del `.fbook`. No hay carpetas externas. El SHA-256 sidecar cubre todo el contenido incluyendo media automáticamente. Eliminar un item es `DELETE FROM media_files WHERE id = ?` — sin gestión de archivos externos.
+
+**Schema:**
+```sql
+CREATE TABLE IF NOT EXISTS media_files (
+    id        INTEGER PRIMARY KEY,
+    person_id INTEGER NOT NULL REFERENCES persons(id) ON DELETE CASCADE,
+    filename  TEXT NOT NULL,
+    mime_type TEXT NOT NULL,   -- 'image/jpeg' | 'application/pdf' | 'audio/mp3' | 'video/mp4' etc.
+    data      BLOB NOT NULL,
+    size_bytes INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+```
+
+**Solución:**
+1. **Agregar media:** Botón "+ Agregar" con file picker multi-tipo. Lee el archivo del sistema → inserta BLOB en `media_files`.
+2. **Eliminar media:** Botón "✕" visible en hover (mismo patrón que Fase 21). Confirmar con popover. `DELETE FROM media_files WHERE id = ?`.
+3. **Seleccionar foto de perfil:** En items de tipo imagen, mostrar botón "Usar como perfil" si no hay foto asignada, o "Cambiar perfil" si ya hay una. El item actualmente seleccionado muestra badge "Perfil" y opción "Quitar de perfil". Referencia por `media_files.id` en tabla `persons` (campo `profile_media_id: Option<i64>`).
+4. **Vincular como fuente:** Cualquier item de media puede ser promovido a fuente de evidencia mediante botón "Usar como fuente" → crea entrada en `source_library` con tipo `media` y referencia al `media_files.id`. Integra con el sistema de Referencias/Citaciones de Fase 17.
+
+**Archivos afectados:**
+- `src/gui/views/explorer_media.rs` (o sección dentro de `explorer*.rs`)
+- `src/gui/media_ops.rs` — `import_media_blob()`, `set_profile_media()`, `promote_media_to_source()`
+- `src/gui/messages.rs` — `SetProfileMedia(i64, i64)`, `ClearProfileMedia(i64)`, `PromoteMediaToSource(i64)`
+- `src/db/repository.rs` — `insert_media_blob()`, `delete_media_blob()`, `update_profile_media()`
+- `src/db/migrations.rs` — tabla `media_files` + columna `profile_media_id` en `persons`
+
+---
+
+### Fase 23 — Línea de tiempo: acontecimientos históricos colapsables por persona
+
+**Problema:** En la línea de tiempo de la ficha de persona, los eventos históricos globales aparecen siempre expandidos mezclados con los eventos personales, dificultando la lectura.
+
+**Comportamiento:** El estado de expansión es **por persona** (no global), y persiste mientras la sesión está abierta. Cada vez que se abre una ficha, los eventos históricos comienzan colapsados. Los eventos personales siempre están expandidos.
+
+**Solución:**
+- Los eventos de tipo histórico (provenientes de `historical_events`) se renderizan colapsados por defecto mostrando solo título y año.
+- Toggle ▶/▼ individual por evento para expandir su descripción completa.
+- Estado: `expanded_historical_events: HashSet<i64>` en `ExplorerState` — se limpia al navegar a otra persona.
+- Variante nueva: `ToggleHistoricalEvent(i64)` en `AppMessage`.
+
+**Archivos afectados:**
+- `src/gui/views/explorer*.rs` — sección timeline / línea de tiempo
+- `src/gui/state/explorer_state.rs` — `expanded_historical_events: HashSet<i64>`
+- `src/gui/messages.rs` — `ToggleHistoricalEvent(i64)`
+
+---
+
+### Fase 24 — Base de datos de Lugares geopolíticos con períodos históricos
+
+**Problema:** Los campos de lugar (nacimiento, muerte, etc.) son texto libre. No hay normalización, autocompletar, ni capacidad de representar divisiones político-administrativas que cambian con el tiempo (ej. un pueblo que perteneció a diferentes municipios/estados según el siglo).
+
+**Inspiración:** FamilySearch — seleccionar un lugar *y* el período histórico en que ese lugar existió con esa jerarquía.
+
+**Modelo de datos propuesto:**
+```sql
+CREATE TABLE places (
+    id INTEGER PRIMARY KEY,
+    name TEXT NOT NULL,          -- nombre oficial (ej. "Caracas", "Estado Miranda")
+    level TEXT NOT NULL,         -- 'locality'|'sector'|'district'|'municipality'|'state'|'country'
+    parent_id INTEGER REFERENCES places(id),
+    valid_from INTEGER,          -- año inicio (NULL = desde siempre)
+    valid_to   INTEGER,          -- año fin   (NULL = hasta hoy)
+    latitude REAL,
+    longitude REAL,
+    notes TEXT
+);
+CREATE INDEX places_name ON places(name COLLATE NOCASE);
+```
+
+**Jerarquía:** Pueblo → Sector → Distrito → Municipio → Estado → País. Cada nivel lleva `valid_from`/`valid_to` para reorganizaciones territoriales históricas.
+
+**Pre-población:** La BD se entrega pre-poblada con lugares de Venezuela, España y otros países de alta relevancia genealógica latinoamericana. Solo se usan **nombres oficiales**; los alias/variantes NO se almacenan (simplifica el modelo).
+
+**Migración de datos existentes:** Los campos de texto libre (`birth_place`, `death_place`) se mantienen como están. En la UI, aparece un botón "Vincular lugar" junto al campo de texto libre para que el usuario lo asocie manualmente a un `place_id`. El autocompletado facilita este proceso filtrando por texto libre existente.
+
+**UI:**
+- Combobox con búsqueda por texto libre → filtra `places` por nombre (COLLATE NOCASE), mostrando jerarquía contextual filtrada por el año del evento.
+- Al seleccionar, se muestra la cadena completa: "Caracas · Municipio Libertador · Distrito Capital · Venezuela".
+- Opción "Crear lugar nuevo" para lugares no catalogados.
+- Panel de administración de lugares en la sección de Datos.
+
+**Archivos afectados (nuevos):**
+- `src/db/places.rs` — CRUD + `search_places(query, year)` + `get_place_hierarchy(id, year)`
+- `src/db/places_seed.rs` — datos iniciales embebidos (Venezuela, España, otros)
+- `src/gui/views/places_picker.rs` — combobox con autocomplete + jerarquía contextual
+- `src/gui/state/places_state.rs` — `PlacesPickerState`
+
+**Archivos modificados:**
+- `src/db/migrations.rs` — tabla `places` + bump `SCHEMA_VERSION`
+- `src/domain/person.rs` — campos `birth_place_id: Option<i64>`, `death_place_id: Option<i64>` (coexisten con `birth_place: String` para retrocompatibilidad)
+- `src/gui/views/person_form*.rs` — añadir `PlacesPicker` junto a inputs de texto libre; vinculación opcional no destructiva
+
+---
+
+### Fase 25 — Vista Libro: previsualización fiel a libro genealógico
+
+**Problema:** La sección "Libro" (`src/gui/views/book.rs`) muestra actualmente una lista plana de personas en lugar de una previsualización que se asemeje a un libro genealógico real.
+
+**Solución — estructura del libro genealógico:**
+1. **Páginas simuladas:** Layout A4 con márgenes, cabecera (título del libro) y pie de página (número de página). El usuario navega entre páginas con flechas o miniatura lateral.
+2. **Agrupación estándar:** Familias ordenadas generacionalmente (abuelos → padres → hijos). Cada unidad familiar (pareja + hijos) ocupa una sección con foto de perfil, datos vitales y notas.
+3. **Narrativa autobiográfica:** GPUI auto-genera un párrafo desde los hechos registrados: _"Juan nació en 1890 en Caracas, hijo de Pedro y María. Se casó con Ana en 1915..."_. El usuario puede editar solo el **texto narrativo** en un `textarea` de Markdown simple (no el layout completo).
+4. **Split-view:** Dos modos — `Preview` (solo GPUI renderizado) y `Split` (izquierda: textarea Markdown de la narrativa de la persona seleccionada; derecha: página renderizada en GPUI actualizada en tiempo real). El usuario edita narrativa, no estructura.
+5. **Índice:** Página inicial con lista alfabética de personas + número de página.
+6. **Exportación PDF:** GPUI compila la narrativa editada + datos estructurados → genera Markdown/HTML completo → `pandoc` → PDF con imágenes de media embebidas (desde BLOBs de Fase 22).
+
+**Archivos afectados:**
+- `src/gui/views/book.rs` — refactor completo; `BookViewMode` enum (Preview | Source | Split)
+- `src/gui/state/book_state.rs` (nuevo) — `BookState { current_page, view_mode, source_overrides: HashMap<i64, String> }`
+- `src/tree_export.rs` — reutilizar para mini-árboles embebidos en páginas
+- `src/gui/messages.rs` — `BookNextPage`, `BookPrevPage`, `BookSetViewMode`, `BookEditPersonText(i64, String)`
+
+---
+
+### Fase 26 — Importación GEDCOM desde plataformas específicas
+
+**Motivación:** Las plataformas genealógicas (Ancestry, MacFamilyTree, FamilySearch, Gramps) exportan GEDCOM estándar pero con extensiones propietarias de metadatos (`_APID`, `_UID`, `_FSFTID`, etc.) que contienen IDs vinculantes, fuentes externas y referencias cruzadas valiosas.
+
+**Solución:**
+- Parser GEDCOM de importación (`src/gedcom/importer.rs`) que lee INDI/FAM/SOUR/NOTE/OBJE y mapea al schema interno.
+- Soporte de extensiones por plataforma detectada automáticamente (por tags presentes en el HEAD):
+  - **Ancestry:** `_APID` → origen Ancestry; `_UID` → ID persistente
+  - **FamilySearch:** `_FSFTID` → ID árbol FS; integración con sync existente
+  - **Gramps/MacFamilyTree:** tags `_GRAMPS` / `_MTTAG`
+- Las fuentes GEDCOM (`SOUR`) se importan a `source_library`.
+- Los objetos multimedia (`OBJE`) se importan si la ruta es accesible, o se registran como pendientes.
+- Conflictos con personas existentes (por nombre+fecha) se presentan en una pantalla de revisión (similar al deduplicador existente en `dedupe.rs`).
+
+**Archivos afectados (nuevos):**
+- `src/gedcom/importer.rs` — parser GEDCOM de entrada + detección de plataforma
+- `src/gedcom/platform_tags.rs` — mapeo de tags propietarios por plataforma
+
+**Archivos modificados:**
+- `src/gui/views/wizard.rs` o nuevo `import_wizard.rs` — flujo de importación con revisión de conflictos
+- `src/gui/messages.rs` — `ImportGedcom(PathBuf)`, `GedcomImportConflictResolved(...)`
 
 ---
 

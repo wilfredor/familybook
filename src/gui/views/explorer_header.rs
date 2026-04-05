@@ -39,35 +39,42 @@ impl GpuiRoot {
         let _syncing_ids = &self.sync.syncing_person_ids;
         let has_nav_history = !self.explorer.person_nav_history.is_empty();
 
-        // Portrait: try to render local image if path exists
-        let portrait_element: gpui::AnyElement = detail
-            .person
-            .portrait_local_path
+        // Portrait: prefer blob portrait (locally uploaded), then FS portrait path.
+        let portrait_path: Option<std::sync::Arc<std::path::Path>> = self
+            .explorer
+            .portrait_blob_path
             .as_deref()
-            .map(str::trim)
-            .filter(|p| !p.is_empty() && std::path::Path::new(p).exists())
-            .map(|path| {
-                let arc_path: std::sync::Arc<std::path::Path> =
-                    std::sync::Arc::from(std::path::Path::new(path));
-                img(arc_path)
-                    .w(px(80.0))
-                    .h(px(80.0))
-                    .object_fit(gpui::ObjectFit::Cover)
-                    .into_any_element()
-            })
-            .unwrap_or_else(|| {
-                div()
-                    .w(px(80.0))
-                    .h(px(80.0))
-                    .bg(theme.tokens.colors.border.default)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_xs()
-                    .text_color(theme.tokens.colors.text.disabled)
-                    .child(t.no_photo)
-                    .into_any_element()
+            .filter(|p| p.exists())
+            .map(|p| std::sync::Arc::from(p))
+            .or_else(|| {
+                detail
+                    .person
+                    .portrait_local_path
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|p| !p.is_empty() && std::path::Path::new(p).exists())
+                    .map(|p| std::sync::Arc::from(std::path::Path::new(p)))
             });
+
+        let portrait_element: gpui::AnyElement = if let Some(arc_path) = portrait_path {
+            img(arc_path)
+                .w(px(80.0))
+                .h(px(80.0))
+                .object_fit(gpui::ObjectFit::Cover)
+                .into_any_element()
+        } else {
+            div()
+                .w(px(80.0))
+                .h(px(80.0))
+                .bg(theme.tokens.colors.border.default)
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_xs()
+                .text_color(theme.tokens.colors.text.disabled)
+                .child(t.no_photo)
+                .into_any_element()
+        };
 
         let header = div()
             .p_3()

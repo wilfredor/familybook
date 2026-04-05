@@ -8,6 +8,8 @@ use crate::domain::text::{as_http_url, trim_to_option};
 #[derive(Debug, Clone)]
 pub struct UnifiedPersonFactRow {
     pub seq: i64,
+    /// Row id in `person_facts_v2` (None for legacy facts from FamilySearch).
+    pub fact_id: Option<i64>,
     pub fact_type: String,
     pub date_original: Option<String>,
     pub place_original: Option<String>,
@@ -61,6 +63,7 @@ fn list_legacy_person_facts(
         let (fact_value, fact_url) = extract_fact_value(&value_json);
         facts.push(UnifiedPersonFactRow {
             seq,
+            fact_id: None,
             fact_type,
             date_original,
             place_original,
@@ -78,6 +81,7 @@ fn map_v2_fact(row: person_facts_v2::PersonFactRow) -> UnifiedPersonFactRow {
 
     UnifiedPersonFactRow {
         seq: row.sort_order,
+        fact_id: Some(row.id),
         fact_type: row.fact_type,
         date_original: row.date_original.or(row.date_normalized),
         place_original: row.place_original.or(row.place_normalized),
