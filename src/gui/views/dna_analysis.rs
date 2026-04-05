@@ -29,11 +29,22 @@ impl GpuiRoot {
         let sub = self.dna.analysis_ui.sub_tab;
 
         // ── Sub-nav strip ─────────────────────────────────────────────────────
-        let labels: [(u8, &str); 4] = [
+        let conflict_count = self.dna.conflicts_ui.active_count();
+        let conflicts_label = if conflict_count > 0 {
+            format!("{} ({})", t.dna_sub_conflicts, conflict_count)
+        } else {
+            t.dna_sub_conflicts.to_string()
+        };
+        // leak to &str so it can be used in the labels array lifetime
+        let conflicts_label: &str = Box::leak(conflicts_label.into_boxed_str());
+
+        let labels: [(u8, &str); 6] = [
             (0, t.dna_sub_kinship),
             (1, t.dna_sub_clusters),
             (2, t.dna_sub_roh),
             (3, t.dna_sub_graph),
+            (4, conflicts_label),
+            (5, t.dna_sub_hypotheses),
         ];
         let mut sub_nav = div()
             .px_3()
@@ -72,6 +83,8 @@ impl GpuiRoot {
             1 => self.render_dna_clustering(cx),
             2 => self.render_dna_roh_panel(cx),
             3 => self.render_dna_network_graph(cx),
+            4 => self.render_dna_conflicts(cx),
+            5 => self.render_dna_hypotheses(cx),
             _ => self.render_dna_kinship(cx),
         };
 

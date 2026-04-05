@@ -1,6 +1,6 @@
 use gpui::{Context, Window};
 
-use super::{GpuiRoot, NAV_VIEWS, View};
+use super::{GpuiRoot, MenuGoSettings, NAV_VIEWS, View};
 
 impl GpuiRoot {
     pub(crate) fn on_navigate_to(
@@ -9,6 +9,16 @@ impl GpuiRoot {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if !self.workspace_active {
+            return;
+        }
+        // Settings opens as a popover overlay — it does not change active_view.
+        if view == View::Settings {
+            self.settings_open = true;
+            self.load_fs_settings_if_needed(cx);
+            cx.notify();
+            return;
+        }
         self.active_view = view;
         match view {
             View::Historical => self.load_historical_if_needed(cx),
@@ -16,7 +26,6 @@ impl GpuiRoot {
             View::Info => self.load_db_status_if_needed(cx),
             View::Sync => self.load_sync_if_needed(cx),
             View::Book => self.load_book_if_needed(cx),
-            View::Settings => self.load_fs_settings_if_needed(cx),
             View::Dna => {
                 if let Some(pid) = self
                     .explorer
@@ -75,6 +84,10 @@ impl GpuiRoot {
                 self.person_id_tooltip_copied = None;
                 handled = true;
             }
+            if self.wizard_import_menu_open {
+                self.wizard_import_menu_open = false;
+                handled = true;
+            }
             if self.theme_combo_open {
                 self.theme_combo_open = false;
                 handled = true;
@@ -121,12 +134,18 @@ impl GpuiRoot {
                 return;
             }
             "f" => {
+                if !self.workspace_active {
+                    return;
+                }
                 self.on_navigate_to(View::Explorer, window, cx);
                 let handle = self.search_input.read(cx).focus_handle.clone();
                 window.focus(&handle);
                 cx.stop_propagation();
             }
             "k" => {
+                if !self.workspace_active {
+                    return;
+                }
                 self.global_search_open = !self.global_search_open;
                 if !self.global_search_open {
                     self.global_search_input
@@ -159,7 +178,7 @@ impl GpuiRoot {
                     }
                     cx.stop_propagation();
                 } else {
-                    self.on_navigate_to(View::Settings, window, cx);
+                    cx.dispatch_action(&MenuGoSettings);
                     cx.stop_propagation();
                 }
             }

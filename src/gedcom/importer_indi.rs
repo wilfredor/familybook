@@ -41,7 +41,21 @@ pub(super) fn upsert_person(
         indi.death_place.as_deref(),
         &raw_json,
         now,
+    )?;
+
+    // GEDCOM imports create full local people, not FamilySearch stubs.
+    conn.execute(
+        "
+        INSERT INTO person_sync_state(person_id, last_fetched_at)
+        VALUES(?1, ?2)
+        ON CONFLICT(person_id) DO UPDATE SET
+            last_fetched_at = excluded.last_fetched_at
+        ",
+        params![person_id, now],
     )
+    .with_context(|| format!("upsert person_sync_state for GEDCOM {person_id}"))?;
+
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

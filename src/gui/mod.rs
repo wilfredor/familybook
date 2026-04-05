@@ -48,8 +48,15 @@ pub(crate) mod people_lookup_ops;
 pub(crate) mod person_edit_ops;
 pub(crate) mod person_link_ops;
 pub(crate) mod person_ops;
+pub(crate) mod cases_ops;
+pub(crate) mod compare_ops;
+pub(crate) mod conflict_ops;
+pub(crate) mod hypotheses_ops;
+pub(crate) mod priority_ops;
+pub(crate) mod project_recovery;
 pub(crate) mod recent_files;
 pub(crate) mod render;
+pub(crate) mod settings_window;
 pub(crate) mod state;
 pub(crate) mod status_connection_ops;
 pub(crate) mod sync_snapshot_ops;
@@ -63,15 +70,15 @@ pub(crate) mod ui;
 pub(crate) mod update;
 pub(crate) mod views;
 
-pub(crate) use input::GpuiTextInput;
+pub(crate) use input::{GpuiTextInput, GpuiTextInputStyle};
 
 use fs_config::{
     FsConfigForm, FsRuntimeConfig, infer_fs_api_base_url_from_identity_urls,
     read_fs_runtime_config_blocking, write_fs_config_file,
 };
 use views::data::{
-    backup_full_7z_archive, backup_full_zip_archive, ensure_assets_path, import_sqlite_from_7z,
-    import_sqlite_from_zip, restore_full_zip_archive,
+    backup_full_7z_archive, backup_full_zip_archive, ensure_assets_path, restore_full_7z_archive,
+    restore_full_zip_archive,
 };
 use views::sync::parse_generation_input;
 use views::tree::{NodePoint, family_level_nodes, layout_from_sources, pick_save_path};
@@ -87,16 +94,16 @@ pub(crate) const H_SPACING: f32 = 230.0;
 pub(crate) const V_SPACING: f32 = 215.0;
 /// Base card dimensions (at zoom=1.0). Rendered size scales with zoom.
 pub(crate) const CARD_W: f32 = 140.0;
-pub(crate) const CARD_H: f32 = 190.0;
+pub(crate) const CARD_H: f32 = 175.0;
 /// Distance from the node's world-center (circle center) to the top of the card.
 /// = accent_bar(4) + spacer(6) + NODE_RADIUS(38) = 48
 pub(crate) const CARD_TOP_OFFSET: f32 = 48.0;
 /// Distance from the world-center to the bottom of the card = CARD_H - CARD_TOP_OFFSET.
-pub(crate) const CARD_BOT_OFFSET: f32 = CARD_H - CARD_TOP_OFFSET; // 142
+pub(crate) const CARD_BOT_OFFSET: f32 = CARD_H - CARD_TOP_OFFSET; // 127
 pub(crate) const MIN_ZOOM: f32 = 0.35;
 pub(crate) const MAX_ZOOM: f32 = 2.8;
-pub(crate) const NAME_MAX_CHARS: usize = 36;
-pub(crate) const NAME_LINE_CHARS: usize = 18;
+pub(crate) const NAME_MAX_CHARS: usize = 40;
+pub(crate) const NAME_LINE_CHARS: usize = 20;
 pub(crate) const SIDEBAR_WIDTH: f32 = 0.0;
 pub(crate) const ZED_UI_FONT: &str = "SF Pro Text";
 pub(crate) const ZED_MONO_FONT: &str = "SF Mono";
@@ -104,6 +111,7 @@ pub(crate) const FS_CONFIG_FILENAME: &str = "env.familysearch.beta";
 #[allow(dead_code)] // used only in fs_config tests
 pub(crate) const FS_CONFIG_LEGACY_FILENAME: &str = ".env.familysearch.beta";
 pub(crate) const FS_DEFAULT_REDIRECT_URI: &str = "http://127.0.0.1:53682/callback";
+static TREE_DEBUG_ACTION_SEQ: AtomicUsize = AtomicUsize::new(1);
 actions!(
     familybook_app_menu,
     [
@@ -125,8 +133,32 @@ actions!(
         MenuSaveFbook,
         MenuSaveProject,
         MenuNewProject,
+        MenuNewProjectFromGedcom,
+        MenuNewProjectFromBackup,
+        MenuNewProjectFromFamilySearch,
         MenuCloseProject,
-        MenuRecentFbooks
+        MenuRecentFbooks,
+        MenuAbout,
+        MenuEditUndo,
+        MenuEditRedo,
+        MenuEditCut,
+        MenuEditCopy,
+        MenuEditPaste,
+        MenuEditSelectAll,
+        MenuExportGedcom,
+        MenuExportSqlite,
+        MenuExportZip,
+        MenuExportTreeSvg,
+        MenuExportTreePdf,
+        MenuExportDnaAll,
+        MenuExportDnaMatches,
+        MenuExportDnaSegments,
+        MenuExportDnaTraits,
+        MenuExportDnaEthnicity,
+        MenuImportGedcom,
+        MenuImportBackup,
+        MenuImportFromFs,
+        MenuVerifyDb
     ]
 );
 
@@ -196,6 +228,38 @@ impl View {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum SettingsSection {
+    #[default]
+    General,
+    Tree,
+    Appearance,
+    FamilySearch,
+    Actions,
+}
+
+impl SettingsSection {
+    fn index(self) -> usize {
+        match self {
+            SettingsSection::General => 0,
+            SettingsSection::Tree => 1,
+            SettingsSection::Appearance => 2,
+            SettingsSection::FamilySearch => 3,
+            SettingsSection::Actions => 4,
+        }
+    }
+
+    fn label(self, t: &i18n::Translations) -> &'static str {
+        match self {
+            SettingsSection::General => t.settings_general,
+            SettingsSection::Tree => t.family_tree,
+            SettingsSection::Appearance => t.appearance,
+            SettingsSection::FamilySearch => t.fs_integration,
+            SettingsSection::Actions => t.section_actions,
+        }
+    }
+}
+
 /// Views in keyboard-shortcut order (cmd+1 … cmd+9)
 pub(crate) const NAV_VIEWS: [View; 11] = [
     View::Explorer,    // cmd+1
@@ -226,6 +290,7 @@ pub(crate) use state::snapshots::{
     FsSessionSnapshot, PeopleLookupSnapshot, PersonDetailSnapshot, SyncSnapshot, TreeLoadSnapshot,
 };
 pub(crate) use state::sync_state::{FsWorkerMode, SyncLogEntry, SyncViewState};
+pub(crate) use project_recovery::StartupRecoveryOffer;
 
 #[derive(Debug, Clone)]
 pub(crate) struct PendingFsAuth {
@@ -272,6 +337,46 @@ pub(crate) struct RelLinkState {
     pub(crate) input: Entity<GpuiTextInput>,
 }
 
+#[derive(Debug, Clone)]
+pub(crate) enum PendingProjectAction {
+    OpenProject {
+        project_path: PathBuf,
+    },
+    NewEmptyProject {
+        project_path: PathBuf,
+    },
+    NewProjectFromGedcom {
+        project_path: PathBuf,
+        gedcom_path: PathBuf,
+    },
+    NewProjectFromBackup {
+        project_path: PathBuf,
+        backup_path: PathBuf,
+    },
+    CloseProject,
+    QuitApp,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub(crate) enum ProjectSaveState {
+    #[default]
+    Idle,
+    Saving,
+    Failed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ProjectSaveRequestKind {
+    Save,
+    Export,
+}
+
+#[derive(Debug, Clone)]
+pub(crate) struct PendingProjectSave {
+    pub(crate) path: PathBuf,
+    pub(crate) kind: ProjectSaveRequestKind,
+}
+
 #[derive(Debug)]
 pub(crate) struct GpuiRoot {
     // ─── Core / infrastructure ──────────────────────────────────────────────
@@ -280,12 +385,15 @@ pub(crate) struct GpuiRoot {
     pub(crate) scroll_handle: ScrollHandle,
     pub(crate) sync_log_scroll_handle: UniformListScrollHandle,
     pub(crate) notice: Option<Notice>,
+    pub(crate) workspace_active: bool,
     pub(crate) active_view: View,
     pub(crate) search_input: Entity<GpuiTextInput>,
     pub(crate) tree_search_input: Entity<GpuiTextInput>,
     pub(crate) global_search_open: bool,
     pub(crate) global_search_input: Entity<GpuiTextInput>,
+    pub(crate) settings_search_input: Entity<GpuiTextInput>,
     pub(crate) auto_backup_restore_confirm: Option<PathBuf>,
+    pub(crate) startup_recovery_offer: Option<StartupRecoveryOffer>,
 
     // ─── Feature-area sub-structs ────────────────────────────────────────────
     pub(crate) tree: state::tree_state::TreeState,
@@ -319,6 +427,17 @@ pub(crate) struct GpuiRoot {
     // ─── FBook I/O ───────────────────────────────────────────────────────────
     pub(crate) fbook_busy: bool,
     pub(crate) current_fbook_path: Option<std::path::PathBuf>,
+    /// True when the workspace has unsaved changes relative to current_fbook_path.
+    /// Cleared on successful save/open; set on any write operation.
+    pub(crate) project_dirty: bool,
+    pub(crate) project_save_state: ProjectSaveState,
+    pub(crate) project_dirty_seq: u64,
+    pub(crate) project_saved_seq: u64,
+    pub(crate) project_active_save_seq: Option<u64>,
+    pub(crate) pending_project_save: Option<PendingProjectSave>,
+    pub(crate) workspace_recovery_mode: bool,
+    /// When true, automatically reopen the last used .fbook project on app launch.
+    pub(crate) reopen_last_project: bool,
 
     // ─── Theme ───────────────────────────────────────────────────────────────
     pub(crate) theme: crate::gui::theme::AppTheme,
@@ -327,14 +446,20 @@ pub(crate) struct GpuiRoot {
     // ─── Language ────────────────────────────────────────────────────────────
     pub(crate) lang: i18n::Lang,
     pub(crate) lang_combo_open: bool,
+    pub(crate) settings_section: SettingsSection,
+    /// True when the settings overlay/popover is visible.
+    pub(crate) settings_open: bool,
 
     // ─── Person ID tooltip ───────────────────────────────────────────────────
     pub(crate) person_id_tooltip: Option<String>,
     pub(crate) person_id_tooltip_copied: Option<String>,
 
     // ─── Recent projects modal ───────────────────────────────────────────────
+    pub(crate) wizard_import_menu_open: bool,
     pub(crate) showing_recent_fbooks: bool,
     pub(crate) confirm_close_project: bool,
+    pub(crate) pending_project_action: Option<PendingProjectAction>,
+    pub(crate) continue_pending_project_action_after_save: bool,
 }
 
 impl GpuiRoot {
@@ -348,6 +473,11 @@ impl GpuiRoot {
         let search_input = cx.new(|cx| GpuiTextInput::new(cx, "Search person..."));
         let tree_search_input = cx.new(|cx| GpuiTextInput::new(cx, "Search root by name or ID"));
         let global_search_input = cx.new(|cx| GpuiTextInput::new(cx, "Buscar persona…"));
+        let settings_search_input = cx.new(|cx| {
+            GpuiTextInput::new(cx, "Buscar en configuración…")
+                .with_style(GpuiTextInputStyle::SettingsSearch)
+                .with_max_width(None)
+        });
 
         let explorer = state::explorer_state::ExplorerState::new(cx);
         let fs = state::fs_state::FsState::new(cx);
@@ -362,12 +492,15 @@ impl GpuiRoot {
             scroll_handle: ScrollHandle::new(),
             sync_log_scroll_handle: UniformListScrollHandle::new(),
             notice: startup_error.map(Notice::error),
+            workspace_active: false,
             active_view: View::Explorer,
             search_input,
             tree_search_input,
             global_search_open: false,
             global_search_input,
+            settings_search_input,
             auto_backup_restore_confirm: None,
+            startup_recovery_offer: None,
             tree: state::tree_state::TreeState::new(),
             explorer,
             fs,
@@ -390,14 +523,27 @@ impl GpuiRoot {
             book_loading: false,
             fbook_busy: false,
             current_fbook_path: None,
+            project_dirty: false,
+            project_save_state: ProjectSaveState::Idle,
+            project_dirty_seq: 0,
+            project_saved_seq: 0,
+            project_active_save_seq: None,
+            pending_project_save: None,
+            workspace_recovery_mode: false,
+            reopen_last_project: false,
             theme: crate::gui::theme::AppTheme::new(crate::gui::theme::ThemeMode::Dark),
             theme_combo_open: false,
             lang: initial_lang,
             lang_combo_open: false,
+            settings_section: SettingsSection::General,
+            settings_open: false,
             person_id_tooltip: None,
             person_id_tooltip_copied: None,
+            wizard_import_menu_open: false,
             showing_recent_fbooks: false,
             confirm_close_project: false,
+            pending_project_action: None,
+            continue_pending_project_action_after_save: false,
         };
 
         cx.set_global(crate::gui::theme::ThemeMode::Dark);
@@ -413,7 +559,50 @@ impl GpuiRoot {
                 input.set_content(root);
             });
         }
-        this.load_people_lookup_async(true, cx);
+
+        this.sync_settings_input_placeholders(cx);
+
+        // Load reopen_last_project preference from DB.
+        if let Ok(conn) = db::open_connection(&this.db_path) {
+            if let Ok(Some(val)) = familybook::db::metadata::get(&conn, "reopen_last_project") {
+                this.reopen_last_project = val == "1";
+            }
+        }
+
+        this.startup_recovery_offer =
+            project_recovery::detect_startup_recovery_offer(&this.db_path);
+
+        // If the preference is set, auto-open the last known project path.
+        if this.startup_recovery_offer.is_none() && this.reopen_last_project {
+            let startup_path = db::open_connection(&this.db_path)
+                .ok()
+                .and_then(|conn| familybook::db::metadata::get(&conn, "last_open_project_path").ok())
+                .flatten()
+                .map(PathBuf::from)
+                .filter(|path| path.exists())
+                .or_else(|| recent_files::load_recent().into_iter().next());
+            if let Some(recent_path) = startup_path {
+                let entity = cx.entity();
+                cx.defer(move |cx| {
+                    let _ = entity.update(cx, |this, cx| {
+                        this.handle_message(
+                            messages::AppMessage::OpenRecentFbook(recent_path),
+                            cx,
+                        );
+                    });
+                });
+            }
+        }
+
+        // Run DB repair passes in the background so they never block the main thread.
+        let repair_db_path = this.db_path.clone();
+        cx.background_executor()
+            .spawn(async move {
+                if let Err(e) = familybook::db::run_startup_repairs(&repair_db_path) {
+                    log::warn!("startup repairs failed (non-fatal): {e:#}");
+                }
+            })
+            .detach();
 
         this
     }
@@ -424,5 +613,158 @@ impl GpuiRoot {
 
     fn set_info(&mut self, message: impl Into<String>) {
         self.notice = Some(Notice::info(message));
+    }
+
+    fn persist_project_dirty_flag(&self, dirty: bool) {
+        let Ok(conn) = db::open_connection(&self.db_path) else {
+            return;
+        };
+        let value = if dirty { "1" } else { "0" };
+        let _ = familybook::db::metadata::set(&conn, "workspace_project_dirty", value);
+    }
+
+    pub(crate) fn mark_project_dirty(&mut self) {
+        let transitioned_to_dirty = !self.project_dirty;
+        self.project_dirty = true;
+        self.project_dirty_seq = self.project_dirty_seq.saturating_add(1);
+        if transitioned_to_dirty {
+            self.persist_project_dirty_flag(true);
+        }
+    }
+
+    pub(crate) fn mark_project_clean(&mut self) {
+        self.project_dirty = false;
+        self.project_save_state = ProjectSaveState::Idle;
+        self.project_saved_seq = self.project_dirty_seq;
+        self.project_active_save_seq = None;
+        self.pending_project_save = None;
+        self.persist_project_dirty_flag(false);
+    }
+
+    pub(crate) fn mark_project_save_started(&mut self) {
+        self.project_save_state = ProjectSaveState::Saving;
+    }
+
+    pub(crate) fn mark_project_save_failed(&mut self) {
+        self.project_save_state = ProjectSaveState::Failed;
+        self.project_active_save_seq = None;
+    }
+
+    pub(crate) fn begin_project_save_seq(&mut self) -> u64 {
+        let seq = self.project_dirty_seq;
+        self.project_active_save_seq = Some(seq);
+        self.mark_project_save_started();
+        seq
+    }
+
+    pub(crate) fn queue_project_save(&mut self, path: PathBuf, kind: ProjectSaveRequestKind) {
+        self.pending_project_save = Some(PendingProjectSave { path, kind });
+    }
+
+    pub(crate) fn take_pending_project_save(&mut self) -> Option<PendingProjectSave> {
+        self.pending_project_save.take()
+    }
+
+    pub(crate) fn finish_project_save_seq(&mut self, saved_seq: u64) -> bool {
+        self.project_active_save_seq = None;
+        self.project_saved_seq = saved_seq;
+        let is_clean = self.project_dirty_seq <= saved_seq;
+        self.project_dirty = !is_clean;
+        self.project_save_state = ProjectSaveState::Idle;
+        self.persist_project_dirty_flag(self.project_dirty);
+        is_clean
+    }
+
+    pub(crate) fn persist_last_open_project_path(&self, path: Option<&Path>) {
+        let Ok(conn) = db::open_connection(&self.db_path) else {
+            return;
+        };
+        let value = path
+            .and_then(|path| path.to_str())
+            .map(str::trim)
+            .unwrap_or("");
+        let _ = familybook::db::metadata::set(&conn, "last_open_project_path", value);
+    }
+
+    pub(crate) fn activate_workspace(&mut self, active_view: View) {
+        self.workspace_active = true;
+        self.active_view = active_view;
+    }
+
+    pub(crate) fn debug_tree_action(&self, action: impl Into<String>) {
+        #[cfg(debug_assertions)]
+        {
+            let seq = TREE_DEBUG_ACTION_SEQ.fetch_add(1, Ordering::Relaxed);
+            let action = action.into();
+            let root = if self.explorer.root_person_id.trim().is_empty() {
+                "-".to_string()
+            } else {
+                self.explorer.root_person_id.clone()
+            };
+            let selected = self
+                .explorer
+                .selected_person_id
+                .as_deref()
+                .unwrap_or("-")
+                .to_string();
+            let active_root_spouse = self.tree.active_spouse_id.as_deref().unwrap_or("-");
+            let node_menu = self.tree.node_spouse_menu_open.as_deref().unwrap_or("-");
+            let expanded_spouses = Self::debug_tree_id_set(&self.tree.expanded_spouses);
+            let expanded_ancestors = Self::debug_tree_id_set(&self.tree.expanded_ancestors);
+            let expanded_children = Self::debug_tree_id_set(&self.tree.expanded_children_nodes);
+            let expanded_siblings = Self::debug_tree_id_set(&self.tree.expanded_siblings);
+            let spouses_cache = Self::debug_tree_spouse_cache(&self.tree.spouses_cache);
+            let couple_children =
+                Self::debug_tree_couple_children(&self.tree.couple_children_cache);
+
+            eprintln!(
+                "[tree-debug #{seq:04}] {action} | root={root} selected={selected} active_root_spouse={active_root_spouse} node_menu={node_menu} expanded_spouses={expanded_spouses} spouses_cache={spouses_cache} couple_children={couple_children} expanded_ancestors={expanded_ancestors} expanded_children={expanded_children} expanded_siblings={expanded_siblings}"
+            );
+        }
+    }
+
+    fn debug_tree_id_set(ids: &std::collections::HashSet<String>) -> String {
+        let mut entries: Vec<String> = ids.iter().cloned().collect();
+        entries.sort();
+        format!("[{}]", entries.join(","))
+    }
+
+    fn debug_tree_spouse_cache(
+        cache: &std::collections::HashMap<String, Vec<familybook::db::tree::PersonSummary>>,
+    ) -> String {
+        let mut entries: Vec<String> = cache
+            .iter()
+            .map(|(anchor_id, spouses)| {
+                let mut spouse_ids: Vec<String> = spouses
+                    .iter()
+                    .map(|spouse| spouse.person_id.clone())
+                    .collect();
+                spouse_ids.sort();
+                format!("{anchor_id}->{}", spouse_ids.join("+"))
+            })
+            .collect();
+        entries.sort();
+        format!("[{}]", entries.join(","))
+    }
+
+    fn debug_tree_couple_children(
+        cache: &std::collections::HashMap<
+            String,
+            std::collections::HashMap<String, Vec<familybook::db::tree::PersonSummary>>,
+        >,
+    ) -> String {
+        let mut entries: Vec<String> = cache
+            .iter()
+            .map(|(anchor_id, spouses)| {
+                let mut spouse_entries: Vec<String> = spouses
+                    .iter()
+                    .map(|(spouse_id, children)| format!("{spouse_id}:{}", children.len()))
+                    .collect();
+                spouse_entries.sort();
+                format!("{anchor_id}->{}", spouse_entries.join("+"))
+            })
+            .collect();
+        entries.sort();
+        format!("[{}]", entries.join(","))
     }
 }

@@ -1,5 +1,6 @@
 use super::{
-    MenuCloseProject, MenuGoBook, MenuGoConnections, MenuGoData, MenuGoDedupe, MenuGoDna,
+    MenuCloseProject, MenuEditCopy, MenuEditCut, MenuEditPaste, MenuEditRedo, MenuEditSelectAll,
+    MenuEditUndo, MenuGoBook, MenuGoConnections, MenuGoData, MenuGoDedupe, MenuGoDna,
     MenuGoExplorer, MenuGoHistorical, MenuGoSettings, MenuGoSync, MenuGoTree, MenuNewProject,
     MenuOpenFbook, MenuQuit, MenuRecentFbooks, MenuSaveFbook, MenuSaveProject,
 };
@@ -87,7 +88,14 @@ pub fn default_key_bindings() -> Vec<KeyBinding> {
         KeyBinding::new("cmd-shift-o", MenuRecentFbooks, Some("Workspace")),
         KeyBinding::new("cmd-s", MenuSaveProject, Some("Workspace")),
         KeyBinding::new("cmd-shift-s", MenuSaveFbook, Some("Workspace")),
-        KeyBinding::new("cmd-w", MenuCloseProject, Some("Workspace")),
+        KeyBinding::new("cmd-shift-w", MenuCloseProject, Some("Workspace")),
+        // Edit menu shortcuts (route to active text input via key dispatch)
+        KeyBinding::new("cmd-z", MenuEditUndo, Some("Workspace")),
+        KeyBinding::new("cmd-shift-z", MenuEditRedo, Some("Workspace")),
+        KeyBinding::new("cmd-x", MenuEditCut, Some("Workspace")),
+        KeyBinding::new("cmd-c", MenuEditCopy, Some("Workspace")),
+        KeyBinding::new("cmd-v", MenuEditPaste, Some("Workspace")),
+        KeyBinding::new("cmd-a", MenuEditSelectAll, Some("Workspace")),
         // App menu shortcuts
         KeyBinding::new("cmd-,", MenuGoSettings, Some("Workspace")),
         KeyBinding::new("cmd-q", MenuQuit, Some("Workspace")),

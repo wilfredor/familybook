@@ -111,6 +111,7 @@ impl GpuiRoot {
 
                     this.update(&mut cx, |this, cx| match result {
                         Ok((mn, candidates, status_map)) => {
+                            this.mark_project_dirty();
                             this.handle_message(
                                 AppMessage::MatchLinksLoaded {
                                     match_name: mn,
@@ -164,6 +165,7 @@ impl GpuiRoot {
 
                     this.update(&mut cx, |this, cx| match result {
                         Ok((mn, candidates, status_map)) => {
+                            this.mark_project_dirty();
                             this.handle_message(
                                 AppMessage::MatchLinksLoaded {
                                     match_name: mn,
@@ -211,6 +213,7 @@ impl GpuiRoot {
 
                     this.update(&mut cx, |this, cx| match result {
                         Ok((mn, candidates, status_map)) => {
+                            this.mark_project_dirty();
                             this.handle_message(
                                 AppMessage::MatchLinksLoaded {
                                     match_name: mn,

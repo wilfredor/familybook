@@ -107,6 +107,10 @@ impl GpuiRoot {
             }
         };
         self.set_info(msg);
+        self.debug_tree_action(format!(
+            "set_active_spouse spouse={}",
+            spouse_id.as_deref().unwrap_or("ALL")
+        ));
         cx.notify();
     }
 

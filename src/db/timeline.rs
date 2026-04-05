@@ -137,7 +137,30 @@ fn add_family_timeline_events(
     let mut family_stmt = conn
         .prepare(
             "
-            SELECT r.relation_type, p.person_id, p.name,
+            SELECT r.relation_type,
+                   p.person_id,
+                   COALESCE(
+                       NULLIF(trim(p.name), ''),
+                       (
+                           SELECT COALESCE(
+                               NULLIF(trim(pn.full_text), ''),
+                               NULLIF(
+                                   trim(
+                                       COALESCE(pn.prefix || ' ', '') ||
+                                       COALESCE(pn.given_name || ' ', '') ||
+                                       COALESCE(pn.surname || ' ', '') ||
+                                       COALESCE(pn.suffix, '')
+                                   ),
+                                   ''
+                               )
+                           )
+                           FROM person_names pn
+                           WHERE pn.person_id = p.person_id
+                             AND pn.preferred = 1
+                           ORDER BY pn.id ASC
+                           LIMIT 1
+                       )
+                   ) AS name,
                    p.birth_date, p.birth_place, p.death_date, p.death_place
             FROM relationships r
             JOIN persons p ON p.person_id = r.related_person_id
@@ -152,7 +175,29 @@ fn add_family_timeline_events(
                     WHEN 'children' THEN 3
                     ELSE 4
                 END,
-                coalesce(p.name, p.person_id),
+                coalesce(
+                    NULLIF(trim(p.name), ''),
+                    (
+                        SELECT COALESCE(
+                            NULLIF(trim(pn.full_text), ''),
+                            NULLIF(
+                                trim(
+                                    COALESCE(pn.prefix || ' ', '') ||
+                                    COALESCE(pn.given_name || ' ', '') ||
+                                    COALESCE(pn.surname || ' ', '') ||
+                                    COALESCE(pn.suffix, '')
+                                ),
+                                ''
+                            )
+                        )
+                        FROM person_names pn
+                        WHERE pn.person_id = p.person_id
+                          AND pn.preferred = 1
+                        ORDER BY pn.id ASC
+                        LIMIT 1
+                    ),
+                    p.person_id
+                ),
                 p.person_id
             ",
         )

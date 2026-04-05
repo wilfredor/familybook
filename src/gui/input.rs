@@ -8,6 +8,13 @@ use gpui::{
     point, prelude::*, px,
 };
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum GpuiTextInputStyle {
+    Default,
+    SettingsSearch,
+    SettingsField,
+}
+
 pub(crate) struct GpuiTextInput {
     pub(crate) focus_handle: FocusHandle,
     pub(crate) content: gpui::SharedString,
@@ -18,6 +25,8 @@ pub(crate) struct GpuiTextInput {
     pub(crate) last_layout: Option<gpui::ShapedLine>,
     pub(crate) last_bounds: Option<Bounds<Pixels>>,
     pub(crate) is_selecting: bool,
+    pub(crate) style: GpuiTextInputStyle,
+    pub(crate) max_width: Option<Pixels>,
 }
 
 impl GpuiTextInput {
@@ -32,7 +41,19 @@ impl GpuiTextInput {
             last_layout: None,
             last_bounds: None,
             is_selecting: false,
+            style: GpuiTextInputStyle::Default,
+            max_width: Some(px(360.0)),
         }
+    }
+
+    pub(crate) fn with_style(mut self, style: GpuiTextInputStyle) -> Self {
+        self.style = style;
+        self
+    }
+
+    pub(crate) fn with_max_width(mut self, max_width: Option<Pixels>) -> Self {
+        self.max_width = max_width;
+        self
     }
 
     pub(crate) fn index_for_mouse_position(&self, position: gpui::Point<Pixels>) -> usize {
@@ -238,27 +259,71 @@ impl Render for GpuiTextInput {
         let ctrl_height = tokens.density.control_height.sm;
         let line_height = tokens.typography.line_height.tight;
         let vert_pad = ((ctrl_height - line_height) / 2.0).max(1.0);
+        let (font_family, radius, bg_color, border_color, horizontal_padding) = match self.style {
+            GpuiTextInputStyle::Default => (
+                tokens.typography.family.ui,
+                px(tokens.density.radius.sm),
+                colors.bg.surface,
+                if is_focused {
+                    colors.border.focus
+                } else {
+                    colors.border.muted
+                },
+                px(8.0),
+            ),
+            GpuiTextInputStyle::SettingsSearch => (
+                tokens.typography.family.ui,
+                px(6.0),
+                if is_focused {
+                    colors.bg.surface
+                } else {
+                    colors.bg.panel_muted
+                },
+                if is_focused {
+                    colors.border.selected
+                } else {
+                    colors.border.muted
+                },
+                px(10.0),
+            ),
+            GpuiTextInputStyle::SettingsField => (
+                tokens.typography.family.mono,
+                px(6.0),
+                if is_focused {
+                    colors.bg.surface
+                } else {
+                    colors.bg.panel
+                },
+                if is_focused {
+                    colors.border.selected
+                } else {
+                    colors.border.muted
+                },
+                px(10.0),
+            ),
+        };
 
-        div()
+        let mut input = div()
             .key_context("TextInput")
             .track_focus(&self.focus_handle)
             .cursor(CursorStyle::IBeam)
             .w_full()
-            .max_w(px(360.0))
             .h(px(ctrl_height))
-            .px_2()
+            .px(horizontal_padding)
             .py(px(vert_pad))
-            .rounded(px(tokens.density.radius.sm))
-            .font_family(tokens.typography.family.ui)
+            .rounded(radius)
+            .font_family(font_family)
             .text_size(px(tokens.typography.size.sm))
             .line_height(px(line_height))
             .border_1()
-            .border_color(if is_focused {
-                colors.border.focus
-            } else {
-                colors.border.muted
-            })
-            .bg(colors.bg.surface)
+            .border_color(border_color)
+            .bg(bg_color);
+
+        if let Some(max_width) = self.max_width {
+            input = input.max_w(max_width);
+        }
+
+        input
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, ev: &MouseDownEvent, window, cx| {

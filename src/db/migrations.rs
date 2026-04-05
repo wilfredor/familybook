@@ -8,7 +8,7 @@ use rusqlite::Connection;
 
 /// Bump this whenever SCHEMA_SQL changes so existing databases skip the
 /// expensive `execute_batch` on normal (already-migrated) startups.
-const SCHEMA_VERSION: i64 = 14;
+const SCHEMA_VERSION: i64 = 16;
 
 const DEFAULT_SYNC_CONFIG: [(&str, &str); 7] = [
     ("sync_stale_person_hours", "24"),
@@ -47,6 +47,75 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
     let tx = conn.transaction().context("open schema transaction")?;
 
     tx.execute_batch(SCHEMA_SQL).context("create schema")?;
+
+    // Idempotent column additions for databases that already have dna_matches
+    // but were created before schema v15.  SQLite has no ADD COLUMN IF NOT EXISTS,
+    // so we attempt the ALTER and ignore "duplicate column name" errors.
+    let _ = tx.execute("ALTER TABLE dna_matches ADD COLUMN priority_score REAL", []);
+    let _ = tx.execute(
+        "ALTER TABLE dna_matches ADD COLUMN analyzed INTEGER NOT NULL DEFAULT 0",
+        [],
+    );
+
+    // Idempotent table creation for mrca_hypotheses (schema v18).
+    let _ = tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS mrca_hypotheses (
+            id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_id              INTEGER NOT NULL,
+            candidate_person_id  TEXT NOT NULL,
+            rank_score           REAL NOT NULL DEFAULT 0.0,
+            converging_matches   INTEGER NOT NULL DEFAULT 0,
+            evidence_for         TEXT NOT NULL DEFAULT '[]',
+            evidence_against     TEXT NOT NULL DEFAULT '[]',
+            evidence_missing     TEXT NOT NULL DEFAULT '[]',
+            status               TEXT NOT NULL DEFAULT 'active',
+            created_at           TEXT NOT NULL,
+            UNIQUE (case_id, candidate_person_id),
+            FOREIGN KEY (case_id) REFERENCES research_cases(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_mrca_hypotheses_case ON mrca_hypotheses(case_id, status);",
+    );
+
+    // Idempotent table creation for dna_conflicts (schema v17).
+    let _ = tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS dna_conflicts (
+            id            INTEGER PRIMARY KEY AUTOINCREMENT,
+            person_id     TEXT NOT NULL,
+            match_name    TEXT NOT NULL,
+            conflict_type TEXT NOT NULL,
+            severity      TEXT NOT NULL DEFAULT 'Medium',
+            description   TEXT NOT NULL DEFAULT '',
+            status        TEXT NOT NULL DEFAULT 'active',
+            created_at    TEXT NOT NULL,
+            FOREIGN KEY (person_id) REFERENCES persons(person_id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_dna_conflicts_person ON dna_conflicts(person_id, status);",
+    );
+
+    // Idempotent table creation for research_cases / case_matches (schema v16).
+    // execute_batch already uses CREATE TABLE IF NOT EXISTS, so this is safe.
+    let _ = tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS research_cases (
+            id         INTEGER PRIMARY KEY AUTOINCREMENT,
+            person_id  TEXT NOT NULL,
+            title      TEXT NOT NULL,
+            objective  TEXT NOT NULL DEFAULT '',
+            status     TEXT NOT NULL DEFAULT 'active',
+            notes      TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL,
+            FOREIGN KEY (person_id) REFERENCES persons(person_id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_research_cases_person ON research_cases(person_id, status);
+        CREATE TABLE IF NOT EXISTS case_matches (
+            case_id        INTEGER NOT NULL,
+            match_name     TEXT NOT NULL,
+            relevance_note TEXT NOT NULL DEFAULT '',
+            added_at       TEXT NOT NULL,
+            PRIMARY KEY (case_id, match_name),
+            FOREIGN KEY (case_id) REFERENCES research_cases(id) ON DELETE CASCADE
+        );",
+    );
 
     // Seed default sync config keys (idempotent).
     for (key, value) in DEFAULT_SYNC_CONFIG {
@@ -313,6 +382,8 @@ CREATE TABLE IF NOT EXISTS dna_matches (
     side                 TEXT,
     notes_json           TEXT NOT NULL DEFAULT '{}',
     updated_at           TEXT NOT NULL,
+    priority_score       REAL,
+    analyzed             INTEGER NOT NULL DEFAULT 0,
     UNIQUE(person_id, match_name),
     FOREIGN KEY (person_id) REFERENCES persons(person_id) ON DELETE CASCADE
 );
@@ -479,6 +550,59 @@ CREATE TABLE IF NOT EXISTS person_external_ids (
     UNIQUE(person_id, source_system)
 );
 CREATE INDEX IF NOT EXISTS idx_person_external_ids_person ON person_external_ids(person_id);
+
+-- ── Research cases ────────────────────────────────────────────────────────────
+
+CREATE TABLE IF NOT EXISTS research_cases (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    person_id  TEXT NOT NULL,
+    title      TEXT NOT NULL,
+    objective  TEXT NOT NULL DEFAULT '',
+    status     TEXT NOT NULL DEFAULT 'active',
+    notes      TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    FOREIGN KEY (person_id) REFERENCES persons(person_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_research_cases_person ON research_cases(person_id, status);
+
+CREATE TABLE IF NOT EXISTS case_matches (
+    case_id        INTEGER NOT NULL,
+    match_name     TEXT NOT NULL,
+    relevance_note TEXT NOT NULL DEFAULT '',
+    added_at       TEXT NOT NULL,
+    PRIMARY KEY (case_id, match_name),
+    FOREIGN KEY (case_id) REFERENCES research_cases(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS dna_conflicts (
+    id            INTEGER PRIMARY KEY AUTOINCREMENT,
+    person_id     TEXT NOT NULL,
+    match_name    TEXT NOT NULL,
+    conflict_type TEXT NOT NULL,
+    severity      TEXT NOT NULL DEFAULT 'Medium',
+    description   TEXT NOT NULL DEFAULT '',
+    status        TEXT NOT NULL DEFAULT 'active',
+    created_at    TEXT NOT NULL,
+    FOREIGN KEY (person_id) REFERENCES persons(person_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_dna_conflicts_person ON dna_conflicts(person_id, status);
+
+CREATE TABLE IF NOT EXISTS mrca_hypotheses (
+    id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id              INTEGER NOT NULL,
+    candidate_person_id  TEXT NOT NULL,
+    rank_score           REAL NOT NULL DEFAULT 0.0,
+    converging_matches   INTEGER NOT NULL DEFAULT 0,
+    evidence_for         TEXT NOT NULL DEFAULT '[]',
+    evidence_against     TEXT NOT NULL DEFAULT '[]',
+    evidence_missing     TEXT NOT NULL DEFAULT '[]',
+    status               TEXT NOT NULL DEFAULT 'active',
+    created_at           TEXT NOT NULL,
+    UNIQUE (case_id, candidate_person_id),
+    FOREIGN KEY (case_id) REFERENCES research_cases(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_mrca_hypotheses_case ON mrca_hypotheses(case_id, status);
 
 -- ── Performance indexes ────────────────────────────────────────────────────────
 

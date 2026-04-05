@@ -540,11 +540,13 @@ impl GpuiRoot {
             (3, t.dna_tab_traits),
             (4, t.dna_tab_chromosomes),
         ];
-        let secondary_tabs: [(u8, &str); 4] = [
+        let secondary_tabs: [(u8, &str); 6] = [
             (5, t.dna_tab_trait_db),
             (6, t.dna_tab_analysis),
             (7, t.dna_tab_calc),
             (8, t.dna_tab_snp_library),
+            (9, t.dna_tab_cases),
+            (10, t.dna_tab_compare),
         ];
 
         let secondary_active = tab >= 5;
@@ -669,6 +671,8 @@ impl GpuiRoot {
             6 => self.render_dna_analysis(cx),
             7 => self.render_dna_calc(cx),
             8 => self.render_dna_snp_library(cx),
+            9 => self.render_dna_cases(cx).into_any_element(),
+            10 => self.render_dna_compare(cx),
             _ => div().into_any_element(),
         };
 

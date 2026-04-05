@@ -1,6 +1,32 @@
 use super::*;
 
 impl GpuiRoot {
+    pub(crate) fn sync_settings_input_placeholders(&mut self, cx: &mut Context<Self>) {
+        let t = i18n::t(self.lang);
+
+        self.fs.fs_input_client_id.update(cx, |input, _| {
+            input.placeholder = t.fs_client_id.into();
+        });
+        self.fs.fs_input_authorization_url.update(cx, |input, _| {
+            input.placeholder = t.fs_auth_url.into();
+        });
+        self.fs.fs_input_token_url.update(cx, |input, _| {
+            input.placeholder = t.fs_token_url.into();
+        });
+        self.fs.fs_input_redirect_uri.update(cx, |input, _| {
+            input.placeholder = t.fs_redirect_uri.into();
+        });
+        self.fs.fs_input_callback_url.update(cx, |input, _| {
+            input.placeholder = t.fs_callback_placeholder.into();
+        });
+        self.fs.settings_root_input.update(cx, |input, _| {
+            input.placeholder = t.root_person_id_placeholder.into();
+        });
+        self.settings_search_input.update(cx, |input, _| {
+            input.placeholder = t.settings_search_placeholder.into();
+        });
+    }
+
     pub(crate) fn set_theme_mode(
         &mut self,
         mode: crate::gui::theme::ThemeMode,
@@ -22,6 +48,7 @@ impl GpuiRoot {
     pub(crate) fn set_lang(&mut self, lang: i18n::Lang, cx: &mut Context<Self>) {
         self.lang = lang;
         self.lang_combo_open = false;
+        self.sync_settings_input_placeholders(cx);
         // Rebuild the native menu bar in the new language.
         cx.set_menus(super::app_wiring::build_menus(lang));
         let db_path = self.db_path.clone();

@@ -1,4 +1,6 @@
-use gpui::{Context, IntoElement, MouseButton, Window, div, prelude::*, px};
+use gpui::{
+    Context, IntoElement, MouseButton, PathBuilder, Window, canvas, div, point, prelude::*, px,
+};
 
 use super::tree_helpers::find_person_lookup_matches;
 use super::tree_types::TreeLayoutMode;
@@ -30,6 +32,7 @@ impl GpuiRoot {
                 let tree_w = self.tree.tree_w;
                 let tree_h = self.tree.tree_h;
                 let canvas_layer = self.render_tree_canvas_layer(&layout);
+                let dot_grid = self.render_tree_dot_grid();
 
                 let mut scene = div()
                     .id("tree-scene")
@@ -39,6 +42,15 @@ impl GpuiRoot {
                     .overflow_hidden()
                     .track_scroll(&self.scroll_handle)
                     .bg(theme.tokens.colors.bg.panel)
+                    .child(
+                        div()
+                            .id("tree_dot_grid")
+                            .absolute()
+                            .top(px(0.0))
+                            .left(px(0.0))
+                            .size_full()
+                            .child(dot_grid),
+                    )
                     .child(
                         div()
                             .id((
@@ -95,7 +107,7 @@ impl GpuiRoot {
         div()
             .size_full()
             .relative()
-            .bg(theme.tokens.colors.text.inverse)
+            .bg(theme.tokens.colors.bg.app)
             .child(scene)
             .child(header)
             .child(controls)
@@ -112,13 +124,34 @@ impl GpuiRoot {
         let t = i18n::t(self.lang);
         div()
             .absolute()
-            .top(px(tree_h * 0.5 - 14.0))
-            .left(px(tree_w * 0.5 - 180.0))
-            .w(px(360.0))
-            .text_center()
-            .text_sm()
-            .text_color(theme.tokens.colors.text.muted)
-            .child(t.tree_no_data)
+            .top(px(tree_h * 0.5 - 48.0))
+            .left(px(tree_w * 0.5 - 140.0))
+            .w(px(280.0))
+            .flex()
+            .flex_col()
+            .items_center()
+            .gap_2()
+            .child(
+                div()
+                    .text_size(px(32.0))
+                    .text_color(theme.tokens.colors.text.disabled)
+                    .child("🌳"),
+            )
+            .child(
+                div()
+                    .text_sm()
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .text_color(theme.tokens.colors.text.muted)
+                    .text_center()
+                    .child(t.tree_no_data),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(theme.tokens.colors.text.disabled)
+                    .text_center()
+                    .child("Usa el buscador ↖ para seleccionar una persona raíz"),
+            )
             .into_any_element()
     }
 
@@ -165,8 +198,8 @@ impl GpuiRoot {
                 .border_1()
                 .border_color(theme.tokens.colors.border.default)
                 .bg(theme.tokens.colors.bg.app)
-                .shadow_sm()
-                .rounded(px(4.0));
+                .shadow_md()
+                .rounded(px(6.0));
             for (idx, person) in tree_search_matches.iter().enumerate() {
                 let pid = person.person_id.clone();
                 let label = person
@@ -223,31 +256,108 @@ impl GpuiRoot {
                 .absolute()
                 .bottom(px(12.0))
                 .left(px(12.0))
-                .p_2()
+                .px_3()
+                .py_2()
                 .border_1()
                 .border_color(theme.tokens.colors.accent.default)
                 .bg(theme.tokens.colors.bg.selected)
-                .text_xs()
-                .text_color(theme.tokens.colors.text.inverse)
+                .rounded(px(8.0))
+                .shadow_sm()
                 .flex()
                 .flex_col()
                 .gap_0p5()
                 .child(
                     div()
                         .text_sm()
+                        .font_weight(gpui::FontWeight::MEDIUM)
                         .text_color(theme.tokens.colors.text.primary)
                         .child(person_name),
                 )
                 .when(!lifespan.is_empty(), |d| {
                     d.child(
                         div()
+                            .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
                             .child(lifespan),
                     )
                 })
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.tokens.colors.text.disabled)
+                        .child(pid.clone()),
+                )
                 .into_any_element()
         } else {
             div().into_any_element()
         }
+    }
+
+    /// Paints a subtle dot-grid background that moves with pan/zoom to aid
+    /// spatial orientation while navigating the tree canvas.
+    pub(crate) fn render_tree_dot_grid(&self) -> gpui::AnyElement {
+        let zoom_value = self.tree.zoom;
+        let pan_x = self.tree.pan_x;
+        let pan_y = self.tree.pan_y;
+        let half_w = self.half_w();
+        let half_h = self.half_h();
+        // Spacing between dots in world units — chosen to align loosely with
+        // H_SPACING/V_SPACING so the grid feels intentional, not arbitrary.
+        const GRID_WORLD: f32 = 115.0;
+        let dot_color = gpui::Rgba {
+            r: 0.45,
+            g: 0.45,
+            b: 0.55,
+            a: 0.07,
+        };
+
+        canvas(
+            move |_, _, _| {},
+            move |bounds, _, window, _| {
+                let origin_x = f32::from(bounds.origin.x);
+                let origin_y = f32::from(bounds.origin.y);
+                let w = f32::from(bounds.size.width);
+                let h = f32::from(bounds.size.height);
+
+                // World-space visible rect.
+                let vx0 = (-half_w - pan_x) / zoom_value.max(0.01);
+                let vx1 = (half_w - pan_x + w) / zoom_value.max(0.01);
+                let vy0 = (-half_h - pan_y) / zoom_value.max(0.01);
+                let vy1 = (half_h - pan_y + h) / zoom_value.max(0.01);
+
+                let col_start = (vx0 / GRID_WORLD).floor() as i32;
+                let col_end = (vx1 / GRID_WORLD).ceil() as i32;
+                let row_start = (vy0 / GRID_WORLD).floor() as i32;
+                let row_end = (vy1 / GRID_WORLD).ceil() as i32;
+
+                // Clamp iterations to avoid runaway loops at extreme zoom-out.
+                let cols = (col_end - col_start).min(80);
+                let rows = (row_end - row_start).min(80);
+                if cols <= 0 || rows <= 0 {
+                    return;
+                }
+
+                for ci in 0..cols {
+                    for ri in 0..rows {
+                        let wx = (col_start + ci) as f32 * GRID_WORLD;
+                        let wy = (row_start + ri) as f32 * GRID_WORLD;
+                        let sx = origin_x + half_w + pan_x + wx * zoom_value;
+                        let sy = origin_y + half_h + pan_y + wy * zoom_value;
+                        // Cross (+) mark: two short perpendicular strokes.
+                        let arm = 2.5_f32;
+                        for (dx0, dy0, dx1, dy1) in [(-arm, 0.0, arm, 0.0), (0.0, -arm, 0.0, arm)] {
+                            let mut builder = PathBuilder::stroke(px(1.0));
+                            builder.move_to(point(px(sx + dx0), px(sy + dy0)));
+                            builder.line_to(point(px(sx + dx1), px(sy + dy1)));
+                            if let Ok(path) = builder.build() {
+                                window.paint_path(path, dot_color);
+                            }
+                        }
+                    }
+                }
+            },
+        )
+        .size_full()
+        .into_any_element()
     }
 }

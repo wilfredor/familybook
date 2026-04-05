@@ -60,6 +60,126 @@ fn order_pairs_have_inversion(order_pairs: &[(f32, f32)]) -> bool {
     false
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SharedParentChildBusGroup {
+    parent_idx: usize,
+    child_indices: Vec<usize>,
+    edge_indices: Vec<usize>,
+    row_key: (i32, i32),
+}
+
+fn collect_shared_parent_child_bus_groups(
+    layout: &GraphLayout,
+    bracket_skip_edges: &std::collections::HashSet<(usize, usize)>,
+) -> Vec<SharedParentChildBusGroup> {
+    let mut grouped: HashMap<(usize, i32), Vec<(usize, usize)>> = HashMap::new();
+
+    for (edge_idx, edge) in layout.edges.iter().enumerate() {
+        if !matches!(edge.role, EdgeRole::Child) {
+            continue;
+        }
+        if bracket_skip_edges.contains(&(edge.from, edge.to)) {
+            continue;
+        }
+
+        let Some(from) = layout.nodes.get(edge.from) else {
+            continue;
+        };
+        let Some(to) = layout.nodes.get(edge.to) else {
+            continue;
+        };
+
+        let (parent_idx, child_idx, parent_row, child_row) = if from.center.y <= to.center.y {
+            (
+                edge.from,
+                edge.to,
+                (from.center.y / V_SPACING).round() as i32,
+                (to.center.y / V_SPACING).round() as i32,
+            )
+        } else {
+            (
+                edge.to,
+                edge.from,
+                (to.center.y / V_SPACING).round() as i32,
+                (from.center.y / V_SPACING).round() as i32,
+            )
+        };
+
+        if parent_row == child_row {
+            continue;
+        }
+
+        grouped
+            .entry((parent_idx, child_row))
+            .or_default()
+            .push((edge_idx, child_idx));
+    }
+
+    let mut groups = Vec::new();
+    for ((parent_idx, child_row), mut members) in grouped {
+        if members.len() < 2 {
+            continue;
+        }
+
+        members.sort_by(|left, right| {
+            layout.nodes[left.1]
+                .center
+                .x
+                .total_cmp(&layout.nodes[right.1].center.x)
+                .then_with(|| left.0.cmp(&right.0))
+        });
+
+        let parent_row = layout
+            .nodes
+            .get(parent_idx)
+            .map(|node| (node.center.y / V_SPACING).round() as i32)
+            .unwrap_or(child_row);
+        let row_key = if parent_row <= child_row {
+            (parent_row, child_row)
+        } else {
+            (child_row, parent_row)
+        };
+
+        groups.push(SharedParentChildBusGroup {
+            parent_idx,
+            child_indices: members.iter().map(|(_, child_idx)| *child_idx).collect(),
+            edge_indices: members.iter().map(|(edge_idx, _)| *edge_idx).collect(),
+            row_key,
+        });
+    }
+
+    groups.sort_by(|left, right| {
+        let left_parent_x = layout
+            .nodes
+            .get(left.parent_idx)
+            .map(|node| node.center.x)
+            .unwrap_or_default();
+        let right_parent_x = layout
+            .nodes
+            .get(right.parent_idx)
+            .map(|node| node.center.x)
+            .unwrap_or_default();
+        let left_child_x = left
+            .child_indices
+            .first()
+            .and_then(|idx| layout.nodes.get(*idx))
+            .map(|node| node.center.x)
+            .unwrap_or(left_parent_x);
+        let right_child_x = right
+            .child_indices
+            .first()
+            .and_then(|idx| layout.nodes.get(*idx))
+            .map(|node| node.center.x)
+            .unwrap_or(right_parent_x);
+
+        left_parent_x
+            .total_cmp(&right_parent_x)
+            .then_with(|| left_child_x.total_cmp(&right_child_x))
+            .then_with(|| left.parent_idx.cmp(&right.parent_idx))
+    });
+    groups
+}
+
 impl GpuiRoot {
     /// Builds the canvas layer that paints all edge lines and family bracket connectors.
     pub(crate) fn render_tree_canvas_layer(
@@ -73,8 +193,16 @@ impl GpuiRoot {
         let pan_y = self.tree.pan_y;
         let half_w = self.half_w();
         let half_h = self.half_h();
-        let line_width = (1.4 * zoom_scale.sqrt()).clamp(0.8, 3.2);
-        let edge_muted_color: gpui::Rgba = theme.tokens.colors.text.muted.into();
+        let line_width = (1.5 * zoom_scale.sqrt()).clamp(0.9, 3.4);
+        // Elevate the parent edge color slightly above pure muted so lineage lines
+        // remain visible at all zoom levels without becoming distracting.
+        let base_muted: gpui::Rgba = theme.tokens.colors.text.muted.into();
+        let edge_muted_color = gpui::Rgba {
+            r: base_muted.r + (1.0 - base_muted.r) * 0.22,
+            g: base_muted.g + (1.0 - base_muted.g) * 0.22,
+            b: base_muted.b + (1.0 - base_muted.b) * 0.22,
+            a: base_muted.a,
+        };
         let edge_cyan_color: gpui::Rgba = theme.tokens.colors.tech.code_inline.into();
         let edge_spouse_color: gpui::Rgba = theme.tokens.colors.accent.default.into();
         let edge_spouse_child_color: gpui::Rgba = theme.tokens.colors.accent.hover.into();
@@ -104,6 +232,22 @@ impl GpuiRoot {
                 skip
             })
             .unwrap_or_default();
+        let shared_parent_child_bus_groups = layout
+            .as_ref()
+            .map(|lay| collect_shared_parent_child_bus_groups(lay, &bracket_skip_edges))
+            .unwrap_or_default();
+        let shared_parent_child_bus_edge_map: HashMap<usize, usize> =
+            shared_parent_child_bus_groups
+                .iter()
+                .enumerate()
+                .flat_map(|(group_idx, group)| {
+                    group
+                        .edge_indices
+                        .iter()
+                        .copied()
+                        .map(move |edge_idx| (edge_idx, group_idx))
+                })
+                .collect();
 
         canvas(
             move |_, _, _| {},
@@ -131,6 +275,7 @@ impl GpuiRoot {
                 enum ConnectorLaneRef {
                     Regular(usize),
                     Bracket(usize),
+                    SharedBus(usize),
                 }
 
                 struct RoutedParentChildEdge {
@@ -148,12 +293,31 @@ impl GpuiRoot {
                     use_curved: bool,
                 }
 
+                struct SharedParentChildBus {
+                    parent_x: f32,
+                    child_xs: Vec<f32>,
+                    parent_bottom: f32,
+                    child_top: f32,
+                    left_x: f32,
+                    right_x: f32,
+                    top_order_x: f32,
+                    bottom_order_x: f32,
+                    base_bus_y: f32,
+                    stroke_color: gpui::Rgba,
+                    stroke_width: f32,
+                    use_curved: bool,
+                }
+
                 let mut routed_parent_child_edges: Vec<RoutedParentChildEdge> = Vec::new();
+                let mut shared_parent_child_buses: Vec<SharedParentChildBus> = Vec::new();
                 let mut lane_groups: HashMap<(i32, i32), Vec<ConnectorLaneRef>> = HashMap::new();
 
                 // ── Regular edges (skipping bracket-replaced ones) ──────────
-                for edge in &layout.edges {
+                for (edge_idx, edge) in layout.edges.iter().enumerate() {
                     if bracket_skip_edges.contains(&(edge.from, edge.to)) {
+                        continue;
+                    }
+                    if shared_parent_child_bus_edge_map.contains_key(&edge_idx) {
                         continue;
                     }
                     let Some(from) = layout.nodes.get(edge.from) else {
@@ -324,6 +488,63 @@ impl GpuiRoot {
                         }
                     };
 
+                for group in &shared_parent_child_bus_groups {
+                    let Some(parent_node) = layout.nodes.get(group.parent_idx) else {
+                        continue;
+                    };
+                    let child_nodes: Vec<&VisualNode> = group
+                        .child_indices
+                        .iter()
+                        .filter_map(|&child_idx| layout.nodes.get(child_idx))
+                        .collect();
+                    if child_nodes.len() < 2 {
+                        continue;
+                    }
+
+                    let parent_x = scene_x(parent_node.center.x);
+                    let parent_y = scene_y(parent_node.center.y);
+                    let child_xs: Vec<f32> = child_nodes
+                        .iter()
+                        .map(|node| scene_x(node.center.x))
+                        .collect();
+                    let child_centroid_x =
+                        child_xs.iter().sum::<f32>() / child_xs.len().max(1) as f32;
+                    let child_cy = child_nodes
+                        .iter()
+                        .map(|node| scene_y(node.center.y))
+                        .next()
+                        .unwrap_or(parent_y + zoom_value * V_SPACING);
+                    let parent_bottom = parent_y + card_bottom_px;
+                    let child_top = child_cy - anchor_r;
+                    let min_gap_px = CARD_TOP_OFFSET * 0.75;
+                    let gap = (child_top - parent_bottom).max(min_gap_px);
+                    let (left_x, right_x) = bracket_horizontal_extent(parent_x, &child_xs, 12.0);
+
+                    let bus_idx = shared_parent_child_buses.len();
+                    shared_parent_child_buses.push(SharedParentChildBus {
+                        parent_x,
+                        child_xs,
+                        parent_bottom,
+                        child_top,
+                        left_x,
+                        right_x,
+                        top_order_x: parent_x,
+                        bottom_order_x: child_centroid_x,
+                        base_bus_y: child_top - gap * 0.24,
+                        stroke_color: edge_color(
+                            EdgeRole::Child,
+                            edge_muted_color,
+                            edge_cyan_color,
+                        ),
+                        stroke_width: line_width,
+                        use_curved: curved_edges,
+                    });
+                    lane_groups
+                        .entry(group.row_key)
+                        .or_default()
+                        .push(ConnectorLaneRef::SharedBus(bus_idx));
+                }
+
                 // First pass: collect bracket extents (in screen px) so we can resolve horizontal overlaps.
                 struct BracketInfo {
                     rx: f32,
@@ -451,6 +672,12 @@ impl GpuiRoot {
                                 bracket_items[idx].left_x,
                                 bracket_items[idx].right_x,
                             ),
+                            ConnectorLaneRef::SharedBus(idx) => (
+                                shared_parent_child_buses[idx].top_order_x,
+                                shared_parent_child_buses[idx].bottom_order_x,
+                                shared_parent_child_buses[idx].left_x,
+                                shared_parent_child_buses[idx].right_x,
+                            ),
                         };
                         let (top_b, bottom_b, left_b, right_b) = match *b {
                             ConnectorLaneRef::Regular(idx) => (
@@ -464,6 +691,12 @@ impl GpuiRoot {
                                 bracket_items[idx].bottom_order_x,
                                 bracket_items[idx].left_x,
                                 bracket_items[idx].right_x,
+                            ),
+                            ConnectorLaneRef::SharedBus(idx) => (
+                                shared_parent_child_buses[idx].top_order_x,
+                                shared_parent_child_buses[idx].bottom_order_x,
+                                shared_parent_child_buses[idx].left_x,
+                                shared_parent_child_buses[idx].right_x,
                             ),
                         };
                         top_a
@@ -484,6 +717,10 @@ impl GpuiRoot {
                                 bracket_items[idx].top_order_x,
                                 bracket_items[idx].bottom_order_x,
                             ),
+                            ConnectorLaneRef::SharedBus(idx) => (
+                                shared_parent_child_buses[idx].top_order_x,
+                                shared_parent_child_buses[idx].bottom_order_x,
+                            ),
                         })
                         .collect();
                     let group_has_inversion = order_pairs_have_inversion(&order_pairs);
@@ -491,8 +728,9 @@ impl GpuiRoot {
                     let layer_count = if group_has_inversion {
                         for (layer_idx, lane_ref) in ordered.iter().enumerate() {
                             let index_key = match *lane_ref {
-                                ConnectorLaneRef::Regular(idx) => idx << 1,
-                                ConnectorLaneRef::Bracket(idx) => (idx << 1) | 1,
+                                ConnectorLaneRef::Regular(idx) => idx * 3,
+                                ConnectorLaneRef::Bracket(idx) => idx * 3 + 1,
+                                ConnectorLaneRef::SharedBus(idx) => idx * 3 + 2,
                             };
                             assignments.insert(index_key, layer_idx);
                         }
@@ -502,14 +740,19 @@ impl GpuiRoot {
                         for lane_ref in &ordered {
                             let (index_key, left_x, right_x) = match *lane_ref {
                                 ConnectorLaneRef::Regular(idx) => (
-                                    idx << 1,
+                                    idx * 3,
                                     routed_parent_child_edges[idx].left_x,
                                     routed_parent_child_edges[idx].right_x,
                                 ),
                                 ConnectorLaneRef::Bracket(idx) => (
-                                    (idx << 1) | 1,
+                                    idx * 3 + 1,
                                     bracket_items[idx].left_x,
                                     bracket_items[idx].right_x,
+                                ),
+                                ConnectorLaneRef::SharedBus(idx) => (
+                                    idx * 3 + 2,
+                                    shared_parent_child_buses[idx].left_x,
+                                    shared_parent_child_buses[idx].right_x,
                                 ),
                             };
                             let mut assigned_layer = None;
@@ -551,6 +794,12 @@ impl GpuiRoot {
                                     .max(0.0)
                                     * 0.5
                             }
+                            ConnectorLaneRef::SharedBus(idx) => {
+                                let item = &shared_parent_child_buses[idx];
+                                ((item.child_top - item.parent_bottom) - EDGE_MIN_SEP_PX * 2.0)
+                                    .max(0.0)
+                                    * 0.5
+                            }
                         })
                         .fold(f32::INFINITY, f32::min);
                     let adaptive_gap = if max_step > 0.0 && group_half_span.is_finite() {
@@ -562,8 +811,9 @@ impl GpuiRoot {
 
                     for lane_ref in group {
                         let index_key = match *lane_ref {
-                            ConnectorLaneRef::Regular(idx) => idx << 1,
-                            ConnectorLaneRef::Bracket(idx) => (idx << 1) | 1,
+                            ConnectorLaneRef::Regular(idx) => idx * 3,
+                            ConnectorLaneRef::Bracket(idx) => idx * 3 + 1,
+                            ConnectorLaneRef::SharedBus(idx) => idx * 3 + 2,
                         };
                         let layer_idx = assignments.get(&index_key).copied().unwrap_or(0);
                         let offset = strict_layer_offset(layer_idx, layer_count, adaptive_gap);
@@ -583,6 +833,18 @@ impl GpuiRoot {
                             ConnectorLaneRef::Bracket(idx) => {
                                 bracket_items[idx].lane_offset_px = offset;
                                 bracket_items[idx].use_curved = group_curved;
+                            }
+                            ConnectorLaneRef::SharedBus(idx) => {
+                                let item = &mut shared_parent_child_buses[idx];
+                                let lane_min = item.parent_bottom + EDGE_MIN_SEP_PX;
+                                let lane_max = item.child_top - EDGE_MIN_SEP_PX;
+                                if lane_min <= lane_max {
+                                    item.base_bus_y =
+                                        (item.base_bus_y + offset).clamp(lane_min, lane_max);
+                                } else {
+                                    item.base_bus_y = (item.parent_bottom + item.child_top) * 0.5;
+                                }
+                                item.use_curved = group_curved;
                             }
                         }
                     }
@@ -620,6 +882,136 @@ impl GpuiRoot {
                         if let Ok(path) = builder.build() {
                             window.paint_path(path, item.stroke_color);
                         }
+                    }
+                }
+
+                for item in &shared_parent_child_buses {
+                    if item.child_xs.is_empty() {
+                        continue;
+                    }
+
+                    let child_min_x = item.child_xs.iter().cloned().fold(f32::INFINITY, f32::min);
+                    let child_max_x = item
+                        .child_xs
+                        .iter()
+                        .cloned()
+                        .fold(f32::NEG_INFINITY, f32::max);
+                    let mut domain_left = child_min_x - 10.0;
+                    let mut domain_right = child_max_x + 10.0;
+                    if domain_left > domain_right {
+                        let collapsed = (domain_left + domain_right) * 0.5;
+                        domain_left = collapsed;
+                        domain_right = collapsed;
+                    }
+                    domain_left = domain_left.min(item.parent_x);
+                    domain_right = domain_right.max(item.parent_x);
+
+                    let mut bus_left = item.parent_x;
+                    let mut bus_right = item.parent_x;
+                    let bus_anchor_by_child_idx: Vec<f32> = item
+                        .child_xs
+                        .iter()
+                        .map(|&child_x| child_x.clamp(domain_left, domain_right))
+                        .inspect(|&bus_x| {
+                            bus_left = bus_left.min(bus_x);
+                            bus_right = bus_right.max(bus_x);
+                        })
+                        .collect();
+
+                    let trunk = vec![
+                        NodePoint::new(item.parent_x, item.parent_bottom),
+                        NodePoint::new(item.parent_x, item.base_bus_y),
+                    ];
+                    paint_segments(&trunk, item.stroke_color, item.stroke_width, window);
+
+                    let bus = vec![
+                        NodePoint::new(bus_left, item.base_bus_y),
+                        NodePoint::new(bus_right, item.base_bus_y),
+                    ];
+                    paint_segments(&bus, item.stroke_color, item.stroke_width, window);
+
+                    for (child_idx, &child_x) in item.child_xs.iter().enumerate() {
+                        let bus_x = bus_anchor_by_child_idx[child_idx];
+                        if item.use_curved {
+                            let vertical_span = (item.child_top - item.base_bus_y).abs().max(1.0);
+                            let dx = child_x - bus_x;
+                            let bow = if dx.abs() < 10.0 {
+                                0.0
+                            } else {
+                                dx.signum() * (dx.abs() * 0.20).clamp(1.8, 5.5)
+                            };
+                            let drop = sample_cubic(
+                                NodePoint::new(bus_x, item.base_bus_y),
+                                NodePoint::new(bus_x + bow, item.base_bus_y + vertical_span * 0.38),
+                                NodePoint::new(child_x, item.child_top - vertical_span * 0.28),
+                                NodePoint::new(child_x, item.child_top),
+                                6,
+                            );
+                            paint_polyline(&drop, item.stroke_color, item.stroke_width, window);
+                        } else {
+                            let drop = if (bus_x - child_x).abs() <= 0.5 {
+                                vec![
+                                    NodePoint::new(bus_x, item.base_bus_y),
+                                    NodePoint::new(child_x, item.child_top),
+                                ]
+                            } else {
+                                vec![
+                                    NodePoint::new(bus_x, item.base_bus_y),
+                                    NodePoint::new(bus_x, item.child_top),
+                                    NodePoint::new(child_x, item.child_top),
+                                ]
+                            };
+                            paint_segments(&drop, item.stroke_color, item.stroke_width, window);
+                        }
+                    }
+                }
+
+                // ── Sibling-group buses (no visible parents) ───────────────
+                // Draw a horizontal bar connecting all siblings in the group
+                // and a short upward stem from the midpoint to signal that a
+                // shared parent exists off-screen.
+                for group in &layout.sibling_groups {
+                    let group_nodes: Vec<&VisualNode> = group
+                        .iter()
+                        .filter_map(|&gi| layout.nodes.get(gi))
+                        .collect();
+                    if group_nodes.len() < 2 {
+                        continue;
+                    }
+                    let mut xs: Vec<f32> =
+                        group_nodes.iter().map(|n| scene_x(n.center.x)).collect();
+                    xs.sort_by(|a, b| a.total_cmp(b));
+                    let sibling_y = group_nodes
+                        .first()
+                        .map(|n| scene_y(n.center.y))
+                        .unwrap_or(0.0);
+                    let bus_y = sibling_y - anchor_r;
+                    let left_x = xs[0];
+                    let right_x = *xs.last().unwrap();
+                    let mid_x = (left_x + right_x) * 0.5;
+
+                    let sib_color =
+                        edge_color(EdgeRole::Sibling, edge_muted_color, edge_cyan_color);
+                    // Horizontal bus
+                    let bus = vec![
+                        NodePoint::new(left_x, bus_y),
+                        NodePoint::new(right_x, bus_y),
+                    ];
+                    paint_segments(&bus, sib_color, line_width, window);
+                    // Short upward stem from midpoint
+                    let stem_len = anchor_r * 0.9;
+                    let stem = vec![
+                        NodePoint::new(mid_x, bus_y),
+                        NodePoint::new(mid_x, bus_y - stem_len),
+                    ];
+                    paint_segments(&stem, sib_color, line_width, window);
+                    // Vertical drop to each sibling card
+                    for &cx in &xs {
+                        let drop = vec![
+                            NodePoint::new(cx, bus_y),
+                            NodePoint::new(cx, sibling_y - card_top_offset),
+                        ];
+                        paint_segments(&drop, sib_color, line_width, window);
                     }
                 }
 
@@ -904,10 +1296,30 @@ impl GpuiRoot {
 #[cfg(test)]
 mod tests {
     use super::{
-        bracket_arm_curve_points, bracket_horizontal_extent, order_pairs_have_inversion,
-        strict_layer_offset,
+        bracket_arm_curve_points, bracket_horizontal_extent,
+        collect_shared_parent_child_bus_groups, order_pairs_have_inversion, strict_layer_offset,
     };
-    use crate::gui::views::tree_types::NodePoint;
+    use crate::gui::V_SPACING;
+    use crate::gui::views::tree_types::{
+        EdgeRole, GraphLayout, NodePoint, NodeRole, VisualEdge, VisualNode,
+    };
+
+    fn test_node(person_id: &str, x: f32, y: f32, role: NodeRole) -> VisualNode {
+        VisualNode {
+            person_id: person_id.to_string(),
+            name: person_id.to_string(),
+            center: NodePoint::new(x, y),
+            role,
+            is_stub: false,
+            gender: None,
+            has_portrait: false,
+            portrait_url: None,
+            years_label: None,
+            has_parents: false,
+            has_children: false,
+            has_spouse: false,
+        }
+    }
 
     fn orthogonal_single_child_bracket_segments(
         rx: f32,
@@ -1023,6 +1435,102 @@ mod tests {
     fn order_pairs_have_inversion_detects_crossed_band_order() {
         assert!(!order_pairs_have_inversion(&[(0.0, 10.0), (20.0, 30.0)]));
         assert!(order_pairs_have_inversion(&[(0.0, 30.0), (20.0, 10.0)]));
+    }
+
+    #[test]
+    fn shared_parent_child_bus_groups_multi_child_edges_for_one_parent() {
+        let layout = GraphLayout {
+            nodes: vec![
+                test_node("parent", 0.0, 0.0, NodeRole::Root),
+                test_node("left", -230.0, V_SPACING, NodeRole::Child),
+                test_node("mid", 0.0, V_SPACING, NodeRole::Child),
+                test_node("right", 230.0, V_SPACING, NodeRole::Child),
+                test_node("other_parent", 460.0, 0.0, NodeRole::Root),
+                test_node("only_child", 460.0, V_SPACING, NodeRole::Child),
+            ],
+            edges: vec![
+                VisualEdge {
+                    from: 0,
+                    to: 1,
+                    role: EdgeRole::Child,
+                },
+                VisualEdge {
+                    from: 0,
+                    to: 2,
+                    role: EdgeRole::Child,
+                },
+                VisualEdge {
+                    from: 0,
+                    to: 3,
+                    role: EdgeRole::Child,
+                },
+                VisualEdge {
+                    from: 4,
+                    to: 5,
+                    role: EdgeRole::Child,
+                },
+            ],
+            family_brackets: Vec::new(),
+            sibling_groups: Vec::new(),
+        };
+
+        let groups = collect_shared_parent_child_bus_groups(&layout, &Default::default());
+
+        assert_eq!(groups.len(), 1);
+        assert_eq!(groups[0].parent_idx, 0);
+        assert_eq!(groups[0].child_indices, vec![1, 2, 3]);
+        assert_eq!(groups[0].edge_indices, vec![0, 1, 2]);
+        assert_eq!(groups[0].row_key, (0, 1));
+    }
+
+    #[test]
+    fn shared_parent_child_bus_groups_ignore_bracket_replaced_edges() {
+        let layout = GraphLayout {
+            nodes: vec![
+                test_node("root", 0.0, 0.0, NodeRole::Root),
+                test_node("spouse", 230.0, 0.0, NodeRole::Spouse),
+                test_node("left", -115.0, V_SPACING, NodeRole::Child),
+                test_node("right", 115.0, V_SPACING, NodeRole::Child),
+            ],
+            edges: vec![
+                VisualEdge {
+                    from: 0,
+                    to: 2,
+                    role: EdgeRole::Child,
+                },
+                VisualEdge {
+                    from: 0,
+                    to: 3,
+                    role: EdgeRole::Child,
+                },
+                VisualEdge {
+                    from: 1,
+                    to: 2,
+                    role: EdgeRole::Child,
+                },
+                VisualEdge {
+                    from: 1,
+                    to: 3,
+                    role: EdgeRole::Child,
+                },
+            ],
+            family_brackets: vec![(0, 1, vec![2, 3])],
+            sibling_groups: Vec::new(),
+        };
+
+        let mut bracket_skip = std::collections::HashSet::new();
+        bracket_skip.insert((0, 2));
+        bracket_skip.insert((2, 0));
+        bracket_skip.insert((0, 3));
+        bracket_skip.insert((3, 0));
+        bracket_skip.insert((1, 2));
+        bracket_skip.insert((2, 1));
+        bracket_skip.insert((1, 3));
+        bracket_skip.insert((3, 1));
+
+        let groups = collect_shared_parent_child_bus_groups(&layout, &bracket_skip);
+
+        assert!(groups.is_empty());
     }
 
     #[test]

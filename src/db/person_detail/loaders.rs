@@ -16,7 +16,30 @@ pub(super) fn load_person_detail_person(
     let mut stmt = conn
         .prepare_cached(
             "
-            SELECT p.person_id, p.name, p.gender, p.lifespan,
+            SELECT p.person_id,
+                   COALESCE(
+                       NULLIF(trim(p.name), ''),
+                       (
+                           SELECT COALESCE(
+                               NULLIF(trim(pn.full_text), ''),
+                               NULLIF(
+                                   trim(
+                                       COALESCE(pn.prefix || ' ', '') ||
+                                       COALESCE(pn.given_name || ' ', '') ||
+                                       COALESCE(pn.surname || ' ', '') ||
+                                       COALESCE(pn.suffix, '')
+                                   ),
+                                   ''
+                               )
+                           )
+                           FROM person_names pn
+                           WHERE pn.person_id = p.person_id
+                             AND pn.preferred = 1
+                           ORDER BY pn.id ASC
+                           LIMIT 1
+                       )
+                   ) AS name,
+                   p.gender, p.lifespan,
                    p.birth_date, p.birth_place, p.death_date, p.death_place,
                    p.updated_at, pss.last_fetched_at,
                    (

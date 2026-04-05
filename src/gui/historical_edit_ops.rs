@@ -114,6 +114,7 @@ impl GpuiRoot {
             .and_then(|conn| db::events::upsert_historical_event(&conn, &params))
         {
             Ok(_) => {
+                self.mark_project_dirty();
                 self.set_info(i18n::t(self.lang).status_event_saved);
                 self.historical.form_show = false;
                 self.historical.loaded = false;
@@ -291,6 +292,9 @@ impl GpuiRoot {
                                 this.historical.loaded = false;
                                 this.historical.page = 0;
                                 this.load_historical_if_needed(cx);
+                                if report.stored_global > 0 || report.stored_local > 0 {
+                                    this.mark_project_dirty();
+                                }
                                 this.set_info(format!(
                                     "History synced: {} years · global {} · local {} ({})",
                                     report.years_processed,

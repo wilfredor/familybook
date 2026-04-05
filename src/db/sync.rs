@@ -37,6 +37,22 @@ pub fn list_sync_queue(conn: &Connection, limit: usize) -> Result<Vec<String>> {
         .context("collect list_sync_queue")
 }
 
+pub fn count_sync_queue(conn: &Connection) -> Result<usize> {
+    let count: i64 = conn
+        .query_row(
+            "SELECT COUNT(DISTINCT person_id)
+             FROM sync_queue
+             WHERE status = 'pending'
+               AND person_id IS NOT NULL
+               AND person_id != ''",
+            [],
+            |row| row.get(0),
+        )
+        .context("count_sync_queue")?;
+    #[allow(clippy::cast_sign_loss)]
+    Ok(count as usize)
+}
+
 pub fn mark_sync_done(conn: &Connection, person_id: &str) -> Result<()> {
     let now = crate::db::events::utc_now();
     conn.execute(

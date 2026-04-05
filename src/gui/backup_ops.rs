@@ -1,6 +1,229 @@
 use super::*;
 
+// ── SHA-256 sidecar helpers ───────────────────────────────────────────────────
+
+/// Outcome of checking a `.fbook.sha256` sidecar file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Sha256Verify {
+    /// Sidecar exists and hash matches the file on disk.
+    Ok,
+    /// Sidecar present but hash does not match (possible corruption).
+    Mismatch { expected: String, actual: String },
+    /// No sidecar file found — cannot verify.
+    NoSidecar,
+}
+
+/// Compute SHA-256 of `path` and write the hex digest to `{path}.sha256`.
+/// Returns the lowercase hex digest on success.
+pub(crate) fn write_sha256_sidecar(path: &std::path::Path) -> anyhow::Result<String> {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+
+    let mut file = std::fs::File::open(path)
+        .with_context(|| format!("sha256 open {}", path.display()))?;
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 65536];
+    loop {
+        let n = file.read(&mut buf)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    let hex = format!("{:x}", hasher.finalize());
+    let fname = path
+        .file_name()
+        .and_then(|s| s.to_str())
+        .unwrap_or("file");
+    let sidecar = format!("{hex}  {fname}\n");
+    let sidecar_path = sidecar_path_for(path);
+    std::fs::write(&sidecar_path, sidecar)
+        .with_context(|| format!("sha256 write {}", sidecar_path.display()))?;
+    Ok(hex)
+}
+
+/// Return the sidecar path for a given `.fbook` file: `{path}.sha256`.
+fn sidecar_path_for(path: &std::path::Path) -> std::path::PathBuf {
+    let mut p = path.to_path_buf().into_os_string();
+    p.push(".sha256");
+    std::path::PathBuf::from(p)
+}
+
+/// Verify the SHA-256 sidecar file for `path`, if it exists.
+pub(crate) fn verify_sha256_sidecar(path: &std::path::Path) -> Sha256Verify {
+    use sha2::{Digest, Sha256};
+    use std::io::Read;
+
+    let sidecar_path = sidecar_path_for(path);
+    let Ok(sidecar_content) = std::fs::read_to_string(&sidecar_path) else {
+        return Sha256Verify::NoSidecar;
+    };
+    let expected = sidecar_content
+        .split_whitespace()
+        .next()
+        .unwrap_or("")
+        .to_lowercase();
+    if expected.is_empty() {
+        return Sha256Verify::NoSidecar;
+    }
+
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return Sha256Verify::NoSidecar;
+    };
+    let mut hasher = Sha256::new();
+    let mut buf = [0u8; 65536];
+    loop {
+        let Ok(n) = file.read(&mut buf) else { break };
+        if n == 0 {
+            break;
+        }
+        hasher.update(&buf[..n]);
+    }
+    let actual = format!("{:x}", hasher.finalize());
+
+    if actual == expected {
+        Sha256Verify::Ok
+    } else {
+        Sha256Verify::Mismatch { expected, actual }
+    }
+}
+
 impl GpuiRoot {
+    fn queue_or_start_project_save(
+        &mut self,
+        path: PathBuf,
+        kind: ProjectSaveRequestKind,
+        cx: &mut Context<GpuiRoot>,
+    ) {
+        if self.fbook_busy && self.project_save_state == ProjectSaveState::Saving {
+            self.queue_project_save(path, kind);
+            return;
+        }
+
+        let db_path = self.db_path.clone();
+        let assets_path = self.assets_path.clone();
+        let requested_seq = self.begin_project_save_seq();
+
+        self.fbook_busy = true;
+        match kind {
+            ProjectSaveRequestKind::Export => {
+                self.set_info(i18n::t(self.lang).status_exporting_fbook.to_string());
+            }
+            ProjectSaveRequestKind::Save => {
+                self.set_info(i18n::t(self.lang).status_saving_project.to_string());
+            }
+        }
+        cx.notify();
+
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let save_path = path.clone();
+                    let result: anyhow::Result<(
+                        familybook::fbook::export::FbookManifest,
+                        PathBuf,
+                        ProjectSaveRequestKind,
+                        u64,
+                    )> = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let mut conn = db::open_connection(&db_path)
+                                .with_context(|| format!("open db {}", db_path.display()))?;
+                            let manifest = familybook::fbook::export::export_fbook(
+                                &mut conn,
+                                &assets_path,
+                                &path,
+                            )?;
+                            // Write SHA-256 sidecar — non-fatal if it fails.
+                            if let Err(e) = write_sha256_sidecar(&path) {
+                                log::warn!("sha256 sidecar write failed: {e:#}");
+                            }
+                            Ok((manifest, path, kind, requested_seq))
+                        })
+                        .await;
+
+                    this.update(
+                        &mut cx,
+                        |this: &mut GpuiRoot, cx: &mut Context<GpuiRoot>| {
+                            this.fbook_busy = false;
+                            match result {
+                                Ok((manifest, saved_path, saved_kind, saved_seq)) => {
+                                    recent_files::add_recent(&saved_path);
+                                    this.current_fbook_path = Some(saved_path.clone());
+                                    this.startup_recovery_offer = None;
+                                    this.workspace_recovery_mode = false;
+                                    this.persist_last_open_project_path(Some(&saved_path));
+
+                                    let is_clean = this.finish_project_save_seq(saved_seq);
+                                    if matches!(saved_kind, ProjectSaveRequestKind::Export) {
+                                        let _ = open::that_detached(&saved_path);
+                                    }
+
+                                    let t = i18n::t(this.lang);
+                                    match saved_kind {
+                                        ProjectSaveRequestKind::Export => {
+                                            this.set_info(format!(
+                                                "{}: {} ({} personas, {} archivos): {}",
+                                                t.status_fbook_exported,
+                                                manifest.root_person_name.as_deref().unwrap_or(""),
+                                                manifest.persons_count,
+                                                manifest.media_count,
+                                                saved_path.display()
+                                            ));
+                                        }
+                                        ProjectSaveRequestKind::Save => {
+                                            this.set_info(format!(
+                                                "Guardado: {} ({} personas): {}",
+                                                manifest.root_person_name.as_deref().unwrap_or(""),
+                                                manifest.persons_count,
+                                                save_path.display()
+                                            ));
+                                        }
+                                    }
+
+                                    if let Some(next_save) = this.take_pending_project_save() {
+                                        this.queue_or_start_project_save(
+                                            next_save.path,
+                                            next_save.kind,
+                                            cx,
+                                        );
+                                        return;
+                                    }
+
+                                    if !is_clean
+                                        && this.continue_pending_project_action_after_save
+                                        && let Some(path) = this.current_fbook_path.clone()
+                                    {
+                                        this.queue_or_start_project_save(
+                                            path,
+                                            ProjectSaveRequestKind::Save,
+                                            cx,
+                                        );
+                                        return;
+                                    }
+
+                                    if is_clean {
+                                        this.resume_pending_project_action_after_save(cx);
+                                    }
+                                }
+                                Err(e) => {
+                                    this.clear_pending_project_action();
+                                    this.pending_project_save = None;
+                                    this.mark_project_save_failed();
+                                    this.set_error(format!("guardar .fbook: {e:#}"));
+                                }
+                            }
+                            cx.notify();
+                        },
+                    )
+                    .ok();
+                }
+            },
+        )
+        .detach();
+    }
+
     pub(crate) fn export_svg_to_path(&mut self, path: &std::path::Path) -> Result<()> {
         crate::tree_export::export_svg(
             self.tree.pedigree.as_ref(),
@@ -192,61 +415,10 @@ impl GpuiRoot {
             .add_filter("FamilyBook Project", &["fbook"])
             .save_file()
         else {
+            self.clear_pending_project_action();
             return;
         };
-
-        let db_path = self.db_path.clone();
-        let assets_path = self.assets_path.clone();
-
-        self.fbook_busy = true;
-        self.set_info(i18n::t(self.lang).status_exporting_fbook.to_string());
-        cx.notify();
-
-        cx.spawn(
-            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-                let mut cx = cx.clone();
-                async move {
-                    let result: anyhow::Result<(
-                        familybook::fbook::export::FbookManifest,
-                        PathBuf,
-                    )> = cx
-                        .background_executor()
-                        .spawn(async move {
-                            let conn = db::open_connection(&db_path)
-                                .with_context(|| format!("open db {}", db_path.display()))?;
-                            familybook::fbook::export::export_fbook(&conn, &assets_path, &out_path)
-                                .map(|m| (m, out_path))
-                        })
-                        .await;
-
-                    this.update(
-                        &mut cx,
-                        |this: &mut GpuiRoot, cx: &mut Context<GpuiRoot>| {
-                            this.fbook_busy = false;
-                            match result {
-                                Ok((manifest, path)) => {
-                                    this.current_fbook_path = Some(path.clone());
-                                    let _ = open::that_detached(&path);
-                                    let t = i18n::t(this.lang);
-                                    this.set_info(format!(
-                                        "{}: {} ({} personas, {} archivos): {}",
-                                        t.status_fbook_exported,
-                                        manifest.root_person_name.as_deref().unwrap_or(""),
-                                        manifest.persons_count,
-                                        manifest.media_count,
-                                        path.display()
-                                    ));
-                                }
-                                Err(e) => this.set_error(format!("export .fbook: {e:#}")),
-                            }
-                            cx.notify();
-                        },
-                    )
-                    .ok();
-                }
-            },
-        )
-        .detach();
+        self.queue_or_start_project_save(out_path, ProjectSaveRequestKind::Export, cx);
     }
 
     /// Quick-save to an existing path (no file picker).
@@ -255,64 +427,25 @@ impl GpuiRoot {
         out_path: std::path::PathBuf,
         cx: &mut Context<GpuiRoot>,
     ) {
-        let db_path = self.db_path.clone();
-        let assets_path = self.assets_path.clone();
-
-        self.fbook_busy = true;
-        self.set_info(i18n::t(self.lang).status_saving_project.to_string());
-        cx.notify();
-
-        cx.spawn(
-            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-                let mut cx = cx.clone();
-                async move {
-                    let save_path = out_path.clone();
-                    let result: anyhow::Result<(
-                        familybook::fbook::export::FbookManifest,
-                        PathBuf,
-                    )> = cx
-                        .background_executor()
-                        .spawn(async move {
-                            let conn = db::open_connection(&db_path)
-                                .with_context(|| format!("open db {}", db_path.display()))?;
-                            familybook::fbook::export::export_fbook(&conn, &assets_path, &out_path)
-                                .map(|m| (m, out_path))
-                        })
-                        .await;
-
-                    this.update(
-                        &mut cx,
-                        |this: &mut GpuiRoot, cx: &mut Context<GpuiRoot>| {
-                            this.fbook_busy = false;
-                            match result {
-                                Ok((manifest, path)) => {
-                                    this.current_fbook_path = Some(path.clone());
-                                    this.set_info(format!(
-                                        "Guardado: {} ({} personas): {}",
-                                        manifest.root_person_name.as_deref().unwrap_or(""),
-                                        manifest.persons_count,
-                                        save_path.display()
-                                    ));
-                                }
-                                Err(e) => this.set_error(format!("guardar .fbook: {e:#}")),
-                            }
-                            cx.notify();
-                        },
-                    )
-                    .ok();
-                }
-            },
-        )
-        .detach();
+        self.queue_or_start_project_save(out_path, ProjectSaveRequestKind::Save, cx);
     }
 
-    pub(crate) fn restore_auto_backup(&mut self, backup_path: PathBuf) -> Result<()> {
+    pub(crate) fn restore_auto_backup(
+        &mut self,
+        backup_path: PathBuf,
+        cx: &mut Context<GpuiRoot>,
+    ) -> Result<()> {
         self.auto_backup_restore_confirm = None;
         restore_full_zip_archive(&backup_path, &self.db_path, &self.assets_path)?;
 
         self.reset_in_memory_state();
-        self.reload_after_import()
+        self.reload_after_import(cx)
             .context("reload after auto backup restore")?;
+        self.activate_workspace(View::Explorer);
+        self.current_fbook_path = None;
+        self.workspace_recovery_mode = true;
+        self.persist_last_open_project_path(None);
+        self.mark_project_dirty();
 
         self.set_info(format!(
             "Automatic backup restored: {}. Data reloaded.",

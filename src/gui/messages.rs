@@ -135,20 +135,30 @@ pub(crate) enum AppMessage {
     // ─── Project management ─────────────────────────────────────────────────
     /// Quick save to current_fbook_path, or picker if none
     SaveProject,
-    /// New project with confirmation dialog
+    /// Create a new empty project backed by a `.fbook`
     NewProject,
     /// Open a .fbook file (shows file picker, then imports)
     OpenFbook,
+    /// Start the "new project from FamilySearch" flow
+    StartFamilySearchProject,
     /// Show the "recent projects" modal overlay
     ShowRecentFbooks,
     /// Open a specific .fbook file from the recent list
     OpenRecentFbook(PathBuf),
+    /// Request app quit, respecting pending save/close semantics.
+    QuitApp,
     /// Show confirmation dialog before closing without saving
     CloseProject,
     /// User confirmed: proceed with close/new project
     ConfirmCloseProject,
     /// User cancelled the close confirmation
     DismissCloseProjectConfirm,
+    /// Resume the local recovered workspace from the previous session.
+    ResumeStartupRecovery,
+    /// Discard the recovered local workspace and open the saved .fbook version.
+    OpenSavedProjectFromRecovery,
+    /// Discard the recovered local workspace without opening anything else.
+    DiscardStartupRecovery,
 
     // ─── Backup / Data ─────────────────────────────────────────────────────────
     /// Back up DB as a SQLite file.
@@ -161,11 +171,11 @@ pub(crate) enum AppMessage {
     ExportGedcom,
     /// Export project as .fbook.
     ExportFbook,
-    /// Import backup (ZIP or 7z).
+    /// Create a new project from a backup archive or database file.
     ImportBackup,
     /// Import a .fbook project file.
     ImportFbook,
-    /// Import GEDCOM.
+    /// Create a new project from a GEDCOM file.
     ImportGedcom,
     /// Restore an automatic backup.
     RestoreAutoBackup(PathBuf),
@@ -281,6 +291,14 @@ pub(crate) enum AppMessage {
     },
     /// Export DNA data (matches + segments + clusters) to CSV files in `dir`.
     ExportDnaCsv,
+    /// Export only DNA matches to a CSV file.
+    ExportDnaMatchesCsv,
+    /// Export only shared segments to a CSV file.
+    ExportDnaSegmentsCsv,
+    /// Export traits to a CSV file.
+    ExportDnaTraitsCsv,
+    /// Export ethnicity data to a CSV file.
+    ExportDnaEthnicityCsv,
     /// Toggle the DNA export dropdown menu.
     ToggleDnaExportMenu,
     /// Export completed: show result message.
@@ -307,6 +325,98 @@ pub(crate) enum AppMessage {
         candidates: Vec<(familybook::dna::TreeLinkCandidate, String)>,
         status_map: std::collections::HashMap<String, String>,
     },
+
+    // ─── X-DNA filter (Fase 8) ───────────────────────────────────────────────
+    /// Toggle the "Solo X-DNA" filter in the Matches tab.
+    ToggleXDnaFilter,
+
+    // ─── Kit Comparator (Fase 13) ────────────────────────────────────────────
+    /// Add a person's kit to the comparator (up to 6).
+    AddCompareKit { person_id: String, name: String },
+    /// Remove a kit at `index` from the comparator.
+    RemoveCompareKit(usize),
+    /// Filter the comparator table to a specific chromosome (None = all).
+    SetCompareChrFilter(Option<String>),
+    /// Segments loaded async for the current kit selection.
+    CompareKitsLoaded(Vec<crate::gui::state::dna_state::CompareSegmentRow>),
+
+    // ─── Match prioritizer (Fase 3) ──────────────────────────────────────────
+    /// Toggle between "Lista" (false) and "Cola de trabajo" (true) in Tab 2.
+    ToggleMatchWorkQueue,
+    /// (Re)compute priority scores for all matches of `person_id`.
+    RecalculateMatchPriorities { person_id: String },
+    /// Async result: scores keyed by match_name.
+    MatchPrioritiesLoaded {
+        person_id: String,
+        scores: std::collections::HashMap<String, f32>,
+        reasons: std::collections::HashMap<String, Vec<String>>,
+        analyzed: std::collections::HashSet<String>,
+    },
+    /// Mark a single match as analyzed (or un-mark it).
+    ToggleMatchAnalyzed {
+        person_id: String,
+        match_name: String,
+    },
+
+    // ─── Research cases (Fase 4) ────────────────────────────────────────────
+    /// Load all cases for `person_id` from DB.
+    LoadCases { person_id: String },
+    /// Async result: list of cases loaded from DB.
+    CasesLoaded {
+        person_id: String,
+        cases: Vec<familybook::db::cases::ResearchCase>,
+    },
+    /// Create a new research case.
+    NewCase {
+        person_id: String,
+        title: String,
+        objective: String,
+    },
+    /// Async: a case was just created; update state with new case.
+    CaseCreated { case: familybook::db::cases::ResearchCase },
+    /// Change the status of a case ("active" / "paused" / "closed").
+    SetCaseStatus { case_id: i64, status: String },
+    /// Select a case by index in the cases list (or deselect with None).
+    SelectCase { index: Option<usize> },
+    /// Add the currently selected DNA match to the given case.
+    AddMatchToCase { case_id: i64, match_name: String },
+    /// Remove a match from a case.
+    RemoveMatchFromCase { case_id: i64, match_name: String },
+    /// Async result: matches linked to a case.
+    CaseMatchesLoaded {
+        case_id: i64,
+        matches: Vec<(String, String)>,
+    },
+    /// Toggle visibility of the "new case" form.
+    ToggleCaseForm,
+
+    // ─── Conflict detector (Fase 5) ─────────────────────────────────────────
+    /// Detect + persist DNA-tree conflicts for `person_id`.
+    RunConflictDetection { person_id: String },
+    /// Async result: conflicts loaded / detected for `person_id`.
+    ConflictsLoaded {
+        person_id: String,
+        conflicts: Vec<familybook::dna::conflict_detector::DnaConflict>,
+    },
+    /// Set the status of a conflict (acknowledged / deferred / active).
+    SetConflictStatus { conflict_id: i64, status: String },
+
+    // ─── MRCA Hypotheses (Fase 6) ────────────────────────────────────────────
+    /// Generate + persist MRCA hypotheses for the active case of `person_id`.
+    GenerateMrcaHypotheses { case_id: i64, person_id: String },
+    /// Async result: hypotheses loaded / generated for `case_id`.
+    MrcaHypothesesLoaded {
+        case_id: i64,
+        hypotheses: Vec<familybook::dna::mrca::MrcaHypothesis>,
+    },
+    /// Update status of a hypothesis ("active" | "validated" | "discarded").
+    SetHypothesisStatus { hypothesis_id: i64, status: String },
+    /// Select hypothesis at `index` as primary; None deselects.
+    SelectHypothesis { index: Option<usize> },
+    /// Set the secondary hypothesis for side-by-side compare.
+    SetCompareHypothesis { index: Option<usize> },
+    /// Change filter shown in hypotheses tab.
+    SetHypothesesFilter { filter: String },
 
     // ─── Haplogroup determination (snipsa engine) ────────────────────────────
     /// Import a Y-DNA or mtDNA mutation database JSON file (snipsa format).
@@ -408,6 +518,8 @@ pub(crate) enum AppMessage {
     ToggleLangCombo,
     /// Dismiss the current notice banner.
     DismissNotice,
+    /// Set the reopen-last-project preference (persisted to DB).
+    SetReopenLastProject(bool),
     /// Open/close the global search palette (Cmd+K).
     ToggleGlobalSearch,
     /// Navigate to a person from the global search palette.

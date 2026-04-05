@@ -11,7 +11,7 @@ use crate::sync::queue::SyncProgressEvent;
 use crate::sync::tree_import_db::{finalize_import_run, persist_person_bundle};
 use crate::sync::tree_import_helpers::{add_discovered_person, get_or_fetch_relations};
 use crate::sync::tree_import_media::download_pending_portraits;
-use crate::sync::tree_import_utils::{read_string, send_line, send_progress};
+use crate::sync::tree_import_utils::{send_line, send_progress};
 
 use super::bfs::{DiscoveryMode, discover_persons_bfs};
 use super::{CachedRelations, ImportSummary, PersistCounts, RelationIndex, TreeImportRequest};
@@ -369,8 +369,9 @@ pub(super) async fn run_tree_import_inner(
                 summary.sources += counts.sources;
                 summary.memories += counts.memories;
                 summary.media += counts.media;
-                let imported_name = read_string(&person.raw, "/display/name")
-                    .unwrap_or_else(|| "(unnamed)".to_string());
+                let imported_name =
+                    crate::sync::fs_mapper::preferred_display_name_from_fs_json(&person.raw)
+                        .unwrap_or_else(|| "(unnamed)".to_string());
                 send_line(
                     progress_tx,
                     format!(

@@ -84,6 +84,11 @@ impl GpuiRoot {
             _ => format!("Sync completed ({count} people)."),
         });
 
+        // Sync wrote data — mark the project as having unsaved changes.
+        if count > 0 {
+            self.mark_project_dirty();
+        }
+
         // If we were syncing specific persons from the detail view, reload the detail.
         let had_person_syncs = !self.sync.syncing_person_ids.is_empty();
         self.sync.syncing_person_ids.clear();

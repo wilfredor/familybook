@@ -10,7 +10,11 @@ pub(super) fn extract_names(raw: &Value) -> Vec<PersonName> {
         return fallback_name(raw);
     };
 
-    let mut result: Vec<PersonName> = names_arr.iter().map(map_name).collect();
+    let mut result: Vec<PersonName> = names_arr
+        .iter()
+        .map(map_name)
+        .filter(|name| name.has_content())
+        .collect();
 
     // Ensure at least one is marked preferred
     if !result.is_empty() && !result.iter().any(|n| n.preferred) {
@@ -56,7 +60,7 @@ pub(super) fn map_name(name_val: &Value) -> PersonName {
         .and_then(Value::as_str)
         .map(str::to_owned);
 
-    PersonName {
+    let mut name = PersonName {
         name_type,
         preferred,
         full_text,
@@ -65,7 +69,9 @@ pub(super) fn map_name(name_val: &Value) -> PersonName {
         prefix: None,
         suffix: None,
         language,
-    }
+    };
+    name.compute_full_text();
+    name
 }
 
 pub(super) fn extract_name_parts(parts: &[Value]) -> (Option<String>, Option<String>) {

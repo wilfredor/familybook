@@ -356,6 +356,7 @@ impl GpuiRoot {
                         person_id: person_id.clone(),
                     };
                 }
+                self.mark_project_dirty();
                 self.set_info(format!("Person created: {person_id}"));
                 self.load_people_lookup_async(true, cx);
             }

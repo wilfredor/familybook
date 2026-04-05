@@ -1,9 +1,8 @@
-use gpui::{Context, IntoElement, div, prelude::*, px};
+use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px};
 
 use crate::gui::messages::AppMessage;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
-use crate::gui::{GpuiRoot, i18n};
-use familybook::db;
+use crate::gui::{GpuiRoot, ProjectSaveState, i18n};
 
 use super::data_io::{format_backup_age, format_bytes, list_startup_backups};
 
@@ -11,7 +10,7 @@ use super::data_io::{format_backup_age, format_bytes, list_startup_backups};
 pub(crate) use super::data_io::{
     backup_full_7z_archive, backup_full_zip_archive, ensure_assets_path, restore_full_zip_archive,
 };
-pub(crate) use super::data_io_archive::{import_sqlite_from_7z, import_sqlite_from_zip};
+pub(crate) use super::data_io_archive::restore_full_7z_archive;
 
 impl GpuiRoot {
     pub(crate) fn render_data(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -33,231 +32,396 @@ impl GpuiRoot {
                     .child(t.data_title),
             )
             .child(
-            div()
-                .id("data-scroll")
-                .flex_grow()
-                .overflow_scroll().scrollbar_width(gpui::px(8.0))
-                .flex()
-                .flex_col()
-                .px_3()
-                .pb_3()
-                .gap_2()
-            .child(
                 div()
-                    .text_xs()
-                    .text_color(theme.tokens.colors.text.muted)
-                    .child(t.data_export_hint),
-            )
-            .child(
-                div()
-                    .p_3()
-
-                    .bg(theme.tokens.colors.bg.panel_muted)
-                    .rounded(px(3.0))
+                    .id("data-scroll")
+                    .flex_grow()
+                    .overflow_scroll()
+                    .scrollbar_width(gpui::px(8.0))
                     .flex()
                     .flex_col()
+                    .px_3()
+                    .pb_3()
                     .gap_2()
                     .child(
                         div()
-                            .text_sm()
-                            .text_color(theme.tokens.colors.text.secondary)
-                            .child(t.export_data),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.disabled)
-                            .child(t.data_generate_hint),
-                    )
-                    .child(
-                        div()
                             .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
-                            .child(format!("DB: {}", self.db_path.display())),
+                            .child(t.data_export_hint),
                     )
+                    // ── Backup reminder banner ────────────────────────────
+                    .child(render_backup_reminder_banner(self))
+                    // ── Current project panel ─────────────────────────────
+                    .child(render_current_project_panel(self, cx))
+                    // ── Export / backup panel ─────────────────────────────
                     .child(
                         div()
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.muted)
-                            .child(format!("Assets: {}", self.assets_path.display())),
-                    )
-                    .child(
-                        div()
+                            .p_3()
+                            .bg(theme.tokens.colors.bg.panel_muted)
+                            .rounded(px(3.0))
                             .flex()
+                            .flex_col()
                             .gap_2()
                             .child(
-                                button(theme, t.export_gedcom, ButtonVariant::Secondary, ControlSize::Sm, false)
-                                    .id("export_gedcom_data")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.handle_message(AppMessage::ExportGedcom, cx);
-                                    })),
+                                div()
+                                    .text_sm()
+                                    .text_color(theme.tokens.colors.text.secondary)
+                                    .child(t.export_data),
                             )
                             .child(
-                                button(theme, t.backup_db, ButtonVariant::Secondary, ControlSize::Sm, false)
-                                    .id("backup_sqlite_data")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.handle_message(AppMessage::BackupSqlite, cx);
-                                    })),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .gap_2()
-                            .child(
-                                button(theme, t.backup_zip, ButtonVariant::Secondary, ControlSize::Sm, false)
-                                    .id("backup_zip_data")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.handle_message(AppMessage::BackupZip, cx);
-                                    })),
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.disabled)
+                                    .child(t.data_generate_hint),
                             )
                             .child(
-                                button(theme, t.backup_7z, ButtonVariant::Secondary, ControlSize::Sm, false)
-                                    .id("backup_7z_data")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.handle_message(AppMessage::BackupFull7z, cx);
-                                    })),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .gap_2()
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child(format!("DB: {}", self.db_path.display())),
+                            )
                             .child(
-                                button(theme, if fbook_busy { "⟳ Exportando..." } else { t.export_fbook }, ButtonVariant::Primary, ControlSize::Sm, fbook_busy)
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child(format!("Assets: {}", self.assets_path.display())),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap_2()
+                                    .child(
+                                        button(
+                                            theme,
+                                            t.export_gedcom,
+                                            ButtonVariant::Secondary,
+                                            ControlSize::Sm,
+                                            false,
+                                        )
+                                        .id("export_gedcom_data")
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.handle_message(AppMessage::ExportGedcom, cx);
+                                        })),
+                                    )
+                                    .child(
+                                        button(
+                                            theme,
+                                            t.backup_db,
+                                            ButtonVariant::Secondary,
+                                            ControlSize::Sm,
+                                            false,
+                                        )
+                                        .id("backup_sqlite_data")
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.handle_message(AppMessage::BackupSqlite, cx);
+                                        })),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap_2()
+                                    .child(
+                                        button(
+                                            theme,
+                                            t.backup_zip,
+                                            ButtonVariant::Secondary,
+                                            ControlSize::Sm,
+                                            false,
+                                        )
+                                        .id("backup_zip_data")
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.handle_message(AppMessage::BackupZip, cx);
+                                        })),
+                                    )
+                                    .child(
+                                        button(
+                                            theme,
+                                            t.backup_7z,
+                                            ButtonVariant::Secondary,
+                                            ControlSize::Sm,
+                                            false,
+                                        )
+                                        .id("backup_7z_data")
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            this.handle_message(AppMessage::BackupFull7z, cx);
+                                        })),
+                                    ),
+                            )
+                            .child(
+                                div().flex().gap_2().child(
+                                    button(
+                                        theme,
+                                        if fbook_busy {
+                                            "⟳ Exportando..."
+                                        } else {
+                                            t.export_fbook
+                                        },
+                                        ButtonVariant::Primary,
+                                        ControlSize::Sm,
+                                        fbook_busy,
+                                    )
                                     .id("export_fbook_data")
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         if !this.fbook_busy {
                                             this.handle_message(AppMessage::ExportFbook, cx);
                                         }
                                     })),
+                                ),
                             ),
-                    ),
-            )
-            .child(render_auto_backups_section(self, cx))
-            .child(
-                div()
-                    .p_3()
-
-                    .bg(theme.tokens.colors.bg.panel_muted)
-                    .rounded(px(3.0))
-                    .flex()
-                    .flex_col()
-                    .gap_2()
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(theme.tokens.colors.text.secondary)
-                            .child(t.import_backup),
                     )
+                    // ── Auto-backups panel ────────────────────────────────
+                    .child(render_auto_backups_section(self, cx)),
+            ) // close scrollable div
+    }
+}
+
+/// Panel showing the currently open project (path + save actions).
+fn render_current_project_panel(
+    root: &GpuiRoot,
+    cx: &mut Context<GpuiRoot>,
+) -> impl IntoElement {
+    let theme = &root.theme;
+    let t = i18n::t(root.lang);
+    let fbook_busy = root.fbook_busy;
+    let project_dirty = root.project_dirty;
+
+    // Header row: title + saved/unsaved badge
+    let status_badge: gpui::AnyElement = if root.current_fbook_path.is_some() || root.workspace_recovery_mode {
+        match root.project_save_state {
+            ProjectSaveState::Saving => div()
+                .px_2()
+                .py_0p5()
+                .rounded(px(3.0))
+                .border_1()
+                .border_color(theme.tokens.colors.accent.default.opacity(0.5))
+                .bg(theme.tokens.colors.accent.default.opacity(0.10))
+                .text_xs()
+                .text_color(theme.tokens.colors.accent.default)
+                .child(t.data_project_saving)
+                .into_any_element(),
+            ProjectSaveState::Failed => div()
+                .px_2()
+                .py_0p5()
+                .rounded(px(3.0))
+                .border_1()
+                .border_color(theme.tokens.colors.status.error.opacity(0.5))
+                .bg(theme.tokens.colors.status.error.opacity(0.10))
+                .text_xs()
+                .text_color(theme.tokens.colors.status.error)
+                .child(t.data_project_save_failed)
+                .into_any_element(),
+            ProjectSaveState::Idle if project_dirty => div()
+                .px_2()
+                .py_0p5()
+                .rounded(px(3.0))
+                .border_1()
+                .border_color(theme.tokens.colors.status.warning.opacity(0.55))
+                .bg(theme.tokens.colors.status.warning.opacity(0.12))
+                .text_xs()
+                .text_color(theme.tokens.colors.status.warning)
+                .child(t.data_project_unsaved)
+                .into_any_element(),
+            _ => div()
+                .px_2()
+                .py_0p5()
+                .rounded(px(3.0))
+                .border_1()
+                .border_color(theme.tokens.colors.status.success.opacity(0.4))
+                .bg(theme.tokens.colors.status.success.opacity(0.10))
+                .text_xs()
+                .text_color(theme.tokens.colors.status.success)
+                .child(t.data_project_saved)
+                .into_any_element(),
+        }
+    } else {
+        div().into_any_element()
+    };
+
+    let mut panel = div()
+        .p_3()
+        .bg(theme.tokens.colors.bg.panel_muted)
+        .rounded(px(3.0))
+        .flex()
+        .flex_col()
+        .gap_2()
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.tokens.colors.text.secondary)
+                        .child(t.data_current_project),
+                )
+                .child(status_badge),
+        );
+
+    match &root.current_fbook_path {
+        Some(path) => {
+            let name = path
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or("proyecto.fbook")
+                .to_string();
+            let full = path.display().to_string();
+            panel = panel
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_0p5()
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(theme.tokens.colors.text.primary)
+                                .child(name),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.muted)
+                                .child(full),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .gap_2()
+                        .child(
+                            button(
+                                theme,
+                                if fbook_busy { "⟳ Guardando..." } else { t.menu_save },
+                                ButtonVariant::Primary,
+                                ControlSize::Sm,
+                                fbook_busy,
+                            )
+                            .id("data_save_project_btn")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if !this.fbook_busy {
+                                    this.handle_message(AppMessage::SaveProject, cx);
+                                }
+                            })),
+                        )
+                        .child(
+                            button(
+                                theme,
+                                t.menu_save_as,
+                                ButtonVariant::Secondary,
+                                ControlSize::Sm,
+                                fbook_busy,
+                            )
+                            .id("data_save_as_btn")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if !this.fbook_busy {
+                                    this.handle_message(AppMessage::ExportFbook, cx);
+                                }
+                            })),
+                        )
+                        .child(
+                            button(
+                                theme,
+                                t.menu_open_project,
+                                ButtonVariant::Ghost,
+                                ControlSize::Sm,
+                                false,
+                            )
+                            .id("data_open_another_btn")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.handle_message(AppMessage::OpenFbook, cx);
+                            })),
+                        ),
+                );
+        }
+        None => {
+            if root.workspace_recovery_mode {
+                panel = panel
                     .child(
                         div()
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.disabled)
-                            .child(t.data_import_backup_hint),
+                            .flex()
+                            .flex_col()
+                            .gap_0p5()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(FontWeight::MEDIUM)
+                                    .text_color(theme.tokens.colors.text.primary)
+                                    .child(t.data_recovered_session),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child(t.data_recovered_session_hint),
+                            ),
                     )
                     .child(
                         div()
                             .flex()
                             .gap_2()
                             .child(
-                                button(theme, t.select_backup, ButtonVariant::Secondary, ControlSize::Sm, false)
-                                    .id("import_backup_btn")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.handle_message(AppMessage::ImportBackup, cx);
-                                    })),
+                                button(
+                                    theme,
+                                    t.menu_save_as,
+                                    ButtonVariant::Primary,
+                                    ControlSize::Sm,
+                                    fbook_busy,
+                                )
+                                .id("data_save_recovered_as_btn")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    if !this.fbook_busy {
+                                        this.handle_message(AppMessage::ExportFbook, cx);
+                                    }
+                                })),
                             )
                             .child(
-                                button(theme, if fbook_busy { "⟳ Importando..." } else { t.import_fbook }, ButtonVariant::Primary, ControlSize::Sm, fbook_busy)
-                                    .id("import_fbook_btn")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        if !this.fbook_busy {
-                                            this.handle_message(AppMessage::ImportFbook, cx);
-                                        }
-                                    })),
+                                button(
+                                    theme,
+                                    t.menu_open_project,
+                                    ButtonVariant::Ghost,
+                                    ControlSize::Sm,
+                                    false,
+                                )
+                                .id("data_open_from_recovered_btn")
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.handle_message(AppMessage::OpenFbook, cx);
+                                })),
                             ),
-                    ),
-            )
-            .child(
-                div()
-                    .p_3()
-
-                    .bg(theme.tokens.colors.bg.panel_muted)
-                    .rounded(px(3.0))
-                    .flex()
-                    .flex_col()
-                    .gap_2()
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(theme.tokens.colors.text.secondary)
-                            .child(t.import_gedcom),
-                    )
+                    );
+            } else {
+                panel = panel
                     .child(
                         div()
                             .text_xs()
-                            .text_color(theme.tokens.colors.text.disabled)
-                            .child(t.data_import_gedcom_hint),
+                            .text_color(theme.tokens.colors.text.muted)
+                            .child(t.data_no_project_open),
                     )
                     .child(
-                        div().flex().child(
-                        button(theme, t.select_gedcom, ButtonVariant::Primary, ControlSize::Sm, false)
-                            .id("import_gedcom_btn")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                let Some(path) = rfd::FileDialog::new()
-                                    .add_filter("GEDCOM", &["ged", "gedcom"])
-                                    .pick_file()
-                                else {
-                                    return;
-                                };
-                                match std::fs::read(&path) {
-                                    Err(err) => {
-                                        this.set_error(format!("leer gedcom: {err:#}"));
-                                    }
-                                    Ok(bytes) => {
-                                        match familybook::gedcom::parser::parse_gedcom_records(&bytes) {
-                                            Err(err) => {
-                                                this.set_error(format!("parsear gedcom: {err:#}"));
-                                            }
-                                            Ok((individuals, families)) => {
-                                                match db::open_connection(&this.db_path)
-                                                    .and_then(|conn| {
-                                                        familybook::gedcom::importer::import_gedcom(
-                                                            &conn,
-                                                            &individuals,
-                                                            &families,
-                                                        )
-                                                    })
-                                                {
-                                                    Err(err) => {
-                                                        this.set_error(format!("importar gedcom: {err:#}"));
-                                                    }
-                                                    Ok(report) => {
-                                                        this.load_people_lookup_async(false, cx);
-                                                        let t = crate::gui::i18n::t(this.lang);
-                                                        this.set_info(format!(
-                                                            "{}: {} {}, {} {}, {} {}, {} {}",
-                                                            t.gedcom_imported_label,
-                                                            report.created, t.gedcom_created,
-                                                            report.updated, t.gedcom_updated,
-                                                            report.skipped, t.gedcom_skipped,
-                                                            report.errors.len(), t.gedcom_errors_label,
-                                                        ));
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                                cx.notify();
-                            }))),
-                        ),
-            )
-            ) // close scrollable div
+                        button(
+                            theme,
+                            t.menu_open_project,
+                            ButtonVariant::Secondary,
+                            ControlSize::Sm,
+                            false,
+                        )
+                        .id("data_open_project_btn")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.handle_message(AppMessage::OpenFbook, cx);
+                        })),
+                    );
+            }
+        }
     }
+
+    panel
 }
 
-fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> impl IntoElement {
+pub(crate) fn render_auto_backups_section(
+    root: &GpuiRoot,
+    cx: &mut Context<GpuiRoot>,
+) -> impl IntoElement {
     let theme = &root.theme;
     let t = i18n::t(root.lang);
     let mut panel = div()
@@ -395,4 +559,58 @@ fn render_auto_backups_section(root: &GpuiRoot, cx: &mut Context<GpuiRoot>) -> i
     }
 
     panel
+}
+
+// ── Backup reminder banner ────────────────────────────────────────────────────
+
+/// Number of days without an `.fbook` save before showing the reminder banner.
+const BACKUP_REMINDER_DAYS: u64 = 7;
+
+/// Returns a banner warning the user to back up if the project hasn't been
+/// saved in more than `BACKUP_REMINDER_DAYS` days.
+fn render_backup_reminder_banner(root: &GpuiRoot) -> gpui::AnyElement {
+    let Some(ref path) = root.current_fbook_path else {
+        return div().into_any_element();
+    };
+
+    let days_since_save: Option<u64> = std::fs::metadata(path)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|mtime| std::time::SystemTime::now().duration_since(mtime).ok())
+        .map(|d| d.as_secs() / 86400);
+
+    let Some(days) = days_since_save else {
+        return div().into_any_element();
+    };
+
+    if days < BACKUP_REMINDER_DAYS {
+        return div().into_any_element();
+    }
+
+    let theme = &root.theme;
+    let c_warning = theme.tokens.colors.status.warning;
+    let msg = match root.lang {
+        crate::gui::i18n::Lang::Es => format!(
+            "El proyecto no ha sido guardado/exportado en {} días. \
+             Considera exportar un respaldo .fbook.",
+            days
+        ),
+        crate::gui::i18n::Lang::En => format!(
+            "Project hasn't been saved/exported in {} days. \
+             Consider exporting an .fbook backup.",
+            days
+        ),
+    };
+
+    div()
+        .px_3()
+        .py_2()
+        .rounded(px(3.0))
+        .bg(c_warning.opacity(0.12))
+        .border_1()
+        .border_color(c_warning.opacity(0.5))
+        .text_xs()
+        .text_color(c_warning)
+        .child(msg)
+        .into_any_element()
 }

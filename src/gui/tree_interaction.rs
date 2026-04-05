@@ -231,6 +231,7 @@ impl GpuiRoot {
     pub(crate) fn select_root_from_node(&mut self, person_id: String, cx: &mut Context<Self>) {
         self.explorer.selected_person_id = Some(person_id.clone());
         self.tree.last_auto_enriched_root = None; // allow re-enrich for new root
+        self.debug_tree_action(format!("select_root_from_node person={person_id}"));
         self.load_tree_for_root_async(person_id, true, cx);
         cx.notify();
     }
@@ -238,6 +239,7 @@ impl GpuiRoot {
     /// Selects a person and loads their details without changing the tree root.
     pub(crate) fn select_person_for_view(&mut self, person_id: String, cx: &mut Context<Self>) {
         self.explorer.selected_person_id = Some(person_id.clone());
+        self.debug_tree_action(format!("select_person_for_view person={person_id}"));
         self.load_person_detail_for_id(person_id, cx);
         cx.notify();
     }

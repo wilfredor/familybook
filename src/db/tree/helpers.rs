@@ -6,7 +6,30 @@ use rusqlite::{Connection, OptionalExtension, params, params_from_iter};
 use super::types::PersonSummary;
 
 pub(super) const PERSON_SUMMARY_SELECT: &str = "
-    SELECT p.person_id, p.name, p.gender, p.lifespan, p.birth_date, p.death_date,
+    SELECT p.person_id,
+           COALESCE(
+               NULLIF(trim(p.name), ''),
+               (
+                   SELECT COALESCE(
+                       NULLIF(trim(pn.full_text), ''),
+                       NULLIF(
+                           trim(
+                               COALESCE(pn.prefix || ' ', '') ||
+                               COALESCE(pn.given_name || ' ', '') ||
+                               COALESCE(pn.surname || ' ', '') ||
+                               COALESCE(pn.suffix, '')
+                           ),
+                           ''
+                       )
+                   )
+                   FROM person_names pn
+                   WHERE pn.person_id = p.person_id
+                     AND pn.preferred = 1
+                   ORDER BY pn.id ASC
+                   LIMIT 1
+               )
+           ) AS name,
+           p.gender, p.lifespan, p.birth_date, p.death_date,
            CASE WHEN pss.last_fetched_at IS NULL THEN 1 ELSE 0 END AS is_stub,
            (
                SELECT mi.local_path

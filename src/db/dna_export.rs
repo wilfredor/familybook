@@ -229,6 +229,101 @@ pub fn export_all(
     })
 }
 
+/// Write traits_<person_id>.csv from `dna_traits`.
+/// Returns (path, row_count).
+pub fn export_traits_csv(
+    conn: &Connection,
+    person_id: &str,
+    out_dir: &Path,
+) -> Result<(PathBuf, usize)> {
+    std::fs::create_dir_all(out_dir)
+        .with_context(|| format!("create export dir {}", out_dir.display()))?;
+
+    let mut stmt = conn.prepare(
+        "SELECT rsid, genotype, trait_name, effect, confidence, source, updated_at
+         FROM dna_traits
+         WHERE person_id = ?1
+         ORDER BY trait_name, rsid",
+    )?;
+
+    let mut csv =
+        String::from("rsid,genotype,trait_name,effect,confidence,source,updated_at\n");
+    let mut count = 0usize;
+
+    let mut rows = stmt.query(rusqlite::params![person_id])?;
+    while let Some(row) = rows.next()? {
+        let rsid: String = row.get(0).unwrap_or_default();
+        let genotype: String = row.get(1).unwrap_or_default();
+        let trait_name: String = row.get(2).unwrap_or_default();
+        let effect: Option<String> = row.get(3).unwrap_or_default();
+        let confidence: Option<f64> = row.get(4).unwrap_or_default();
+        let source: Option<String> = row.get(5).unwrap_or_default();
+        let updated_at: Option<String> = row.get(6).unwrap_or_default();
+        csv.push_str(&format!(
+            "{},{},{},{},{},{},{}\n",
+            csv_field(&rsid),
+            csv_field(&genotype),
+            csv_field(&trait_name),
+            opt_csv(&effect),
+            opt_f64(confidence),
+            opt_csv(&source),
+            opt_csv(&updated_at),
+        ));
+        count += 1;
+    }
+
+    let file_name = format!("traits_{}.csv", sanitize_id(person_id));
+    let path = out_dir.join(&file_name);
+    std::fs::write(&path, csv.as_bytes())
+        .with_context(|| format!("write {}", path.display()))?;
+    Ok((path, count))
+}
+
+/// Write ethnicity_<person_id>.csv from `dna_ethnicity`.
+/// Returns (path, row_count).
+pub fn export_ethnicity_csv(
+    conn: &Connection,
+    person_id: &str,
+    out_dir: &Path,
+) -> Result<(PathBuf, usize)> {
+    std::fs::create_dir_all(out_dir)
+        .with_context(|| format!("create export dir {}", out_dir.display()))?;
+
+    let mut stmt = conn.prepare(
+        "SELECT region, percentage, confidence, category, updated_at
+         FROM dna_ethnicity
+         WHERE person_id = ?1
+         ORDER BY percentage DESC NULLS LAST",
+    )?;
+
+    let mut csv = String::from("region,percentage,confidence,category,updated_at\n");
+    let mut count = 0usize;
+
+    let mut rows = stmt.query(rusqlite::params![person_id])?;
+    while let Some(row) = rows.next()? {
+        let region: String = row.get(0).unwrap_or_default();
+        let percentage: Option<f64> = row.get(1).unwrap_or_default();
+        let confidence: Option<f64> = row.get(2).unwrap_or_default();
+        let category: Option<String> = row.get(3).unwrap_or_default();
+        let updated_at: Option<String> = row.get(4).unwrap_or_default();
+        csv.push_str(&format!(
+            "{},{},{},{},{}\n",
+            csv_field(&region),
+            opt_f64(percentage),
+            opt_f64(confidence),
+            opt_csv(&category),
+            opt_csv(&updated_at),
+        ));
+        count += 1;
+    }
+
+    let file_name = format!("ethnicity_{}.csv", sanitize_id(person_id));
+    let path = out_dir.join(&file_name);
+    std::fs::write(&path, csv.as_bytes())
+        .with_context(|| format!("write {}", path.display()))?;
+    Ok((path, count))
+}
+
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
 /// Strip any char that isn't alphanumeric/hyphen/underscore from an ID so it

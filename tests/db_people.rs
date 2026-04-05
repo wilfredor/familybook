@@ -30,6 +30,43 @@ fn insert_person(
     Ok(())
 }
 
+fn insert_person_with_empty_legacy_name_and_structured_name(
+    conn: &rusqlite::Connection,
+    person_id: &str,
+    given_name: &str,
+    surname: &str,
+) -> Result<()> {
+    conn.execute(
+        "INSERT INTO persons(person_id, name, gender, lifespan, birth_date, birth_place,
+                             death_date, death_place, raw_json, updated_at)
+         VALUES (?1, '', NULL, NULL, NULL, NULL, NULL, NULL, '{}', '2024-01-01T00:00:00')",
+        rusqlite::params![person_id],
+    )?;
+    conn.execute(
+        "INSERT INTO person_names(
+             person_id, name_type, preferred, full_text, given_name, surname,
+             prefix, suffix, language
+         )
+         VALUES (?1, 'birth', 1, '', ?2, ?3, NULL, NULL, NULL)",
+        rusqlite::params![person_id, given_name, surname],
+    )?;
+    Ok(())
+}
+
+fn insert_person_with_empty_name_and_raw_json(
+    conn: &rusqlite::Connection,
+    person_id: &str,
+    raw_json: &str,
+) -> Result<()> {
+    conn.execute(
+        "INSERT INTO persons(person_id, name, gender, lifespan, birth_date, birth_place,
+                             death_date, death_place, raw_json, updated_at)
+         VALUES (?1, '', NULL, NULL, NULL, NULL, NULL, NULL, ?2, '2024-01-01T00:00:00')",
+        rusqlite::params![person_id, raw_json],
+    )?;
+    Ok(())
+}
+
 #[test]
 fn list_people_empty_db() -> Result<()> {
     let (_tmp, conn) = setup_db()?;
@@ -100,6 +137,54 @@ fn list_people_search_by_person_id() -> Result<()> {
     let results = list_people(&conn, "mmck", 200, 0)?;
     assert_eq!(results.len(), 1);
     assert_eq!(results[0].person_id, "MMCK-XYZ");
+    Ok(())
+}
+
+#[test]
+fn list_people_uses_structured_name_when_legacy_name_is_empty() -> Result<()> {
+    let (_tmp, conn) = setup_db()?;
+    insert_person_with_empty_legacy_name_and_structured_name(&conn, "P-900", "Ana", "Pérez")?;
+
+    let rows = list_people(&conn, "", 10, 0)?;
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].name.as_deref(), Some("Ana Pérez"));
+
+    let lookup = list_people_lookup(&conn)?;
+    assert_eq!(lookup.len(), 1);
+    assert_eq!(lookup[0].name.as_deref(), Some("Ana Pérez"));
+    Ok(())
+}
+
+#[test]
+fn repair_person_display_names_backfills_missing_legacy_names() -> Result<()> {
+    let (_tmp, mut conn) = setup_db()?;
+    insert_person_with_empty_legacy_name_and_structured_name(&conn, "P-901", "Ana", "Pérez")?;
+    insert_person_with_empty_name_and_raw_json(
+        &conn,
+        "P-902",
+        r#"{
+            "id":"P-902",
+            "names":[{"preferred":true,"nameForms":[{"parts":[
+                {"type":"http://gedcomx.org/Given","value":"Luis"},
+                {"type":"http://gedcomx.org/Surname","value":"García"}
+            ]}]}]
+        }"#,
+    )?;
+
+    let repaired = db::repair_person_display_names(&mut conn)?;
+    assert_eq!(repaired, 2);
+
+    let rows = list_people(&conn, "", 10, 0)?;
+    let names: Vec<_> = rows
+        .iter()
+        .map(|row| (row.person_id.as_str(), row.name.as_deref()))
+        .collect();
+    assert!(names.contains(&("P-901", Some("Ana Pérez"))));
+    assert!(names.contains(&("P-902", Some("Luis García"))));
+
+    let repaired_names = familybook::db::person_names::list_person_names(&conn, "P-902")?;
+    assert_eq!(repaired_names.len(), 1);
+    assert_eq!(repaired_names[0].full_text, "Luis García");
     Ok(())
 }
 

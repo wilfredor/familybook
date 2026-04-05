@@ -59,6 +59,11 @@ pub(crate) struct GraphLayout {
     /// Family bracket groups: (root_idx, spouse_idx, child_indices).
     /// Used to draw U-bracket connectors between parents and their children.
     pub(crate) family_brackets: Vec<(usize, usize, Vec<usize>)>,
+    /// Sibling groups without visible parents: each inner Vec holds node indices
+    /// of siblings (including the expanded anchor) that share a common parent not
+    /// currently shown in the tree.  Rendered as a horizontal bus with vertical
+    /// stubs to each sibling card and a short upward stem indicating parentage.
+    pub(crate) sibling_groups: Vec<Vec<usize>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,15 +98,35 @@ pub(crate) fn format_zoom_percent(zoom: f32) -> String {
     format!("{}%", (zoom * 100.0).round() as i32)
 }
 
+/// Name particles that should be skipped when building initials (common in
+/// Spanish, Portuguese, Dutch, German and other European naming conventions).
+const NAME_PARTICLES: &[&str] = &[
+    "de", "del", "de la", "de las", "de los", "de le", "da", "das", "do", "dos", "van", "van de",
+    "van den", "van der", "von", "vom", "la", "las", "los", "el", "le", "les", "y", "e", "i", "af",
+    "av", "of",
+];
+
 pub(crate) fn initials_from_name(name: &str) -> String {
     let mut initials = String::new();
-    for part in name
+    let parts: Vec<&str> = name
         .split_whitespace()
-        .filter(|part| !part.trim().is_empty())
-        .take(2)
-    {
+        .filter(|p| !p.trim().is_empty())
+        .filter(|p| {
+            let lower = p.to_lowercase();
+            !NAME_PARTICLES.contains(&lower.as_str())
+        })
+        .collect();
+    for part in parts.iter().take(2) {
         if let Some(ch) = part.chars().next() {
-            initials.push(ch.to_ascii_uppercase());
+            initials.push(ch.to_uppercase().next().unwrap_or(ch));
+        }
+    }
+    if initials.is_empty() {
+        // All words were particles — fall back to first two raw words.
+        for part in name.split_whitespace().filter(|p| !p.is_empty()).take(2) {
+            if let Some(ch) = part.chars().next() {
+                initials.push(ch.to_uppercase().next().unwrap_or(ch));
+            }
         }
     }
     if initials.is_empty() {

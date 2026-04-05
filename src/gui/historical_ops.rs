@@ -24,6 +24,7 @@ impl GpuiRoot {
                 if self.historical.page >= total_pages {
                     self.historical.page = total_pages.saturating_sub(1);
                 }
+                self.mark_project_dirty();
                 self.set_info(format!("Evento eliminado: {event_key}"));
             }
             Err(err) => {

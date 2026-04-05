@@ -3,7 +3,9 @@ use std::sync::mpsc::Receiver as StdReceiver;
 
 use gpui::{AppContext, Context, Entity};
 
-use crate::gui::{FS_CONFIG_FILENAME, FsAuthEvent, GpuiRoot, GpuiTextInput, PendingFsAuth};
+use crate::gui::{
+    FS_CONFIG_FILENAME, FsAuthEvent, GpuiRoot, GpuiTextInput, GpuiTextInputStyle, PendingFsAuth,
+};
 
 #[derive(Debug)]
 pub(crate) struct FsState {
@@ -33,14 +35,36 @@ pub(crate) struct FsState {
 
 impl FsState {
     pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
-        let fs_input_client_id = cx.new(|cx| GpuiTextInput::new(cx, "Client ID"));
-        let fs_input_authorization_url = cx.new(|cx| GpuiTextInput::new(cx, "Authorization URL"));
-        let fs_input_token_url = cx.new(|cx| GpuiTextInput::new(cx, "Token URL"));
-        let fs_input_redirect_uri = cx.new(|cx| GpuiTextInput::new(cx, "Redirect URI"));
-        let fs_input_callback_url =
-            cx.new(|cx| GpuiTextInput::new(cx, "Paste the final URL or code=...&state=..."));
-        let settings_root_input =
-            cx.new(|cx| GpuiTextInput::new(cx, "Root Person ID (local, e.g. KW7S-BBQ)"));
+        let fs_input_client_id = cx.new(|cx| {
+            GpuiTextInput::new(cx, "Client ID")
+                .with_style(GpuiTextInputStyle::SettingsField)
+                .with_max_width(None)
+        });
+        let fs_input_authorization_url = cx.new(|cx| {
+            GpuiTextInput::new(cx, "Authorization URL")
+                .with_style(GpuiTextInputStyle::SettingsField)
+                .with_max_width(None)
+        });
+        let fs_input_token_url = cx.new(|cx| {
+            GpuiTextInput::new(cx, "Token URL")
+                .with_style(GpuiTextInputStyle::SettingsField)
+                .with_max_width(None)
+        });
+        let fs_input_redirect_uri = cx.new(|cx| {
+            GpuiTextInput::new(cx, "Redirect URI")
+                .with_style(GpuiTextInputStyle::SettingsField)
+                .with_max_width(None)
+        });
+        let fs_input_callback_url = cx.new(|cx| {
+            GpuiTextInput::new(cx, "Paste the final URL or code=...&state=...")
+                .with_style(GpuiTextInputStyle::SettingsField)
+                .with_max_width(None)
+        });
+        let settings_root_input = cx.new(|cx| {
+            GpuiTextInput::new(cx, "Root Person ID (local, e.g. KW7S-BBQ)")
+                .with_style(GpuiTextInputStyle::SettingsField)
+                .with_max_width(None)
+        });
 
         Self {
             fs_config_loaded: false,

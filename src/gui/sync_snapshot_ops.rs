@@ -2,7 +2,7 @@ use super::*;
 
 impl GpuiRoot {
     pub(crate) fn load_sync_if_needed(&mut self, cx: &mut Context<Self>) {
-        if self.sync.loading {
+        if self.sync.loading || self.sync.loaded {
             return;
         }
         self.load_sync_snapshot_async(cx);
@@ -36,13 +36,13 @@ impl GpuiRoot {
         let conn = db::open_connection(db_path)
             .with_context(|| format!("open db {}", db_path.display()))?;
         let runs = db::sync::list_sync_runs(&conn, 20).context("list sync runs")?;
-        let queue = db::sync::list_sync_queue(&conn, 9999).context("list sync queue")?;
+        let queue_count = db::sync::count_sync_queue(&conn).context("count sync queue")?;
         let stub_count = db::runs::get_stub_count(&conn).context("get stub count")?;
         let fs_session = Self::load_fs_session_snapshot_from_conn(&conn);
 
         Ok(SyncSnapshot {
             runs,
-            queue_count: queue.len(),
+            queue_count,
             stub_count,
             fs_connected: fs_session.is_connected(),
             fs_username: fs_session.username,

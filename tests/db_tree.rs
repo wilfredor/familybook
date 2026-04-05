@@ -3,6 +3,8 @@ use tempfile::tempdir;
 
 use familybook::db;
 use familybook::db::tree::{get_pedigree, get_tree_family};
+use familybook::gedcom::importer::import_gedcom;
+use familybook::gedcom::parser::{GedcomFamily, GedcomIndividual};
 
 fn setup_db() -> Result<(tempfile::TempDir, rusqlite::Connection)> {
     let temp = tempdir()?;
@@ -222,6 +224,49 @@ fn get_pedigree_skips_missing_slots_and_compacts_indices() -> Result<()> {
 
     let edges: Vec<_> = tree.edges.iter().map(|edge| (edge.from, edge.to)).collect();
     assert_eq!(edges, vec![(2, 1), (4, 2), (5, 2)]);
+
+    Ok(())
+}
+
+#[test]
+fn gedcom_imported_people_render_with_names_in_tree() -> Result<()> {
+    let (_tmp, conn) = setup_db()?;
+
+    let individuals = vec![GedcomIndividual {
+        xref: "@I1@".to_string(),
+        name: Some("Ana /Pérez/".to_string()),
+        sex: Some("F".to_string()),
+        birth_date: Some("1900".to_string()),
+        birth_place: None,
+        death_date: None,
+        death_place: None,
+        famc: Vec::new(),
+        fams: Vec::new(),
+        fsid: None,
+        media: Vec::new(),
+        custom_tags: Vec::new(),
+    }];
+    let families: Vec<GedcomFamily> = Vec::new();
+
+    let report = import_gedcom(&conn, &individuals, &families)?;
+    assert_eq!(report.created, 1);
+
+    let root_id: String = conn.query_row(
+        "SELECT person_id FROM persons ORDER BY person_id LIMIT 1",
+        [],
+        |row| row.get(0),
+    )?;
+    let tree = get_tree_family(&conn, &root_id)?.expect("root should exist after GEDCOM import");
+
+    assert_eq!(tree.root.name.as_deref(), Some("Ana Pérez"));
+    assert_eq!(tree.root.is_stub, 0);
+
+    let last_fetched_at: Option<String> = conn.query_row(
+        "SELECT last_fetched_at FROM person_sync_state WHERE person_id = ?1",
+        [&root_id],
+        |row| row.get(0),
+    )?;
+    assert!(last_fetched_at.is_some());
 
     Ok(())
 }

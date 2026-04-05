@@ -8,6 +8,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result};
 use base64::Engine;
+use rand::RngCore;
 use rusqlite::Connection;
 use serde::Serialize;
 use serde_json::Value;
@@ -26,6 +27,18 @@ pub struct FbookManifest {
     pub format_version: u32,
     pub app_version: &'static str,
     pub created_at: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_saved_at: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project_uuid: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project_title: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_kind: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source_label: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sync_base_url: Option<String>,
     pub root_person_id: Option<String>,
     pub root_person_name: Option<String>,
     pub persons_count: usize,
@@ -40,9 +53,36 @@ pub struct FbookManifest {
 
 /// Export the full project to a `.fbook` file at `out_path`.
 pub fn export_fbook(
+    conn: &mut Connection,
+    assets_path: &Path,
+    out_path: &Path,
+) -> Result<FbookManifest> {
+    let metadata = ensure_project_manifest_metadata(conn, out_path)?;
+    let last_saved_at = chrono_now();
+    let tmp_path = temp_export_path(out_path);
+    let manifest = write_fbook_archive(conn, assets_path, &tmp_path, &metadata, &last_saved_at);
+
+    match manifest.and_then(|manifest| {
+        validate_fbook_archive(&tmp_path)?;
+        install_exported_archive(&tmp_path, out_path)?;
+        crate::db::metadata::set(conn, "project_last_saved_at", &last_saved_at)
+            .context("persist metadata.project_last_saved_at")?;
+        Ok(manifest)
+    }) {
+        Ok(manifest) => Ok(manifest),
+        Err(err) => {
+            let _ = std::fs::remove_file(&tmp_path);
+            Err(err)
+        }
+    }
+}
+
+fn write_fbook_archive(
     conn: &Connection,
     assets_path: &Path,
     out_path: &Path,
+    metadata: &ProjectManifestMetadata,
+    last_saved_at: &str,
 ) -> Result<FbookManifest> {
     let file = std::fs::File::create(out_path)
         .with_context(|| format!("create {}", out_path.display()))?;
@@ -61,11 +101,11 @@ pub fn export_fbook(
     )?;
     let names = query_all(
         conn,
-        "SELECT * FROM person_names ORDER BY person_id, sort_order",
+        "SELECT * FROM person_names ORDER BY person_id, preferred DESC, id",
     )?;
     let facts = query_all(
         conn,
-        "SELECT * FROM person_facts_v2 ORDER BY person_id, seq",
+        "SELECT * FROM person_facts_v2 ORDER BY person_id, sort_order, id",
     )?;
     let rel_facts = query_all(conn, "SELECT * FROM relationship_facts ORDER BY person_id")?;
     let ext_ids = query_all(conn, "SELECT * FROM person_external_ids ORDER BY person_id")?;
@@ -120,7 +160,13 @@ pub fn export_fbook(
         format: "fbook",
         format_version: 1,
         app_version: env!("CARGO_PKG_VERSION"),
-        created_at: chrono_now(),
+        created_at: metadata.created_at.clone(),
+        last_saved_at: Some(last_saved_at.to_string()),
+        project_uuid: Some(metadata.project_uuid.clone()),
+        project_title: Some(metadata.project_title.clone()),
+        source_kind: metadata.source_kind.clone(),
+        source_label: metadata.source_label.clone(),
+        sync_base_url: metadata.sync_base_url.clone(),
         root_person_id,
         root_person_name,
         persons_count,
@@ -164,6 +210,177 @@ pub fn export_fbook(
         includes_media: media_count > 0,
         ..manifest
     })
+}
+
+fn temp_export_path(out_path: &Path) -> std::path::PathBuf {
+    let parent = out_path.parent().unwrap_or_else(|| Path::new("."));
+    let file_name = out_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("familybook.fbook");
+
+    for attempt in 0..1000u32 {
+        let candidate = parent.join(format!(
+            ".{file_name}.tmp-{}-{attempt}",
+            std::process::id()
+        ));
+        if !candidate.exists() {
+            return candidate;
+        }
+    }
+
+    parent.join(format!(".{file_name}.tmp"))
+}
+
+#[derive(Debug, Clone)]
+struct ProjectManifestMetadata {
+    project_uuid: String,
+    project_title: String,
+    created_at: String,
+    source_kind: Option<String>,
+    source_label: Option<String>,
+    sync_base_url: Option<String>,
+}
+
+fn ensure_project_manifest_metadata(
+    conn: &mut Connection,
+    out_path: &Path,
+) -> Result<ProjectManifestMetadata> {
+    let project_uuid = if let Some(existing) = metadata_value(conn, "project_uuid")? {
+        existing
+    } else {
+        let value = generate_project_uuid();
+        crate::db::metadata::set(conn, "project_uuid", &value)
+            .context("persist metadata.project_uuid")?;
+        value
+    };
+
+    let created_at = if let Some(existing) = metadata_value(conn, "project_created_at")? {
+        existing
+    } else {
+        let value = chrono_now();
+        crate::db::metadata::set(conn, "project_created_at", &value)
+            .context("persist metadata.project_created_at")?;
+        value
+    };
+
+    let project_title = metadata_value(conn, "project_title")?
+        .unwrap_or_else(|| derive_project_title(out_path));
+    crate::db::metadata::set(conn, "project_title", &project_title)
+        .context("persist metadata.project_title")?;
+
+    Ok(ProjectManifestMetadata {
+        project_uuid,
+        project_title,
+        created_at,
+        source_kind: metadata_value(conn, "project_source_kind")?,
+        source_label: metadata_value(conn, "project_source_label")?,
+        sync_base_url: metadata_value(conn, "fs_api_base_url")?,
+    })
+}
+
+fn metadata_value(conn: &Connection, key: &str) -> Result<Option<String>> {
+    Ok(crate::db::metadata::get(conn, key)?
+        .map(|value| value.trim().to_string())
+        .filter(|value| !value.is_empty()))
+}
+
+fn derive_project_title(out_path: &Path) -> String {
+    out_path
+        .file_stem()
+        .and_then(|stem| stem.to_str())
+        .map(str::trim)
+        .filter(|stem| !stem.is_empty())
+        .unwrap_or("Proyecto")
+        .to_string()
+}
+
+fn generate_project_uuid() -> String {
+    let mut bytes = [0u8; 16];
+    rand::thread_rng().fill_bytes(&mut bytes);
+    bytes[6] = (bytes[6] & 0x0f) | 0x40;
+    bytes[8] = (bytes[8] & 0x3f) | 0x80;
+    format!(
+        "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+        bytes[0],
+        bytes[1],
+        bytes[2],
+        bytes[3],
+        bytes[4],
+        bytes[5],
+        bytes[6],
+        bytes[7],
+        bytes[8],
+        bytes[9],
+        bytes[10],
+        bytes[11],
+        bytes[12],
+        bytes[13],
+        bytes[14],
+        bytes[15]
+    )
+}
+
+fn backup_export_path(out_path: &Path) -> std::path::PathBuf {
+    let parent = out_path.parent().unwrap_or_else(|| Path::new("."));
+    let file_name = out_path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .unwrap_or("familybook.fbook");
+    parent.join(format!("{file_name}.bak"))
+}
+
+fn validate_fbook_archive(path: &Path) -> Result<()> {
+    let file = std::fs::File::open(path).with_context(|| format!("open {}", path.display()))?;
+    let mut archive = zip::ZipArchive::new(file).context("open exported fbook archive")?;
+    let mut manifest = archive
+        .by_name("manifest.json")
+        .context("manifest.json missing from exported .fbook")?;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut manifest, &mut bytes).context("read manifest.json")?;
+    let _: serde_json::Value =
+        serde_json::from_slice(&bytes).context("parse manifest.json from exported .fbook")?;
+    Ok(())
+}
+
+fn install_exported_archive(tmp_path: &Path, out_path: &Path) -> Result<()> {
+    if let Some(parent) = out_path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        std::fs::create_dir_all(parent)
+            .with_context(|| format!("create {}", parent.display()))?;
+    }
+
+    let backup_path = backup_export_path(out_path);
+    let had_existing = out_path.exists();
+
+    if had_existing {
+        match std::fs::remove_file(&backup_path) {
+            Ok(()) => {}
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {}
+            Err(err) => {
+                return Err(err).with_context(|| format!("remove {}", backup_path.display()));
+            }
+        }
+
+        std::fs::rename(out_path, &backup_path).with_context(|| {
+            format!(
+                "move previous export {} -> {}",
+                out_path.display(),
+                backup_path.display()
+            )
+        })?;
+    }
+
+    if let Err(err) = std::fs::rename(tmp_path, out_path) {
+        if had_existing && !out_path.exists() && backup_path.exists() {
+            let _ = std::fs::rename(&backup_path, out_path);
+        }
+        return Err(err)
+            .with_context(|| format!("install exported archive {}", out_path.display()));
+    }
+
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------

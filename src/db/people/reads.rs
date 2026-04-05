@@ -4,10 +4,56 @@ use rusqlite::{Connection, OptionalExtension, params};
 use super::{CandidateRow, PersonLookupRow, PersonRow};
 
 // SQL fragment shared by search and non-search variants.
+const DISPLAY_NAME_SQL: &str = "
+    COALESCE(
+        NULLIF(trim(p.name), ''),
+        (
+            SELECT COALESCE(
+                NULLIF(trim(pn.full_text), ''),
+                NULLIF(
+                    trim(
+                        COALESCE(pn.prefix || ' ', '') ||
+                        COALESCE(pn.given_name || ' ', '') ||
+                        COALESCE(pn.surname || ' ', '') ||
+                        COALESCE(pn.suffix, '')
+                    ),
+                    ''
+                )
+            )
+            FROM person_names pn
+            WHERE pn.person_id = p.person_id
+              AND pn.preferred = 1
+            ORDER BY pn.id ASC
+            LIMIT 1
+        )
+    )
+";
+
 const SELECT_CLAUSE: &str = "
     SELECT
         p.person_id,
-        p.name,
+        COALESCE(
+            NULLIF(trim(p.name), ''),
+            (
+                SELECT COALESCE(
+                    NULLIF(trim(pn.full_text), ''),
+                    NULLIF(
+                        trim(
+                            COALESCE(pn.prefix || ' ', '') ||
+                            COALESCE(pn.given_name || ' ', '') ||
+                            COALESCE(pn.surname || ' ', '') ||
+                            COALESCE(pn.suffix, '')
+                        ),
+                        ''
+                    )
+                )
+                FROM person_names pn
+                WHERE pn.person_id = p.person_id
+                  AND pn.preferred = 1
+                ORDER BY pn.id ASC
+                LIMIT 1
+            )
+        ) AS name,
         p.gender,
         p.lifespan,
         p.birth_date,
@@ -67,7 +113,7 @@ pub fn list_people(
     let rows = if query.trim().is_empty() {
         let sql = format!(
             "{SELECT_CLAUSE}
-            ORDER BY p.name COLLATE NOCASE, p.person_id
+            ORDER BY name COLLATE NOCASE, p.person_id
             LIMIT ?1 OFFSET ?2"
         );
         let mut stmt = conn
@@ -82,9 +128,9 @@ pub fn list_people(
         let pattern = format!("%{}%", query.trim().to_lowercase());
         let sql = format!(
             "{SELECT_CLAUSE}
-            WHERE lower(coalesce(p.name, '')) LIKE ?1
+            WHERE lower(coalesce({DISPLAY_NAME_SQL}, '')) LIKE ?1
                OR lower(p.person_id) LIKE ?2
-            ORDER BY p.name COLLATE NOCASE, p.person_id
+            ORDER BY name COLLATE NOCASE, p.person_id
             LIMIT ?3 OFFSET ?4"
         );
         let mut stmt = conn
@@ -109,7 +155,29 @@ pub fn count_people(conn: &Connection, query: &str) -> Result<i64> {
         let pattern = format!("%{}%", query.trim().to_lowercase());
         conn.query_row(
             "SELECT COUNT(*) FROM persons p
-             WHERE lower(coalesce(p.name, '')) LIKE ?1
+             WHERE lower(coalesce(
+                 NULLIF(trim(p.name), ''),
+                 (
+                     SELECT COALESCE(
+                         NULLIF(trim(pn.full_text), ''),
+                         NULLIF(
+                             trim(
+                                 COALESCE(pn.prefix || ' ', '') ||
+                                 COALESCE(pn.given_name || ' ', '') ||
+                                 COALESCE(pn.surname || ' ', '') ||
+                                 COALESCE(pn.suffix, '')
+                             ),
+                             ''
+                         )
+                     )
+                     FROM person_names pn
+                     WHERE pn.person_id = p.person_id
+                       AND pn.preferred = 1
+                     ORDER BY pn.id ASC
+                     LIMIT 1
+                 ),
+                 ''
+             )) LIKE ?1
                 OR lower(p.person_id) LIKE ?2",
             params![pattern, pattern],
             |row| row.get(0),
@@ -123,13 +191,36 @@ pub fn list_people_lookup(conn: &Connection) -> Result<Vec<PersonLookupRow>> {
     let mut stmt = conn
         .prepare_cached(
             "
-            SELECT p.person_id, p.name, p.birth_date, p.death_date,
+            SELECT p.person_id,
+                   COALESCE(
+                       NULLIF(trim(p.name), ''),
+                       (
+                           SELECT COALESCE(
+                               NULLIF(trim(pn.full_text), ''),
+                               NULLIF(
+                                   trim(
+                                       COALESCE(pn.prefix || ' ', '') ||
+                                       COALESCE(pn.given_name || ' ', '') ||
+                                       COALESCE(pn.surname || ' ', '') ||
+                                       COALESCE(pn.suffix, '')
+                                   ),
+                                   ''
+                               )
+                           )
+                           FROM person_names pn
+                           WHERE pn.person_id = p.person_id
+                             AND pn.preferred = 1
+                           ORDER BY pn.id ASC
+                           LIMIT 1
+                       )
+                   ) AS name,
+                   p.birth_date, p.death_date,
                    pei.external_id AS fs_id
             FROM persons p
             LEFT JOIN person_external_ids pei
                    ON pei.person_id = p.person_id
                   AND pei.source_system = 'familysearch'
-            ORDER BY p.name COLLATE NOCASE, p.person_id
+            ORDER BY name COLLATE NOCASE, p.person_id
             ",
         )
         .context("prepare_cached list_people_lookup")?;
@@ -188,7 +279,28 @@ pub fn find_name_candidates(
             "
             SELECT
                 p.person_id,
-                p.name,
+                COALESCE(
+                    NULLIF(trim(p.name), ''),
+                    (
+                        SELECT COALESCE(
+                            NULLIF(trim(pn2.full_text), ''),
+                            NULLIF(
+                                trim(
+                                    COALESCE(pn2.prefix || ' ', '') ||
+                                    COALESCE(pn2.given_name || ' ', '') ||
+                                    COALESCE(pn2.surname || ' ', '') ||
+                                    COALESCE(pn2.suffix, '')
+                                ),
+                                ''
+                            )
+                        )
+                        FROM person_names pn2
+                        WHERE pn2.person_id = p.person_id
+                          AND pn2.preferred = 1
+                        ORDER BY pn2.id ASC
+                        LIMIT 1
+                    )
+                ) AS name,
                 pn.given_name,
                 pn.surname,
                 p.gender,
@@ -197,10 +309,34 @@ pub fn find_name_candidates(
             FROM persons p
             LEFT JOIN person_names pn
                 ON pn.person_id = p.person_id AND pn.preferred = 1
-            WHERE lower(coalesce(p.name, '')) LIKE ?1
+            WHERE lower(coalesce(
+                      COALESCE(
+                          NULLIF(trim(p.name), ''),
+                          (
+                              SELECT COALESCE(
+                                  NULLIF(trim(pn2.full_text), ''),
+                                  NULLIF(
+                                      trim(
+                                          COALESCE(pn2.prefix || ' ', '') ||
+                                          COALESCE(pn2.given_name || ' ', '') ||
+                                          COALESCE(pn2.surname || ' ', '') ||
+                                          COALESCE(pn2.suffix, '')
+                                      ),
+                                      ''
+                                  )
+                              )
+                              FROM person_names pn2
+                              WHERE pn2.person_id = p.person_id
+                                AND pn2.preferred = 1
+                              ORDER BY pn2.id ASC
+                              LIMIT 1
+                          )
+                      ),
+                      ''
+                  )) LIKE ?1
                OR lower(coalesce(pn.given_name, '')) LIKE ?2
                OR lower(coalesce(pn.surname, '')) LIKE ?3
-            ORDER BY p.name COLLATE NOCASE
+            ORDER BY name COLLATE NOCASE
             LIMIT ?4
             ",
         )

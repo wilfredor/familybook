@@ -1,12 +1,16 @@
 pub mod analysis;
 pub mod clustering;
+pub mod conflict_detector;
 pub mod haplogroup;
+pub mod mrca;
 pub mod kinship;
+pub mod match_scorer;
 pub mod parser;
 pub mod relationship_calc;
 pub mod roh;
 pub mod tree_linker;
 
+pub use match_scorer::{MatchScore, score_all_matches, score_match};
 pub use tree_linker::TreeLinkCandidate;
 
 pub use haplogroup::{

@@ -13,6 +13,13 @@ use gpui::{
 use super::i18n::{self, Lang};
 use super::messages::AppMessage;
 use super::*;
+use super::{
+    MenuAbout, MenuEditCopy, MenuEditCut, MenuEditPaste, MenuEditRedo, MenuEditSelectAll,
+    MenuEditUndo, MenuExportDnaAll, MenuExportDnaEthnicity, MenuExportDnaMatches,
+    MenuExportDnaSegments, MenuExportDnaTraits, MenuExportGedcom, MenuExportSqlite,
+    MenuExportTreePdf, MenuExportTreeSvg, MenuExportZip, MenuImportBackup, MenuImportFromFs,
+    MenuImportGedcom, MenuVerifyDb,
+};
 
 /// Asset source that maps `/assets/<rel>` virtual paths to real files under `assets_path`.
 /// Used by GPUI's `img()` to load local portrait and media images.
@@ -137,6 +144,8 @@ pub(crate) fn build_menus(lang: Lang) -> Vec<Menu> {
         Menu {
             name: "FamilyBook".into(),
             items: vec![
+                MenuItem::action(t.menu_about, MenuAbout),
+                MenuItem::separator(),
                 MenuItem::action(t.menu_settings, MenuGoSettings),
                 MenuItem::separator(),
                 #[cfg(target_os = "macos")]
@@ -157,10 +166,57 @@ pub(crate) fn build_menus(lang: Lang) -> Vec<Menu> {
                 MenuItem::action(t.menu_save, MenuSaveProject),
                 MenuItem::action(t.menu_save_as, MenuSaveFbook),
                 MenuItem::separator(),
-                MenuItem::action(t.menu_close_project, MenuCloseProject),
+                MenuItem::submenu(Menu {
+                    name: t.menu_import.into(),
+                    items: vec![
+                        MenuItem::action(t.menu_import_gedcom, MenuImportGedcom),
+                        MenuItem::action(t.menu_import_backup, MenuImportBackup),
+                        MenuItem::separator(),
+                        MenuItem::action(t.menu_import_from_fs, MenuImportFromFs),
+                    ],
+                }),
+                MenuItem::submenu(Menu {
+                    name: t.menu_export.into(),
+                    items: vec![
+                        MenuItem::submenu(Menu {
+                            name: t.menu_export_tree.into(),
+                            items: vec![
+                                MenuItem::action(t.menu_export_tree_svg, MenuExportTreeSvg),
+                                MenuItem::action(t.menu_export_tree_pdf, MenuExportTreePdf),
+                            ],
+                        }),
+                        MenuItem::submenu(Menu {
+                            name: t.menu_export_dna.into(),
+                            items: vec![
+                                MenuItem::action(t.menu_export_dna_all, MenuExportDnaAll),
+                                MenuItem::separator(),
+                                MenuItem::action(t.menu_export_dna_matches, MenuExportDnaMatches),
+                                MenuItem::action(t.menu_export_dna_segments, MenuExportDnaSegments),
+                                MenuItem::action(t.menu_export_dna_traits, MenuExportDnaTraits),
+                                MenuItem::action(t.menu_export_dna_ethnicity, MenuExportDnaEthnicity),
+                            ],
+                        }),
+                        MenuItem::separator(),
+                        MenuItem::action(t.menu_export_gedcom, MenuExportGedcom),
+                        MenuItem::action(t.menu_export_sqlite, MenuExportSqlite),
+                        MenuItem::action(t.menu_export_zip, MenuExportZip),
+                    ],
+                }),
                 MenuItem::separator(),
-                MenuItem::action(t.menu_book, MenuGoBook),
-                MenuItem::action(t.menu_data, MenuGoData),
+                MenuItem::action(t.menu_close_project, MenuCloseProject),
+            ],
+        },
+        Menu {
+            name: t.menu_edit.into(),
+            items: vec![
+                MenuItem::action(t.menu_undo, MenuEditUndo),
+                MenuItem::action(t.menu_redo, MenuEditRedo),
+                MenuItem::separator(),
+                MenuItem::action(t.menu_cut, MenuEditCut),
+                MenuItem::action(t.menu_copy, MenuEditCopy),
+                MenuItem::action(t.menu_paste, MenuEditPaste),
+                MenuItem::separator(),
+                MenuItem::action(t.menu_select_all, MenuEditSelectAll),
             ],
         },
         Menu {
@@ -168,9 +224,12 @@ pub(crate) fn build_menus(lang: Lang) -> Vec<Menu> {
             items: vec![
                 MenuItem::action(t.menu_people, MenuGoExplorer),
                 MenuItem::action(t.menu_tree, MenuGoTree),
-                MenuItem::action(t.menu_relationship, MenuGoConnections),
                 MenuItem::action(t.menu_events, MenuGoHistorical),
                 MenuItem::action(t.menu_dna, MenuGoDna),
+                MenuItem::action(t.menu_relationship, MenuGoConnections),
+                MenuItem::separator(),
+                MenuItem::action(t.menu_book, MenuGoBook),
+                MenuItem::action(t.menu_data, MenuGoData),
             ],
         },
         Menu {
@@ -178,6 +237,8 @@ pub(crate) fn build_menus(lang: Lang) -> Vec<Menu> {
             items: vec![
                 MenuItem::action(t.menu_sync, MenuGoSync),
                 MenuItem::action(t.menu_duplicates, MenuGoDedupe),
+                MenuItem::separator(),
+                MenuItem::action(t.menu_verify_db, MenuVerifyDb),
             ],
         },
         Menu {
@@ -193,7 +254,7 @@ pub(crate) fn build_menus(lang: Lang) -> Vec<Menu> {
 }
 
 pub(crate) fn setup_native_app_menu(cx: &mut App, lang: Lang) {
-    cx.on_action(|_: &MenuQuit, cx| cx.quit());
+    cx.on_action(|_: &MenuQuit, cx| dispatch_message(AppMessage::QuitApp, cx));
     cx.on_action(|_: &MenuGoExplorer, cx| navigate_active_window_to(View::Explorer, cx));
     cx.on_action(|_: &MenuGoTree, cx| navigate_active_window_to(View::Tree, cx));
     cx.on_action(|_: &MenuGoConnections, cx| navigate_active_window_to(View::Connections, cx));
@@ -211,12 +272,51 @@ pub(crate) fn setup_native_app_menu(cx: &mut App, lang: Lang) {
     cx.on_action(|_: &MenuRequestFeature, cx| {
         cx.open_url("https://github.com/wilfredor/familybook/issues/new?labels=enhancement&title=Feature%3A+");
     });
+    cx.on_action(|_: &MenuAbout, cx| navigate_active_window_to(View::Info, cx));
     cx.on_action(|_: &MenuOpenFbook, cx| dispatch_message(AppMessage::OpenFbook, cx));
     cx.on_action(|_: &MenuSaveFbook, cx| dispatch_message(AppMessage::ExportFbook, cx));
     cx.on_action(|_: &MenuSaveProject, cx| dispatch_message(AppMessage::SaveProject, cx));
     cx.on_action(|_: &MenuNewProject, cx| dispatch_message(AppMessage::NewProject, cx));
+    cx.on_action(|_: &MenuNewProjectFromGedcom, cx| {
+        dispatch_message(AppMessage::ImportGedcom, cx)
+    });
+    cx.on_action(|_: &MenuNewProjectFromBackup, cx| {
+        dispatch_message(AppMessage::ImportBackup, cx)
+    });
+    cx.on_action(|_: &MenuNewProjectFromFamilySearch, cx| {
+        dispatch_message(AppMessage::StartFamilySearchProject, cx)
+    });
     cx.on_action(|_: &MenuCloseProject, cx| dispatch_message(AppMessage::CloseProject, cx));
     cx.on_action(|_: &MenuRecentFbooks, cx| dispatch_message(AppMessage::ShowRecentFbooks, cx));
+    // Edit menu — delegate to active text field via key dispatch (no-op at app level)
+    cx.on_action(|_: &MenuEditUndo, _cx| {});
+    cx.on_action(|_: &MenuEditRedo, _cx| {});
+    cx.on_action(|_: &MenuEditCut, _cx| {});
+    cx.on_action(|_: &MenuEditCopy, _cx| {});
+    cx.on_action(|_: &MenuEditPaste, _cx| {});
+    cx.on_action(|_: &MenuEditSelectAll, _cx| {});
+    // Import submenu
+    cx.on_action(|_: &MenuImportGedcom, cx| dispatch_message(AppMessage::ImportGedcom, cx));
+    cx.on_action(|_: &MenuImportBackup, cx| dispatch_message(AppMessage::ImportBackup, cx));
+    cx.on_action(|_: &MenuImportFromFs, cx| dispatch_message(AppMessage::StartFamilySearchProject, cx));
+    // Export → Tree
+    cx.on_action(|_: &MenuExportTreeSvg, cx| dispatch_message(AppMessage::ExportTreeSvg, cx));
+    cx.on_action(|_: &MenuExportTreePdf, cx| dispatch_message(AppMessage::ExportTreePdf, cx));
+    // Export → DNA
+    cx.on_action(|_: &MenuExportDnaAll, cx| dispatch_message(AppMessage::ExportDnaCsv, cx));
+    cx.on_action(|_: &MenuExportDnaMatches, cx| dispatch_message(AppMessage::ExportDnaMatchesCsv, cx));
+    cx.on_action(|_: &MenuExportDnaSegments, cx| dispatch_message(AppMessage::ExportDnaSegmentsCsv, cx));
+    cx.on_action(|_: &MenuExportDnaTraits, cx| dispatch_message(AppMessage::ExportDnaTraitsCsv, cx));
+    cx.on_action(|_: &MenuExportDnaEthnicity, cx| dispatch_message(AppMessage::ExportDnaEthnicityCsv, cx));
+    // Export → other formats
+    cx.on_action(|_: &MenuExportGedcom, cx| dispatch_message(AppMessage::ExportGedcom, cx));
+    cx.on_action(|_: &MenuExportSqlite, cx| dispatch_message(AppMessage::BackupSqlite, cx));
+    cx.on_action(|_: &MenuExportZip, cx| dispatch_message(AppMessage::BackupZip, cx));
+    // Tools
+    cx.on_action(|_: &MenuVerifyDb, cx| {
+        dispatch_message(AppMessage::ReloadDbStatus, cx);
+        navigate_active_window_to(View::Data, cx);
+    });
 
     cx.set_menus(build_menus(lang));
 }
@@ -249,11 +349,11 @@ fn run_inner(db_path: PathBuf, assets_path: PathBuf, startup_error: Option<Strin
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     ..Default::default()
                 },
-                move |_, cx| {
+                move |window, cx| {
                     let db_path = db_for_window.clone();
                     let assets_path = assets_for_window.clone();
                     let startup_error = startup_error.clone();
-                    cx.new(move |cx| {
+                    let root = cx.new(move |cx| {
                         GpuiRoot::new(
                             db_path,
                             assets_path,
@@ -261,7 +361,12 @@ fn run_inner(db_path: PathBuf, assets_path: PathBuf, startup_error: Option<Strin
                             initial_lang,
                             cx,
                         )
-                    })
+                    });
+                    let close_guard = root.clone();
+                    window.on_window_should_close(cx, move |_, cx| {
+                        close_guard.update(cx, |root, cx| root.should_allow_window_close(cx))
+                    });
+                    root
                 },
             )
             .map(|_| ())

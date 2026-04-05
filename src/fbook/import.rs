@@ -19,6 +19,12 @@ pub struct FbookManifest {
     pub format_version: u32,
     pub app_version: String,
     pub created_at: String,
+    pub last_saved_at: Option<String>,
+    pub project_uuid: Option<String>,
+    pub project_title: Option<String>,
+    pub source_kind: Option<String>,
+    pub source_label: Option<String>,
+    pub sync_base_url: Option<String>,
     pub root_person_id: Option<String>,
     pub root_person_name: Option<String>,
     pub persons_count: usize,
@@ -39,6 +45,15 @@ pub struct ImportReport {
 // ---------------------------------------------------------------------------
 // Entry point
 // ---------------------------------------------------------------------------
+
+/// Read only the `manifest.json` from a `.fbook` file without importing any data.
+/// Cheap — opens the zip, reads ~1 KB of JSON, and closes the file.
+pub fn peek_fbook_manifest(path: &Path) -> Result<FbookManifest> {
+    let file = std::fs::File::open(path)
+        .with_context(|| format!("open {}", path.display()))?;
+    let mut archive = zip::ZipArchive::new(file).context("read fbook zip")?;
+    read_json_entry(&mut archive, "manifest.json").context("read manifest.json")
+}
 
 /// Import a `.fbook` file into the given SQLite database.
 /// Existing data is replaced for matching records (INSERT OR REPLACE).
@@ -154,6 +169,7 @@ pub fn import_fbook(
 
     // Restore root_person_id in metadata
     if let Some(ref mf) = report.manifest {
+        restore_project_metadata_from_manifest(conn, mf);
         if let Some(ref rid) = mf.root_person_id {
             let _ = crate::db::metadata::set(conn, "root_person_id", rid);
         }
@@ -163,6 +179,37 @@ pub fn import_fbook(
     report.media_extracted = extract_media_files(&mut archive, assets_path, &mut report.errors);
 
     Ok(report)
+}
+
+fn restore_project_metadata_from_manifest(conn: &Connection, manifest: &FbookManifest) {
+    set_optional_metadata(conn, "project_uuid", manifest.project_uuid.as_deref());
+    set_optional_metadata(conn, "project_title", manifest.project_title.as_deref());
+    set_optional_metadata(conn, "project_created_at", Some(manifest.created_at.as_str()));
+    set_optional_metadata(
+        conn,
+        "project_last_saved_at",
+        manifest.last_saved_at.as_deref(),
+    );
+    set_optional_metadata(
+        conn,
+        "project_source_kind",
+        manifest.source_kind.as_deref(),
+    );
+    set_optional_metadata(
+        conn,
+        "project_source_label",
+        manifest.source_label.as_deref(),
+    );
+    set_optional_metadata(conn, "fs_api_base_url", manifest.sync_base_url.as_deref());
+}
+
+fn set_optional_metadata(conn: &Connection, key: &str, value: Option<&str>) {
+    let Some(value) = value.map(str::trim).filter(|value| !value.is_empty()) else {
+        return;
+    };
+    if let Err(err) = crate::db::metadata::set(conn, key, value) {
+        log::warn!("failed to restore metadata key '{key}' from manifest: {err:#}");
+    }
 }
 
 // ---------------------------------------------------------------------------

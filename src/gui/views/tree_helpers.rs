@@ -208,8 +208,8 @@ pub(crate) fn node_fill(
 ) -> gpui::Rgba {
     if !has_portrait && let Some(tone) = gender_tone(gender) {
         return match tone {
-            GenderTone::Male => rgb(0x1F3A5E),
-            GenderTone::Female => rgb(0x6B1F3A),
+            GenderTone::Male => rgb(0x1A3A60),   // azul medio — hombre
+            GenderTone::Female => rgb(0x6A1A3E), // carmesí — mujer
         };
     }
 
@@ -218,11 +218,11 @@ pub(crate) fn node_fill(
     }
 
     match role {
-        NodeRole::Root => rgb(0x1F3A5E),
-        NodeRole::Ancestor => rgb(0x1F3A5E),
-        NodeRole::Spouse => rgb(0x1F3A2B),
-        NodeRole::Child => rgb(0x2A3540),
-        NodeRole::Sibling => rgb(0x2A2A40),
+        NodeRole::Root => rgb(0x4A3208),     // amber — raíz siempre visible
+        NodeRole::Ancestor => rgb(0x1A345A), // azul marino — ancestros / pasado
+        NodeRole::Spouse => rgb(0x1A3D2C),   // verde oscuro — pareja
+        NodeRole::Child => rgb(0x1C3838),    // teal oscuro — descendientes / futuro
+        NodeRole::Sibling => rgb(0x2C2555),  // índigo oscuro — hermanos / lateral
     }
 }
 

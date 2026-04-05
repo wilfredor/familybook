@@ -4,7 +4,8 @@ use super::tree_helpers::{family_level_nodes, node_fill, wrap_name_lines};
 use super::tree_types::NodePoint;
 use super::tree_types::initials_from_name;
 use super::tree_types::{GraphLayout, NodeRole};
-use crate::gui::{CARD_BOT_OFFSET, CARD_H, CARD_TOP_OFFSET, CARD_W, GpuiRoot};
+use crate::gui::{CARD_BOT_OFFSET, CARD_H, CARD_TOP_OFFSET, CARD_W, GpuiRoot, V_SPACING};
+use gpui::rgb;
 
 impl GpuiRoot {
     /// Builds the portrait or initials circle element for a single node card.
@@ -50,7 +51,7 @@ impl GpuiRoot {
                         .w(px(inner_px))
                         .h(px(inner_px))
                         .rounded_full()
-                        .object_fit(ObjectFit::Fill),
+                        .object_fit(ObjectFit::Cover),
                 )
                 .into_any_element()
         } else {
@@ -86,9 +87,9 @@ impl GpuiRoot {
         let card_w = CARD_W * zoom_scale;
         let card_h = CARD_H * zoom_scale;
         let card_top_offset = CARD_TOP_OFFSET * zoom_scale;
-        let accent_h = (4.0 * zoom_scale).clamp(2.0, 10.0);
+        let accent_h = (4.0 * zoom_scale).clamp(3.0, 10.0);
         let spacer_h = (6.0 * zoom_scale).clamp(3.0, 14.0);
-        let card_corner = (6.0 * zoom_scale).clamp(4.0, 14.0);
+        let card_corner = (6.0 * zoom_scale).clamp(6.0, 16.0);
         let name_text_px = (11.0 * zoom_scale).clamp(9.0, 20.0);
         let years_text_px = (10.0 * zoom_scale).clamp(8.0, 18.0);
 
@@ -112,6 +113,10 @@ impl GpuiRoot {
                 _ => theme.tokens.colors.text.secondary.into(),
             };
             let is_root = matches!(node.role, NodeRole::Root);
+            // Compute hover state early so card background and shadow can use it.
+            let node_menu_open_early =
+                self.tree.node_spouse_menu_open.as_deref() == Some(node.person_id.as_str());
+            let is_hovered = self.tree.hovered_node_idx == Some(node_idx) || node_menu_open_early;
             let border_color: gpui::Hsla = if is_selected {
                 theme.tokens.colors.accent.default
             } else if is_path_highlighted {
@@ -125,15 +130,40 @@ impl GpuiRoot {
                 2.0_f32
             };
             let border_width = (base_border_width * zoom_scale).clamp(1.0, 4.0);
-            let initials = initials_from_name(&node.name);
-            let lines = wrap_name_lines(&node.name);
-            let role_fill = node_fill(
+            // Stub nodes show "?" in the circle and no name lines — they are
+            // placeholder persons whose data has not been fetched yet.
+            let initials = if node.is_stub {
+                "?".to_string()
+            } else {
+                initials_from_name(&node.name)
+            };
+            let lines = if node.is_stub {
+                vec![]
+            } else {
+                wrap_name_lines(&node.name)
+            };
+            let mut role_fill = node_fill(
                 node.role,
                 node.is_stub,
                 node.gender.as_deref(),
                 node.has_portrait,
                 node_stub_color,
             );
+            // Root circle uses a distinct amber tint so it stands out from ancestors.
+            if is_root && !node.has_portrait {
+                role_fill = rgb(0x4A3208);
+            }
+            // Ancestor circles lighten subtly with each generation for visual depth.
+            if matches!(node.role, NodeRole::Ancestor) && !node.has_portrait && !node.is_stub {
+                let gen_depth = (-node.center.y / V_SPACING).round().max(0.0);
+                let boost = (gen_depth * 0.09).min(0.55);
+                role_fill = gpui::Rgba {
+                    r: (role_fill.r + boost * (1.0 - role_fill.r)).min(0.6),
+                    g: (role_fill.g + boost * (1.0 - role_fill.g)).min(0.6),
+                    b: (role_fill.b + boost * (1.0 - role_fill.b)).min(0.6),
+                    a: 1.0,
+                };
+            }
             let pid = node.person_id.clone();
 
             let portrait_path = if node.has_portrait {
@@ -160,11 +190,23 @@ impl GpuiRoot {
             } else {
                 border_color
             };
+            // Accent bar is taller for selected/root cards to reinforce prominence.
+            let effective_accent_h = if is_selected || is_root || is_path_highlighted {
+                (accent_h * 1.6).clamp(4.0, 14.0)
+            } else {
+                accent_h
+            };
             let accent_bar = div()
                 .w_full()
-                .h(px(accent_h))
+                .h(px(effective_accent_h))
                 .rounded_t(px((card_corner - 1.0).max(2.0)))
                 .bg(card_border_color);
+            // Background and shadow vary with interaction state.
+            let card_bg = if is_hovered && !is_selected {
+                theme.tokens.colors.bg.hover
+            } else {
+                theme.tokens.colors.bg.panel
+            };
             let card = div()
                 .id(("node", node_idx))
                 .absolute()
@@ -177,17 +219,24 @@ impl GpuiRoot {
                 .items_center()
                 .rounded(px(card_corner))
                 .border_color(card_border_color)
-                .bg(theme.tokens.colors.bg.panel)
-                .shadow_sm()
+                .bg(card_bg)
                 .overflow_hidden()
                 .child(accent_bar)
                 .child(div().h(px(spacer_h)))
                 .child(circle);
             let mut card = if is_root {
-                card.border_2()
+                card.border_2().shadow_lg()
+            } else if is_selected || is_path_highlighted {
+                card.border_2().shadow_lg()
+            } else if is_hovered {
+                card.border_1().shadow_md()
             } else {
-                card.border_1()
+                card.border_1().shadow_sm()
             };
+            // Stub nodes (placeholder persons without data) render at reduced opacity.
+            if node.is_stub {
+                card = card.opacity(0.62);
+            }
 
             if self.tree.zoom >= 0.52 {
                 let mut name_block = div()
@@ -201,7 +250,8 @@ impl GpuiRoot {
                     .child(
                         div()
                             .text_size(px(name_text_px))
-                            .text_color(theme.tokens.colors.text.secondary)
+                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .text_color(theme.tokens.colors.text.primary)
                             .text_center()
                             .child(lines.first().cloned().unwrap_or_default()),
                     );
@@ -263,9 +313,6 @@ impl GpuiRoot {
                         cx.notify();
                     }
                 }));
-
-            let node_menu_open = self.tree.node_spouse_menu_open.as_deref() == Some(pid.as_str());
-            let is_hovered = self.tree.hovered_node_idx == Some(node_idx) || node_menu_open;
 
             // ⚭ button — built now but pushed AFTER the card so it renders on top.
             let mut heart_element: Option<gpui::AnyElement> = None;
@@ -369,15 +416,12 @@ impl GpuiRoot {
             // Action buttons — visible at zoom >= 0.52
             let is_menu_open = self.tree.node_add_menu_open.as_deref() == Some(pid.as_str());
 
-            // ↑ / ↓ expand buttons: built as standalone scene elements so they
-            // are siblings of the card (not children), ensuring hit-testing works even
-            // though they overlap the circle's edge from outside the card bounds.
-            // Only built when the card is hovered (or the node's menu is open).
-            let (expand_up_el, expand_dn_el) = if is_hovered {
-                self.render_tree_node_expand_buttons(node_idx, node, layout, center, &pid, cx)
-            } else {
-                (None, None)
-            };
+            // ↑ / ↓ expand buttons: always visible at zoom >= 0.52 so they are
+            // discoverable without hover. Opacity is reduced when not hovered so they
+            // don't compete visually with the cards themselves.
+            let (expand_up_el, expand_dn_el) = self.render_tree_node_expand_buttons(
+                node_idx, node, layout, center, &pid, is_hovered, cx,
+            );
 
             // Hover zone goes first (lowest z-order) so it doesn't block clicks.
             node_elements.push(hover_zone.into_any_element());
@@ -510,9 +554,13 @@ impl GpuiRoot {
                 } else {
                     t.all_spouses.to_string()
                 })
-                .on_click(cx.listener(|this, _, _, cx| {
-                    this.set_active_spouse(None, cx);
-                })),
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, _, cx| {
+                        cx.stop_propagation();
+                        this.set_active_spouse(None, cx);
+                    }),
+                ),
         );
 
         for (sp_idx, sp) in all_spouses.iter().enumerate() {
@@ -545,9 +593,13 @@ impl GpuiRoot {
                     .when(is_active, |d| d.bg(theme.tokens.colors.bg.selected))
                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                     .child(label)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.set_active_spouse(Some(sp_pid.clone()), cx);
-                    })),
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.set_active_spouse(Some(sp_pid.clone()), cx);
+                        }),
+                    ),
             );
         }
 
@@ -644,9 +696,13 @@ impl GpuiRoot {
                     } else {
                         t.all_spouses.to_string()
                     })
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.set_node_active_spouse(pid_all.clone(), None, cx);
-                    })),
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.set_node_active_spouse(pid_all.clone(), None, cx);
+                        }),
+                    ),
             );
         }
 
@@ -681,9 +737,13 @@ impl GpuiRoot {
                     .when(is_active, |d| d.bg(theme.tokens.colors.bg.selected))
                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                     .child(label)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.set_node_active_spouse(pid_item.clone(), Some(sp_pid.clone()), cx);
-                    })),
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.set_node_active_spouse(pid_item.clone(), Some(sp_pid.clone()), cx);
+                        }),
+                    ),
             );
         }
 

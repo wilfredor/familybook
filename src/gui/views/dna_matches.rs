@@ -15,6 +15,29 @@ const PAGE_SIZE: usize = 50;
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
+/// Returns a background color for the score badge based on the priority score.
+fn score_badge_bg(
+    score: f32,
+    c_accent: gpui::Hsla,
+    c_muted: gpui::Hsla,
+    c_subtle: gpui::Hsla,
+) -> gpui::Hsla {
+    if score >= 60.0 {
+        c_accent
+    } else if score >= 30.0 {
+        gpui::Hsla {
+            h: 0.11, // amber-ish
+            s: 0.7,
+            l: 0.45,
+            a: 1.0,
+        }
+    } else if score >= 10.0 {
+        c_muted
+    } else {
+        c_subtle
+    }
+}
+
 /// Compute the largest segment cM for a match (max of centimorgans across all segments).
 fn largest_segment_cm(m: &DnaMatchItem) -> f64 {
     m.segments
@@ -83,16 +106,25 @@ fn cm_tier_color(cm: f64) -> u32 {
 
 // ── Sorting ───────────────────────────────────────────────────────────────────
 
+fn has_x_segment(m: &DnaMatchItem) -> bool {
+    m.segments.iter().any(|s| {
+        let c = s.chromosome.trim().to_ascii_uppercase();
+        c == "X" || c == "23" || c == "CHR X" || c == "CHRX"
+    })
+}
+
 fn sort_matches<'a>(
     items: &'a [DnaMatchItem],
     col: u8,
     asc: bool,
     filter: &str,
+    x_only: bool,
 ) -> Vec<&'a DnaMatchItem> {
     let f = filter.to_lowercase();
     let mut out: Vec<&DnaMatchItem> = items
         .iter()
         .filter(|m| f.is_empty() || m.match_name.to_lowercase().contains(&f))
+        .filter(|m| !x_only || has_x_segment(m))
         .collect();
 
     out.sort_by(|a, b| {
@@ -190,12 +222,14 @@ impl GpuiRoot {
 
         let t = i18n::t(self.lang);
         let view_mode = self.dna.matches_ui.view_mode;
+        let work_queue_mode = self.dna.matches_ui.work_queue_mode;
         let search_input = self.dna.matches_ui.search.clone();
         let filter = self.dna.matches_ui.filter.clone();
         let sort_col = self.dna.matches_ui.sort_col;
         let sort_asc = self.dna.matches_ui.sort_asc;
         let page = self.dna.matches_ui.page;
         let selected_name = self.dna.matches_ui.selected.clone();
+        let x_dna_filter = self.dna.matches_ui.x_dna_filter;
 
         // ── View-mode toggle strip ────────────────────────────────────────────
         let mode_strip = div()
@@ -244,9 +278,68 @@ impl GpuiRoot {
                     })
                     .child(t.dna_view_painter)
                     .on_click(cx.listener(|this, _, _, cx| {
+                        // Exit work-queue mode when switching to painter.
+                        this.dna.matches_ui.work_queue_mode = false;
                         this.handle_message(AppMessage::SetMatchesViewMode(1), cx);
                     })),
+            )
+            .child(
+                div()
+                    .id("matches_mode_queue")
+                    .px_2()
+                    .py_1()
+                    .rounded(px(3.0))
+                    .text_xs()
+                    .cursor_pointer()
+                    .when(work_queue_mode, |d| d.bg(c_accent).text_color(c_inv))
+                    .when(!work_queue_mode, |d| {
+                        d.border_1()
+                            .border_color(c_border)
+                            .text_color(c_muted)
+                            .hover(move |h| h.bg(c_hover))
+                    })
+                    .child(t.dna_view_work_queue)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.handle_message(AppMessage::ToggleMatchWorkQueue, cx);
+                    })),
+            )
+            .child(
+                // ── X-DNA filter toggle ───────────────────────────────────────
+                div()
+                    .id("matches_mode_x_dna")
+                    .px_2()
+                    .py_1()
+                    .rounded(px(3.0))
+                    .text_xs()
+                    .cursor_pointer()
+                    .when(x_dna_filter, |d| {
+                        d.bg(gpui::Hsla::from(gpui::rgb(0x14B8A6u32)))
+                            .text_color(c_inv)
+                    })
+                    .when(!x_dna_filter, |d| {
+                        d.border_1()
+                            .border_color(c_border)
+                            .text_color(c_muted)
+                            .hover(move |h| h.bg(c_hover))
+                    })
+                    .child(t.dna_view_x_dna_filter)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.handle_message(AppMessage::ToggleXDnaFilter, cx);
+                    })),
             );
+
+        // ── Work-queue mode ───────────────────────────────────────────────────
+        if work_queue_mode {
+            let queue_content = self.render_work_queue(cx).into_any_element();
+            return div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .bg(bg_app)
+                .child(mode_strip)
+                .child(div().flex_grow().overflow_hidden().child(queue_content))
+                .into_any_element();
+        }
 
         // ── Painter mode: render chromosome painter below the toggle ──────────
         if view_mode == 1 {
@@ -285,7 +378,7 @@ impl GpuiRoot {
         };
 
         // ── Filter + sort ─────────────────────────────────────────────────────
-        let sorted = sort_matches(&resp.items, sort_col, sort_asc, &filter);
+        let sorted = sort_matches(&resp.items, sort_col, sort_asc, &filter, x_dna_filter);
         let total_filtered = sorted.len();
         let total_pages = (total_filtered + PAGE_SIZE - 1).max(1) / PAGE_SIZE;
         let page = page.min(total_pages.saturating_sub(1));
@@ -1308,5 +1401,303 @@ impl GpuiRoot {
             .child(tree_link_section)
             .child(footer)
             .into_any_element()
+    }
+
+    // ── Work Queue (Cola de trabajo — Fase 3) ─────────────────────────────────
+
+    pub(crate) fn render_work_queue(&mut self, cx: &mut Context<Self>) -> impl gpui::IntoElement {
+        let theme = &self.theme;
+        let c_border = theme.tokens.colors.border.default;
+        let c_panel = theme.tokens.colors.bg.panel;
+        let c_muted = theme.tokens.colors.text.muted;
+        let c_primary = theme.tokens.colors.text.primary;
+        let c_accent = theme.tokens.colors.accent.default;
+        let c_inv = theme.tokens.colors.text.inverse;
+        let c_hover = theme.tokens.colors.bg.hover;
+        let c_subtle = theme.tokens.colors.bg.panel_muted;
+        let bg_app = theme.tokens.colors.bg.app;
+
+        let t = i18n::t(self.lang);
+        let loading = self.dna.matches_ui.priorities_loading;
+        let scores = self.dna.matches_ui.priority_scores.clone();
+        let reasons = self.dna.matches_ui.priority_reasons.clone();
+        let analyzed = self.dna.matches_ui.analyzed_set.clone();
+        let person_id = self.dna.person_id.clone();
+
+        // ── Header bar with Recalculate button ───────────────────────────────
+        let recalc_btn = {
+            let pid = person_id.clone();
+            div()
+                .id("queue_recalc")
+                .px_2()
+                .py_1()
+                .rounded(px(3.0))
+                .text_xs()
+                .cursor_pointer()
+                .border_1()
+                .border_color(c_border)
+                .text_color(c_muted)
+                .hover(move |h| h.bg(c_hover))
+                .child(if loading {
+                    t.dna_queue_calculating
+                } else {
+                    t.dna_queue_recalculate
+                })
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    if let Some(ref p) = pid {
+                        this.handle_message(
+                            AppMessage::RecalculateMatchPriorities {
+                                person_id: p.clone(),
+                            },
+                            cx,
+                        );
+                    }
+                }))
+        };
+
+        let header = div()
+            .px_3()
+            .py_2()
+            .bg(c_panel)
+            .border_b_1()
+            .border_color(c_border)
+            .flex()
+            .flex_row()
+            .items_center()
+            .justify_between()
+            .child(div().text_xs().text_color(c_muted).child(t.dna_queue_hint))
+            .child(recalc_btn);
+
+        if loading {
+            return div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .bg(bg_app)
+                .child(header)
+                .child(
+                    div()
+                        .flex_grow()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(c_muted)
+                                .child(t.dna_queue_calculating),
+                        ),
+                );
+        }
+
+        // ── Build sorted queue (top 20) ───────────────────────────────────────
+        let Some(resp) = self.dna.matches.as_ref() else {
+            return div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .bg(bg_app)
+                .child(header)
+                .child(
+                    div()
+                        .flex_grow()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(div().text_sm().text_color(c_muted).child(t.dna_queue_empty)),
+                );
+        };
+
+        // Sort all matches by priority score (desc), take top 20.
+        let mut queue: Vec<&DnaMatchItem> = resp.items.iter().collect();
+        queue.sort_by(|a, b| {
+            let sa = scores.get(&a.match_name).copied().unwrap_or(0.0);
+            let sb = scores.get(&b.match_name).copied().unwrap_or(0.0);
+            sb.total_cmp(&sa)
+        });
+        queue.truncate(20);
+
+        if queue.is_empty() {
+            return div()
+                .size_full()
+                .flex()
+                .flex_col()
+                .bg(bg_app)
+                .child(header)
+                .child(
+                    div()
+                        .flex_grow()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(div().text_sm().text_color(c_muted).child(t.dna_queue_empty)),
+                );
+        }
+
+        // ── Column header row ─────────────────────────────────────────────────
+        let col_header = div()
+            .flex()
+            .flex_row()
+            .px_3()
+            .py_1()
+            .bg(c_subtle)
+            .border_b_1()
+            .border_color(c_border)
+            .child(div().w(px(30.0)).text_xs().text_color(c_muted).child("#"))
+            .child(
+                div()
+                    .flex_grow()
+                    .text_xs()
+                    .text_color(c_muted)
+                    .child(t.col_name),
+            )
+            .child(
+                div()
+                    .w(px(60.0))
+                    .text_xs()
+                    .text_color(c_muted)
+                    .child(t.col_cm),
+            )
+            .child(
+                div()
+                    .w(px(55.0))
+                    .text_xs()
+                    .text_color(c_muted)
+                    .child(t.dna_queue_score),
+            )
+            .child(
+                div()
+                    .w(px(180.0))
+                    .text_xs()
+                    .text_color(c_muted)
+                    .child(t.dna_queue_reasons),
+            )
+            .child(div().w(px(110.0)));
+
+        // ── Rows ──────────────────────────────────────────────────────────────
+        let mut rows: Vec<gpui::AnyElement> = Vec::new();
+        for (rank, m) in queue.iter().enumerate() {
+            let mn = m.match_name.clone();
+            let score = scores.get(&m.match_name).copied().unwrap_or(0.0);
+            let reason_list = reasons.get(&m.match_name).cloned().unwrap_or_default();
+            let reason_str = reason_list.join(" · ");
+            let is_analyzed = analyzed.contains(&m.match_name);
+            let cm_label = m
+                .total_cm
+                .map(|c| format!("{:.0}", c))
+                .unwrap_or_else(|| "—".to_string());
+
+            let mark_label = if is_analyzed {
+                t.dna_queue_unmark_analyzed
+            } else {
+                t.dna_queue_mark_analyzed
+            };
+
+            let pid_for_btn = person_id.clone();
+            let mn_for_btn = mn.clone();
+            let row_bg = if is_analyzed { c_subtle } else { c_panel };
+
+            let row = div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .px_3()
+                .py_2()
+                .border_b_1()
+                .border_color(c_border)
+                .bg(row_bg)
+                .hover(move |h| h.bg(c_hover))
+                // rank
+                .child(
+                    div()
+                        .w(px(30.0))
+                        .text_xs()
+                        .text_color(c_muted)
+                        .child(format!("{}", rank + 1)),
+                )
+                // name
+                .child(
+                    div()
+                        .flex_grow()
+                        .text_sm()
+                        .text_color(if is_analyzed { c_muted } else { c_primary })
+                        .child(SharedString::from(mn.clone())),
+                )
+                // cM
+                .child(
+                    div()
+                        .w(px(60.0))
+                        .text_xs()
+                        .text_color(c_muted)
+                        .child(SharedString::from(cm_label)),
+                )
+                // score badge
+                .child(
+                    div().w(px(55.0)).flex().items_center().child(
+                        div()
+                            .px_1()
+                            .rounded(px(3.0))
+                            .text_xs()
+                            .bg(score_badge_bg(score, c_accent, c_muted, c_subtle))
+                            .text_color(if score >= 30.0 { c_inv } else { c_muted })
+                            .child(format!("{:.0}", score)),
+                    ),
+                )
+                // reasons
+                .child(
+                    div()
+                        .w(px(180.0))
+                        .text_xs()
+                        .text_color(c_muted)
+                        .overflow_hidden()
+                        .child(SharedString::from(reason_str)),
+                )
+                // mark analyzed button
+                .child(
+                    div()
+                        .id(SharedString::from(format!("queue_mark_{}", rank)))
+                        .w(px(110.0))
+                        .px_2()
+                        .py_1()
+                        .rounded(px(3.0))
+                        .text_xs()
+                        .cursor_pointer()
+                        .border_1()
+                        .border_color(c_border)
+                        .text_color(c_muted)
+                        .hover(move |h| h.bg(c_hover))
+                        .child(mark_label)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            if let Some(ref p) = pid_for_btn {
+                                this.handle_message(
+                                    AppMessage::ToggleMatchAnalyzed {
+                                        person_id: p.clone(),
+                                        match_name: mn_for_btn.clone(),
+                                    },
+                                    cx,
+                                );
+                            }
+                        })),
+                )
+                .into_any_element();
+
+            rows.push(row);
+        }
+
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(bg_app)
+            .child(header)
+            .child(col_header)
+            .child(
+                div()
+                    .flex_grow()
+                    .overflow_hidden()
+                    .flex()
+                    .flex_col()
+                    .children(rows),
+            )
     }
 }

@@ -34,6 +34,16 @@ pub fn draft_from_fs_json(person_id: &str, raw: &Value) -> PersonDraft {
     }
 }
 
+pub fn preferred_display_name_from_fs_json(raw: &Value) -> Option<String> {
+    let names = names::extract_names(raw);
+    names
+        .iter()
+        .find(|name| name.preferred && name.has_content())
+        .or_else(|| names.iter().find(|name| name.has_content()))
+        .map(|name| name.full_text.trim().to_string())
+        .filter(|name| !name.is_empty())
+}
+
 // ---------------------------------------------------------------------------
 // Living
 // ---------------------------------------------------------------------------
@@ -192,6 +202,46 @@ mod tests {
         assert_eq!(extracted_names.len(), 1);
         assert_eq!(extracted_names[0].full_text, "Anna Smith");
         assert!(extracted_names[0].preferred);
+    }
+
+    #[test]
+    fn extract_names_builds_full_text_from_parts_when_missing() {
+        let raw = json!({
+            "names": [{
+                "preferred": true,
+                "nameForms": [{
+                    "parts": [
+                        {"type": "http://gedcomx.org/Given", "value": "Ana"},
+                        {"type": "http://gedcomx.org/Surname", "value": "Pérez"}
+                    ]
+                }]
+            }]
+        });
+
+        let extracted_names = names::extract_names(&raw);
+        assert_eq!(extracted_names.len(), 1);
+        assert_eq!(extracted_names[0].full_text, "Ana Pérez");
+        assert!(extracted_names[0].preferred);
+    }
+
+    #[test]
+    fn preferred_display_name_uses_structured_name_when_display_is_missing() {
+        let raw = json!({
+            "names": [{
+                "preferred": true,
+                "nameForms": [{
+                    "parts": [
+                        {"type": "http://gedcomx.org/Given", "value": "Luis"},
+                        {"type": "http://gedcomx.org/Surname", "value": "García"}
+                    ]
+                }]
+            }]
+        });
+
+        assert_eq!(
+            preferred_display_name_from_fs_json(&raw).as_deref(),
+            Some("Luis García")
+        );
     }
 
     #[test]

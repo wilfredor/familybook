@@ -247,372 +247,82 @@ fn layout_from_sources_with_slot_positions(
         }
     }
 
-    // Add sibling nodes for any person whose siblings have been expanded
+    // Resolve all user-driven expansions to a fixed point. This lets a spouse
+    // branch create a person, that person's parents become visible, and then a
+    // spouse branch for one of those newly visible parents render in the same
+    // layout build.
+    loop {
+        let mut inserted_any = false;
+        inserted_any |= apply_expanded_siblings(siblings_map, &mut nodes, &mut node_index_by_id);
+        inserted_any |= apply_expanded_ancestors(
+            ancestors_map,
+            &mut nodes,
+            &mut node_index_by_id,
+            &mut edges,
+            &mut family_brackets,
+        );
+        inserted_any |=
+            apply_expanded_children(children_map, &mut nodes, &mut node_index_by_id, &mut edges);
+        inserted_any |= apply_expanded_spouses(
+            spouses_map,
+            couple_children_map,
+            &mut nodes,
+            &mut node_index_by_id,
+            &mut edges,
+            &mut family_brackets,
+        );
+        if !inserted_any {
+            break;
+        }
+    }
+
+    // ── Assign expanded siblings to brackets or sibling groups ───────────────
+    // After all expansions have settled, attach each sibling to the shared
+    // family bracket of the anchor person (when parents are visible) so that
+    // the standard U-bracket renderer draws the classic shared horizontal line.
+    // When the anchor's parents are not visible, collect all siblings into a
+    // sibling_group so a parentless horizontal bus can be rendered instead.
+    let mut sibling_groups: Vec<Vec<usize>> = Vec::new();
     for (expanded_pid, sibling_list) in siblings_map {
-        if let Some(&node_idx) = node_index_by_id.get(expanded_pid) {
-            let center_x = nodes[node_idx].center.x;
-            let center_y = nodes[node_idx].center.y;
-            for (sib_offset, sibling) in sibling_list.iter().enumerate() {
-                // Place siblings to the left of the expanded node
-                let x = center_x - (sib_offset as f32 + 1.0) * H_SPACING;
-                let sib_idx = insert_node(
-                    &mut nodes,
-                    &mut node_index_by_id,
-                    sibling,
-                    NodePoint::new(x, center_y),
-                    NodeRole::Sibling,
-                );
-                if sib_idx != node_idx {
-                    edges.push(VisualEdge {
-                        from: node_idx,
-                        to: sib_idx,
-                        role: EdgeRole::Sibling,
-                    });
+        let Some(&anchor_idx) = node_index_by_id.get(expanded_pid) else {
+            continue;
+        };
+        let sibling_indices: Vec<usize> = sibling_list
+            .iter()
+            .filter_map(|s| node_index_by_id.get(&s.person_id).copied())
+            .filter(|&si| si != anchor_idx)
+            .collect();
+        if sibling_indices.is_empty() {
+            continue;
+        }
+        // Look for an existing bracket whose children include the anchor.
+        let bracket_pos = family_brackets
+            .iter()
+            .position(|(_, _, ch)| ch.contains(&anchor_idx));
+        if let Some(pos) = bracket_pos {
+            for &si in &sibling_indices {
+                if !family_brackets[pos].2.contains(&si) {
+                    family_brackets[pos].2.push(si);
                 }
             }
-        }
-    }
-
-    // Add parent nodes for any person whose ancestors (↑) have been expanded.
-    // Use a multi-pass approach: each pass processes entries whose anchor node is
-    // already in the layout (possibly just added by a prior pass). This allows
-    // expanding ancestors multiple levels beyond the pedigree depth.
-    let mut pending_ancestors: Vec<(String, Vec<PersonSummary>)> = ancestors_map
-        .iter()
-        .map(|(pid, list)| (pid.clone(), list.clone()))
-        .collect();
-    loop {
-        let mut processed_any = false;
-        let mut still_pending = Vec::new();
-        for (expanded_pid, parent_list) in pending_ancestors {
-            if let Some(&node_idx) = node_index_by_id.get(&expanded_pid) {
-                processed_any = true;
-                let center_x = nodes[node_idx].center.x;
-                let center_y = nodes[node_idx].center.y;
-                let total = parent_list.len().max(1);
-                let span = (total.saturating_sub(1) as f32) * H_SPACING;
-                let mut inserted_parent_indices: Vec<usize> = Vec::new();
-                for (i, parent) in parent_list.iter().enumerate() {
-                    let x = center_x + i as f32 * H_SPACING - span / 2.0;
-                    let y = center_y - V_SPACING;
-                    let par_idx = insert_node(
-                        &mut nodes,
-                        &mut node_index_by_id,
-                        parent,
-                        NodePoint::new(x, y),
-                        NodeRole::Ancestor,
-                    );
-                    if par_idx != node_idx {
-                        edges.push(VisualEdge {
-                            from: node_idx,
-                            to: par_idx,
-                            role: EdgeRole::Parent,
-                        });
-                        inserted_parent_indices.push(par_idx);
-                    }
-                }
-                // When a node has exactly two visible parents, render them as a dedicated
-                // family bracket so each ancestor branch stays visually separated.
-                if inserted_parent_indices.len() == 2 {
-                    inserted_parent_indices
-                        .sort_by(|a, b| nodes[*a].center.x.total_cmp(&nodes[*b].center.x));
-                    if inserted_parent_indices[0] != inserted_parent_indices[1] {
-                        family_brackets.push((
-                            inserted_parent_indices[0],
-                            inserted_parent_indices[1],
-                            vec![node_idx],
-                        ));
+        } else {
+            // No visible parents — use a bare sibling bus.
+            // Merge with an existing group containing the anchor if present.
+            let group_pos = sibling_groups.iter().position(|g| g.contains(&anchor_idx));
+            if let Some(gpos) = group_pos {
+                for &si in &sibling_indices {
+                    if !sibling_groups[gpos].contains(&si) {
+                        sibling_groups[gpos].push(si);
                     }
                 }
             } else {
-                still_pending.push((expanded_pid, parent_list));
-            }
-        }
-        pending_ancestors = still_pending;
-        if !processed_any || pending_ancestors.is_empty() {
-            break;
-        }
-    }
-
-    // Add child nodes for any person whose children (↓) have been expanded.
-    let children_entries: Vec<(String, Vec<PersonSummary>)> = children_map
-        .iter()
-        .filter(|(pid, _)| node_index_by_id.contains_key(*pid))
-        .map(|(pid, list)| (pid.clone(), list.clone()))
-        .collect();
-    for (expanded_pid, child_list) in children_entries {
-        if let Some(&node_idx) = node_index_by_id.get(&expanded_pid) {
-            let center_x = nodes[node_idx].center.x;
-            let center_y = nodes[node_idx].center.y;
-            let total = child_list.len().max(1);
-            let span = (total.saturating_sub(1) as f32) * H_SPACING;
-            for (i, child) in child_list.iter().enumerate() {
-                let x = center_x + i as f32 * H_SPACING - span / 2.0;
-                let y = center_y + V_SPACING;
-                let child_idx = insert_node(
-                    &mut nodes,
-                    &mut node_index_by_id,
-                    child,
-                    NodePoint::new(x, y),
-                    NodeRole::Child,
-                );
-                if child_idx != node_idx {
-                    edges.push(VisualEdge {
-                        from: node_idx,
-                        to: child_idx,
-                        role: EdgeRole::Child,
-                    });
-                }
-            }
-        }
-    }
-
-    // Add expanded-spouse nodes for any non-root node whose ⚭ was clicked.
-    // Desired layout: [siblings of X] … [X] … [spouse of X] … [children below couple].
-    //
-    // Multi-pass: an expanded spouse may itself have an expanded spouse (chained ⚭
-    // clicks). The inner person is inserted by an earlier iteration, so we retry any
-    // entry whose anchor is not yet in node_index_by_id — same pattern as ancestors_map.
-    let mut pending_spouses: Vec<(&String, &Vec<familybook::db::tree::PersonSummary>)> =
-        spouses_map.iter().collect();
-    loop {
-        let mut processed_any = false;
-        let mut still_pending: Vec<(&String, &Vec<familybook::db::tree::PersonSummary>)> =
-            Vec::new();
-        for (expanded_pid, spouse_list) in pending_spouses {
-            if let Some(&node_idx) = node_index_by_id.get(expanded_pid.as_str()) {
-                processed_any = true;
-                let children_for_pid = couple_children_map.get(expanded_pid);
-                let mut sorted_spouses: Vec<&familybook::db::tree::PersonSummary> =
-                    spouse_list.iter().collect();
-                sorted_spouses.sort_by(|left, right| {
-                    let left_children = children_for_pid
-                        .and_then(|m| m.get(&left.person_id))
-                        .map(Vec::len)
-                        .unwrap_or(0);
-                    let right_children = children_for_pid
-                        .and_then(|m| m.get(&right.person_id))
-                        .map(Vec::len)
-                        .unwrap_or(0);
-                    right_children
-                        .cmp(&left_children)
-                        .then_with(|| {
-                            let left_label = left
-                                .name
-                                .as_deref()
-                                .map(str::trim)
-                                .filter(|value| !value.is_empty())
-                                .unwrap_or(left.person_id.as_str())
-                                .to_lowercase();
-                            let right_label = right
-                                .name
-                                .as_deref()
-                                .map(str::trim)
-                                .filter(|value| !value.is_empty())
-                                .unwrap_or(right.person_id.as_str())
-                                .to_lowercase();
-                            left_label.cmp(&right_label)
-                        })
-                        .then_with(|| left.person_id.cmp(&right.person_id))
-                });
-                let new_spouses: Vec<&familybook::db::tree::PersonSummary> = sorted_spouses
-                    .into_iter()
-                    .filter(|sp| !node_index_by_id.contains_key(&sp.person_id))
-                    .collect();
-                let partner_x = nodes[node_idx].center.x;
-                let center_y = nodes[node_idx].center.y;
-                let needed = new_spouses.len() as f32 * H_SPACING;
-                if needed > 0.0 {
-                    // Shift every node at this Y that sits to the right of the partner.
-                    for n in nodes.iter_mut() {
-                        if (n.center.y - center_y).abs() < 1.0 && n.center.x > partner_x {
-                            n.center.x += needed;
-                        }
+                let mut group = vec![anchor_idx];
+                for &si in &sibling_indices {
+                    if !group.contains(&si) {
+                        group.push(si);
                     }
                 }
-                let mut sp_indices: Vec<usize> = Vec::new();
-                for (i, spouse) in new_spouses.iter().enumerate() {
-                    let x = partner_x + (i as f32 + 1.0) * H_SPACING;
-                    let sp_idx = insert_node(
-                        &mut nodes,
-                        &mut node_index_by_id,
-                        spouse,
-                        NodePoint::new(x, center_y),
-                        NodeRole::Spouse,
-                    );
-                    if sp_idx != node_idx {
-                        edges.push(VisualEdge {
-                            from: node_idx,
-                            to: sp_idx,
-                            role: EdgeRole::Spouse,
-                        });
-                        sp_indices.push(sp_idx);
-                    }
-                }
-
-                // Place children below each couple pair, keyed by spouse.
-                // Each spouse that shares children with this person gets its own bracket.
-                if let Some(children_by_spouse) = children_for_pid {
-                    let child_step = H_SPACING * 0.86;
-                    let child_y = center_y + V_SPACING;
-                    for sp_idx in &sp_indices {
-                        let sp_id = nodes[*sp_idx].person_id.clone();
-                        let Some(child_list) = children_by_spouse.get(&sp_id) else {
-                            continue;
-                        };
-                        if child_list.is_empty() {
-                            continue;
-                        }
-                        let sp_x = nodes[*sp_idx].center.x;
-                        let mid_x = (partner_x + sp_x) / 2.0;
-                        let span = (child_list.len().saturating_sub(1) as f32) * child_step;
-                        // Shift nodes already at child_y that would overlap.
-                        let needed_w = (child_list.len() as f32) * child_step;
-                        for n in nodes.iter_mut() {
-                            if (n.center.y - child_y).abs() < 1.0
-                                && n.center.x >= mid_x - span / 2.0 - H_SPACING * 0.5
-                            {
-                                n.center.x += needed_w;
-                            }
-                        }
-                        let mut bracket_children: Vec<usize> = Vec::new();
-                        for (i, child) in child_list.iter().enumerate() {
-                            let cx = mid_x + i as f32 * child_step - span / 2.0;
-                            let c_idx = insert_node(
-                                &mut nodes,
-                                &mut node_index_by_id,
-                                child,
-                                NodePoint::new(cx, child_y),
-                                NodeRole::Child,
-                            );
-                            bracket_children.push(c_idx);
-                        }
-                        if !bracket_children.is_empty() {
-                            family_brackets.push((node_idx, *sp_idx, bracket_children));
-                        }
-                    }
-                }
-            } else {
-                still_pending.push((expanded_pid, spouse_list));
-            }
-        }
-        pending_spouses = still_pending;
-        if !processed_any || pending_spouses.is_empty() {
-            break;
-        }
-    }
-
-    // Resolve expansion states whose anchor nodes only became visible after the spouse
-    // pass above. Without this second pass, a spouse revealed through another spouse's
-    // ⚭ branch would ignore its own ↑ / ↓ / siblings expansions because its node did
-    // not exist during the initial expansion passes.
-    for (expanded_pid, sibling_list) in siblings_map {
-        if let Some(&node_idx) = node_index_by_id.get(expanded_pid) {
-            let center_x = nodes[node_idx].center.x;
-            let center_y = nodes[node_idx].center.y;
-            for (sib_offset, sibling) in sibling_list.iter().enumerate() {
-                let x = center_x - (sib_offset as f32 + 1.0) * H_SPACING;
-                let sib_idx = insert_node(
-                    &mut nodes,
-                    &mut node_index_by_id,
-                    sibling,
-                    NodePoint::new(x, center_y),
-                    NodeRole::Sibling,
-                );
-                if sib_idx != node_idx {
-                    edges.push(VisualEdge {
-                        from: node_idx,
-                        to: sib_idx,
-                        role: EdgeRole::Sibling,
-                    });
-                }
-            }
-        }
-    }
-
-    let mut pending_ancestors: Vec<(String, Vec<PersonSummary>)> = ancestors_map
-        .iter()
-        .map(|(pid, list)| (pid.clone(), list.clone()))
-        .collect();
-    loop {
-        let mut processed_any = false;
-        let mut still_pending = Vec::new();
-        for (expanded_pid, parent_list) in pending_ancestors {
-            if let Some(&node_idx) = node_index_by_id.get(&expanded_pid) {
-                processed_any = true;
-                let center_x = nodes[node_idx].center.x;
-                let center_y = nodes[node_idx].center.y;
-                let total = parent_list.len().max(1);
-                let span = (total.saturating_sub(1) as f32) * H_SPACING;
-                let mut inserted_parent_indices: Vec<usize> = Vec::new();
-                for (i, parent) in parent_list.iter().enumerate() {
-                    let x = center_x + i as f32 * H_SPACING - span / 2.0;
-                    let y = center_y - V_SPACING;
-                    let par_idx = insert_node(
-                        &mut nodes,
-                        &mut node_index_by_id,
-                        parent,
-                        NodePoint::new(x, y),
-                        NodeRole::Ancestor,
-                    );
-                    if par_idx != node_idx {
-                        edges.push(VisualEdge {
-                            from: node_idx,
-                            to: par_idx,
-                            role: EdgeRole::Parent,
-                        });
-                        inserted_parent_indices.push(par_idx);
-                    }
-                }
-                if inserted_parent_indices.len() == 2 {
-                    inserted_parent_indices
-                        .sort_by(|a, b| nodes[*a].center.x.total_cmp(&nodes[*b].center.x));
-                    if inserted_parent_indices[0] != inserted_parent_indices[1] {
-                        family_brackets.push((
-                            inserted_parent_indices[0],
-                            inserted_parent_indices[1],
-                            vec![node_idx],
-                        ));
-                    }
-                }
-            } else {
-                still_pending.push((expanded_pid, parent_list));
-            }
-        }
-        pending_ancestors = still_pending;
-        if !processed_any || pending_ancestors.is_empty() {
-            break;
-        }
-    }
-
-    let children_entries: Vec<(String, Vec<PersonSummary>)> = children_map
-        .iter()
-        .filter(|(pid, _)| node_index_by_id.contains_key(*pid))
-        .map(|(pid, list)| (pid.clone(), list.clone()))
-        .collect();
-    for (expanded_pid, child_list) in children_entries {
-        if let Some(&node_idx) = node_index_by_id.get(&expanded_pid) {
-            let center_x = nodes[node_idx].center.x;
-            let center_y = nodes[node_idx].center.y;
-            let total = child_list.len().max(1);
-            let span = (total.saturating_sub(1) as f32) * H_SPACING;
-            for (i, child) in child_list.iter().enumerate() {
-                let x = center_x + i as f32 * H_SPACING - span / 2.0;
-                let y = center_y + V_SPACING;
-                let child_idx = insert_node(
-                    &mut nodes,
-                    &mut node_index_by_id,
-                    child,
-                    NodePoint::new(x, y),
-                    NodeRole::Child,
-                );
-                if child_idx != node_idx {
-                    edges.push(VisualEdge {
-                        from: node_idx,
-                        to: child_idx,
-                        role: EdgeRole::Child,
-                    });
-                }
+                sibling_groups.push(group);
             }
         }
     }
@@ -700,7 +410,282 @@ fn layout_from_sources_with_slot_positions(
         nodes,
         edges,
         family_brackets,
+        sibling_groups,
     })
+}
+
+fn apply_expanded_siblings(
+    siblings_map: &HashMap<String, Vec<PersonSummary>>,
+    nodes: &mut Vec<VisualNode>,
+    node_index_by_id: &mut HashMap<String, usize>,
+) -> bool {
+    let node_count_before = nodes.len();
+    for (expanded_pid, sibling_list) in siblings_map {
+        if let Some(&node_idx) = node_index_by_id.get(expanded_pid) {
+            let center_x = nodes[node_idx].center.x;
+            let center_y = nodes[node_idx].center.y;
+            for (sib_offset, sibling) in sibling_list.iter().enumerate() {
+                let x = center_x - (sib_offset as f32 + 1.0) * H_SPACING;
+                insert_node(
+                    nodes,
+                    node_index_by_id,
+                    sibling,
+                    NodePoint::new(x, center_y),
+                    NodeRole::Sibling,
+                );
+            }
+        }
+    }
+    nodes.len() > node_count_before
+}
+
+fn apply_expanded_ancestors(
+    ancestors_map: &HashMap<String, Vec<PersonSummary>>,
+    nodes: &mut Vec<VisualNode>,
+    node_index_by_id: &mut HashMap<String, usize>,
+    edges: &mut Vec<VisualEdge>,
+    family_brackets: &mut Vec<(usize, usize, Vec<usize>)>,
+) -> bool {
+    let node_count_before = nodes.len();
+    let mut pending_ancestors: Vec<(String, Vec<PersonSummary>)> = ancestors_map
+        .iter()
+        .map(|(pid, list)| (pid.clone(), list.clone()))
+        .collect();
+    loop {
+        let mut processed_any = false;
+        let mut still_pending = Vec::new();
+        for (expanded_pid, parent_list) in pending_ancestors {
+            if let Some(&node_idx) = node_index_by_id.get(&expanded_pid) {
+                processed_any = true;
+                let center_x = nodes[node_idx].center.x;
+                let center_y = nodes[node_idx].center.y;
+                let total = parent_list.len().max(1);
+                let span = (total.saturating_sub(1) as f32) * H_SPACING;
+                let mut inserted_parent_indices: Vec<usize> = Vec::new();
+                for (i, parent) in parent_list.iter().enumerate() {
+                    let x = center_x + i as f32 * H_SPACING - span / 2.0;
+                    let y = center_y - V_SPACING;
+                    let par_idx = insert_node(
+                        nodes,
+                        node_index_by_id,
+                        parent,
+                        NodePoint::new(x, y),
+                        NodeRole::Ancestor,
+                    );
+                    if par_idx != node_idx {
+                        edges.push(VisualEdge {
+                            from: node_idx,
+                            to: par_idx,
+                            role: EdgeRole::Parent,
+                        });
+                        inserted_parent_indices.push(par_idx);
+                    }
+                }
+                if inserted_parent_indices.len() == 2 {
+                    inserted_parent_indices
+                        .sort_by(|a, b| nodes[*a].center.x.total_cmp(&nodes[*b].center.x));
+                    if inserted_parent_indices[0] != inserted_parent_indices[1] {
+                        family_brackets.push((
+                            inserted_parent_indices[0],
+                            inserted_parent_indices[1],
+                            vec![node_idx],
+                        ));
+                    }
+                }
+            } else {
+                still_pending.push((expanded_pid, parent_list));
+            }
+        }
+        pending_ancestors = still_pending;
+        if !processed_any || pending_ancestors.is_empty() {
+            break;
+        }
+    }
+    nodes.len() > node_count_before
+}
+
+fn apply_expanded_children(
+    children_map: &HashMap<String, Vec<PersonSummary>>,
+    nodes: &mut Vec<VisualNode>,
+    node_index_by_id: &mut HashMap<String, usize>,
+    edges: &mut Vec<VisualEdge>,
+) -> bool {
+    let node_count_before = nodes.len();
+    let children_entries: Vec<(String, Vec<PersonSummary>)> = children_map
+        .iter()
+        .filter(|(pid, _)| node_index_by_id.contains_key(*pid))
+        .map(|(pid, list)| (pid.clone(), list.clone()))
+        .collect();
+    for (expanded_pid, child_list) in children_entries {
+        if let Some(&node_idx) = node_index_by_id.get(&expanded_pid) {
+            let center_x = nodes[node_idx].center.x;
+            let center_y = nodes[node_idx].center.y;
+            let total = child_list.len().max(1);
+            let span = (total.saturating_sub(1) as f32) * H_SPACING;
+            for (i, child) in child_list.iter().enumerate() {
+                let x = center_x + i as f32 * H_SPACING - span / 2.0;
+                let y = center_y + V_SPACING;
+                let child_idx = insert_node(
+                    nodes,
+                    node_index_by_id,
+                    child,
+                    NodePoint::new(x, y),
+                    NodeRole::Child,
+                );
+                if child_idx != node_idx {
+                    edges.push(VisualEdge {
+                        from: node_idx,
+                        to: child_idx,
+                        role: EdgeRole::Child,
+                    });
+                }
+            }
+        }
+    }
+    nodes.len() > node_count_before
+}
+
+fn apply_expanded_spouses(
+    spouses_map: &HashMap<String, Vec<PersonSummary>>,
+    couple_children_map: &HashMap<String, HashMap<String, Vec<PersonSummary>>>,
+    nodes: &mut Vec<VisualNode>,
+    node_index_by_id: &mut HashMap<String, usize>,
+    edges: &mut Vec<VisualEdge>,
+    family_brackets: &mut Vec<(usize, usize, Vec<usize>)>,
+) -> bool {
+    let node_count_before = nodes.len();
+    let mut pending_spouses: Vec<(&String, &Vec<PersonSummary>)> = spouses_map.iter().collect();
+    loop {
+        let mut processed_any = false;
+        let mut still_pending: Vec<(&String, &Vec<PersonSummary>)> = Vec::new();
+        for (expanded_pid, spouse_list) in pending_spouses {
+            if let Some(&node_idx) = node_index_by_id.get(expanded_pid.as_str()) {
+                processed_any = true;
+                let children_for_pid = couple_children_map.get(expanded_pid);
+                let mut sorted_spouses: Vec<&PersonSummary> = spouse_list.iter().collect();
+                sorted_spouses.sort_by(|left, right| {
+                    let left_children = children_for_pid
+                        .and_then(|m| m.get(&left.person_id))
+                        .map(Vec::len)
+                        .unwrap_or(0);
+                    let right_children = children_for_pid
+                        .and_then(|m| m.get(&right.person_id))
+                        .map(Vec::len)
+                        .unwrap_or(0);
+                    right_children
+                        .cmp(&left_children)
+                        .then_with(|| {
+                            let left_label = left
+                                .name
+                                .as_deref()
+                                .map(str::trim)
+                                .filter(|value| !value.is_empty())
+                                .unwrap_or(left.person_id.as_str())
+                                .to_lowercase();
+                            let right_label = right
+                                .name
+                                .as_deref()
+                                .map(str::trim)
+                                .filter(|value| !value.is_empty())
+                                .unwrap_or(right.person_id.as_str())
+                                .to_lowercase();
+                            left_label.cmp(&right_label)
+                        })
+                        .then_with(|| left.person_id.cmp(&right.person_id))
+                });
+                let partner_x = nodes[node_idx].center.x;
+                let center_y = nodes[node_idx].center.y;
+                let needed = sorted_spouses
+                    .iter()
+                    .filter(|sp| !node_index_by_id.contains_key(&sp.person_id))
+                    .count() as f32
+                    * H_SPACING;
+                if needed > 0.0 {
+                    for n in nodes.iter_mut() {
+                        if (n.center.y - center_y).abs() < 1.0 && n.center.x > partner_x {
+                            n.center.x += needed;
+                        }
+                    }
+                }
+                let mut sp_indices: Vec<usize> = Vec::new();
+                let mut inserted_count = 0usize;
+                for spouse in sorted_spouses {
+                    let sp_idx = if let Some(existing_idx) =
+                        node_index_by_id.get(&spouse.person_id).copied()
+                    {
+                        existing_idx
+                    } else {
+                        inserted_count += 1;
+                        let x = partner_x + inserted_count as f32 * H_SPACING;
+                        insert_node(
+                            nodes,
+                            node_index_by_id,
+                            spouse,
+                            NodePoint::new(x, center_y),
+                            NodeRole::Spouse,
+                        )
+                    };
+                    if sp_idx != node_idx {
+                        edges.push(VisualEdge {
+                            from: node_idx,
+                            to: sp_idx,
+                            role: EdgeRole::Spouse,
+                        });
+                        if !sp_indices.contains(&sp_idx) {
+                            sp_indices.push(sp_idx);
+                        }
+                    }
+                }
+
+                if let Some(children_by_spouse) = children_for_pid {
+                    let child_step = H_SPACING * 0.86;
+                    let child_y = center_y + V_SPACING;
+                    for sp_idx in &sp_indices {
+                        let sp_id = nodes[*sp_idx].person_id.clone();
+                        let Some(child_list) = children_by_spouse.get(&sp_id) else {
+                            continue;
+                        };
+                        if child_list.is_empty() {
+                            continue;
+                        }
+                        let sp_x = nodes[*sp_idx].center.x;
+                        let mid_x = (partner_x + sp_x) / 2.0;
+                        let span = (child_list.len().saturating_sub(1) as f32) * child_step;
+                        let needed_w = (child_list.len() as f32) * child_step;
+                        for n in nodes.iter_mut() {
+                            if (n.center.y - child_y).abs() < 1.0
+                                && n.center.x >= mid_x - span / 2.0 - H_SPACING * 0.5
+                            {
+                                n.center.x += needed_w;
+                            }
+                        }
+                        let mut bracket_children: Vec<usize> = Vec::new();
+                        for (i, child) in child_list.iter().enumerate() {
+                            let cx = mid_x + i as f32 * child_step - span / 2.0;
+                            let c_idx = insert_node(
+                                nodes,
+                                node_index_by_id,
+                                child,
+                                NodePoint::new(cx, child_y),
+                                NodeRole::Child,
+                            );
+                            bracket_children.push(c_idx);
+                        }
+                        if !bracket_children.is_empty() {
+                            family_brackets.push((node_idx, *sp_idx, bracket_children));
+                        }
+                    }
+                }
+            } else {
+                still_pending.push((expanded_pid, spouse_list));
+            }
+        }
+        pending_spouses = still_pending;
+        if !processed_any || pending_spouses.is_empty() {
+            break;
+        }
+    }
+    nodes.len() > node_count_before
 }
 
 pub(crate) fn insert_node(
@@ -1442,6 +1427,10 @@ pub(crate) fn reflow_graph_layout(layout: &mut GraphLayout, zoom: f32, _tree_w: 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::collections::HashMap;
+    use std::sync::Arc;
+
+    use familybook::db::tree::{FamilyTree, PersonSummary};
 
     fn test_node(person_id: &str, x: f32, y: f32) -> VisualNode {
         VisualNode {
@@ -1460,6 +1449,22 @@ mod tests {
         }
     }
 
+    fn test_person(person_id: &str, name: &str) -> PersonSummary {
+        PersonSummary {
+            person_id: person_id.to_string(),
+            name: Some(name.to_string()),
+            gender: None,
+            lifespan: None,
+            birth_date: None,
+            death_date: None,
+            is_stub: 0,
+            portrait_url: None,
+            has_parents: false,
+            has_children: false,
+            has_spouse: true,
+        }
+    }
+
     #[test]
     fn reflow_does_not_panic_on_min_generation_bucket() {
         let mut layout = GraphLayout {
@@ -1470,6 +1475,7 @@ mod tests {
             ],
             edges: Vec::new(),
             family_brackets: Vec::new(),
+            sibling_groups: Vec::new(),
         };
 
         reflow_graph_layout(&mut layout, 1.0, 1200.0);
@@ -1490,6 +1496,7 @@ mod tests {
             ],
             edges: Vec::new(),
             family_brackets: Vec::new(),
+            sibling_groups: Vec::new(),
         };
 
         reflow_graph_layout(&mut layout, 1.0, 1200.0);
@@ -1514,6 +1521,7 @@ mod tests {
             ],
             edges: Vec::new(),
             family_brackets: vec![(0, 2, vec![4]), (1, 3, vec![5])],
+            sibling_groups: Vec::new(),
         };
 
         reflow_graph_layout(&mut layout, 1.0, 1200.0);
@@ -1550,5 +1558,181 @@ mod tests {
         assert_eq!(aj_pos.abs_diff(jd_pos), 1);
         assert_eq!(pd_pos.abs_diff(me_pos), 1);
         assert!(aj_pos.max(jd_pos) < pd_pos.min(me_pos));
+    }
+
+    #[test]
+    fn layout_keeps_spouse_edge_when_selected_spouse_is_already_visible() {
+        let child = test_person("child", "Child");
+        let father = test_person("father", "Father");
+        let mother = test_person("mother", "Mother");
+        let family_tree = Arc::new(FamilyTree {
+            root_person_id: child.person_id.clone(),
+            root: child.clone(),
+            levels: Vec::new(),
+            child_coparent_by_child_id: HashMap::new(),
+            preferred_spouse_id: None,
+        });
+
+        let mut ancestors_map = HashMap::new();
+        ancestors_map.insert(
+            child.person_id.clone(),
+            vec![father.clone(), mother.clone()],
+        );
+
+        let mut spouses_map = HashMap::new();
+        spouses_map.insert(father.person_id.clone(), vec![mother.clone()]);
+
+        let layout = layout_from_sources(
+            None,
+            Some(&family_tree),
+            &HashMap::new(),
+            &ancestors_map,
+            &HashMap::new(),
+            &spouses_map,
+            &HashMap::new(),
+            None,
+        )
+        .expect("layout");
+
+        let father_idx = layout
+            .nodes
+            .iter()
+            .position(|node| node.person_id == "father")
+            .expect("father visible");
+        let mother_idx = layout
+            .nodes
+            .iter()
+            .position(|node| node.person_id == "mother")
+            .expect("mother visible");
+
+        assert!(layout.edges.iter().any(|edge| {
+            matches!(edge.role, EdgeRole::Spouse)
+                && ((edge.from == father_idx && edge.to == mother_idx)
+                    || (edge.from == mother_idx && edge.to == father_idx))
+        }));
+    }
+
+    #[test]
+    fn layout_keeps_family_bracket_when_selected_spouse_is_already_visible() {
+        let child = test_person("child", "Child");
+        let father = test_person("father", "Father");
+        let mother = test_person("mother", "Mother");
+        let half_sibling = test_person("half_sibling", "Half Sibling");
+        let family_tree = Arc::new(FamilyTree {
+            root_person_id: child.person_id.clone(),
+            root: child.clone(),
+            levels: Vec::new(),
+            child_coparent_by_child_id: HashMap::new(),
+            preferred_spouse_id: None,
+        });
+
+        let mut ancestors_map = HashMap::new();
+        ancestors_map.insert(
+            child.person_id.clone(),
+            vec![father.clone(), mother.clone()],
+        );
+
+        let mut spouses_map = HashMap::new();
+        spouses_map.insert(father.person_id.clone(), vec![mother.clone()]);
+
+        let mut couple_children_map = HashMap::new();
+        couple_children_map.insert(
+            father.person_id.clone(),
+            HashMap::from([(mother.person_id.clone(), vec![half_sibling.clone()])]),
+        );
+
+        let layout = layout_from_sources(
+            None,
+            Some(&family_tree),
+            &HashMap::new(),
+            &ancestors_map,
+            &HashMap::new(),
+            &spouses_map,
+            &couple_children_map,
+            None,
+        )
+        .expect("layout");
+
+        let father_idx = layout
+            .nodes
+            .iter()
+            .position(|node| node.person_id == "father")
+            .expect("father visible");
+        let mother_idx = layout
+            .nodes
+            .iter()
+            .position(|node| node.person_id == "mother")
+            .expect("mother visible");
+        let half_sibling_idx = layout
+            .nodes
+            .iter()
+            .position(|node| node.person_id == "half_sibling")
+            .expect("shared child visible");
+
+        assert!(
+            layout
+                .family_brackets
+                .iter()
+                .any(|(left, right, children)| {
+                    ((*left == father_idx && *right == mother_idx)
+                        || (*left == mother_idx && *right == father_idx))
+                        && children.contains(&half_sibling_idx)
+                })
+        );
+    }
+
+    #[test]
+    fn layout_renders_spouse_for_parent_revealed_by_previous_spouse_expansion() {
+        let root = test_person("root", "Root");
+        let root_spouse = test_person("root_spouse", "Root Spouse");
+        let parent = test_person("parent", "Parent");
+        let coparent = test_person("coparent", "Coparent");
+        let later_spouse = test_person("later_spouse", "Later Spouse");
+        let family_tree = Arc::new(FamilyTree {
+            root_person_id: root.person_id.clone(),
+            root: root.clone(),
+            levels: Vec::new(),
+            child_coparent_by_child_id: HashMap::new(),
+            preferred_spouse_id: None,
+        });
+
+        let mut spouses_map = HashMap::new();
+        spouses_map.insert(root.person_id.clone(), vec![root_spouse.clone()]);
+        spouses_map.insert(parent.person_id.clone(), vec![later_spouse.clone()]);
+
+        let mut ancestors_map = HashMap::new();
+        ancestors_map.insert(
+            root_spouse.person_id.clone(),
+            vec![parent.clone(), coparent.clone()],
+        );
+
+        let layout = layout_from_sources(
+            None,
+            Some(&family_tree),
+            &HashMap::new(),
+            &ancestors_map,
+            &HashMap::new(),
+            &spouses_map,
+            &HashMap::new(),
+            None,
+        )
+        .expect("layout");
+
+        let parent_idx = layout
+            .nodes
+            .iter()
+            .position(|node| node.person_id == "parent")
+            .expect("parent visible");
+        let later_spouse_idx = layout
+            .nodes
+            .iter()
+            .position(|node| node.person_id == "later_spouse")
+            .expect("later spouse visible");
+
+        assert!(layout.edges.iter().any(|edge| {
+            matches!(edge.role, EdgeRole::Spouse)
+                && ((edge.from == parent_idx && edge.to == later_spouse_idx)
+                    || (edge.from == later_spouse_idx && edge.to == parent_idx))
+        }));
     }
 }

@@ -98,6 +98,7 @@ impl GpuiRoot {
                             this.set_info(format!(
                                 "Merged: {keep_for_msg} ← {drop_for_msg}"
                             ));
+                            this.mark_project_dirty();
                             // Refresh the explorer list since a person was removed.
                             this.load_people_lookup_async(false, cx);
                         }
@@ -211,6 +212,7 @@ impl GpuiRoot {
                             this.set_info(format!(
                                 "Par ignorado: {left_for_message} ↔ {right_for_message}"
                             ));
+                            this.mark_project_dirty();
                         }
                         Err(err) => this.set_error(format!("ignorar duplicado: {err:#}")),
                     }

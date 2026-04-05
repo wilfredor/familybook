@@ -3,15 +3,17 @@ use crate::gui::{i18n, messages::AppMessage};
 
 impl Render for GpuiRoot {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let workspace_active = self.workspace_active;
         let tree_empty = self.explorer.person_lookup.is_empty()
             && !self.explorer.people_lookup_loading
             && self.explorer.root_person_id.is_empty();
-        let show_wizard = tree_empty
+        let show_wizard = workspace_active
+            && tree_empty
             && matches!(
                 self.active_view,
                 View::Tree | View::Connections | View::Book
             );
-        let content: gpui::AnyElement = if show_wizard {
+        let content: gpui::AnyElement = if !workspace_active || show_wizard {
             self.render_empty_wizard(cx).into_any_element()
         } else {
             match self.active_view {
@@ -25,7 +27,7 @@ impl Render for GpuiRoot {
                 View::Data => self.render_data(cx).into_any_element(),
                 View::Book => self.render_book(cx).into_any_element(),
                 View::Info => self.render_info(cx).into_any_element(),
-                View::Settings => self.render_settings(cx).into_any_element(),
+                View::Settings => div().size_full().into_any_element(), // unreachable — Settings is now an overlay
             }
         };
         let has_modal = self.explorer.person_form.is_some();
@@ -59,18 +61,21 @@ impl Render for GpuiRoot {
             .on_any_mouse_down(cx.listener(|this, _, _, cx| {
                 let had_tooltip = this.person_id_tooltip.take().is_some();
                 let had_copied = this.person_id_tooltip_copied.take().is_some();
-                if had_tooltip || had_copied {
+                let had_wizard_menu = std::mem::take(&mut this.wizard_import_menu_open);
+                if had_tooltip || had_copied || had_wizard_menu {
                     cx.notify();
                 }
             }))
             .on_key_down(cx.listener(Self::on_global_key_down));
 
-        if sync_running {
+        if workspace_active && sync_running {
             root = root.child(self.render_sync_status_strip(cx));
         }
 
         root = root.child(content_row);
-        root = root.child(self.render_bottom_status_bar());
+        if workspace_active {
+            root = root.child(self.render_bottom_status_bar());
+        }
 
         if has_modal {
             let modal = self.render_person_form_modal(cx);
@@ -88,6 +93,10 @@ impl Render for GpuiRoot {
         // Global search palette (Cmd+K)
         if self.global_search_open {
             root = root.child(self.render_global_search_palette(cx));
+        }
+
+        if self.settings_open {
+            root = root.child(self.render_settings_overlay(&cx.entity(), window, cx));
         }
 
         if let Some(notice) = self.notice.clone() {
@@ -135,6 +144,35 @@ impl Render for GpuiRoot {
 }
 
 impl GpuiRoot {
+    fn format_recent_meta(
+        entry: &crate::gui::recent_files::RecentProjectEntry,
+        t: &'static crate::gui::i18n::Translations,
+    ) -> Option<String> {
+        let preview = entry.preview.as_ref()?;
+        let mut parts = Vec::new();
+
+        let saved_at = preview
+            .last_saved_at
+            .as_deref()
+            .unwrap_or(&preview.created_at);
+        let saved_date = saved_at.get(..10).unwrap_or(saved_at);
+        if !saved_date.is_empty() {
+            parts.push(format!("{} {saved_date}", t.recent_saved_label));
+        }
+
+        parts.push(format!("{} {}", preview.persons_count, t.recent_people_label));
+
+        if preview.media_count > 0 {
+            parts.push(format!("{} {}", preview.media_count, t.recent_media_label));
+        }
+
+        if preview.includes_dna {
+            parts.push("DNA".to_string());
+        }
+
+        Some(parts.join(" · "))
+    }
+
     fn status_segment(&self, text: impl Into<SharedString>, accent: bool) -> gpui::Div {
         let t = &self.theme;
         let (bg, border, text_color) = if accent {
@@ -215,6 +253,63 @@ impl GpuiRoot {
             left = left
                 .child(self.status_divider())
                 .child(self.status_segment(format!("Zoom {zoom_pct}%"), false));
+        }
+
+        // Project save state badge — visible for canonical projects and temporary recovered sessions.
+        if self.current_fbook_path.is_some() || self.workspace_recovery_mode {
+            let tr = i18n::t(self.lang);
+            let badge = match self.project_save_state {
+                ProjectSaveState::Saving => Some(
+                    div()
+                        .h(t.control_xs())
+                        .px_2()
+                        .flex()
+                        .items_center()
+                        .rounded(px(t.tokens.density.radius.xs))
+                        .border_1()
+                        .border_color(t.tokens.colors.accent.default.opacity(0.55))
+                        .bg(t.tokens.colors.accent.default.opacity(0.12))
+                        .text_size(t.text_xs())
+                        .line_height(t.line_height_tight())
+                        .text_color(t.tokens.colors.accent.default)
+                        .child(tr.data_project_saving),
+                ),
+                ProjectSaveState::Failed => Some(
+                    div()
+                        .h(t.control_xs())
+                        .px_2()
+                        .flex()
+                        .items_center()
+                        .rounded(px(t.tokens.density.radius.xs))
+                        .border_1()
+                        .border_color(t.tokens.colors.status.error.opacity(0.55))
+                        .bg(t.tokens.colors.status.error.opacity(0.14))
+                        .text_size(t.text_xs())
+                        .line_height(t.line_height_tight())
+                        .text_color(t.tokens.colors.status.error)
+                        .child(tr.data_project_save_failed),
+                ),
+                ProjectSaveState::Idle if self.project_dirty => Some(
+                    div()
+                        .h(t.control_xs())
+                        .px_2()
+                        .flex()
+                        .items_center()
+                        .rounded(px(t.tokens.density.radius.xs))
+                        .border_1()
+                        .border_color(t.tokens.colors.status.warning.opacity(0.55))
+                        .bg(t.tokens.colors.status.warning.opacity(0.14))
+                        .text_size(t.text_xs())
+                        .line_height(t.line_height_tight())
+                        .text_color(t.tokens.colors.status.warning)
+                        .child(tr.data_project_unsaved),
+                ),
+                _ => None,
+            };
+
+            if let Some(badge) = badge {
+                left = left.child(self.status_divider()).child(badge);
+            }
         }
 
         // RIGHT: FamilySearch connection dot
@@ -374,10 +469,9 @@ impl GpuiRoot {
     }
 
     pub(crate) fn render_recent_fbooks_modal(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        use crate::gui::recent_files;
         let theme = &self.theme;
         let tr = i18n::t(self.lang);
-        let recents = recent_files::load_recent();
+        let recents = crate::gui::recent_files::load_recent_entries();
 
         let mut list = div().flex().flex_col().gap_1();
 
@@ -391,23 +485,20 @@ impl GpuiRoot {
                     .child(tr.no_recent_projects),
             );
         } else {
-            for path in &recents {
-                let path_clone = path.clone();
-                let name = path
-                    .file_name()
-                    .and_then(|n| n.to_str())
-                    .unwrap_or("proyecto.fbook")
-                    .to_string();
-                let dir = path
-                    .parent()
-                    .and_then(|p| p.to_str())
-                    .unwrap_or("")
-                    .to_string();
+            for entry in &recents {
+                let path_clone = entry.path.clone();
+                let title = modal_recent_entry_title(entry);
+                let file_line = if title != entry.file_name {
+                    Some(entry.file_name.clone())
+                } else {
+                    None
+                };
+                let meta = modal_recent_entry_meta(entry, tr);
                 list = list.child(
                     div()
                         .id(gpui::SharedString::from(format!(
                             "recent-{}",
-                            path.display()
+                            entry.path.display()
                         )))
                         .px_3()
                         .py_2()
@@ -421,13 +512,29 @@ impl GpuiRoot {
                                 .text_sm()
                                 .font_weight(gpui::FontWeight::MEDIUM)
                                 .text_color(theme.tokens.colors.text.primary)
-                                .child(name),
+                                .child(title),
                         )
+                        .when_some(file_line, |col, file_name| {
+                            col.child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.secondary)
+                                    .child(file_name),
+                            )
+                        })
+                        .when_some(meta, |col, meta| {
+                            col.child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child(meta),
+                            )
+                        })
                         .child(
                             div()
                                 .text_xs()
                                 .text_color(theme.tokens.colors.text.muted)
-                                .child(dir),
+                                .child(entry.dir.clone()),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.handle_message(
@@ -443,8 +550,8 @@ impl GpuiRoot {
             .absolute()
             .top(px(80.0))
             .left_1_2()
-            .w(px(480.0))
-            .ml(px(-240.0))
+            .w(px(560.0))
+            .ml(px(-280.0))
             .bg(theme.tokens.colors.bg.app)
             .border_1()
             .border_color(theme.tokens.colors.border.default)
@@ -532,6 +639,22 @@ impl GpuiRoot {
     fn render_confirm_close_modal(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
         let tr = i18n::t(self.lang);
+        let is_quit = matches!(self.pending_project_action, Some(PendingProjectAction::QuitApp));
+        let title = if is_quit {
+            tr.quit_without_saving_title
+        } else {
+            tr.close_without_saving_title
+        };
+        let message = if is_quit {
+            tr.quit_without_saving_msg
+        } else {
+            tr.close_without_saving_msg
+        };
+        let confirm_label = if is_quit {
+            tr.quit_without_saving_btn
+        } else {
+            tr.close_without_saving_btn
+        };
 
         div()
             .absolute()
@@ -561,7 +684,7 @@ impl GpuiRoot {
                             .text_sm()
                             .font_weight(gpui::FontWeight::BOLD)
                             .text_color(theme.tokens.colors.status.warning)
-                            .child(tr.close_without_saving_title),
+                            .child(title),
                     )
                     .child(
                         div()
@@ -569,7 +692,7 @@ impl GpuiRoot {
                             .py_3()
                             .text_sm()
                             .text_color(theme.tokens.colors.text.secondary)
-                            .child(tr.close_without_saving_msg),
+                            .child(message),
                     )
                     .child(
                         div()
@@ -612,11 +735,11 @@ impl GpuiRoot {
                                     .hover(|h| h.opacity(0.85))
                                     .child(tr.save_first)
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.handle_message(
-                                            AppMessage::DismissCloseProjectConfirm,
-                                            cx,
-                                        );
-                                        this.handle_message(AppMessage::ExportFbook, cx);
+                                        this.confirm_close_project = false;
+                                        this.continue_pending_project_action_after_save =
+                                            this.pending_project_action.is_some();
+                                        cx.notify();
+                                        this.handle_message(AppMessage::SaveProject, cx);
                                     })),
                             )
                             .child(
@@ -630,7 +753,7 @@ impl GpuiRoot {
                                     .text_color(theme.tokens.colors.text.inverse)
                                     .cursor_pointer()
                                     .hover(|h| h.opacity(0.85))
-                                    .child(tr.close_without_saving_btn)
+                                    .child(confirm_label)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.handle_message(AppMessage::ConfirmCloseProject, cx);
                                     })),
@@ -639,4 +762,27 @@ impl GpuiRoot {
             )
             .into_any_element()
     }
+}
+
+fn modal_recent_entry_title(entry: &crate::gui::recent_files::RecentProjectEntry) -> String {
+    entry
+        .preview
+        .as_ref()
+        .and_then(|preview| preview.project_title.clone())
+        .filter(|title| !title.trim().is_empty())
+        .or_else(|| {
+            entry
+                .preview
+                .as_ref()
+                .and_then(|preview| preview.root_person_name.clone())
+                .filter(|name| !name.trim().is_empty())
+        })
+        .unwrap_or_else(|| entry.file_name.clone())
+}
+
+fn modal_recent_entry_meta(
+    entry: &crate::gui::recent_files::RecentProjectEntry,
+    t: &'static crate::gui::i18n::Translations,
+) -> Option<String> {
+    GpuiRoot::format_recent_meta(entry, t)
 }

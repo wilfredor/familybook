@@ -108,7 +108,7 @@ impl TreeState {
             pan_y: 0.0,
             tree_w: 0.0,
             tree_h: 0.0,
-            curved_edges: true,
+            curved_edges: false,
             layout_mode: TreeLayoutMode::Standard,
             fan_chart_style: FanChartStyle::Traditional,
             dragging: false,

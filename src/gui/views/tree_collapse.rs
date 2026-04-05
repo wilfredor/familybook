@@ -309,6 +309,7 @@ impl GpuiRoot {
             nodes,
             edges,
             family_brackets,
+            sibling_groups: Vec::new(),
         };
         Some(layout)
     }

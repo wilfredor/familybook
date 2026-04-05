@@ -185,7 +185,7 @@ impl GpuiRoot {
             .border_color(theme.tokens.colors.border.default)
             .rounded(px(theme.tokens.density.radius.md))
             .shadow_sm()
-            .opacity(0.25)
+            .opacity(0.6)
             .hover(|h| h.opacity(1.0))
             // ── Zoom ─────────────────────────────────────────────────────────
             .child(
@@ -193,7 +193,7 @@ impl GpuiRoot {
                     theme,
                     "−",
                     IconButtonVariant::Toolbar,
-                    ControlSize::Xs,
+                    ControlSize::Sm,
                     false,
                     false,
                 )
@@ -205,7 +205,7 @@ impl GpuiRoot {
                     theme,
                     zoom_label,
                     ButtonVariant::Ghost,
-                    ControlSize::Xs,
+                    ControlSize::Sm,
                     false,
                 )
                 .id("zoom_reset")
@@ -216,7 +216,7 @@ impl GpuiRoot {
                     theme,
                     "+",
                     IconButtonVariant::Toolbar,
-                    ControlSize::Xs,
+                    ControlSize::Sm,
                     false,
                     false,
                 )
@@ -224,12 +224,11 @@ impl GpuiRoot {
                 .on_click(cx.listener(Self::on_zoom_in)),
             )
             .child(
-                icon_button(
+                button(
                     theme,
-                    "⌖",
-                    IconButtonVariant::Toolbar,
-                    ControlSize::Xs,
-                    false,
+                    t.tree_center_root,
+                    ButtonVariant::Ghost,
+                    ControlSize::Sm,
                     false,
                 )
                 .id("center_root")
@@ -239,16 +238,19 @@ impl GpuiRoot {
             )
             .when(is_standard, |row| {
                 row.child(
-                    icon_button(
+                    button(
                         theme,
-                        "∿",
                         if curved_edges {
-                            IconButtonVariant::Selected
+                            t.tree_curves
                         } else {
-                            IconButtonVariant::Toolbar
+                            t.tree_straight
                         },
-                        ControlSize::Xs,
-                        curved_edges,
+                        if curved_edges {
+                            ButtonVariant::Primary
+                        } else {
+                            ButtonVariant::Secondary
+                        },
+                        ControlSize::Sm,
                         false,
                     )
                     .id("toggle_curved_edges")
@@ -268,7 +270,7 @@ impl GpuiRoot {
                             theme,
                             format!("{} ▾", layout_label),
                             ButtonVariant::Ghost,
-                            ControlSize::Xs,
+                            ControlSize::Sm,
                             false,
                         )
                         .id("tree_layout_combo_trigger")
@@ -284,16 +286,15 @@ impl GpuiRoot {
             .when(is_fan, |row| {
                 row.child(toolbar_sep(theme))
                     .child(
-                        icon_button(
+                        button(
                             theme,
-                            "◯",
+                            t.tree_fan_style_traditional,
                             if fan_chart_style == FanChartStyle::Traditional {
-                                IconButtonVariant::Selected
+                                ButtonVariant::Primary
                             } else {
-                                IconButtonVariant::Toolbar
+                                ButtonVariant::Ghost
                             },
-                            ControlSize::Xs,
-                            fan_chart_style == FanChartStyle::Traditional,
+                            ControlSize::Sm,
                             false,
                         )
                         .id("tree_fan_style_traditional")
@@ -305,16 +306,15 @@ impl GpuiRoot {
                         })),
                     )
                     .child(
-                        icon_button(
+                        button(
                             theme,
-                            "⊛",
+                            t.tree_fan_style_familysearch,
                             if fan_chart_style == FanChartStyle::FamilySearch {
-                                IconButtonVariant::Selected
+                                ButtonVariant::Primary
                             } else {
-                                IconButtonVariant::Toolbar
+                                ButtonVariant::Ghost
                             },
-                            ControlSize::Xs,
-                            fan_chart_style == FanChartStyle::FamilySearch,
+                            ControlSize::Sm,
                             false,
                         )
                         .id("tree_fan_style_familysearch")
@@ -333,7 +333,7 @@ impl GpuiRoot {
                     theme,
                     "−",
                     IconButtonVariant::Toolbar,
-                    ControlSize::Xs,
+                    ControlSize::Sm,
                     false,
                     false,
                 )
@@ -351,11 +351,11 @@ impl GpuiRoot {
             )
             .child(
                 div()
-                    .h(theme.control_xs())
+                    .h(theme.control_sm())
                     .px(px(4.0))
                     .flex()
                     .items_center()
-                    .text_size(theme.text_xs())
+                    .text_size(theme.text_sm())
                     .text_color(theme.tokens.colors.text.muted)
                     .child(format!("{depth}")),
             )
@@ -364,7 +364,7 @@ impl GpuiRoot {
                     theme,
                     "+",
                     IconButtonVariant::Toolbar,
-                    ControlSize::Xs,
+                    ControlSize::Sm,
                     false,
                     false,
                 )
@@ -383,7 +383,7 @@ impl GpuiRoot {
             // ── Export ────────────────────────────────────────────────────────
             .child(toolbar_sep(theme))
             .child(
-                button(theme, "SVG", ButtonVariant::Ghost, ControlSize::Xs, false)
+                button(theme, "SVG", ButtonVariant::Ghost, ControlSize::Sm, false)
                     .id("save_svg")
                     .on_click(cx.listener(|_this, _, _, cx| {
                         cx.spawn(
@@ -410,7 +410,7 @@ impl GpuiRoot {
                     })),
             )
             .child(
-                button(theme, "PDF", ButtonVariant::Ghost, ControlSize::Xs, false)
+                button(theme, "PDF", ButtonVariant::Ghost, ControlSize::Sm, false)
                     .id("save_pdf")
                     .on_click(cx.listener(|_this, _, _, cx| {
                         cx.spawn(
@@ -443,7 +443,7 @@ impl GpuiRoot {
                     theme,
                     if fullscreen { "⊡" } else { "⛶" },
                     IconButtonVariant::Toolbar,
-                    ControlSize::Xs,
+                    ControlSize::Sm,
                     false,
                     false,
                 )

@@ -46,6 +46,7 @@ impl GpuiRoot {
 
         match result {
             Ok(()) => {
+                self.mark_project_dirty();
                 self.set_info(format!(
                     "Link from {} created with {}",
                     mode.link_type_label, related_pid

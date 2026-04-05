@@ -12,6 +12,9 @@ use zip::write::FileOptions;
 mod gui;
 mod tree_export;
 
+const STARTUP_BACKUP_DELAY_SECS: u64 = 20;
+const STARTUP_BACKUP_MIN_INTERVAL_SECS: u64 = 6 * 60 * 60;
+
 #[derive(Debug, Parser)]
 #[command(name = "familybook")]
 #[command(about = "FamilyBook – Native desktop app")]
@@ -33,13 +36,13 @@ fn main() -> Result<()> {
 
     let cli = Cli::parse();
 
-    // Backup runs in background — does not block the window from opening.
-    // If prepare_database fails below, restore_latest_backup will use the
-    // most recent backup from a prior session, which is acceptable.
+    // Backup stays off the launch critical path and is throttled so opening
+    // the app does not immediately compete with compression + file I/O.
     {
         let backup_db = cli.db_path.clone();
         let backup_assets = cli.assets_path.clone();
         std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_secs(STARTUP_BACKUP_DELAY_SECS));
             if let Err(err) = create_startup_backup(&backup_db, &backup_assets) {
                 log::warn!("startup backup failed (non-fatal): {err:#}");
             }
@@ -115,6 +118,12 @@ fn create_startup_backup(db_path: &Path, assets_path: &Path) -> Result<()> {
     let backup_dir = backups_dir_for(db_path);
     fs::create_dir_all(&backup_dir)
         .with_context(|| format!("create backup dir {}", backup_dir.display()))?;
+    if has_recent_startup_backup(
+        &backup_dir,
+        std::time::Duration::from_secs(STARTUP_BACKUP_MIN_INTERVAL_SECS),
+    )? {
+        return Ok(());
+    }
     let backup_path = backup_dir.join(startup_backup_name());
 
     write_backup_archive(db_path, assets_path, &backup_path)?;
@@ -122,6 +131,35 @@ fn create_startup_backup(db_path: &Path, assets_path: &Path) -> Result<()> {
     prune_old_backups(&backup_dir, 30)?;
 
     Ok(())
+}
+
+fn has_recent_startup_backup(backup_dir: &Path, max_age: std::time::Duration) -> Result<bool> {
+    let now = SystemTime::now();
+    for entry in
+        fs::read_dir(backup_dir).with_context(|| format!("read {}", backup_dir.display()))?
+    {
+        let entry = entry.with_context(|| format!("entry in {}", backup_dir.display()))?;
+        let path = entry.path();
+        if path.extension().and_then(|ext| ext.to_str()) != Some("zip") || !path.is_file() {
+            continue;
+        }
+        let Some(name) = path.file_name().and_then(|name| name.to_str()) else {
+            continue;
+        };
+        if !name.starts_with("familybook-auto-") {
+            continue;
+        }
+        let Ok(modified) = entry.metadata().and_then(|metadata| metadata.modified()) else {
+            continue;
+        };
+        let Ok(age) = now.duration_since(modified) else {
+            continue;
+        };
+        if age <= max_age {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 fn write_backup_archive(db_path: &Path, assets_path: &Path, backup_path: &Path) -> Result<()> {

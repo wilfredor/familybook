@@ -58,6 +58,7 @@ impl GpuiRoot {
                 .context("save DNA segments")?;
 
         self.refresh_dna_after_import(person_id, cx);
+        self.mark_project_dirty();
         let t = i18n::t(self.lang);
         self.set_info(format!(
             "{}: {stored} ({source}).",
@@ -101,6 +102,7 @@ impl GpuiRoot {
             .context("save raw SNPs")?;
 
         self.refresh_dna_after_import(person_id, cx);
+        self.mark_project_dirty();
         let t = i18n::t(self.lang);
         self.set_info(format!("{}: {stored}.", t.status_snps_imported));
         Ok(())
@@ -164,6 +166,7 @@ impl GpuiRoot {
             .context("save raw SNPs")?;
 
         self.refresh_dna_after_import(person_id, cx);
+        self.mark_project_dirty();
         let t = i18n::t(self.lang);
         self.set_info(format!("{}: {stored}.", t.status_snps_imported));
         Ok(())
@@ -193,6 +196,7 @@ impl GpuiRoot {
             .context("save DNA matches")?;
 
         self.refresh_dna_after_import(person_id, cx);
+        self.mark_project_dirty();
         let t = i18n::t(self.lang);
         self.set_info(format!("{}: {stored}.", t.status_matches_imported));
         Ok(())
@@ -247,6 +251,7 @@ impl GpuiRoot {
                                             cx.notify();
                                         }
                                         Ok(stored) => {
+                                            root.mark_project_dirty();
                                             root.set_info(format!(
                                                 "FamilySearch: {stored} matches importados ({count} recibidos)."
                                             ));
@@ -286,6 +291,7 @@ impl GpuiRoot {
                 .context("save DNA segments")?;
 
         self.refresh_dna_after_import(person_id, cx);
+        self.mark_project_dirty();
         let t = i18n::t(self.lang);
         self.set_info(format!(
             "{}: {stored} ({source}).",

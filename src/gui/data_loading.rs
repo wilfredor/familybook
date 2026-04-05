@@ -8,6 +8,9 @@ impl GpuiRoot {
         if let Some(root) = snapshot.root_person_id {
             self.explorer.root_person_id = root.clone();
             self.explorer.selected_person_id = Some(root);
+        } else {
+            self.explorer.root_person_id.clear();
+            self.explorer.selected_person_id = None;
         }
         Ok(())
     }
@@ -103,6 +106,19 @@ impl GpuiRoot {
                                     if is_initial {
                                         this.load_person_detail_for_id(root, cx);
                                     }
+                                } else {
+                                    this.explorer.root_person_id.clear();
+                                    this.explorer.selected_person_id = None;
+                                    this.explorer.person_detail = None;
+                                    this.tree.family_tree = None;
+                                    this.tree.pedigree = None;
+                                    this.tree.layout = None;
+                                    this.sync.input_root.update(cx, |input, _| {
+                                        input.set_content("");
+                                    });
+                                    this.fs.settings_root_input.update(cx, |input, _| {
+                                        input.set_content("");
+                                    });
                                 }
                             }
                             Err(err) => this.set_error(format!("load people: {err:#}")),

@@ -199,11 +199,12 @@ pub fn radio(theme: &AppTheme, checked: bool, label: impl Into<SharedString>) ->
         )
 }
 
-pub fn toggle(theme: &AppTheme, enabled: bool, label: impl Into<SharedString>) -> Div {
-    let toggle_inner = if theme.mode == ThemeMode::Win95 {
+pub fn toggle(theme: &AppTheme, enabled: bool, label: Option<SharedString>) -> Div {
+    let control = if theme.mode == ThemeMode::Win95 {
         div()
-            .h(theme.control_xs())
-            .w(px(theme.tokens.density.control_height.xs * 1.7))
+            .w(px(30.0))
+            .h(px(18.0))
+            .p(px(1.0))
             .rounded(px(0.0))
             .border_2()
             .border_color(theme.tokens.colors.bevel.dark_shadow)
@@ -212,30 +213,62 @@ pub fn toggle(theme: &AppTheme, enabled: bool, label: impl Into<SharedString>) -
             } else {
                 theme.tokens.colors.bg.surface
             })
+            .flex()
+            .items_center()
+            .when(enabled, |this| this.justify_end())
+            .when(!enabled, |this| this.justify_start())
+            .child(
+                div()
+                    .w(px(12.0))
+                    .h(px(12.0))
+                    .rounded(px(0.0))
+                    .bg(theme.tokens.colors.text.primary),
+            )
     } else {
+        let track_bg = if enabled {
+            theme.tokens.colors.accent.default.opacity(0.28)
+        } else {
+            theme.tokens.colors.bg.panel_muted
+        };
+        let track_border = if enabled {
+            theme.tokens.colors.accent.default.opacity(0.55)
+        } else {
+            theme.tokens.colors.border.default
+        };
+        let thumb_opacity = if enabled { 1.0 } else { 0.55 };
+
         div()
-            .h(theme.control_xs())
-            .w(px(theme.tokens.density.control_height.xs * 1.7))
+            .w(px(30.0))
+            .h(px(18.0))
+            .p(px(1.0))
             .rounded_full()
             .border_1()
-            .border_color(theme.tokens.colors.border.default)
-            .bg(if enabled {
-                theme.tokens.colors.accent.default
-            } else {
-                theme.tokens.colors.bg.panel_muted
-            })
+            .border_color(track_border)
+            .bg(track_bg)
+            .flex()
+            .items_center()
+            .justify_between()
+            .when(enabled, |this| this.justify_end())
+            .when(!enabled, |this| this.justify_start())
+            .child(
+                div()
+                    .w(px(14.0))
+                    .h(px(14.0))
+                    .rounded_full()
+                    .bg(theme.tokens.colors.text.primary)
+                    .opacity(thumb_opacity),
+            )
     };
 
-    div()
-        .h(theme.control_sm())
-        .flex()
-        .items_center()
-        .gap_2()
-        .child(toggle_inner)
-        .child(
-            div()
-                .text_size(theme.text_sm())
-                .text_color(theme.tokens.colors.text.secondary)
-                .child(label.into()),
-        )
+    div().h(theme.control_sm()).flex().items_center().gap_2().child(control).when_some(
+        label,
+        |this, label| {
+            this.child(
+                div()
+                    .text_size(theme.text_sm())
+                    .text_color(theme.tokens.colors.text.secondary)
+                    .child(label),
+            )
+        },
+    )
 }

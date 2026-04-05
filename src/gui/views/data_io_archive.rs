@@ -2,7 +2,7 @@ use std::path::Path;
 #[cfg(feature = "backup-7z")]
 use std::path::PathBuf;
 
-use anyhow::{Context as AnyhowContext, Result, anyhow};
+use anyhow::{Context as AnyhowContext, Result};
 
 pub(crate) fn add_dir_to_zip<W: std::io::Write + std::io::Seek>(
     zip: &mut zip::ZipWriter<W>,
@@ -76,36 +76,63 @@ pub(crate) fn copy_dir_recursive(src: &Path, dest: &Path) -> Result<()> {
     Ok(())
 }
 
-pub(crate) fn import_sqlite_from_zip(zip_path: &Path, dest: &Path) -> Result<()> {
-    use std::io::Read;
-    let file = std::fs::File::open(zip_path)
-        .with_context(|| format!("open zip {}", zip_path.display()))?;
-    let mut archive =
-        zip::ZipArchive::new(file).with_context(|| format!("parse zip {}", zip_path.display()))?;
+#[cfg(feature = "backup-7z")]
+pub(crate) fn restore_full_7z_archive(
+    archive_path: &Path,
+    db_dest: &Path,
+    assets_dest: &Path,
+) -> Result<()> {
+    let temp_root = std::env::temp_dir().join(format!(
+        "familybook-restore-7z-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0)
+    ));
 
-    let sqlite_name = (0..archive.len())
-        .find_map(|i| {
-            let file = archive.by_index(i).ok()?;
-            let name = file.name().to_string();
-            if name.ends_with(".sqlite") || name.ends_with(".db") {
-                Some(name)
-            } else {
-                None
+    std::fs::create_dir_all(&temp_root)
+        .with_context(|| format!("create {}", temp_root.display()))?;
+
+    let restore_result = (|| -> Result<()> {
+        sevenz_rust::decompress_file(archive_path, &temp_root)
+            .with_context(|| format!("extract {}", archive_path.display()))?;
+
+        let sqlite_path = find_first_file_with_extensions(&temp_root, &["sqlite", "db"])?
+            .ok_or_else(|| anyhow!("No .sqlite/.db file found in 7z"))?;
+
+        if let Some(parent) = db_dest.parent() {
+            std::fs::create_dir_all(parent)
+                .with_context(|| format!("mkdir {}", parent.display()))?;
+        }
+        std::fs::copy(&sqlite_path, db_dest)
+            .with_context(|| format!("copy {} -> {}", sqlite_path.display(), db_dest.display()))?;
+
+        let assets_path = temp_root.join("assets");
+        if assets_path.is_dir() {
+            let tmp_assets = assets_dest.with_extension("restore.tmp.assets");
+            if tmp_assets.exists() {
+                let _ = std::fs::remove_dir_all(&tmp_assets);
             }
-        })
-        .ok_or_else(|| anyhow!("No .sqlite file found in ZIP"))?;
+            copy_dir_recursive(&assets_path, &tmp_assets)?;
+            if assets_dest.exists() {
+                let _ = std::fs::remove_dir_all(assets_dest);
+            }
+            std::fs::rename(&tmp_assets, assets_dest)
+                .with_context(|| format!("replace assets {}", assets_dest.display()))?;
+        }
 
-    let mut zip_file = archive
-        .by_name(&sqlite_name)
-        .with_context(|| format!("extract {sqlite_name}"))?;
-    let mut buf = Vec::new();
-    zip_file
-        .read_to_end(&mut buf)
-        .context("read sqlite from zip")?;
+        Ok(())
+    })();
 
-    std::fs::write(dest, &buf).with_context(|| format!("write sqlite to {}", dest.display()))?;
+    if let Err(err) = std::fs::remove_dir_all(&temp_root) {
+        eprintln!(
+            "cleanup warning: failed to remove temp dir {}: {err}",
+            temp_root.display()
+        );
+    }
 
-    Ok(())
+    restore_result
 }
 
 #[cfg(feature = "backup-7z")]
@@ -151,42 +178,11 @@ pub(crate) fn find_first_file_with_extensions(
     Ok(None)
 }
 
-#[cfg(feature = "backup-7z")]
-pub(crate) fn import_sqlite_from_7z(archive_path: &Path, dest: &Path) -> Result<()> {
-    let temp_root = std::env::temp_dir().join(format!(
-        "familybook-import-7z-{}-{}",
-        std::process::id(),
-        std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos())
-            .unwrap_or(0)
-    ));
-
-    std::fs::create_dir_all(&temp_root)
-        .with_context(|| format!("create {}", temp_root.display()))?;
-
-    let import_result = (|| -> Result<()> {
-        sevenz_rust::decompress_file(archive_path, &temp_root)
-            .with_context(|| format!("extract {}", archive_path.display()))?;
-
-        let sqlite_path = find_first_file_with_extensions(&temp_root, &["sqlite", "db"])?
-            .ok_or_else(|| anyhow!("No .sqlite/.db file found in 7z"))?;
-
-        std::fs::copy(&sqlite_path, dest)
-            .with_context(|| format!("copy {} -> {}", sqlite_path.display(), dest.display()))?;
-        Ok(())
-    })();
-
-    if let Err(err) = std::fs::remove_dir_all(&temp_root) {
-        eprintln!(
-            "cleanup warning: failed to remove temp dir {}: {err}",
-            temp_root.display()
-        );
-    }
-    import_result
-}
-
 #[cfg(not(feature = "backup-7z"))]
-pub(crate) fn import_sqlite_from_7z(_archive_path: &Path, _dest: &Path) -> Result<()> {
-    anyhow::bail!("importar .7z no disponible en este build (habilita feature backup-7z)")
+pub(crate) fn restore_full_7z_archive(
+    _archive_path: &Path,
+    _db_dest: &Path,
+    _assets_dest: &Path,
+) -> Result<()> {
+    anyhow::bail!("restaurar .7z no disponible en este build (habilita feature backup-7z)")
 }

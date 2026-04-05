@@ -372,6 +372,58 @@ fn paint_symbol_chart_canvas(
         }
     }
 
+    // Sibling groups without visible parents: horizontal bus + vertical stubs
+    for group in &layout.sibling_groups {
+        let group_nodes: Vec<&VisualNode> = group
+            .iter()
+            .filter_map(|&gi| layout.nodes.get(gi))
+            .collect();
+        if group_nodes.len() < 2 {
+            continue;
+        }
+        let mut xs: Vec<f32> = group_nodes.iter().map(|n| scene_x(n.center.x)).collect();
+        xs.sort_by(|a, b| a.total_cmp(b));
+        let sibling_y = group_nodes
+            .first()
+            .map(|n| scene_y(n.center.y))
+            .unwrap_or(0.0);
+        let bus_y = sibling_y - symbol_radius * 1.2;
+        let left_x = xs[0];
+        let right_x = *xs.last().unwrap();
+        let mid_x = (left_x + right_x) * 0.5;
+        let stem_len = symbol_radius * 0.9;
+
+        paint_polyline_points(
+            window,
+            &[
+                NodePoint::new(left_x, bus_y),
+                NodePoint::new(right_x, bus_y),
+            ],
+            palette.sibling_connector,
+            line_width,
+        );
+        paint_polyline_points(
+            window,
+            &[
+                NodePoint::new(mid_x, bus_y),
+                NodePoint::new(mid_x, bus_y - stem_len),
+            ],
+            palette.sibling_connector,
+            line_width,
+        );
+        for &cx in &xs {
+            paint_polyline_points(
+                window,
+                &[
+                    NodePoint::new(cx, bus_y),
+                    NodePoint::new(cx, sibling_y - symbol_radius),
+                ],
+                palette.sibling_connector,
+                line_width,
+            );
+        }
+    }
+
     for node in &layout.nodes {
         let center = NodePoint::new(scene_x(node.center.x), scene_y(node.center.y));
         let shape = symbol_shape_for(node);

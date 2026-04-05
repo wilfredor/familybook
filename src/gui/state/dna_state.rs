@@ -21,16 +21,29 @@ pub(crate) struct MatchesUiState {
     /// 0 = table view (default), 1 = chromosome painter view.
     pub(crate) view_mode: u8,
 
-    // ── Tree-link panel (Fase 2 — reserved) ─────────────────────────────────
+    // ── Tree-link panel (Fase 2) ─────────────────────────────────────────────
     /// Tree-link candidates for the currently selected match (candidate + status).
-    #[allow(dead_code)]
     pub(crate) link_candidates: Vec<(familybook::dna::TreeLinkCandidate, String)>,
     /// True while async link suggestion is running.
-    #[allow(dead_code)]
     pub(crate) link_loading: bool,
     /// Map from match_name → top link status ("accepted" / "pending" / "deferred").
-    #[allow(dead_code)]
     pub(crate) link_status_map: std::collections::HashMap<String, String>,
+
+    // ── Work queue / prioritizer (Fase 3) ────────────────────────────────────
+    /// True = Cola de trabajo view, false = Lista (default).
+    pub(crate) work_queue_mode: bool,
+    /// Priority scores keyed by match_name (computed async).
+    pub(crate) priority_scores: std::collections::HashMap<String, f32>,
+    /// Reason vectors keyed by match_name.
+    pub(crate) priority_reasons: std::collections::HashMap<String, Vec<String>>,
+    /// Match names the user has marked as analyzed.
+    pub(crate) analyzed_set: std::collections::HashSet<String>,
+    /// True while priority scores are being (re)computed.
+    pub(crate) priorities_loading: bool,
+
+    // ── X-DNA filter (Fase 8) ────────────────────────────────────────────────
+    /// When true, only matches with at least one X-chromosome segment are shown.
+    pub(crate) x_dna_filter: bool,
 }
 
 impl MatchesUiState {
@@ -46,6 +59,12 @@ impl MatchesUiState {
             link_candidates: Vec::new(),
             link_loading: false,
             link_status_map: std::collections::HashMap::new(),
+            work_queue_mode: false,
+            priority_scores: std::collections::HashMap::new(),
+            priority_reasons: std::collections::HashMap::new(),
+            analyzed_set: std::collections::HashSet::new(),
+            priorities_loading: false,
+            x_dna_filter: false,
         }
     }
 }
@@ -282,6 +301,109 @@ impl SnpLibUiState {
     }
 }
 
+// ── Sub-struct: Research Cases UI state ──────────────────────────────────────
+
+#[derive(Debug)]
+pub(crate) struct CasesUiState {
+    /// All cases for the current DNA person.
+    pub(crate) cases: Vec<familybook::db::cases::ResearchCase>,
+    /// Index into `cases` of the currently selected case.
+    pub(crate) selected: Option<usize>,
+    /// Match names linked to the currently selected case.
+    pub(crate) case_matches: Vec<(String, String)>,
+    /// True while loading cases from DB.
+    pub(crate) loading: bool,
+    /// True once cases have been loaded for the current person.
+    pub(crate) loaded: bool,
+    /// True while the "new case" form is shown.
+    pub(crate) form_open: bool,
+    /// Title input for the new case form.
+    pub(crate) form_title: Entity<GpuiTextInput>,
+    /// Objective input for the new case form.
+    pub(crate) form_objective: Entity<GpuiTextInput>,
+    /// Inline error in the new case form.
+    pub(crate) form_error: Option<String>,
+}
+
+impl CasesUiState {
+    pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
+        Self {
+            cases: Vec::new(),
+            selected: None,
+            case_matches: Vec::new(),
+            loading: false,
+            loaded: false,
+            form_open: false,
+            form_title: cx.new(|cx| GpuiTextInput::new(cx, "Título del caso…")),
+            form_objective: cx.new(|cx| GpuiTextInput::new(cx, "¿Qué quieres averiguar?")),
+            form_error: None,
+        }
+    }
+}
+
+// ── Sub-struct: MRCA Hypotheses UI (Fase 6) ──────────────────────────────────
+
+#[derive(Debug)]
+pub(crate) struct HypothesesUiState {
+    /// Loaded hypotheses for the currently active case.
+    pub(crate) hypotheses: Vec<familybook::dna::mrca::MrcaHypothesis>,
+    /// True while generating / loading.
+    pub(crate) loading: bool,
+    /// True once loaded for the current case.
+    pub(crate) loaded: bool,
+    /// Index of the selected hypothesis.
+    pub(crate) selected: Option<usize>,
+    /// Index of the second hypothesis for side-by-side comparison (None = no compare).
+    pub(crate) compare_with: Option<usize>,
+    /// Filter: "all" | "active" | "validated" | "discarded"
+    pub(crate) filter: String,
+}
+
+impl HypothesesUiState {
+    pub(crate) fn new() -> Self {
+        Self {
+            hypotheses: Vec::new(),
+            loading: false,
+            loaded: false,
+            selected: None,
+            compare_with: None,
+            filter: "active".to_string(),
+        }
+    }
+}
+
+// ── Sub-struct: Conflict detector UI (Fase 5) ────────────────────────────────
+
+#[derive(Debug)]
+pub(crate) struct ConflictsUiState {
+    /// Loaded conflicts for the current person.
+    pub(crate) conflicts: Vec<familybook::dna::conflict_detector::DnaConflict>,
+    /// True while running detection / loading from DB.
+    pub(crate) loading: bool,
+    /// True once conflicts have been loaded for the current person.
+    pub(crate) loaded: bool,
+    /// Index of the selected conflict row (for detail view).
+    pub(crate) selected: Option<usize>,
+    /// Filter: "all" | "active" | "acknowledged" | "deferred"
+    pub(crate) filter: String,
+}
+
+impl ConflictsUiState {
+    pub(crate) fn new() -> Self {
+        Self {
+            conflicts: Vec::new(),
+            loading: false,
+            loaded: false,
+            selected: None,
+            filter: "active".to_string(),
+        }
+    }
+
+    pub(crate) fn active_count(&self) -> usize {
+        self.conflicts.iter().filter(|c| c.status == "active").count()
+    }
+}
+
 // ── Sub-struct: Haplogroup compute UI ─────────────────────────────────────────
 
 #[derive(Debug)]
@@ -315,6 +437,52 @@ impl HaplogroupUiState {
             y_scores: Vec::new(),
             mt_scores: Vec::new(),
             compute_result: None,
+        }
+    }
+}
+
+// ── Sub-struct: Kit Compare UI state (Tab 10) ────────────────────────────────
+
+/// One segment row returned by the multi-kit comparison query.
+#[derive(Debug, Clone)]
+pub(crate) struct CompareSegmentRow {
+    pub(crate) person_id: String,
+    pub(crate) chromosome: String,
+    pub(crate) start_pos: i64,
+    pub(crate) end_pos: i64,
+    pub(crate) centimorgans: f64,
+    pub(crate) match_name: Option<String>,
+    pub(crate) branch_side: Option<String>,
+}
+
+#[derive(Debug)]
+pub(crate) struct CompareUiState {
+    /// Person IDs of the kits currently loaded (up to 6).
+    pub(crate) kits: Vec<String>,
+    /// Display names parallel to `kits`.
+    pub(crate) kit_names: Vec<String>,
+    /// Person picker: open/closed.
+    pub(crate) picker_open: bool,
+    /// Search text for adding a new kit.
+    pub(crate) picker_query: Entity<GpuiTextInput>,
+    /// Loaded segments for the current kit selection.
+    pub(crate) segments: Vec<CompareSegmentRow>,
+    /// True while segments are being loaded async.
+    pub(crate) loading: bool,
+    /// None = show all chromosomes; Some(s) = filter to that chromosome.
+    pub(crate) chr_filter: Option<String>,
+}
+
+impl CompareUiState {
+    pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
+        Self {
+            kits: Vec::new(),
+            kit_names: Vec::new(),
+            picker_open: false,
+            picker_query: cx.new(|cx| GpuiTextInput::new(cx, "Buscar persona\u{2026}")),
+            segments: Vec::new(),
+            loading: false,
+            chr_filter: None,
         }
     }
 }
@@ -364,6 +532,10 @@ pub(crate) struct DnaViewState {
     pub(crate) analysis_ui: AnalysisUiState,
     pub(crate) snp_lib_ui: SnpLibUiState,
     pub(crate) haplo_ui: HaplogroupUiState,
+    pub(crate) cases_ui: CasesUiState,
+    pub(crate) conflicts_ui: ConflictsUiState,
+    pub(crate) hypotheses_ui: HypothesesUiState,
+    pub(crate) compare_ui: CompareUiState,
 }
 
 impl DnaViewState {
@@ -397,6 +569,10 @@ impl DnaViewState {
             analysis_ui: AnalysisUiState::new(cx),
             snp_lib_ui: SnpLibUiState::new(cx),
             haplo_ui: HaplogroupUiState::new(),
+            cases_ui: CasesUiState::new(cx),
+            conflicts_ui: ConflictsUiState::new(),
+            hypotheses_ui: HypothesesUiState::new(),
+            compare_ui: CompareUiState::new(cx),
         }
     }
 }

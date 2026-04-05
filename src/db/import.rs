@@ -170,7 +170,7 @@ pub(crate) fn persist_person_bundle(
         .map_or_else(|| person_id.to_string(), ToString::to_string);
 
     let raw_json = serde_json::to_string(&person.raw).context("serialize person.raw")?;
-    let name = read_string(&person.raw, "/display/name");
+    let name = fs_mapper::preferred_display_name_from_fs_json(&person.raw);
     let gender = read_string(&person.raw, "/display/gender");
     let lifespan = read_string(&person.raw, "/display/lifespan");
     let birth_date = read_string(&person.raw, "/display/birthDate");
@@ -186,7 +186,7 @@ pub(crate) fn persist_person_bundle(
         )
         VALUES(?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
         ON CONFLICT(person_id) DO UPDATE SET
-            name = excluded.name,
+            name = COALESCE(excluded.name, persons.name),
             gender = excluded.gender,
             lifespan = excluded.lifespan,
             birth_date = excluded.birth_date,

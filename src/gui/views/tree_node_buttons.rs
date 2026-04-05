@@ -15,6 +15,7 @@ impl GpuiRoot {
         layout: &GraphLayout,
         center: NodePoint,
         pid: &str,
+        is_hovered: bool,
         cx: &mut Context<Self>,
     ) -> (Option<gpui::AnyElement>, Option<gpui::AnyElement>) {
         let theme = &self.theme;
@@ -93,7 +94,8 @@ impl GpuiRoot {
                     .font_weight(gpui::FontWeight::BOLD)
                     .text_color(up_fg)
                     .cursor_pointer()
-                    .hover(|h| h.opacity(0.8))
+                    .opacity(if is_hovered { 1.0 } else { 0.28 })
+                    .hover(|h| h.opacity(1.0))
                     .child("↑")
                     .on_mouse_down(
                         MouseButton::Left,
@@ -145,7 +147,8 @@ impl GpuiRoot {
                     .font_weight(gpui::FontWeight::BOLD)
                     .text_color(dn_fg)
                     .cursor_pointer()
-                    .hover(|h| h.opacity(0.8))
+                    .opacity(if is_hovered { 1.0 } else { 0.28 })
+                    .hover(|h| h.opacity(1.0))
                     .child("↓")
                     .on_mouse_down(
                         MouseButton::Left,

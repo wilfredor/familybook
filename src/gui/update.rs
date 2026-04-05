@@ -1,13 +1,16 @@
 use gpui::Context;
 
 use super::messages::AppMessage;
-use super::{GpuiRoot, View, i18n};
+use super::{GpuiRoot, PendingProjectAction, View, i18n};
 
 impl GpuiRoot {
     pub(crate) fn handle_message(&mut self, msg: AppMessage, cx: &mut Context<Self>) {
         match msg {
             // ─── Navigation ────────────────────────────────────────────────────
             AppMessage::NavigateTo(view) => {
+                if !self.workspace_active {
+                    return;
+                }
                 self.active_view = view;
                 cx.notify();
             }
@@ -213,24 +216,46 @@ impl GpuiRoot {
                 }
             }
             AppMessage::ExportFbook => {
+                if !self.workspace_active {
+                    return;
+                }
                 self.export_fbook(cx);
             }
             AppMessage::ImportBackup => {
-                if let Err(e) = self.import_backup() {
+                if self.startup_recovery_blocks_project_replacement(cx) {
+                    return;
+                }
+                if let Err(e) = self.import_backup(cx) {
                     self.set_error(format!("import backup: {e:#}"));
                     cx.notify();
                 }
             }
             AppMessage::ImportFbook => {
+                if self.startup_recovery_blocks_project_replacement(cx) {
+                    return;
+                }
                 if let Err(e) = self.import_fbook(cx) {
                     self.set_error(format!("import .fbook: {e:#}"));
                 }
                 cx.notify();
             }
             AppMessage::OpenFbook => {
+                if self.startup_recovery_blocks_project_replacement(cx) {
+                    return;
+                }
                 if let Err(e) = self.import_fbook(cx) {
                     self.set_error(format!("open fbook: {e:#}"));
                     cx.notify();
+                }
+            }
+            AppMessage::StartFamilySearchProject => {
+                if self.startup_recovery_blocks_project_replacement(cx) {
+                    return;
+                }
+                if self.workspace_active {
+                    self.handle_message(AppMessage::NavigateTo(View::Sync), cx);
+                } else {
+                    self.start_familysearch_import_from_startup(cx);
                 }
             }
             AppMessage::ShowRecentFbooks => {
@@ -238,13 +263,22 @@ impl GpuiRoot {
                 cx.notify();
             }
             AppMessage::OpenRecentFbook(path) => {
+                if self.startup_recovery_blocks_project_replacement(cx) {
+                    return;
+                }
                 self.showing_recent_fbooks = false;
                 if let Err(e) = self.open_recent_fbook(path, cx) {
                     self.set_error(format!("open recent: {e:#}"));
                     cx.notify();
                 }
             }
+            AppMessage::QuitApp => {
+                self.request_app_quit(cx);
+            }
             AppMessage::SaveProject => {
+                if !self.workspace_active {
+                    return;
+                }
                 if let Some(path) = self.current_fbook_path.clone() {
                     self.save_fbook_to_path(path, cx);
                 } else {
@@ -252,26 +286,65 @@ impl GpuiRoot {
                 }
             }
             AppMessage::NewProject => {
-                self.confirm_close_project = true;
-                cx.notify();
+                if self.startup_recovery_blocks_project_replacement(cx) {
+                    return;
+                }
+                self.begin_new_project_flow(cx);
             }
             AppMessage::CloseProject => {
-                self.confirm_close_project = true;
-                cx.notify();
+                if self.workspace_active {
+                    if self.project_dirty {
+                        // Unsaved changes — ask the user what to do
+                        self.pending_project_action = Some(PendingProjectAction::CloseProject);
+                        self.continue_pending_project_action_after_save = false;
+                        self.confirm_close_project = true;
+                        cx.notify();
+                    } else {
+                        // Nothing unsaved — close silently
+                        if let Err(e) = self.close_and_new_project(cx) {
+                            self.set_error(format!("cerrar proyecto: {e:#}"));
+                            cx.notify();
+                        }
+                    }
+                }
             }
             AppMessage::ConfirmCloseProject => {
-                self.confirm_close_project = false;
-                if let Err(e) = self.close_and_new_project(cx) {
-                    self.set_error(format!("nuevo proyecto: {e:#}"));
-                    cx.notify();
+                if let Some(action) = self.pending_project_action.take() {
+                    self.execute_project_action(action, cx);
+                } else {
+                    self.confirm_close_project = false;
+                    if let Err(e) = self.close_and_new_project(cx) {
+                        self.set_error(format!("nuevo proyecto: {e:#}"));
+                        cx.notify();
+                    }
                 }
             }
             AppMessage::DismissCloseProjectConfirm => {
                 self.confirm_close_project = false;
+                self.clear_pending_project_action();
                 cx.notify();
             }
             AppMessage::ImportGedcom => {
+                if self.startup_recovery_blocks_project_replacement(cx) {
+                    return;
+                }
                 self.import_gedcom_file(cx);
+            }
+            AppMessage::ResumeStartupRecovery => {
+                if let Err(e) = self.resume_startup_recovery(cx) {
+                    self.set_error(format!("resume recovery: {e:#}"));
+                    cx.notify();
+                }
+            }
+            AppMessage::OpenSavedProjectFromRecovery => {
+                if let Err(e) = self.open_saved_project_from_recovery(cx) {
+                    self.set_error(format!("open saved project: {e:#}"));
+                    cx.notify();
+                }
+            }
+            AppMessage::DiscardStartupRecovery => {
+                self.discard_startup_recovery();
+                cx.notify();
             }
             AppMessage::RestoreAutoBackup(path) => {
                 self.auto_backup_restore_confirm = Some(path);
@@ -279,7 +352,7 @@ impl GpuiRoot {
             }
             AppMessage::ConfirmAutoBackupRestore => {
                 if let Some(path) = self.auto_backup_restore_confirm.take() {
-                    if let Err(e) = self.restore_auto_backup(path) {
+                    if let Err(e) = self.restore_auto_backup(path, cx) {
                         self.set_error(format!("restore backup: {e:#}"));
                     }
                     cx.notify();
@@ -360,6 +433,12 @@ impl GpuiRoot {
                 if tab == 8 && self.dna.snp_lib_ui.rows.is_empty() && !self.dna.snp_lib_ui.loading {
                     self.load_snp_library(String::new(), String::new(), 0, cx);
                 }
+                // Auto-load research cases on first visit to Tab 9.
+                if tab == 9 && !self.dna.cases_ui.loaded && !self.dna.cases_ui.loading {
+                    if let Some(pid) = self.dna.person_id.clone() {
+                        self.load_cases_for_person(pid, cx);
+                    }
+                }
                 // Refresh haplogroup DB stats when visiting the Origins tab (tab 1).
                 if tab == 1
                     && self.dna.haplo_ui.y_db_count == 0
@@ -372,6 +451,7 @@ impl GpuiRoot {
             AppMessage::ImportDnaSegments => {
                 if let Err(e) = self.import_dna_segments(cx) {
                     self.set_error(format!("import DNA segments: {e:#}"));
+                } else {
                     cx.notify();
                 }
             }
@@ -621,6 +701,83 @@ impl GpuiRoot {
                 self.dna.matches_ui.link_loading = false;
                 cx.notify();
             }
+            // ── X-DNA filter (Fase 8) ────────────────────────────────────────
+            AppMessage::ToggleXDnaFilter => {
+                self.dna.matches_ui.x_dna_filter = !self.dna.matches_ui.x_dna_filter;
+                self.dna.matches_ui.page = 0;
+                cx.notify();
+            }
+            // ── Kit Comparator (Fase 13) ─────────────────────────────────────
+            AppMessage::AddCompareKit { person_id, name } => {
+                if self.dna.compare_ui.kits.len() < 6
+                    && !self.dna.compare_ui.kits.contains(&person_id)
+                {
+                    self.dna.compare_ui.kits.push(person_id);
+                    self.dna.compare_ui.kit_names.push(name);
+                    self.dna.compare_ui.picker_open = false;
+                    self.dna.compare_ui.picker_query.update(cx, |i, _| i.clear());
+                    self.reload_compare_segments(cx);
+                } else {
+                    cx.notify();
+                }
+            }
+            AppMessage::RemoveCompareKit(idx) => {
+                if idx < self.dna.compare_ui.kits.len() {
+                    self.dna.compare_ui.kits.remove(idx);
+                    self.dna.compare_ui.kit_names.remove(idx);
+                    self.reload_compare_segments(cx);
+                } else {
+                    cx.notify();
+                }
+            }
+            AppMessage::SetCompareChrFilter(chr) => {
+                self.dna.compare_ui.chr_filter = chr;
+                cx.notify();
+            }
+            AppMessage::CompareKitsLoaded(segs) => {
+                self.dna.compare_ui.segments = segs;
+                self.dna.compare_ui.loading = false;
+                cx.notify();
+            }
+            // ── Match prioritizer (Fase 3) ───────────────────────────────────
+            AppMessage::ToggleMatchWorkQueue => {
+                self.dna.matches_ui.work_queue_mode = !self.dna.matches_ui.work_queue_mode;
+                // Auto-trigger recalculation when entering queue mode for the first time.
+                if self.dna.matches_ui.work_queue_mode
+                    && self.dna.matches_ui.priority_scores.is_empty()
+                    && !self.dna.matches_ui.priorities_loading
+                {
+                    if let Some(pid) = self.dna.person_id.clone() {
+                        self.recalculate_match_priorities(pid, cx);
+                        return;
+                    }
+                }
+                cx.notify();
+            }
+            AppMessage::RecalculateMatchPriorities { person_id } => {
+                self.recalculate_match_priorities(person_id, cx);
+            }
+            AppMessage::MatchPrioritiesLoaded {
+                person_id,
+                scores,
+                reasons,
+                analyzed,
+            } => {
+                if self.dna.person_id.as_deref() == Some(&person_id) {
+                    self.dna.matches_ui.priority_scores = scores;
+                    self.dna.matches_ui.priority_reasons = reasons;
+                    self.dna.matches_ui.analyzed_set = analyzed;
+                }
+                self.dna.matches_ui.priorities_loading = false;
+                cx.notify();
+            }
+            AppMessage::ToggleMatchAnalyzed {
+                person_id,
+                match_name,
+            } => {
+                self.toggle_match_analyzed(person_id, match_name, cx);
+            }
+
             AppMessage::SelectBrowserChromosome(chr) => {
                 self.dna.chr_ui.browser_chr = chr;
                 cx.notify();
@@ -670,6 +827,18 @@ impl GpuiRoot {
             AppMessage::ExportDnaCsv => {
                 self.export_dna_csv(cx);
             }
+            AppMessage::ExportDnaMatchesCsv => {
+                self.export_dna_matches_csv(cx);
+            }
+            AppMessage::ExportDnaSegmentsCsv => {
+                self.export_dna_segments_csv(cx);
+            }
+            AppMessage::ExportDnaTraitsCsv => {
+                self.export_dna_traits_csv(cx);
+            }
+            AppMessage::ExportDnaEthnicityCsv => {
+                self.export_dna_ethnicity_csv(cx);
+            }
             AppMessage::ToggleDnaExportMenu => {
                 self.dna.export_menu_open = !self.dna.export_menu_open;
                 self.dna.import_menu_open = false; // close the other menu
@@ -680,6 +849,145 @@ impl GpuiRoot {
                 cx.notify();
             }
 
+            // ─── Research cases (Fase 4) ──────────────────────────────────────────
+            AppMessage::LoadCases { person_id } => {
+                self.load_cases_for_person(person_id, cx);
+            }
+            AppMessage::CasesLoaded { person_id, cases } => {
+                if self.dna.person_id.as_deref() == Some(&person_id) {
+                    self.dna.cases_ui.cases = cases;
+                    self.dna.cases_ui.loading = false;
+                    self.dna.cases_ui.loaded = true;
+                    // Reload matches for the selected case, if any.
+                    if let Some(idx) = self.dna.cases_ui.selected {
+                        if let Some(c) = self.dna.cases_ui.cases.get(idx) {
+                            let cid = c.id;
+                            self.load_case_matches(cid, cx);
+                        }
+                    }
+                    cx.notify();
+                }
+            }
+            AppMessage::NewCase { person_id, title, objective } => {
+                self.create_case(person_id, title, objective, cx);
+            }
+            AppMessage::CaseCreated { case } => {
+                // Prepend the new case and select it.
+                self.dna.cases_ui.cases.insert(0, case.clone());
+                self.dna.cases_ui.selected = Some(0);
+                self.dna.cases_ui.form_open = false;
+                self.dna.cases_ui.form_error = None;
+                self.load_case_matches(case.id, cx);
+                self.mark_project_dirty();
+                cx.notify();
+            }
+            AppMessage::SetCaseStatus { case_id, status } => {
+                self.set_case_status_async(case_id, status, cx);
+            }
+            AppMessage::SelectCase { index } => {
+                self.dna.cases_ui.selected = index;
+                self.dna.cases_ui.case_matches.clear();
+                if let Some(idx) = index {
+                    if let Some(c) = self.dna.cases_ui.cases.get(idx) {
+                        let cid = c.id;
+                        self.load_case_matches(cid, cx);
+                    }
+                }
+                cx.notify();
+            }
+            AppMessage::AddMatchToCase { case_id, match_name } => {
+                self.add_match_to_case_async(case_id, match_name, cx);
+            }
+            AppMessage::RemoveMatchFromCase { case_id, match_name } => {
+                self.remove_match_from_case_async(case_id, match_name, cx);
+            }
+            AppMessage::CaseMatchesLoaded { case_id, matches } => {
+                // Only apply if the loaded case is still the selected one.
+                let current_id = self
+                    .dna
+                    .cases_ui
+                    .selected
+                    .and_then(|i| self.dna.cases_ui.cases.get(i))
+                    .map(|c| c.id);
+                if current_id == Some(case_id) {
+                    self.dna.cases_ui.case_matches = matches;
+                    cx.notify();
+                }
+            }
+            AppMessage::ToggleCaseForm => {
+                self.dna.cases_ui.form_open = !self.dna.cases_ui.form_open;
+                self.dna.cases_ui.form_error = None;
+                cx.notify();
+            }
+
+            // ─── Conflict detector (Fase 5) ──────────────────────────────────────
+            AppMessage::RunConflictDetection { person_id } => {
+                self.run_conflict_detection(person_id, cx);
+            }
+            AppMessage::ConflictsLoaded {
+                person_id,
+                conflicts,
+            } => {
+                if self.dna.person_id.as_deref() == Some(&person_id) {
+                    self.dna.conflicts_ui.conflicts = conflicts;
+                    self.dna.conflicts_ui.loading = false;
+                    self.dna.conflicts_ui.loaded = true;
+                    cx.notify();
+                }
+            }
+            AppMessage::SetConflictStatus {
+                conflict_id,
+                status,
+            } => {
+                self.set_conflict_status(conflict_id, status, cx);
+            }
+
+            // ─── MRCA Hypotheses (Fase 6) ─────────────────────────────────────────
+            AppMessage::GenerateMrcaHypotheses { case_id, person_id } => {
+                self.generate_mrca_hypotheses(case_id, person_id, cx);
+            }
+            AppMessage::MrcaHypothesesLoaded { case_id, hypotheses } => {
+                // Accept result only if it matches the active case.
+                let active_case_id = self
+                    .dna
+                    .cases_ui
+                    .selected
+                    .and_then(|i| self.dna.cases_ui.cases.get(i))
+                    .map(|c| c.id);
+                if active_case_id == Some(case_id) || self.dna.hypotheses_ui.loading {
+                    self.dna.hypotheses_ui.hypotheses = hypotheses;
+                    self.dna.hypotheses_ui.loading = false;
+                    self.dna.hypotheses_ui.loaded = true;
+                    self.dna.hypotheses_ui.selected = None;
+                    self.dna.hypotheses_ui.compare_with = None;
+                    cx.notify();
+                }
+            }
+            AppMessage::SetHypothesisStatus {
+                hypothesis_id,
+                status,
+            } => {
+                self.set_hypothesis_status(hypothesis_id, status, cx);
+            }
+            AppMessage::SelectHypothesis { index } => {
+                self.dna.hypotheses_ui.selected = index;
+                // Clear compare if deselecting primary.
+                if index.is_none() {
+                    self.dna.hypotheses_ui.compare_with = None;
+                }
+                cx.notify();
+            }
+            AppMessage::SetCompareHypothesis { index } => {
+                self.dna.hypotheses_ui.compare_with = index;
+                cx.notify();
+            }
+            AppMessage::SetHypothesesFilter { filter } => {
+                self.dna.hypotheses_ui.filter = filter;
+                self.dna.hypotheses_ui.selected = None;
+                self.dna.hypotheses_ui.compare_with = None;
+                cx.notify();
+            }
+
             // ─── Haplogroup determination ─────────────────────────────────────────
             AppMessage::ImportHaplogroupDb(haplo_type) => {
                 self.import_haplo_db(haplo_type, cx);
@@ -687,6 +995,7 @@ impl GpuiRoot {
             AppMessage::HaplogroupDbImported(msg) => {
                 self.dna.haplo_ui.db_loading = false;
                 self.dna.haplo_ui.db_result = Some(msg);
+                self.mark_project_dirty();
                 // Refresh DB counts so UI shows the new size.
                 self.refresh_haplo_db_stats(cx);
                 cx.notify();
@@ -870,6 +1179,19 @@ impl GpuiRoot {
             }
             AppMessage::DismissNotice => {
                 self.notice = None;
+                cx.notify();
+            }
+            AppMessage::SetReopenLastProject(enabled) => {
+                self.reopen_last_project = enabled;
+                let db_path = self.db_path.clone();
+                let val = if enabled { "1" } else { "0" };
+                cx.background_executor()
+                    .spawn(async move {
+                        if let Ok(conn) = familybook::db::open_connection(&db_path) {
+                            let _ = familybook::db::metadata::set(&conn, "reopen_last_project", val);
+                        }
+                    })
+                    .detach();
                 cx.notify();
             }
             AppMessage::ToggleGlobalSearch => {

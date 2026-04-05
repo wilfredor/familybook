@@ -14,7 +14,30 @@ use super::{ConnectionView, MultiConnectionEntry, PathResult, PathStep, PersonMa
 
 pub(super) fn load_person_map(conn: &Connection, person_id: &str) -> Result<Option<PersonMap>> {
     conn.query_row(
-        "SELECT p.person_id, p.name, p.gender, p.lifespan, p.birth_date, p.death_date,
+        "SELECT p.person_id,
+                COALESCE(
+                    NULLIF(trim(p.name), ''),
+                    (
+                        SELECT COALESCE(
+                            NULLIF(trim(pn.full_text), ''),
+                            NULLIF(
+                                trim(
+                                    COALESCE(pn.prefix || ' ', '') ||
+                                    COALESCE(pn.given_name || ' ', '') ||
+                                    COALESCE(pn.surname || ' ', '') ||
+                                    COALESCE(pn.suffix, '')
+                                ),
+                                ''
+                            )
+                        )
+                        FROM person_names pn
+                        WHERE pn.person_id = p.person_id
+                          AND pn.preferred = 1
+                        ORDER BY pn.id ASC
+                        LIMIT 1
+                    )
+                ) AS name,
+                p.gender, p.lifespan, p.birth_date, p.death_date,
                 CASE WHEN pss.last_fetched_at IS NULL THEN 1 ELSE 0 END AS is_stub,
                 (SELECT mi.local_path FROM media_items mi
                  WHERE mi.person_id = p.person_id AND mi.media_role = 'portrait'
@@ -43,7 +66,30 @@ pub(super) fn load_person_maps_batch(
         .collect::<Vec<_>>()
         .join(", ");
     let sql = format!(
-        "SELECT p.person_id, p.name, p.gender, p.lifespan, p.birth_date, p.death_date,
+        "SELECT p.person_id,
+                COALESCE(
+                    NULLIF(trim(p.name), ''),
+                    (
+                        SELECT COALESCE(
+                            NULLIF(trim(pn.full_text), ''),
+                            NULLIF(
+                                trim(
+                                    COALESCE(pn.prefix || ' ', '') ||
+                                    COALESCE(pn.given_name || ' ', '') ||
+                                    COALESCE(pn.surname || ' ', '') ||
+                                    COALESCE(pn.suffix, '')
+                                ),
+                                ''
+                            )
+                        )
+                        FROM person_names pn
+                        WHERE pn.person_id = p.person_id
+                          AND pn.preferred = 1
+                        ORDER BY pn.id ASC
+                        LIMIT 1
+                    )
+                ) AS name,
+                p.gender, p.lifespan, p.birth_date, p.death_date,
                 CASE WHEN pss.last_fetched_at IS NULL THEN 1 ELSE 0 END AS is_stub,
                 (SELECT mi.local_path FROM media_items mi
                  WHERE mi.person_id = p.person_id AND mi.media_role = 'portrait'

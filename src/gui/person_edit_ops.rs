@@ -147,6 +147,7 @@ impl GpuiRoot {
 
         self.explorer.person_edit.mode = false;
         self.load_people_lookup_async(false, cx);
+        self.mark_project_dirty();
         self.set_info(format!("Person updated: {person_id}"));
         self.load_person_detail_for_id(person_id, cx);
         cx.notify();
@@ -189,6 +190,7 @@ impl GpuiRoot {
                     .take()
                     .filter(|id| id != &person_id);
                 self.load_people_lookup_async(true, cx);
+                self.mark_project_dirty();
                 self.set_info(format!("Person {person_id} deleted"));
             }
             Err(err) => {
@@ -211,6 +213,7 @@ impl GpuiRoot {
 
         match result {
             Ok(()) => {
+                self.mark_project_dirty();
                 self.set_info(format!("Link removed: {rel_type} → {related_id}"));
                 // Reload details to reflect the change
                 self.load_person_detail_for_id(person_id, cx);
