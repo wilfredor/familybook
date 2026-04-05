@@ -1,6 +1,6 @@
 use gpui::{IntoElement, div, prelude::*, px};
 
-use crate::gui::{GpuiRoot, i18n};
+use crate::gui::{GpuiRoot, i18n, messages::AppMessage};
 
 impl GpuiRoot {
     pub(crate) fn render_person_detail(&self, cx: &mut gpui::Context<Self>) -> gpui::AnyElement {
@@ -70,7 +70,7 @@ impl GpuiRoot {
 
         let edit_section = self.render_person_edit_section(cx);
 
-        let facts_col = self.render_person_facts_col(detail);
+        let facts_col = self.render_person_facts_col(detail, cx);
 
         let person_confirm_dialog = self.render_person_confirm_dialog(cx);
         let rel_confirm_dialog = self.render_rel_delete_confirm_dialog(detail, cx);
@@ -81,15 +81,18 @@ impl GpuiRoot {
 
         let timeline_section = self.render_timeline_section();
 
-        let notes_section = self.render_notes_section();
+        let notes_section = self.render_notes_section(cx);
+        let note_editor_overlay = self.render_note_editor(cx);
 
-        let sources_section = self.render_sources_section();
+        let sources_section = self.render_sources_section(cx);
+        let source_editor_overlay = self.render_source_editor(cx);
 
         let memories_section = self.render_memories_section();
 
         let media_section = self.render_media_gallery(detail, cx);
 
         div()
+            .relative()
             .p_2()
             .flex()
             .flex_col()
@@ -106,6 +109,8 @@ impl GpuiRoot {
             .child(memories_section)
             .child(media_section)
             .child(bio_section)
+            .child(note_editor_overlay)
+            .child(source_editor_overlay)
             .into_any_element()
     }
 
@@ -187,6 +192,7 @@ impl GpuiRoot {
 
         rels_col = rels_col.child(self.render_rels_mini_graph(detail, cx));
         rels_col = rels_col.child(self.render_rels_parents_section(detail, cx));
+        rels_col = rels_col.child(self.render_rels_siblings_section(cx));
         rels_col = rels_col.child(self.render_rels_spouses_section(detail, cx));
         rels_col = rels_col.child(self.render_rels_children_section(detail, cx));
         rels_col
@@ -195,13 +201,21 @@ impl GpuiRoot {
     pub(crate) fn render_person_facts_col(
         &self,
         detail: &familybook::db::person_detail::PersonDetail,
+        cx: &mut gpui::Context<Self>,
     ) -> gpui::Div {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
+        let is_local = crate::gui::is_local_person(&detail.person.person_id);
         let birth = detail.person.birth_date.clone().unwrap_or_default();
         let birth_place = detail.person.birth_place.clone().unwrap_or_default();
         let death = detail.person.death_date.clone().unwrap_or_default();
         let death_place = detail.person.death_place.clone().unwrap_or_default();
+        let person_id = detail.person.person_id.clone();
+        let person_id2 = person_id.clone();
+
+        let quick_birth_input = self.explorer.quick_birth_place_input.clone();
+        let quick_death_input = self.explorer.quick_death_place_input.clone();
+
         let mut facts_col = div()
             .p_3()
             .bg(theme.tokens.colors.bg.panel)
@@ -219,53 +233,100 @@ impl GpuiRoot {
         );
 
         let has_birth_or_death = !birth.is_empty() || !death.is_empty();
+
+        // Birth row: always shown if there's a date; for local people show editable place
         if !birth.is_empty() {
-            let birth_val = if birth_place.is_empty() {
-                birth.clone()
-            } else {
-                format!("{birth} · {birth_place}")
-            };
-            facts_col = facts_col.child(
+            facts_col = facts_col.child(if is_local {
+                // Show date + editable place input + apply button
                 div()
                     .flex()
                     .gap_2()
                     .text_xs()
+                    .items_start()
                     .child(
                         div()
                             .text_color(theme.tokens.colors.text.muted)
                             .w(px(80.0))
+                            .flex_shrink_0()
                             .child(t.fact_birth),
                     )
                     .child(
                         div()
-                            .text_color(theme.tokens.colors.text.primary)
-                            .child(birth_val),
-                    ),
-            );
-        }
-        if !death.is_empty() {
-            let death_val = if death_place.is_empty() {
-                death.clone()
+                            .flex()
+                            .flex_col()
+                            .gap_0p5()
+                            .flex_1()
+                            .child(div().text_color(theme.tokens.colors.text.primary).child(birth.clone()))
+                            .child(quick_birth_input.clone())
+                            .child(
+                                div()
+                                    .id("quick_birth_apply")
+                                    .px_1()
+                                    .text_color(theme.tokens.colors.accent.default)
+                                    .cursor_pointer()
+                                    .child(t.apply)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        let val = this.explorer.quick_birth_place_input.read(cx).content().to_string();
+                                        this.handle_message(AppMessage::QuickSetBirthPlace(person_id.clone(), val), cx);
+                                    })),
+                            ),
+                    )
             } else {
-                format!("{death} · {death_place}")
-            };
-            facts_col = facts_col.child(
+                let birth_val = if birth_place.is_empty() { birth.clone() } else { format!("{birth} · {birth_place}") };
                 div()
                     .flex()
                     .gap_2()
                     .text_xs()
+                    .child(div().text_color(theme.tokens.colors.text.muted).w(px(80.0)).child(t.fact_birth))
+                    .child(div().text_color(theme.tokens.colors.text.primary).child(birth_val))
+            });
+        }
+
+        // Death row: always shown if there's a date; for local people show editable place
+        if !death.is_empty() {
+            facts_col = facts_col.child(if is_local {
+                div()
+                    .flex()
+                    .gap_2()
+                    .text_xs()
+                    .items_start()
                     .child(
                         div()
                             .text_color(theme.tokens.colors.text.muted)
                             .w(px(80.0))
+                            .flex_shrink_0()
                             .child(t.fact_death),
                     )
                     .child(
                         div()
-                            .text_color(theme.tokens.colors.text.primary)
-                            .child(death_val),
-                    ),
-            );
+                            .flex()
+                            .flex_col()
+                            .gap_0p5()
+                            .flex_1()
+                            .child(div().text_color(theme.tokens.colors.text.primary).child(death.clone()))
+                            .child(quick_death_input.clone())
+                            .child(
+                                div()
+                                    .id("quick_death_apply")
+                                    .px_1()
+                                    .text_color(theme.tokens.colors.accent.default)
+                                    .cursor_pointer()
+                                    .child(t.apply)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        let val = this.explorer.quick_death_place_input.read(cx).content().to_string();
+                                        this.handle_message(AppMessage::QuickSetDeathPlace(person_id2.clone(), val), cx);
+                                    })),
+                            ),
+                    )
+            } else {
+                let death_val = if death_place.is_empty() { death.clone() } else { format!("{death} · {death_place}") };
+                div()
+                    .flex()
+                    .gap_2()
+                    .text_xs()
+                    .child(div().text_color(theme.tokens.colors.text.muted).w(px(80.0)).child(t.fact_death))
+                    .child(div().text_color(theme.tokens.colors.text.primary).child(death_val))
+            });
         }
 
         for fact in detail.facts.iter().take(12) {

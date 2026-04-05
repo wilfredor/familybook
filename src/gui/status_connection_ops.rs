@@ -1,6 +1,47 @@
 use super::*;
 
 impl GpuiRoot {
+    pub(crate) fn load_extended_stats(&mut self, cx: &mut Context<Self>) {
+        if self.extended_stats.is_some() || self.extended_stats_loading {
+            return;
+        }
+        self.extended_stats_loading = true;
+        cx.notify();
+        let db_path = self.db_path.clone();
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let conn = db::open_connection(&db_path)?;
+                            db::status::get_extended_stats(&conn)
+                        })
+                        .await;
+
+                    this.update(&mut cx, |this, cx| {
+                        this.extended_stats_loading = false;
+                        match result {
+                            Ok(stats) => {
+                                this.handle_message(
+                                    super::messages::AppMessage::ExtendedStatsLoaded(stats),
+                                    cx,
+                                );
+                            }
+                            Err(err) => {
+                                log::error!("load_extended_stats error: {err:#}");
+                                cx.notify();
+                            }
+                        }
+                    })
+                    .ok();
+                }
+            },
+        )
+        .detach();
+    }
+
     pub(crate) fn load_db_status_if_needed(&mut self, cx: &mut Context<Self>) {
         if self.db_status.is_some() || self.db_status_loading {
             return;

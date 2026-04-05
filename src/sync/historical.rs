@@ -14,9 +14,14 @@ use serde_json::Value;
 use crate::db;
 use crate::db::events::UpsertEventParams;
 
-const WIKI_API_BASE: &str = "https://en.wikipedia.org/w/api.php";
-const WIKI_PAGE_BASE: &str = "https://en.wikipedia.org/wiki/";
 const WIKIPEDIA_UA: &str = "familybook-local-app/0.1 (historical-events-sync)";
+
+fn wiki_api_base(lang: &str) -> String {
+    format!("https://{lang}.wikipedia.org/w/api.php")
+}
+fn wiki_page_base(lang: &str) -> String {
+    format!("https://{lang}.wikipedia.org/wiki/")
+}
 
 #[derive(Debug, Clone)]
 struct ServiceEvent {
@@ -40,6 +45,7 @@ pub async fn sync_historical_events_from_service(
     year_from: i64,
     year_to: i64,
     local_country: &str,
+    wiki_lang: &str,
     progress: Arc<AtomicUsize>,
 ) -> Result<HistoricalSyncReport> {
     let (safe_from, safe_to) = sanitize_year_range(year_from, year_to);
@@ -50,6 +56,7 @@ pub async fn sync_historical_events_from_service(
     };
     let country_slug = slugify(&country);
     let country_term = country.to_lowercase();
+    let wiki_lang = if wiki_lang.trim().is_empty() { "en" } else { wiki_lang.trim() };
 
     let client = Client::builder()
         .user_agent(WIKIPEDIA_UA)
@@ -73,7 +80,7 @@ pub async fn sync_historical_events_from_service(
         report.years_processed = report.years_processed.saturating_add(1);
         progress.fetch_add(1, AtomicOrdering::Relaxed);
 
-        if let Some(global_event) = fetch_year_event(&client, year, None).await? {
+        if let Some(global_event) = fetch_year_event(&client, year, None, wiki_lang).await? {
             let params = UpsertEventParams {
                 event_key: format!("svc:global:{year}"),
                 scope: "global".to_string(),
@@ -89,7 +96,7 @@ pub async fn sync_historical_events_from_service(
             report.stored_global = report.stored_global.saturating_add(1);
         }
 
-        if let Some(local_event) = fetch_year_event(&client, year, Some(&country)).await? {
+        if let Some(local_event) = fetch_year_event(&client, year, Some(&country), wiki_lang).await? {
             let params = UpsertEventParams {
                 event_key: format!("svc:local:{country_slug}:{year}"),
                 scope: "local".to_string(),
@@ -113,6 +120,7 @@ async fn fetch_year_event(
     client: &Client,
     year: i64,
     country: Option<&str>,
+    wiki_lang: &str,
 ) -> Result<Option<ServiceEvent>> {
     let mut page = country
         .map(|country| format!("{year} in {country}"))
@@ -120,14 +128,14 @@ async fn fetch_year_event(
 
     let mut best_line: Option<String> = None;
 
-    if let Some(wikitext) = wiki_get_year_wikitext(client, &page).await? {
+    if let Some(wikitext) = wiki_get_year_wikitext(client, &page, wiki_lang).await? {
         let events = extract_events_from_year_wikitext(&wikitext);
         best_line = pick_best_event_line(&events, country, false);
     }
 
     if country.is_some() && best_line.is_none() {
         let fallback_page = year.to_string();
-        if let Some(wikitext) = wiki_get_year_wikitext(client, &fallback_page).await? {
+        if let Some(wikitext) = wiki_get_year_wikitext(client, &fallback_page, wiki_lang).await? {
             let events = extract_events_from_year_wikitext(&wikitext);
             if let Some(line) = pick_best_event_line(&events, country, true) {
                 best_line = Some(line);
@@ -140,10 +148,11 @@ async fn fetch_year_event(
         return Ok(None);
     };
 
+    let page_base = wiki_page_base(wiki_lang);
     let fallback_title = year.to_string();
     let title = event_title_from_line(&line, &fallback_title);
     let description = truncate_chars(&line, 800);
-    let source_url = Some(format!("{WIKI_PAGE_BASE}{}", page.replace(' ', "_")));
+    let source_url = Some(format!("{page_base}{}", page.replace(' ', "_")));
 
     Ok(Some(ServiceEvent {
         title,
@@ -152,9 +161,10 @@ async fn fetch_year_event(
     }))
 }
 
-async fn wiki_get_year_wikitext(client: &Client, page: &str) -> Result<Option<String>> {
+async fn wiki_get_year_wikitext(client: &Client, page: &str, wiki_lang: &str) -> Result<Option<String>> {
+    let api_base = wiki_api_base(wiki_lang);
     let response = match client
-        .get(WIKI_API_BASE)
+        .get(&api_base)
         .query(&[
             ("action", "query"),
             ("format", "json"),

@@ -138,6 +138,25 @@ impl GpuiRoot {
         load_person_detail: bool,
         cx: &mut Context<Self>,
     ) {
+        self.load_tree_for_root_async_inner(root_id, load_person_detail, true, cx);
+    }
+
+    pub(crate) fn load_tree_for_root_async_keep_pan(
+        &mut self,
+        root_id: String,
+        load_person_detail: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.load_tree_for_root_async_inner(root_id, load_person_detail, false, cx);
+    }
+
+    fn load_tree_for_root_async_inner(
+        &mut self,
+        root_id: String,
+        load_person_detail: bool,
+        reset_pan: bool,
+        cx: &mut Context<Self>,
+    ) {
         let normalized_root = root_id.trim().to_uppercase();
         if normalized_root.is_empty() {
             self.set_error(i18n::t(self.lang).status_invalid_root_empty);
@@ -226,8 +245,16 @@ impl GpuiRoot {
                                 this.tree.node_spouses_available.clear();
                                 this.tree.couple_children_cache.clear();
                                 this.set_layout_animated(this.compose_tree_graph_layout(), cx);
+                                if this.tree.layout_mode
+                                    == crate::gui::views::tree::TreeLayoutMode::Descendants
+                                {
+                                    this.tree.descendants = None;
+                                    this.load_descendants_async(cx);
+                                }
                                 this.explorer.root_person_id = root.clone();
-                                this.animate_pan_to(0.0, 0.0, cx);
+                                if reset_pan {
+                                    this.animate_pan_to(0.0, 0.0, cx);
+                                }
                                 // Automatically enrich any stub nodes visible in this tree
                                 // layout (parents, spouses, children, siblings) by syncing
                                 // them from FamilySearch in the background.
@@ -314,5 +341,41 @@ impl GpuiRoot {
                 .replace("{}", &requested_root),
         );
         cx.notify();
+    }
+
+    /// Load the descendants tree for the current root, asynchronously.
+    pub(crate) fn load_descendants_async(&mut self, cx: &mut gpui::Context<Self>) {
+        let root_id = self.explorer.root_person_id.clone();
+        if root_id.is_empty() {
+            return;
+        }
+        let db_path = self.db_path.clone();
+        let depth = self.tree.pedigree_depth;
+        self.tree.descendants = None;
+        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+            let mut cx = cx.clone();
+            async move {
+                let result = cx
+                    .background_executor()
+                    .spawn(async move {
+                        let conn = db::open_connection(&db_path)?;
+                        familybook::db::tree::load_descendants_tree(&conn, &root_id, depth)
+                    })
+                    .await;
+                this.update(&mut cx, |this, cx| {
+                    match result {
+                        Ok(tree) => {
+                            this.tree.descendants = Some(std::sync::Arc::new(tree));
+                        }
+                        Err(e) => {
+                            log::warn!("load descendants failed: {e:#}");
+                        }
+                    }
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
     }
 }

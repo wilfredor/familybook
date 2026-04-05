@@ -4,6 +4,10 @@ use gpui::{Context, Entity, prelude::*};
 
 use crate::gui::{GpuiRoot, GpuiTextInput};
 
+pub(crate) const YEAR_SLIDER_MIN: i32 = 1700;
+pub(crate) const YEAR_SLIDER_MAX: i32 = 2030;
+pub(crate) const YEAR_SLIDER_WIDTH: f32 = 280.0;
+
 /// Sub-struct holding historical-view state.
 #[derive(Debug)]
 pub(crate) struct HistoricalViewState {
@@ -24,6 +28,11 @@ pub(crate) struct HistoricalViewState {
     pub(crate) sync_input_year_from: Entity<GpuiTextInput>,
     pub(crate) sync_input_year_to: Entity<GpuiTextInput>,
     pub(crate) sync_input_country: Entity<GpuiTextInput>,
+    // Range slider state
+    pub(crate) year_from: i32,
+    pub(crate) year_to: i32,
+    pub(crate) year_slider_dragging: Option<u8>, // 0=from thumb, 1=to thumb
+    pub(crate) year_slider_bar_left_x: f32,      // derived at mouse_down
 }
 
 impl HistoricalViewState {
@@ -38,6 +47,7 @@ impl HistoricalViewState {
         let sync_input_year_to = cx.new(|cx| GpuiTextInput::new(cx, &db::events::utc_now()[0..4]));
         let sync_input_country = cx.new(|cx| GpuiTextInput::new(cx, "Venezuela"));
 
+        let current_year: i32 = db::events::utc_now()[0..4].parse().unwrap_or(2024);
         Self {
             events: Vec::new(),
             page: 0,
@@ -56,6 +66,10 @@ impl HistoricalViewState {
             sync_input_year_from,
             sync_input_year_to,
             sync_input_country,
+            year_from: 1900,
+            year_to: current_year,
+            year_slider_dragging: None,
+            year_slider_bar_left_x: 0.0,
         }
     }
 }

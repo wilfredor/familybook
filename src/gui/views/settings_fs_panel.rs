@@ -115,22 +115,6 @@ impl GpuiRoot {
                     .child(
                         button(
                             theme,
-                            t.fs_save_settings,
-                            ButtonVariant::Primary,
-                            ControlSize::Xs,
-                            false,
-                        )
-                        .id("fs_save_config_btn")
-                        .on_click(window.listener_for(root, |this, _, _, cx| {
-                            if let Err(err) = this.save_fs_settings(cx) {
-                                this.set_error(format!("save FamilySearch config: {err:#}"));
-                            }
-                            cx.notify();
-                        })),
-                    )
-                    .child(
-                        button(
-                            theme,
                             if fs_auth_in_progress {
                                 t.fs_connecting
                             } else if fs_auth_pending {

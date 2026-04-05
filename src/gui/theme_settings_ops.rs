@@ -52,13 +52,33 @@ impl GpuiRoot {
         // Rebuild the native menu bar in the new language.
         cx.set_menus(super::app_wiring::build_menus(lang));
         let db_path = self.db_path.clone();
+        let new_lang_code = lang.code().to_string();
         cx.background_executor()
             .spawn(async move {
                 if let Ok(conn) = db::open_connection(&db_path) {
-                    let _ = familybook::db::metadata::set(&conn, "ui_lang", lang.code());
+                    let _ = familybook::db::metadata::set(&conn, "ui_lang", &new_lang_code);
+                    // If stored historical events are in a different language, purge them
+                    // so the next sync re-downloads in the new language.
+                    let stored_lang = familybook::db::metadata::get(&conn, "historical_events_lang")
+                        .ok()
+                        .flatten()
+                        .unwrap_or_default();
+                    if !stored_lang.is_empty() && stored_lang != new_lang_code {
+                        if let Err(e) = familybook::db::events::delete_service_events(&conn) {
+                            log::warn!("purge historical service events on lang change: {e:#}");
+                        } else {
+                            let _ = familybook::db::metadata::set(
+                                &conn,
+                                "historical_events_lang",
+                                "",
+                            );
+                        }
+                    }
                 }
             })
             .detach();
+        // Reset the loaded flag so events reload on next visit.
+        self.historical.loaded = false;
         cx.notify();
     }
 }

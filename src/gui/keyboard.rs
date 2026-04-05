@@ -1,6 +1,7 @@
 use gpui::{Context, Window};
 
 use super::{GpuiRoot, MenuGoSettings, NAV_VIEWS, View};
+use super::messages::AppMessage;
 
 impl GpuiRoot {
     pub(crate) fn on_navigate_to(
@@ -23,7 +24,10 @@ impl GpuiRoot {
         match view {
             View::Historical => self.load_historical_if_needed(cx),
             View::Dedupe => self.load_dedupe_if_needed(cx),
-            View::Info => self.load_db_status_if_needed(cx),
+            View::Info => {
+                self.load_db_status_if_needed(cx);
+                self.load_extended_stats(cx);
+            }
             View::Sync => self.load_sync_if_needed(cx),
             View::Book => self.load_book_if_needed(cx),
             View::Dna => {
@@ -104,8 +108,21 @@ impl GpuiRoot {
                 self.historical.form_show = false;
                 handled = true;
             }
+            if self.shortcuts_overlay_open {
+                self.shortcuts_overlay_open = false;
+                handled = true;
+            }
             if handled {
                 cx.notify();
+                cx.stop_propagation();
+            }
+            return;
+        }
+
+        // ? key (no modifier needed) — toggle keyboard shortcuts overlay
+        if key == "?" && !mods.secondary() && !mods.alt && !mods.function {
+            if self.workspace_active {
+                self.handle_message(AppMessage::ToggleShortcutsOverlay, cx);
                 cx.stop_propagation();
             }
             return;
@@ -195,6 +212,12 @@ impl GpuiRoot {
                     cx.stop_propagation();
                 } else {
                     self.on_navigate_to(View::Info, window, cx);
+                    cx.stop_propagation();
+                }
+            }
+            "arrowup" | "arrowdown" | "arrowleft" | "arrowright" => {
+                if self.active_view == View::Tree {
+                    self.navigate_tree_node(key.as_str(), cx);
                     cx.stop_propagation();
                 }
             }

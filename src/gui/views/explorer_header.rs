@@ -226,6 +226,29 @@ impl GpuiRoot {
                                                 );
                                             })),
                                     )
+                                    .child({
+                                        let pid_for_sheet = fs_person_id.clone();
+                                        div()
+                                            .id("person_sheet_btn")
+                                            .px_2()
+                                            .py_0p5()
+                                            .border_1()
+                                            .border_color(theme.tokens.colors.border.default)
+                                            .bg(theme.tokens.colors.bg.panel)
+                                            .text_xs()
+                                            .text_color(theme.tokens.colors.text.secondary)
+                                            .cursor_pointer()
+                                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                            .child(t.export_family_sheet)
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                this.handle_message(
+                                                    AppMessage::ExportFamilyGroupSheet(
+                                                        pid_for_sheet.clone(),
+                                                    ),
+                                                    cx,
+                                                );
+                                            }))
+                                    })
                                     .when(edit_mode, |d| {
                                         d.child(
                                             div()

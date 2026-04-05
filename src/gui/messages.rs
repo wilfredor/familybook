@@ -73,6 +73,17 @@ pub(crate) enum AppMessage {
     SetPeopleFilter(String),
     /// Go to a specific page of the people list.
     SetPeoplePage(usize),
+    // Batch edit
+    ToggleBatchMode,
+    BatchTogglePerson(String),
+    BatchSelectAll,
+    BatchClearSelection,
+    BatchApplyBirthPlace(String),
+    BatchApplyDeathPlace(String),
+    BatchMarkDeceased,
+    /// Quick inline set of birth/death place from the facts panel (no full edit mode needed).
+    QuickSetBirthPlace(String, String), // (person_id, place)
+    QuickSetDeathPlace(String, String), // (person_id, place)
 
     // ─── Matches view (tab 2) ───────────────────────────────────────────────────
     /// Apply a name filter to the matches table (resets page + selection).
@@ -131,6 +142,10 @@ pub(crate) enum AppMessage {
     SetMediaPage(usize),
     /// Select a media item by key.
     SelectMedia(Option<String>),
+    /// Import a local file and attach it to a person's media gallery.
+    ImportLocalMediaFile(String), // person_id
+    /// Remove a locally attached media item (only items with status='local').
+    DeleteLocalMediaItem(String, String), // (person_id, media_key)
 
     // ─── Project management ─────────────────────────────────────────────────
     /// Quick save to current_fbook_path, or picker if none
@@ -390,6 +405,17 @@ pub(crate) enum AppMessage {
     /// Toggle visibility of the "new case" form.
     ToggleCaseForm,
 
+    // ─── Case History (Fase 14) ──────────────────────────────────────────────
+    /// Load the event history for a case.
+    LoadCaseHistory { case_id: i64 },
+    /// Async result: events loaded for `case_id`.
+    CaseHistoryLoaded {
+        case_id: i64,
+        events: Vec<familybook::db::case_events::CaseEvent>,
+    },
+    /// Append a free-text note to the case timeline.
+    AddCaseNote { case_id: i64, text: String },
+
     // ─── Conflict detector (Fase 5) ─────────────────────────────────────────
     /// Detect + persist DNA-tree conflicts for `person_id`.
     RunConflictDetection { person_id: String },
@@ -454,12 +480,18 @@ pub(crate) enum AppMessage {
     SyncHistoricalEvents,
     /// Go to a historical events page.
     SetHistoricalPage(usize),
+    /// Year range slider events.
+    YearSliderMouseDown { thumb: u8, screen_x: f32 },
+    YearSliderMouseMove { screen_x: f32 },
+    YearSliderMouseUp,
 
     // ─── Book ───────────────────────────────────────────────────────────────────
     /// Reload the book markdown.
     ReloadBook,
     /// Export book as PDF.
     ExportBookPdf,
+    /// Export a family group sheet for the given person as an HTML file.
+    ExportFamilyGroupSheet(String),
 
     // ─── Sync / FamilySearch ────────────────────────────────────────────────────
     /// Start a FamilySearch sync operation.
@@ -501,9 +533,61 @@ pub(crate) enum AppMessage {
     /// Remove a person from the hub list.
     RemoveHubPerson(String),
 
+    // ─── Sources CRUD (Fase 17) ─────────────────────────────────────────────────
+    AddPersonSource(String),
+    EditPersonSource { person_id: String, source_key: String },
+    SavePersonSource {
+        person_id: String,
+        source_key: String,
+        form: familybook::db::sources::SourceFormData,
+    },
+    ConfirmDeletePersonSource { person_id: String, source_key: String },
+    DeletePersonSource { person_id: String, source_key: String },
+    CancelPersonSource,
+    SetSourceType(String),
+    SetSourceConfidence(String),
+    PersonSourceSaved(String),
+    // Library
+    SearchSourceLibrary(String),
+    SourceLibraryResults(Vec<familybook::db::sources::SourceLibraryRow>),
+    ImportFromLibrary(String), // library_key → prefill editor
+    SaveSourceToLibrary,
+    // Fact links
+    ToggleFactLink { fact_type: String },
+
+    // ─── Notes CRUD (Fase 16) ───────────────────────────────────────────────────
+    /// Open the note editor for a new note on a person.
+    AddPersonNote(String),
+    /// Open the note editor to edit an existing note.
+    EditPersonNote { person_id: String, note_key: String },
+    /// Save (upsert) a note — called by the editor's Save button.
+    SavePersonNote {
+        person_id: String,
+        note_key: String,
+        subject: String,
+        body: String,
+        note_type: String,
+    },
+    /// Delete a note (after confirmation).
+    DeletePersonNote { person_id: String, note_key: String },
+    /// Confirm dialog before deletion.
+    ConfirmDeletePersonNote { person_id: String, note_key: String },
+    /// Cancel the note editor without saving.
+    CancelPersonNote,
+    /// Set the note_type selector in the editor.
+    SetNoteType(String),
+    /// Reload notes list for the current person after a mutation.
+    PersonNoteSaved(String),
+
     // ─── Status / Info ──────────────────────────────────────────────────────────
     /// Reload the DB status for the Info view.
     ReloadDbStatus,
+    /// Load extended stats (geography, longevity, surnames) for the Info panel.
+    LoadExtendedStats,
+    /// Received extended stats from background thread.
+    ExtendedStatsLoaded(familybook::db::status::ExtendedDbStats),
+    /// Toggle one of the three collapsible extended-stats sections (0=geo, 1=longevity, 2=surnames).
+    ToggleStatsSection(u8),
 
     // ─── UI / Theme / Language ──────────────────────────────────────────────────
     /// Toggle between light and dark theme.
@@ -520,8 +604,14 @@ pub(crate) enum AppMessage {
     DismissNotice,
     /// Set the reopen-last-project preference (persisted to DB).
     SetReopenLastProject(bool),
+    /// Undo last person field edit.
+    UndoPersonEdit,
+    /// Redo last undone person field edit.
+    RedoPersonEdit,
     /// Open/close the global search palette (Cmd+K).
     ToggleGlobalSearch,
+    /// Open/close the keyboard shortcuts overlay (? key).
+    ToggleShortcutsOverlay,
     /// Navigate to a person from the global search palette.
     GlobalSearchNavigate(String),
     /// Fetch DNA matches from FamilySearch for the currently loaded DNA person.

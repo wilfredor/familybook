@@ -222,10 +222,9 @@ impl GpuiRoot {
                 query,
                 &[t.settings_open_db_in_finder, t.settings_open_db_in_finder_desc],
             );
-        let show_go_tree =
-            section_hit || self.settings_matches_query(query, &[t.settings_go_to_tree, t.settings_go_to_tree_desc]);
+        let show_go_tree = false;
 
-        if !show_reload && !show_open_db && !show_go_tree {
+        if !show_reload && !show_open_db {
             return None;
         }
 

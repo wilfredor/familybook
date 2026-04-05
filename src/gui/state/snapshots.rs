@@ -35,9 +35,10 @@ pub(crate) struct PersonDetailSnapshot {
     pub(crate) detail: Option<Arc<PersonDetail>>,
     pub(crate) media: Vec<familybook::db::media::MediaItemRow>,
     pub(crate) notes: Vec<familybook::db::media::PersonNoteRow>,
-    pub(crate) sources: Vec<familybook::db::media::PersonSourceRow>,
+    pub(crate) sources: Vec<familybook::db::sources::RichPersonSourceRow>,
     pub(crate) memories: Vec<familybook::db::media::PersonMemoryRow>,
     pub(crate) timeline: Vec<familybook::db::timeline::TimelineEntry>,
+    pub(crate) siblings: Vec<familybook::db::tree::PersonSummary>,
 }
 
 /// Snapshot returned by the async FamilySearch-session background task.

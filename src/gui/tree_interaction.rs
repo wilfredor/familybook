@@ -244,6 +244,49 @@ impl GpuiRoot {
         cx.notify();
     }
 
+    /// Arrow-key spatial navigation in the tree: find the closest visible node in the
+    /// given cardinal direction and select it, panning the viewport to keep it in view.
+    pub(crate) fn navigate_tree_node(&mut self, direction: &str, cx: &mut Context<Self>) {
+        let Some(layout) = &self.tree.layout else { return };
+        let Some(current_id) = &self.explorer.selected_person_id else { return };
+        let Some(current) = layout.nodes.iter().find(|n| &n.person_id == current_id) else {
+            return;
+        };
+        let cx_cur = current.center.x;
+        let cy_cur = current.center.y;
+
+        // Score: project displacement onto the chosen axis; only consider nodes
+        // that are strictly in the desired half-plane (primary component positive),
+        // then break ties by perpendicular distance.
+        let best = layout.nodes.iter()
+            .filter(|n| n.person_id != *current_id)
+            .filter_map(|n| {
+                let dx = n.center.x - cx_cur;
+                let dy = n.center.y - cy_cur;
+                let (primary, perp) = match direction {
+                    "arrowup"    => (-dy,  dx.abs()),
+                    "arrowdown"  => ( dy,  dx.abs()),
+                    "arrowleft"  => (-dx,  dy.abs()),
+                    "arrowright" => ( dx,  dy.abs()),
+                    _ => return None,
+                };
+                if primary <= 0.0 { return None; }
+                // Weighted score: favour nodes that are mostly along the primary axis.
+                let score = primary - perp * 0.3;
+                if score <= 0.0 { return None; }
+                Some((score, n.person_id.clone(), n.center.x, n.center.y))
+            })
+            .max_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+
+        if let Some((_score, pid, nx, ny)) = best {
+            self.explorer.selected_person_id = Some(pid.clone());
+            self.load_person_detail_for_id(pid, cx);
+            let target_pan_x = -nx * self.tree.zoom;
+            let target_pan_y = -ny * self.tree.zoom;
+            self.animate_pan_to(target_pan_x, target_pan_y, cx);
+        }
+    }
+
     pub(crate) fn set_layout_animated(
         &mut self,
         new_layout: Option<crate::gui::views::tree::GraphLayout>,

@@ -1,10 +1,10 @@
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 
 use anyhow::{Context, Result};
 use rusqlite::{Connection, params, params_from_iter};
 
-use super::helpers::{PERSON_SUMMARY_SELECT, map_person_summary_row, unique_preserve};
-use super::types::PersonSummary;
+use super::helpers::{PERSON_SUMMARY_SELECT, load_person_summary, map_person_summary_row, unique_preserve};
+use super::types::{DescendantNode, DescendantsTree, PersonSummary};
 
 pub fn get_person_siblings(conn: &Connection, person_id: &str) -> Result<Vec<PersonSummary>> {
     // Step 1 — collect the sibling IDs from the relationships table.
@@ -380,4 +380,56 @@ pub fn get_shared_children(
         .filter_map(|r| r.ok())
         .collect();
     Ok(out)
+}
+
+/// Build a descendants tree for `root_id` up to `max_depth` generations deep.
+/// Returns nodes in BFS order (root first, then children, then grandchildren…).
+pub fn load_descendants_tree(
+    conn: &Connection,
+    root_id: &str,
+    max_depth: usize,
+) -> Result<DescendantsTree> {
+    let mut nodes: Vec<DescendantNode> = Vec::new();
+    let mut visited: HashSet<String> = HashSet::new();
+
+    let Some(root_summary) = load_person_summary(conn, root_id)? else {
+        return Ok(DescendantsTree::default());
+    };
+
+    nodes.push(DescendantNode {
+        person: root_summary,
+        generation: 0,
+        child_indices: Vec::new(),
+        parent_idx: None,
+    });
+    visited.insert(root_id.to_string());
+
+    // BFS: (index in nodes, depth)
+    let mut queue: VecDeque<(usize, usize)> = VecDeque::new();
+    queue.push_back((0, 0));
+
+    while let Some((parent_idx, depth)) = queue.pop_front() {
+        if depth >= max_depth {
+            continue;
+        }
+        let parent_id = nodes[parent_idx].person.person_id.clone();
+        let children = get_person_direct_children(conn, &parent_id).unwrap_or_default();
+        for child in children {
+            if visited.contains(&child.person_id) {
+                continue;
+            }
+            visited.insert(child.person_id.clone());
+            let child_idx = nodes.len();
+            nodes[parent_idx].child_indices.push(child_idx);
+            nodes.push(DescendantNode {
+                person: child,
+                generation: depth + 1,
+                child_indices: Vec::new(),
+                parent_idx: Some(parent_idx),
+            });
+            queue.push_back((child_idx, depth + 1));
+        }
+    }
+
+    Ok(DescendantsTree { nodes })
 }

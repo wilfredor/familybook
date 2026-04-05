@@ -331,3 +331,15 @@ pub fn delete_event(conn: &Connection, event_key: &str) -> Result<()> {
     .context("delete historical_event")?;
     Ok(())
 }
+
+/// Delete all service-downloaded events (those whose key starts with "svc:").
+/// Used when the UI language changes so events can be re-fetched in the new language.
+pub fn delete_service_events(conn: &Connection) -> Result<usize> {
+    let n = conn
+        .execute(
+            "DELETE FROM historical_events WHERE event_key LIKE 'svc:%'",
+            [],
+        )
+        .context("delete service historical events")?;
+    Ok(n)
+}

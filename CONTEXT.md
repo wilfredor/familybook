@@ -23,9 +23,9 @@ Aplicación nativa de genealogía familiar con árbol interactivo, análisis de 
 ## Estado actual
 
 - **Branch:** `main` — 0 errores, 0 warnings
-- **Schema:** `SCHEMA_VERSION=16` + tablas idempotentes v17 (`dna_conflicts`) + v18 (`mrca_hypotheses`)
-- **Fases DNA/core:** 0–13 ✅ completadas; 14–15 ⬜ pendientes
-- **Flujo .fbook:** WS0–WS10 ✅ cerrados
+- **Schema:** `SCHEMA_VERSION=20` (v17=`dna_conflicts`, v18=`mrca_hypotheses`+`case_events`, v19=`person_notes` columns, v20=`person_sources` columns + `source_fact_links` + `source_library`)
+- **Fases completadas:** 0–20 ✅
+- **Flujo .fbook:** WS0–WS10 ✅
 - **Settings Zed-style:** Fase 0–3 ✅; Fase 4 ⬜ opcional
 
 ---
@@ -109,6 +109,8 @@ DnaViewState {
 - Investigación ADN (v16): `research_cases`, `case_matches`
 - Conflictos (v17): `dna_conflicts`
 - Hipótesis MRCA (v18): `mrca_hypotheses` (UNIQUE case_id + candidate_person_id)
+- Notas (v19): `person_notes` con columnas `note_type`, `is_private`, `sort_order`
+- Fuentes (v20): `person_sources` con campos ricos + `source_fact_links` + `source_library`
 
 ---
 
@@ -122,7 +124,7 @@ DnaViewState {
 | Rgba → Hsla | `gpui::Hsla::from(rgb(0xRRGGBBu32))` | asignar directo |
 | Scroll | `.id(...)` antes de `.overflow_scroll()` | sin `.id()` |
 | Interactividad | `.id(...)` antes de `.on_click(...)` | sin `.id()` |
-| Spawn async | `cx.spawn(move \|this, cx: &mut AsyncApp\| …)` | sin `move` |
+| Spawn async | `cx.spawn(move \|this: WeakEntity<Self>, cx: &mut AsyncApp\| …)` | sin `move` |
 | Keyword reservada | usar `depth` o `generations` | `gen` (reservada Rust 2024) |
 | `ElementId` tuple | segundo elemento `usize` | `String` |
 | Overlay | `div().absolute().inset_0().flex().justify_center()` | modificar `active_view` |
@@ -147,9 +149,7 @@ cx.spawn(move |this: WeakEntity<Self>, cx: &mut AsyncApp| async move {
 
 ---
 
-## Plan de desarrollo — Fases DNA/Core
-
-### Completadas ✅ (Fases 0–13)
+## Fases completadas ✅ (0–20)
 
 | Fase | Descripción |
 |------|-------------|
@@ -165,109 +165,40 @@ cx.spawn(move |this: WeakEntity<Self>, cx: &mut AsyncApp| async move {
 | 9 | Análisis X-DNA — `analyze_x_dna()`, `XDnaTesterMode`; Tab 4 modo X-ADN; filtro Tab 2 |
 | 10 | Firma SHA-256 Backups — `.fbook.sha256` sidecar; banner amber si > 7 días sin backup |
 | 11 | Settings Popover + Comboboxes — `settings_open: bool`; overlay backdrop 900×640; Escape cierra |
-| 12 | Exportación GEDCOM — `gedcom/exporter.rs`; INDI/FAM/HEAD/TRLR UTF-8; botón en `data_io.rs` |
-| 13 | Comparador de Kits — `dna_compare.rs`, `compare_ops.rs`, `CompareUiState`; Tab 10 (hasta 6 kits) |
-
-### Pendientes ⬜ (Fases 14–15)
-
-#### Fase 14 — Cronología de Evidencia por Caso
-- Schema `case_events` — `id, case_id FK, event_type TEXT, payload JSON, created_at TEXT`
-- `src/db/case_events.rs` — `append_case_event()`, `get_case_events(case_id)`
-- Sub-panel "Historial" en detalle de caso; eventos en conflictos, hipótesis y cases ops
-- **Criterio:** Cambiar estado de conflicto o validar hipótesis genera evento en historial. Build limpio.
-
-#### Fase 15 — Panel de Estadísticas Avanzado
-- `info.rs` — 3 secciones colapsables: Distribución geográfica (top-10 lugares), Longevidad (histograma décadas), Apellidos (top-15)
-- `src/db/status.rs` — `get_place_distribution()`, `get_lifespan_histogram()`, `get_surname_counts()`
-- **Criterio:** Panel Info muestra las 3 secciones con datos reales. Build limpio.
+| 12 | Exportación GEDCOM — `gedcom/exporter.rs`; INDI/FAM/HEAD/TRLR UTF-8 |
+| 13 | Comparador de Kits — `dna_compare.rs`, `compare_ops.rs`; Tab 10 (hasta 6 kits) |
+| 14 | Cronología de Evidencia por Caso — `case_events.rs`; sub-panel Historial en detalle de caso |
+| 15 | Panel de Estadísticas Avanzado — `info.rs` 3 secciones; `get_extended_stats()` con distribuciones |
+| 16 | Notas CRUD — `NoteEditorState`; modal editor; notas con tipo badge + acciones ✎/🗑 |
+| 17 | Referencias/Citaciones — `SourceEditorState`; formulario rico; `source_library` global; vinculación a hechos |
+| 18 | Árbol de Descendientes — `TreeLayoutMode::Descendants`; BFS; layout hojas→padres centrados |
+| 19 | Family Group Sheet — exporta ficha familiar HTML; botón "Sheet" en cabecera del explorador |
+| 20 | Hermanos en ficha de persona — `person_siblings` en snapshot + `ExplorerState`; `render_rels_siblings_section` entre Padres y Cónyuge |
 
 ---
 
-## Plan .fbook — Flujo de Proyecto
+## Mejoras UX completadas ✅
 
-### Modelo conceptual
-
-- `.fbook` = artefacto canónico del proyecto
-- `db_path` + `assets_path` = working mirror local
-- Abrir = importar `.fbook` al mirror; Guardar = exportar mirror al `.fbook`
-- `current_fbook_path` = destino canónico del save (no ruta hipotética)
-- `ExportFbook` ≡ `Save As`
-
-### Work Streams completados ✅ (WS0–WS10)
-
-| WS | Descripción |
-|----|-------------|
-| WS0 | Baseline — `OpenFbook`, `SaveProject`, `ExportFbook`, `recent_files` |
-| WS1 | Helpers ciclo de vida — `create_empty_project_at_path`, `create_project_from_gedcom/backup/familysearch` |
-| WS2 | Wizard rediseñado — botones directos, recientes inline, CTA "Continuar último proyecto" |
-| WS3 | Menú nativo — `MenuNewEmptyProject/FromGedcom/FromBackup/FromFamilySearch`; `ExportFbook = Save As` |
-| WS4 | Tab Data limpio — eliminada `render_import_section`; panel "Proyecto actual" con estado Saved/Unsaved |
-| WS5 | FamilySearch integrado — `start_familysearch_import_from_startup()` crea `.fbook` desde el inicio |
-| WS6 | Dirty tracking — `project_dirty`; badge `Unsaved`; confirmación en close/open/new/quit |
-| WS7 | Recovery — `project_recovery.rs` con `StartupRecoveryOffer`; CTA de restaurar o descartar al iniciar |
-| WS8 | Manifest enriquecido — `project_uuid`, `project_title`, `last_saved_at`, `source_kind` en `fbook/export.rs` |
-| WS9 | Save state visible — `ProjectSaveState` (Idle/Saving/Failed); status bar con badges; timestamps |
-| WS10 | Reopen last project — `reopen_last_project: bool` en GpuiRoot; cargado desde DB metadata al startup |
-
-### Restricciones de implementación
-
-1. No depender de menús efímeros en wizard (`wizard_import_menu_open` cierra en `on_any_mouse_down`)
-2. No agregar a recientes una ruta antes de escribir el archivo en disco
-3. `close_and_new_project()` hace backup preventivo — reutilizar esa lógica en flujos destructivos
-4. `current_fbook_path` solo se setea cuando el flujo va a escribir inmediatamente
-5. Guardar `.fbook` debe ser atómico: `tmp → validate → rename`
-6. `manifest.json` permite previews ligeros de recientes sin importar el proyecto completo
-7. Primero unificar comportamiento, luego limpiar nombres (`OpenFbook` vs `ImportFbook`)
+- Notificaciones silenciosas al abrir proyecto; badge "Unsaved" dot sin border
+- Fan tree: `root_height_cap` + `overflow_hidden`; pan preservado al expandir generación
+- Eliminada sección "Relationships" de ficha de persona
+- Eventos históricos con i18n; purga automática al cambiar idioma; range slider doble thumb
+- Ajustes FamilySearch limpiados ("Connect", "Sincronizar" condicional, sin "Save settings")
+- Navegación por teclado entre nodos (flechas + Enter)
+- Highlight de nodos desde búsqueda global
+- Undo/Redo real (stack 50, Cmd+Z/Cmd+Y)
+- Batch edit — checkboxes + set birth/death place + mark deceased
+- Panel de atajos de teclado (overlay `?`, 6 secciones)
+- Map view — proyección equirectangular, geocodificación estática ~100 lugares, pins nacimiento/fallecimiento
+- Media gallery: import local, empty state CTA, botón "✕ Remove" en items locales
+- Edición rápida de lugar de nacimiento/muerte desde panel de hechos (personas locales)
+- Familiares directos en ficha: padres, hermanos, cónyuge(s), hijos con mini-grafo
 
 ---
 
-## Plan Settings — Migración a estilo Zed
+## Pendiente ⬜
 
-### Objetivo
-
-La pantalla `Configuración` (antes `Ajustes`) debe adoptar la estructura de Zed:
-- navegación lateral por categorías
-- contenido principal con filas compactas de ajustes
-- secciones con headers discretos y divisores
-- sin tarjetas pesadas apiladas
-
-### Arquitectura de información
-
-| Categoría | Contenido |
-|-----------|-----------|
-| General | preferencias de inicio, ruta DB, estado del proyecto |
-| Árbol | persona raíz, profundidad de pedigree |
-| Apariencia | tema, idioma |
-| FamilySearch | estado de conexión, OAuth, acciones conectar/auth/guardar |
-| Acciones | recargar personas, abrir base en Finder, ir al árbol |
-
-### Fases completadas ✅ (0–3)
-
-| Fase | Descripción |
-|------|-------------|
-| 0 | Renombre a `Configuración`; strings i18n homogéneos; sin copy hardcoded inglés |
-| 1 | Esqueleto Zed-like: `flex_row` sidebar izquierda + contenido derecho; navegación lateral funcional |
-| 2 | Settings rows — `render_settings_row`, `render_settings_section_header` en `settings.rs`; paneles normalizados |
-| 3 | Search funcional (`settings_search_query`, `settings_section_has_results`); categorías filtradas; polish |
-
-### Pendiente ⬜
-
-#### Fase 4 — Extras de paridad con Zed _(opcional)_
-- Navegación por teclado entre sidebar y contenido, deep links internos, subpágina OAuth avanzada
-
-### Regla de implementación
-
-Primero refactor de layout → luego refinamiento visual → sin tocar semántica de handlers.
-
-### Definición de "similar a Zed" para este repo
-
-La pantalla cumple el objetivo si:
-1. Tiene navegación lateral por categorías
-2. El contenido principal usa filas compactas de ajustes
-3. Las secciones se separan con headers discretos y divisores
-4. La jerarquía visual está dominada por estructura, no por tarjetas
-5. Los controles comparten un lenguaje visual común
-6. El nombre visible es `Configuración`
+- **Settings Fase 4** _(opcional)_: navegación teclado sidebar, deep links, subpágina OAuth avanzada
 
 ---
 
@@ -317,16 +248,17 @@ src/
     ├── backup_import_ops.rs     ← OpenFbook, NewProject, helpers ciclo de vida
     ├── dna_ops.rs               ← import DNA (DNA_ERA_START=2000)
     ├── cases_ops.rs, priority_ops.rs, conflict_ops.rs, hypotheses_ops.rs
+    ├── media_ops.rs             ← import_local_media_file, delete_local_media_item
     ├── settings_window.rs       ← dismiss_settings_popovers, on_settings_key_down
-    ├── recent_files.rs          ← recientes con preview desde manifest.json (mtime/tamaño)
+    ├── recent_files.rs          ← recientes con preview desde manifest.json
     ├── state/
     │   ├── dna_state.rs         ← DnaViewState (15 top-level + 9 sub-structs)
     │   └── tree_state.rs, explorer_state.rs, fs_state.rs, ...
     ├── i18n/ en.rs, es.rs
     ├── theme/
     └── views/
-        ├── tree*.rs             (12 archivos) — Standard, Fan, Symbols, Landscape
-        ├── explorer*.rs         (13 archivos)
+        ├── tree*.rs             (12 archivos) — Standard, Fan, Symbols, Landscape, Descendants
+        ├── explorer*.rs         (14 archivos) — incl. explorer_rels_siblings.rs
         ├── dna*.rs              (19 archivos)
         ├── person_form*.rs      (5 archivos)
         ├── connections*.rs      (5 archivos)

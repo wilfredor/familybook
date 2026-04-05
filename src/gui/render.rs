@@ -28,6 +28,7 @@ impl Render for GpuiRoot {
                 View::Book => self.render_book(cx).into_any_element(),
                 View::Info => self.render_info(cx).into_any_element(),
                 View::Settings => div().size_full().into_any_element(), // unreachable — Settings is now an overlay
+                View::Map => self.render_map_view(cx).into_any_element(),
             }
         };
         let has_modal = self.explorer.person_form.is_some();
@@ -93,6 +94,11 @@ impl Render for GpuiRoot {
         // Global search palette (Cmd+K)
         if self.global_search_open {
             root = root.child(self.render_global_search_palette(cx));
+        }
+
+        // Keyboard shortcuts overlay (?)
+        if self.shortcuts_overlay_open {
+            root = root.child(self.render_shortcuts_overlay(cx));
         }
 
         if self.settings_open {
@@ -256,53 +262,36 @@ impl GpuiRoot {
         }
 
         // Project save state badge — visible for canonical projects and temporary recovered sessions.
+        // Rendered as dot + label (no border/bg) to avoid looking like a button.
         if self.current_fbook_path.is_some() || self.workspace_recovery_mode {
             let tr = i18n::t(self.lang);
             let badge = match self.project_save_state {
                 ProjectSaveState::Saving => Some(
                     div()
-                        .h(t.control_xs())
-                        .px_2()
-                        .flex()
-                        .items_center()
-                        .rounded(px(t.tokens.density.radius.xs))
-                        .border_1()
-                        .border_color(t.tokens.colors.accent.default.opacity(0.55))
-                        .bg(t.tokens.colors.accent.default.opacity(0.12))
-                        .text_size(t.text_xs())
-                        .line_height(t.line_height_tight())
-                        .text_color(t.tokens.colors.accent.default)
-                        .child(tr.data_project_saving),
+                        .flex().items_center().gap_1()
+                        .child(div().w(px(6.0)).h(px(6.0)).rounded_full()
+                            .bg(t.tokens.colors.accent.default))
+                        .child(div().text_size(t.text_xs()).line_height(t.line_height_tight())
+                            .text_color(t.tokens.colors.text.muted)
+                            .child(tr.data_project_saving)),
                 ),
                 ProjectSaveState::Failed => Some(
                     div()
-                        .h(t.control_xs())
-                        .px_2()
-                        .flex()
-                        .items_center()
-                        .rounded(px(t.tokens.density.radius.xs))
-                        .border_1()
-                        .border_color(t.tokens.colors.status.error.opacity(0.55))
-                        .bg(t.tokens.colors.status.error.opacity(0.14))
-                        .text_size(t.text_xs())
-                        .line_height(t.line_height_tight())
-                        .text_color(t.tokens.colors.status.error)
-                        .child(tr.data_project_save_failed),
+                        .flex().items_center().gap_1()
+                        .child(div().w(px(6.0)).h(px(6.0)).rounded_full()
+                            .bg(t.tokens.colors.status.error))
+                        .child(div().text_size(t.text_xs()).line_height(t.line_height_tight())
+                            .text_color(t.tokens.colors.status.error)
+                            .child(tr.data_project_save_failed)),
                 ),
                 ProjectSaveState::Idle if self.project_dirty => Some(
                     div()
-                        .h(t.control_xs())
-                        .px_2()
-                        .flex()
-                        .items_center()
-                        .rounded(px(t.tokens.density.radius.xs))
-                        .border_1()
-                        .border_color(t.tokens.colors.status.warning.opacity(0.55))
-                        .bg(t.tokens.colors.status.warning.opacity(0.14))
-                        .text_size(t.text_xs())
-                        .line_height(t.line_height_tight())
-                        .text_color(t.tokens.colors.status.warning)
-                        .child(tr.data_project_unsaved),
+                        .flex().items_center().gap_1()
+                        .child(div().w(px(6.0)).h(px(6.0)).rounded_full()
+                            .bg(t.tokens.colors.status.warning))
+                        .child(div().text_size(t.text_xs()).line_height(t.line_height_tight())
+                            .text_color(t.tokens.colors.text.muted)
+                            .child(tr.data_project_unsaved)),
                 ),
                 _ => None,
             };

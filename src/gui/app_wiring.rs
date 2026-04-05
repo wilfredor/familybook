@@ -225,6 +225,7 @@ pub(crate) fn build_menus(lang: Lang) -> Vec<Menu> {
                 MenuItem::action(t.menu_people, MenuGoExplorer),
                 MenuItem::action(t.menu_tree, MenuGoTree),
                 MenuItem::action(t.menu_events, MenuGoHistorical),
+                MenuItem::action(t.menu_map, MenuGoMap),
                 MenuItem::action(t.menu_dna, MenuGoDna),
                 MenuItem::action(t.menu_relationship, MenuGoConnections),
                 MenuItem::separator(),
@@ -259,6 +260,7 @@ pub(crate) fn setup_native_app_menu(cx: &mut App, lang: Lang) {
     cx.on_action(|_: &MenuGoTree, cx| navigate_active_window_to(View::Tree, cx));
     cx.on_action(|_: &MenuGoConnections, cx| navigate_active_window_to(View::Connections, cx));
     cx.on_action(|_: &MenuGoHistorical, cx| navigate_active_window_to(View::Historical, cx));
+    cx.on_action(|_: &MenuGoMap, cx| navigate_active_window_to(View::Map, cx));
     cx.on_action(|_: &MenuGoDna, cx| navigate_active_window_to(View::Dna, cx));
     cx.on_action(|_: &MenuGoBook, cx| navigate_active_window_to(View::Book, cx));
     cx.on_action(|_: &MenuGoSync, cx| navigate_active_window_to(View::Sync, cx));
@@ -288,9 +290,9 @@ pub(crate) fn setup_native_app_menu(cx: &mut App, lang: Lang) {
     });
     cx.on_action(|_: &MenuCloseProject, cx| dispatch_message(AppMessage::CloseProject, cx));
     cx.on_action(|_: &MenuRecentFbooks, cx| dispatch_message(AppMessage::ShowRecentFbooks, cx));
-    // Edit menu — delegate to active text field via key dispatch (no-op at app level)
-    cx.on_action(|_: &MenuEditUndo, _cx| {});
-    cx.on_action(|_: &MenuEditRedo, _cx| {});
+    // Edit menu — Undo/Redo for person edits; Cut/Copy/Paste/SelectAll delegated to text fields
+    cx.on_action(|_: &MenuEditUndo, cx| dispatch_message(AppMessage::UndoPersonEdit, cx));
+    cx.on_action(|_: &MenuEditRedo, cx| dispatch_message(AppMessage::RedoPersonEdit, cx));
     cx.on_action(|_: &MenuEditCut, _cx| {});
     cx.on_action(|_: &MenuEditCopy, _cx| {});
     cx.on_action(|_: &MenuEditPaste, _cx| {});

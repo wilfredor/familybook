@@ -134,22 +134,22 @@ pub fn list_person_sources(conn: &Connection, person_id: &str) -> Result<Vec<Per
 // Notes
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Serialize)]
+#[derive(Debug, Clone, Serialize)]
 pub struct PersonNoteRow {
     pub note_key: String,
     pub subject: Option<String>,
     pub text_value: Option<String>,
     pub updated_at: String,
+    pub note_type: String,
 }
 
 pub fn list_person_notes(conn: &Connection, person_id: &str) -> Result<Vec<PersonNoteRow>> {
     let mut stmt = conn
         .prepare(
-            "
-            SELECT note_key, subject, text_value, updated_at
-            FROM person_notes WHERE person_id = ?1
-            ORDER BY updated_at DESC LIMIT 200
-            ",
+            "SELECT note_key, subject, text_value, updated_at,
+                    COALESCE(note_type, 'general') AS note_type
+             FROM person_notes WHERE person_id = ?1
+             ORDER BY sort_order ASC, updated_at DESC LIMIT 200",
         )
         .context("prepare list_person_notes")?;
 
@@ -160,6 +160,7 @@ pub fn list_person_notes(conn: &Connection, person_id: &str) -> Result<Vec<Perso
                 subject: row.get(1)?,
                 text_value: row.get(2)?,
                 updated_at: row.get(3)?,
+                note_type: row.get::<_, Option<String>>(4)?.unwrap_or_else(|| "general".to_string()),
             })
         })
         .context("query list_person_notes")?;
@@ -272,4 +273,45 @@ pub fn list_person_memories(conn: &Connection, person_id: &str) -> Result<Vec<Pe
         });
     }
     Ok(out)
+}
+
+// ---------------------------------------------------------------------------
+// Local media import
+// ---------------------------------------------------------------------------
+
+/// Insert a locally imported media file for a person.
+/// `media_role` is typically "image", "document", "audio", or "video".
+/// Returns the generated `media_key`.
+pub fn insert_local_media_item(
+    conn: &Connection,
+    person_id: &str,
+    local_path: &str,
+    title: Option<&str>,
+    mime_type: Option<&str>,
+    media_role: &str,
+) -> Result<String> {
+    let now = crate::db::events::utc_now();
+    let media_key = format!(
+        "local-media-{}-{}",
+        person_id,
+        now.replace([':', '-', 'T', 'Z', '.'], "")
+    );
+    conn.execute(
+        "INSERT OR REPLACE INTO media_items
+            (media_key, person_id, media_role, title, local_path, mime_type, status, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'local', ?7)",
+        params![media_key, person_id, media_role, title, local_path, mime_type, now],
+    )
+    .context("insert local media item")?;
+    Ok(media_key)
+}
+
+/// Remove a locally added media item.
+pub fn delete_local_media_item(conn: &Connection, media_key: &str) -> Result<()> {
+    conn.execute(
+        "DELETE FROM media_items WHERE media_key = ?1 AND status = 'local'",
+        params![media_key],
+    )
+    .context("delete local media item")?;
+    Ok(())
 }

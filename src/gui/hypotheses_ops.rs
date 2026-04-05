@@ -35,7 +35,12 @@ impl GpuiRoot {
                             // Regenerate: clear stale, generate fresh, save, load.
                             mrca::clear_hypotheses(case_id, &conn)?;
                             let fresh = mrca::generate_hypotheses(case_id, &pid, &conn)?;
+                            let count = fresh.len();
                             mrca::save_hypotheses(case_id, &fresh, &conn)?;
+                            let payload = format!(r#"{{"count":{}}}"#, count);
+                            let _ = db::case_events::append_case_event(
+                                &conn, case_id, "hypothesis_added", &payload,
+                            );
                             mrca::load_hypotheses(case_id, &conn)
                         })
                         .await;
@@ -88,6 +93,14 @@ impl GpuiRoot {
                         .spawn(async move {
                             let conn = db::open_connection(&db_path)?;
                             mrca::set_hypothesis_status(hypothesis_id, &status, &conn)?;
+                            let event_type = match status.as_str() {
+                                "accepted" => "hypothesis_accepted",
+                                "rejected" => "hypothesis_rejected",
+                                _ => "hypothesis_added",
+                            };
+                            let _ = db::case_events::append_case_event(
+                                &conn, case_id, event_type, "{}",
+                            );
                             mrca::load_hypotheses(case_id, &conn)
                         })
                         .await;

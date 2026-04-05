@@ -323,6 +323,13 @@ pub(crate) struct CasesUiState {
     pub(crate) form_objective: Entity<GpuiTextInput>,
     /// Inline error in the new case form.
     pub(crate) form_error: Option<String>,
+    // ── History (Fase 14) ─────────────────────────────────────────────────────
+    /// Events for the currently selected case.
+    pub(crate) history: Vec<familybook::db::case_events::CaseEvent>,
+    /// True while loading history from DB.
+    pub(crate) history_loading: bool,
+    /// Input for adding a free-text note to the history.
+    pub(crate) note_input: Entity<GpuiTextInput>,
 }
 
 impl CasesUiState {
@@ -337,6 +344,9 @@ impl CasesUiState {
             form_title: cx.new(|cx| GpuiTextInput::new(cx, "Título del caso…")),
             form_objective: cx.new(|cx| GpuiTextInput::new(cx, "¿Qué quieres averiguar?")),
             form_error: None,
+            history: Vec::new(),
+            history_loading: false,
+            note_input: cx.new(|cx| GpuiTextInput::new(cx, "Escribe una nota…")),
         }
     }
 }

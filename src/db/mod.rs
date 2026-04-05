@@ -1,4 +1,5 @@
 pub mod book;
+pub mod case_events;
 pub mod cases;
 pub mod connection;
 pub mod dedupe;
@@ -17,6 +18,7 @@ pub mod import;
 pub mod mappers;
 pub mod media;
 pub mod metadata;
+pub mod notes;
 pub mod people;
 pub mod person_detail;
 pub mod person_facts;

@@ -92,6 +92,7 @@ pub(crate) struct TreeState {
     pub(crate) tree_loading: bool,
     pub(crate) family_tree: Option<Arc<FamilyTree>>,
     pub(crate) pedigree: Option<Arc<PedigreeTree>>,
+    pub(crate) descendants: Option<Arc<familybook::db::tree::DescendantsTree>>,
     pub(crate) layout: Option<GraphLayout>,
     // Animated layout transition state
     pub(crate) layout_prev: Option<GraphLayout>,
@@ -144,6 +145,7 @@ impl TreeState {
             tree_loading: false,
             family_tree: None,
             pedigree: None,
+            descendants: None,
             layout: None,
             layout_prev: None,
             layout_target: None,

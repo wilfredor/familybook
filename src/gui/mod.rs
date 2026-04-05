@@ -39,6 +39,9 @@ pub(crate) mod fs_config;
 pub(crate) mod fs_settings;
 pub(crate) mod historical_edit_ops;
 pub(crate) mod historical_ops;
+pub(crate) mod map_ops;
+pub(crate) mod family_sheet_ops;
+pub(crate) mod media_ops;
 pub(crate) mod i18n;
 pub(crate) mod input;
 pub(crate) mod input_element;
@@ -49,6 +52,8 @@ pub(crate) mod person_edit_ops;
 pub(crate) mod person_link_ops;
 pub(crate) mod person_ops;
 pub(crate) mod cases_ops;
+pub(crate) mod notes_ops;
+pub(crate) mod sources_ops;
 pub(crate) mod compare_ops;
 pub(crate) mod conflict_ops;
 pub(crate) mod hypotheses_ops;
@@ -120,6 +125,7 @@ actions!(
         MenuGoTree,
         MenuGoConnections,
         MenuGoHistorical,
+        MenuGoMap,
         MenuGoDna,
         MenuGoBook,
         MenuGoSync,
@@ -168,6 +174,18 @@ pub(crate) enum NoticeLevel {
     Error,
 }
 
+/// Snapshot of a person's editable fields for undo/redo.
+#[derive(Debug, Clone)]
+pub(crate) struct PersonEditUndoEntry {
+    pub(crate) person_id: String,
+    pub(crate) name: Option<String>,
+    pub(crate) gender: Option<String>,
+    pub(crate) birth_date: Option<String>,
+    pub(crate) birth_place: Option<String>,
+    pub(crate) death_date: Option<String>,
+    pub(crate) death_place: Option<String>,
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct Notice {
     pub(crate) level: NoticeLevel,
@@ -207,6 +225,7 @@ pub(crate) enum View {
     Book,
     Info,
     Settings,
+    Map,
 }
 
 impl View {
@@ -224,6 +243,7 @@ impl View {
             View::Book => "Book",
             View::Info => "Information",
             View::Settings => "Settings",
+            View::Map => "Map",
         }
     }
 }
@@ -391,7 +411,15 @@ pub(crate) struct GpuiRoot {
     pub(crate) tree_search_input: Entity<GpuiTextInput>,
     pub(crate) global_search_open: bool,
     pub(crate) global_search_input: Entity<GpuiTextInput>,
+    pub(crate) shortcuts_overlay_open: bool,
+    /// Map view filter: 0 = both birth+death, 1 = birth only, 2 = death only.
+    pub(crate) map_filter: u8,
+    /// Cached place data for the map view. Loaded lazily on first visit.
+    pub(crate) map_people: Vec<familybook::db::people::PersonMapRow>,
+    pub(crate) map_people_loaded: bool,
     pub(crate) settings_search_input: Entity<GpuiTextInput>,
+    pub(crate) person_edit_undo_stack: Vec<PersonEditUndoEntry>,
+    pub(crate) person_edit_redo_stack: Vec<PersonEditUndoEntry>,
     pub(crate) auto_backup_restore_confirm: Option<PathBuf>,
     pub(crate) startup_recovery_offer: Option<StartupRecoveryOffer>,
 
@@ -418,6 +446,11 @@ pub(crate) struct GpuiRoot {
     // ─── Status (Info view) ──────────────────────────────────────────────────
     pub(crate) db_status: Option<StatusPayload>,
     pub(crate) db_status_loading: bool,
+    pub(crate) extended_stats: Option<familybook::db::status::ExtendedDbStats>,
+    pub(crate) extended_stats_loading: bool,
+    pub(crate) stats_geo_expanded: bool,
+    pub(crate) stats_longevity_expanded: bool,
+    pub(crate) stats_surnames_expanded: bool,
 
     // ─── Book ────────────────────────────────────────────────────────────────
     pub(crate) book_markdown: Option<String>,
@@ -498,7 +531,13 @@ impl GpuiRoot {
             tree_search_input,
             global_search_open: false,
             global_search_input,
+            shortcuts_overlay_open: false,
+            map_filter: 0,
+            map_people: Vec::new(),
+            map_people_loaded: false,
             settings_search_input,
+            person_edit_undo_stack: Vec::new(),
+            person_edit_redo_stack: Vec::new(),
             auto_backup_restore_confirm: None,
             startup_recovery_offer: None,
             tree: state::tree_state::TreeState::new(),
@@ -518,6 +557,11 @@ impl GpuiRoot {
             dedupe_loading: false,
             db_status: None,
             db_status_loading: false,
+            extended_stats: None,
+            extended_stats_loading: false,
+            stats_geo_expanded: true,
+            stats_longevity_expanded: true,
+            stats_surnames_expanded: true,
             book_markdown: None,
             book_loaded: false,
             book_loading: false,

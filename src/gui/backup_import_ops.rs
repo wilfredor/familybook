@@ -378,13 +378,7 @@ impl GpuiRoot {
         let workspace_active = allow_preimport_backup && self.workspace_active;
 
         self.fbook_busy = true;
-        self.set_info(format!(
-            "Abriendo {}...",
-            src_path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("proyecto")
-        ));
+        self.notice = None;
         cx.notify();
 
         cx.spawn(
@@ -441,7 +435,6 @@ impl GpuiRoot {
                                 return;
                             }
 
-                            let t = i18n::t(this.lang);
                             match sha_verify {
                                 crate::gui::backup_ops::Sha256Verify::Mismatch {
                                     ref expected,
@@ -456,11 +449,8 @@ impl GpuiRoot {
                                     ));
                                 }
                                 _ => {
-                                    this.set_info(format!(
-                                        "{}: {}",
-                                        t.status_fbook_imported,
-                                        src_path.display()
-                                    ));
+                                    // Ok or NoSidecar — no notice needed, project is open.
+                                    this.notice = None;
                                 }
                             }
                             cx.notify();
@@ -781,6 +771,9 @@ impl GpuiRoot {
         self.historical.loading = false;
         self.historical.events.clear();
         self.historical.form_show = false;
+        self.map_people.clear();
+        self.map_people_loaded = false;
+        self.tree.descendants = None;
         self.dedupe_loaded = false;
         self.dedupe_loading = false;
         self.dedupe_page = 0;
@@ -860,7 +853,7 @@ impl GpuiRoot {
         if let Some(selected) = self.explorer.selected_person_id.clone() {
             self.explorer.person_edit.mode = false;
             if let Ok(snap) = Self::load_person_detail_snapshot(&self.db_path, &selected) {
-                self.apply_person_detail_snapshot(snap);
+                self.apply_person_detail_snapshot(snap, cx);
             }
         } else {
             self.explorer.person_detail = None;

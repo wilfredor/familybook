@@ -193,6 +193,10 @@ impl GpuiRoot {
         let has_detail = self.explorer.person_detail.is_some();
         let search_entity = self.search_input.clone();
         let people_loading = self.explorer.people_lookup_loading;
+        let batch_mode = self.explorer.batch_mode;
+        let batch_selected_count = self.explorer.batch_selected.len();
+        let batch_birth_place_input = self.explorer.batch_birth_place_input.clone();
+        let batch_death_place_input = self.explorer.batch_death_place_input.clone();
 
         let mut list_col = app_panel(theme, PanelVariant::Muted)
             .w(px(260.0))
@@ -231,17 +235,33 @@ impl GpuiRoot {
                                 }),
                         )
                         .child(
-                            button(
-                                theme,
-                                t.people_new,
-                                ButtonVariant::Primary,
-                                ControlSize::Xs,
-                                false,
-                            )
-                            .id("new_person_btn")
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.open_person_form(FormContext::Standalone, cx);
-                            })),
+                            div().flex().gap_1().items_center()
+                                .child(
+                                    button(
+                                        theme,
+                                        if batch_mode { t.batch_cancel } else { t.batch_select },
+                                        if batch_mode { ButtonVariant::Subtle } else { ButtonVariant::Ghost },
+                                        ControlSize::Xs,
+                                        false,
+                                    )
+                                    .id("batch_toggle_btn")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.handle_message(AppMessage::ToggleBatchMode, cx);
+                                    })),
+                                )
+                                .when(!batch_mode, |d| d.child(
+                                    button(
+                                        theme,
+                                        t.people_new,
+                                        ButtonVariant::Primary,
+                                        ControlSize::Xs,
+                                        false,
+                                    )
+                                    .id("new_person_btn")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.open_person_form(FormContext::Standalone, cx);
+                                    })),
+                                )),
                         ),
                 )
                 .child(search_entity.clone()),
@@ -266,6 +286,7 @@ impl GpuiRoot {
                 .person_detail
                 .as_ref()
                 .is_some_and(|d| d.person.person_id == pid);
+            let is_batch_checked = self.explorer.batch_selected.contains(&pid);
             // Extract birth year for disambiguation
             let birth_year: Option<String> = person.birth_date.as_deref().and_then(|d| {
                 let mut buf = String::new();
@@ -353,8 +374,43 @@ impl GpuiRoot {
                                 .top(px(-1.0)),
                         )
                 }))
+                .when(batch_mode, |r| {
+                    // In batch mode prepend a checkbox and override click behavior.
+                    r.child(
+                        div()
+                            .w(px(14.0))
+                            .h(px(14.0))
+                            .rounded(px(2.0))
+                            .border_1()
+                            .border_color(if is_batch_checked {
+                                theme.tokens.colors.accent.default
+                            } else {
+                                theme.tokens.colors.border.default
+                            })
+                            .bg(if is_batch_checked {
+                                theme.tokens.colors.accent.default
+                            } else {
+                                theme.tokens.colors.bg.panel
+                            })
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .when(is_batch_checked, |d| {
+                                d.child(
+                                    div()
+                                        .text_size(px(9.0))
+                                        .text_color(theme.tokens.colors.text.inverse)
+                                        .child("✓"),
+                                )
+                            }),
+                    )
+                })
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    this.handle_message(AppMessage::SelectPerson(pid.clone()), cx);
+                    if this.explorer.batch_mode {
+                        this.handle_message(AppMessage::BatchTogglePerson(pid.clone()), cx);
+                    } else {
+                        this.handle_message(AppMessage::SelectPerson(pid.clone()), cx);
+                    }
                 }));
             rows = rows.child(row);
         }
@@ -369,6 +425,115 @@ impl GpuiRoot {
             );
         }
         list_col = list_col.child(rows);
+
+        // Batch action bar — shown at bottom of list when batch_mode is active
+        if batch_mode {
+            let accent = theme.tokens.colors.accent.default;
+            let count_label = format!(
+                "{} {}",
+                batch_selected_count,
+                t.batch_selected_count
+            );
+            list_col = list_col.child(
+                div()
+                    .px_2()
+                    .py_2()
+                    .border_t_1()
+                    .border_color(theme.tokens.colors.border.default)
+                    .bg(theme.tokens.colors.bg.panel)
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    // Row 1: count + All / Clear
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.primary)
+                                    .child(count_label),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap_1()
+                                    .child(
+                                        button(theme, t.batch_select_all, ButtonVariant::Ghost, ControlSize::Xs, false)
+                                            .id("batch_all_btn")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.handle_message(AppMessage::BatchSelectAll, cx);
+                                            })),
+                                    )
+                                    .child(
+                                        button(theme, t.batch_clear, ButtonVariant::Ghost, ControlSize::Xs, false)
+                                            .id("batch_clear_btn")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.handle_message(AppMessage::BatchClearSelection, cx);
+                                            })),
+                                    ),
+                            ),
+                    )
+                    // Row 2: birth place input + apply
+                    .child(
+                        div()
+                            .flex()
+                            .gap_1()
+                            .items_center()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .child(batch_birth_place_input.into_any_element()),
+                            )
+                            .child(
+                                button(theme, t.batch_apply_birth_place, ButtonVariant::Subtle, ControlSize::Xs, batch_selected_count == 0)
+                                    .id("batch_set_birth_btn")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        let val = this.explorer.batch_birth_place_input.read(cx).content().to_string();
+                                        if !val.trim().is_empty() {
+                                            this.handle_message(AppMessage::BatchApplyBirthPlace(val), cx);
+                                        }
+                                    })),
+                            ),
+                    )
+                    // Row 3: death place input + apply
+                    .child(
+                        div()
+                            .flex()
+                            .gap_1()
+                            .items_center()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .child(batch_death_place_input.into_any_element()),
+                            )
+                            .child(
+                                button(theme, t.batch_apply_death_place, ButtonVariant::Subtle, ControlSize::Xs, batch_selected_count == 0)
+                                    .id("batch_set_death_btn")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        let val = this.explorer.batch_death_place_input.read(cx).content().to_string();
+                                        if !val.trim().is_empty() {
+                                            this.handle_message(AppMessage::BatchApplyDeathPlace(val), cx);
+                                        }
+                                    })),
+                            ),
+                    )
+                    // Row 4: mark deceased
+                    .child(
+                        button(theme, t.batch_mark_deceased, ButtonVariant::Subtle, ControlSize::Xs, batch_selected_count == 0)
+                            .id("batch_mark_deceased_btn")
+                            .w_full()
+                            .justify_center()
+                            .border_color(accent)
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.handle_message(AppMessage::BatchMarkDeceased, cx);
+                            })),
+                    ),
+            );
+        }
+
         if total_pages > 1 {
             list_col = list_col.child(
                 div()

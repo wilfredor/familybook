@@ -9,6 +9,14 @@ impl GpuiRoot {
             .with_context(|| format!("open db {}", db_path.display()))?;
         let snapshot = familybook::use_cases::load_person::load(&conn, person_id)
             .with_context(|| format!("load person snapshot for {person_id}"))?;
+        let siblings = snapshot
+            .detail
+            .as_ref()
+            .map(|d| {
+                familybook::db::tree::get_person_siblings(&conn, &d.person.person_id)
+                    .unwrap_or_default()
+            })
+            .unwrap_or_default();
         Ok(PersonDetailSnapshot {
             detail: snapshot.detail,
             media: snapshot.media,
@@ -16,16 +24,33 @@ impl GpuiRoot {
             sources: snapshot.sources,
             memories: snapshot.memories,
             timeline: snapshot.timeline,
+            siblings,
         })
     }
 
-    pub(crate) fn apply_person_detail_snapshot(&mut self, snapshot: PersonDetailSnapshot) {
+    pub(crate) fn apply_person_detail_snapshot(
+        &mut self,
+        snapshot: PersonDetailSnapshot,
+        cx: &mut Context<Self>,
+    ) {
+        // Pre-populate quick place inputs for inline editing in the facts panel
+        if let Some(ref detail) = snapshot.detail {
+            let bp = detail.person.birth_place.clone().unwrap_or_default();
+            let dp = detail.person.death_place.clone().unwrap_or_default();
+            self.explorer
+                .quick_birth_place_input
+                .update(cx, |input, _| input.set_content(bp));
+            self.explorer
+                .quick_death_place_input
+                .update(cx, |input, _| input.set_content(dp));
+        }
         self.explorer.person_detail = snapshot.detail;
         self.explorer.person_media = snapshot.media;
         self.explorer.person_notes = snapshot.notes;
         self.explorer.person_sources = snapshot.sources;
         self.explorer.person_memories = snapshot.memories;
         self.explorer.person_timeline = snapshot.timeline;
+        self.explorer.person_siblings = snapshot.siblings;
     }
 
     pub(crate) fn load_person_detail_for_id(&mut self, person_id: String, cx: &mut Context<Self>) {
@@ -106,7 +131,7 @@ impl GpuiRoot {
                     this.explorer.person_detail_loading = false;
                     match result {
                         Ok(snapshot) => {
-                            this.apply_person_detail_snapshot(snapshot);
+                            this.apply_person_detail_snapshot(snapshot, cx);
                             if this.explorer.person_edit.auto_edit_after_load {
                                 this.explorer.person_edit.auto_edit_after_load = false;
                                 this.begin_person_edit(cx);
@@ -159,7 +184,7 @@ impl GpuiRoot {
                             if let Ok(snapshot) =
                                 Self::load_person_detail_snapshot(&this.db_path, &person_id)
                             {
-                                this.apply_person_detail_snapshot(snapshot);
+                                this.apply_person_detail_snapshot(snapshot, cx);
                             }
                             cx.notify();
                         })

@@ -143,6 +143,61 @@ fn build_lifespan(birth_date: Option<&str>, death_date: Option<&str>) -> Option<
     crate::domain::text::build_lifespan(birth_date, death_date)
 }
 
+/// Batch-set `birth_place` on the given set of person_ids.
+pub fn batch_set_birth_place(
+    conn: &Connection,
+    person_ids: &[String],
+    birth_place: &str,
+) -> Result<usize> {
+    let now = super::super::events::utc_now();
+    let mut count = 0usize;
+    for pid in person_ids {
+        count += conn
+            .execute(
+                "UPDATE persons SET birth_place = ?2, updated_at = ?3 WHERE person_id = ?1",
+                params![pid, birth_place, now],
+            )
+            .with_context(|| format!("batch set birth_place for {pid}"))?;
+    }
+    Ok(count)
+}
+
+/// Batch-set `death_place` on the given set of person_ids.
+pub fn batch_set_death_place(
+    conn: &Connection,
+    person_ids: &[String],
+    death_place: &str,
+) -> Result<usize> {
+    let now = super::super::events::utc_now();
+    let mut count = 0usize;
+    for pid in person_ids {
+        count += conn
+            .execute(
+                "UPDATE persons SET death_place = ?2, updated_at = ?3 WHERE person_id = ?1",
+                params![pid, death_place, now],
+            )
+            .with_context(|| format!("batch set death_place for {pid}"))?;
+    }
+    Ok(count)
+}
+
+/// Batch mark persons as deceased by setting a generic death indicator.
+/// Only sets `death_date` to "deceased" if it is currently NULL or empty.
+pub fn batch_mark_deceased(conn: &Connection, person_ids: &[String]) -> Result<usize> {
+    let now = super::super::events::utc_now();
+    let mut count = 0usize;
+    for pid in person_ids {
+        count += conn
+            .execute(
+                "UPDATE persons SET death_date = COALESCE(NULLIF(death_date,''), 'deceased'), \
+                 updated_at = ?2 WHERE person_id = ?1",
+                params![pid, now],
+            )
+            .with_context(|| format!("batch mark deceased for {pid}"))?;
+    }
+    Ok(count)
+}
+
 // ---------------------------------------------------------------------------
 // create_person_full - full create from domain
 // ---------------------------------------------------------------------------

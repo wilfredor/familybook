@@ -22,6 +22,7 @@ impl GpuiRoot {
             TreeLayoutMode::Fan => self.render_tree_fan_scene(cx),
             TreeLayoutMode::Symbols => self.render_tree_symbol_scene(cx),
             TreeLayoutMode::Landscape => self.render_tree_landscape_scene(cx),
+            TreeLayoutMode::Descendants => self.render_tree_descendants_scene(cx),
             TreeLayoutMode::Standard => {
                 // Zoom should scale the full tree scene (cards, avatars and connectors),
                 // not only edge strokes.

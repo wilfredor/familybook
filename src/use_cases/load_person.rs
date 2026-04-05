@@ -3,8 +3,9 @@ use std::sync::Arc;
 use anyhow::Result;
 use rusqlite::Connection;
 
-use crate::db::media::{MediaItemRow, PersonMemoryRow, PersonNoteRow, PersonSourceRow};
+use crate::db::media::{MediaItemRow, PersonMemoryRow, PersonNoteRow};
 use crate::db::person_detail::PersonDetail;
+use crate::db::sources::RichPersonSourceRow;
 use crate::db::timeline::TimelineEntry;
 
 /// All data loaded for a single person, consolidated from multiple DB queries.
@@ -12,7 +13,7 @@ pub struct PersonSnapshot {
     pub detail: Option<Arc<PersonDetail>>,
     pub media: Vec<MediaItemRow>,
     pub notes: Vec<PersonNoteRow>,
-    pub sources: Vec<PersonSourceRow>,
+    pub sources: Vec<RichPersonSourceRow>,
     pub memories: Vec<PersonMemoryRow>,
     pub timeline: Vec<TimelineEntry>,
 }
@@ -40,10 +41,10 @@ pub fn load(conn: &Connection, person_id: &str) -> Result<PersonSnapshot> {
         }
     };
 
-    let sources = match crate::db::media::list_person_sources(conn, person_id) {
+    let sources = match crate::db::sources::list_sources(conn, person_id) {
         Ok(items) => items,
         Err(err) => {
-            eprintln!("list_person_sources failed for {person_id}: {err:#}");
+            eprintln!("list_sources failed for {person_id}: {err:#}");
             Vec::new()
         }
     };

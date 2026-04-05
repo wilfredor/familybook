@@ -79,6 +79,7 @@ pub(crate) enum TreeLayoutMode {
     Landscape,
     Fan,
     Symbols,
+    Descendants,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]

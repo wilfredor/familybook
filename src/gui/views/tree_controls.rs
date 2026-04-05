@@ -41,6 +41,7 @@ impl GpuiRoot {
             TreeLayoutMode::Fan => t.tree_layout_fan,
             TreeLayoutMode::Symbols => t.tree_layout_symbols,
             TreeLayoutMode::Landscape => t.tree_layout_landscape,
+            TreeLayoutMode::Descendants => t.tree_layout_descendants,
         };
 
         // ── Layout dropdown (opens upward) ───────────────────────────────────
@@ -48,7 +49,7 @@ impl GpuiRoot {
             let xs = theme.tokens.density.control_height.xs;
             // Position above the layout button; each option is xs tall + 2px py.
             let option_h = xs + 4.0;
-            let num_opts = 4_f32;
+            let num_opts = 5_f32;
             let _panel_h = option_h * num_opts + 8.0;
             Some(
                 div()
@@ -119,6 +120,20 @@ impl GpuiRoot {
                             cx.notify();
                         }),
                         3,
+                    ))
+                    .child(layout_option(
+                        theme,
+                        t.tree_layout_descendants,
+                        layout_mode == TreeLayoutMode::Descendants,
+                        cx.listener(|this, _, _, cx| {
+                            this.handle_message(
+                                AppMessage::SetTreeLayoutMode(TreeLayoutMode::Descendants),
+                                cx,
+                            );
+                            this.tree.layout_combo_open = false;
+                            cx.notify();
+                        }),
+                        4,
                     )),
             )
         } else {
@@ -343,7 +358,11 @@ impl GpuiRoot {
                         this.tree.pedigree_depth -= 1;
                         let root = this.explorer.root_person_id.clone();
                         if !root.is_empty() {
-                            this.load_tree_for_root_async(root, false, cx);
+                            if this.tree.layout_mode == TreeLayoutMode::Descendants {
+                                this.load_descendants_async(cx);
+                            } else {
+                                this.load_tree_for_root_async_keep_pan(root, false, cx);
+                            }
                         }
                     }
                     cx.notify();
@@ -374,7 +393,11 @@ impl GpuiRoot {
                         this.tree.pedigree_depth += 1;
                         let root = this.explorer.root_person_id.clone();
                         if !root.is_empty() {
-                            this.load_tree_for_root_async(root, false, cx);
+                            if this.tree.layout_mode == TreeLayoutMode::Descendants {
+                                this.load_descendants_async(cx);
+                            } else {
+                                this.load_tree_for_root_async_keep_pan(root, false, cx);
+                            }
                         }
                     }
                     cx.notify();

@@ -1,4 +1,5 @@
 use gpui::{Context, IntoElement, SharedString, div, prelude::*, px};
+use serde_json;
 
 use crate::gui::messages::AppMessage;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
@@ -30,6 +31,9 @@ impl GpuiRoot {
         let form_error = self.dna.cases_ui.form_error.clone();
         let form_title_input = self.dna.cases_ui.form_title.clone();
         let form_obj_input = self.dna.cases_ui.form_objective.clone();
+        let history = self.dna.cases_ui.history.clone();
+        let history_loading = self.dna.cases_ui.history_loading;
+        let note_input = self.dna.cases_ui.note_input.clone();
         // Currently selected match name (from Tab 2) to add to a case.
         let selected_match_name = self.dna.matches_ui.selected.clone();
 
@@ -557,8 +561,159 @@ impl GpuiRoot {
                     }
                 }
 
+                // ── History section ───────────────────────────────────────
+                let mut history_section = div()
+                    .p_2()
+                    .bg(c_panel)
+                    .border_1()
+                    .border_color(c_border)
+                    .rounded(px(3.0))
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    // Header row: label + "Add note" button
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(c_muted)
+                                    .child(t.case_history_title),
+                            )
+                            .child(
+                                button(
+                                    theme,
+                                    t.case_history_add_note,
+                                    ButtonVariant::Secondary,
+                                    ControlSize::Xs,
+                                    false,
+                                )
+                                .id("case_add_note_btn")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    let text = this
+                                        .dna
+                                        .cases_ui
+                                        .note_input
+                                        .read(cx)
+                                        .content()
+                                        .trim()
+                                        .to_string();
+                                    if !text.is_empty() {
+                                        this.handle_message(
+                                            AppMessage::AddCaseNote { case_id, text },
+                                            cx,
+                                        );
+                                    }
+                                })),
+                            ),
+                    )
+                    // Note input
+                    .child(note_input);
+
+                if history_loading {
+                    history_section = history_section.child(
+                        div()
+                            .text_size(px(9.0))
+                            .text_color(c_dim)
+                            .child(t.cases_loading),
+                    );
+                } else if history.is_empty() {
+                    history_section = history_section.child(
+                        div()
+                            .text_size(px(9.0))
+                            .text_color(c_dim)
+                            .child(t.case_history_empty),
+                    );
+                } else {
+                    for event in history.iter().rev() {
+                        let label = match event.event_type.as_str() {
+                            "status_changed" => t.case_history_event_status_changed,
+                            "match_linked" => t.case_history_event_match_linked,
+                            "match_removed" => t.case_history_event_match_removed,
+                            "hypothesis_added" => t.case_history_event_hypothesis_added,
+                            "hypothesis_accepted" => t.case_history_event_hypothesis_accepted,
+                            "hypothesis_rejected" => t.case_history_event_hypothesis_rejected,
+                            _ => t.case_history_event_note_added,
+                        };
+                        let icon = match event.event_type.as_str() {
+                            "status_changed" => "⟳",
+                            "match_linked" => "＋",
+                            "match_removed" => "−",
+                            "hypothesis_added" => "⬡",
+                            "hypothesis_accepted" => "✓",
+                            "hypothesis_rejected" => "✗",
+                            _ => "✎",
+                        };
+                        // Parse note text from payload if present
+                        let detail_text: Option<String> = if event.event_type == "note_added" {
+                            serde_json::from_str::<serde_json::Value>(&event.payload)
+                                .ok()
+                                .and_then(|v| v["text"].as_str().map(|s| s.to_string()))
+                        } else {
+                            None
+                        };
+                        let ts = event.created_at.get(..16).unwrap_or(&event.created_at).to_string();
+                        history_section = history_section.child(
+                            div()
+                                .flex()
+                                .flex_row()
+                                .gap_1()
+                                .items_start()
+                                .py_0p5()
+                                .border_b_1()
+                                .border_color(c_border)
+                                .child(
+                                    div()
+                                        .text_size(px(9.0))
+                                        .text_color(c_accent)
+                                        .flex_shrink_0()
+                                        .w(px(12.0))
+                                        .child(icon),
+                                )
+                                .child(
+                                    div()
+                                        .flex_grow()
+                                        .flex()
+                                        .flex_col()
+                                        .gap_0p5()
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .flex_row()
+                                                .justify_between()
+                                                .child(
+                                                    div()
+                                                        .text_size(px(9.0))
+                                                        .text_color(c_secondary)
+                                                        .child(label),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .text_size(px(8.0))
+                                                        .text_color(c_dim)
+                                                        .child(ts),
+                                                ),
+                                        )
+                                        .when(detail_text.is_some(), |d| {
+                                            d.child(
+                                                div()
+                                                    .text_size(px(9.0))
+                                                    .text_color(c_muted)
+                                                    .child(detail_text.unwrap_or_default()),
+                                            )
+                                        }),
+                                ),
+                        );
+                    }
+                }
+
                 detail = detail
                     .child(matches_section)
+                    .child(history_section)
                     .child(
                         div()
                             .text_size(px(9.0))

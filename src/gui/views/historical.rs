@@ -1,5 +1,7 @@
-use gpui::{Context, IntoElement, div, prelude::*, px};
+use gpui::{Context, IntoElement, MouseButton, MouseMoveEvent, div, prelude::*, px};
 
+use crate::gui::messages::AppMessage;
+use crate::gui::state::historical_state::{YEAR_SLIDER_MAX, YEAR_SLIDER_MIN, YEAR_SLIDER_WIDTH};
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE, i18n};
 
 impl GpuiRoot {
@@ -16,9 +18,18 @@ impl GpuiRoot {
         let scope_is_global = self.historical.form_scope == "global";
         let sync_loading = self.historical.sync_loading;
         let sync_progress = self.historical.sync_progress;
-        let sync_year_from_input = self.historical.sync_input_year_from.clone();
-        let sync_year_to_input = self.historical.sync_input_year_to.clone();
         let sync_country_input = self.historical.sync_input_country.clone();
+        let year_from = self.historical.year_from;
+        let year_to = self.historical.year_to;
+        let year_range = (YEAR_SLIDER_MAX - YEAR_SLIDER_MIN) as f32;
+        let frac_from = (year_from - YEAR_SLIDER_MIN) as f32 / year_range;
+        let frac_to = (year_to - YEAR_SLIDER_MIN) as f32 / year_range;
+        let thumb_from_x = frac_from * YEAR_SLIDER_WIDTH;
+        let thumb_to_x = frac_to * YEAR_SLIDER_WIDTH;
+        let c_track = theme.tokens.colors.border.default;
+        let c_range = theme.tokens.colors.accent.default;
+        let c_thumb = theme.tokens.colors.text.primary;
+        let c_label = theme.tokens.colors.text.secondary;
 
         let mut col = div()
             .id("historical-scroll")
@@ -139,32 +150,137 @@ impl GpuiRoot {
                         .gap_2()
                         .items_end()
                         .child(
+                            // ── Dual-thumb year range slider ────────────────────
                             div()
                                 .flex()
                                 .flex_col()
                                 .gap_1()
-                                .w(px(88.0))
                                 .child(
+                                    // Year labels row
                                     div()
-                                        .text_xs()
-                                        .text_color(theme.tokens.colors.text.muted)
-                                        .child(t.year_from),
+                                        .w(px(YEAR_SLIDER_WIDTH + 12.0))
+                                        .relative()
+                                        .h(px(14.0))
+                                        .child(
+                                            div()
+                                                .absolute()
+                                                .left(px(thumb_from_x))
+                                                .text_size(px(9.0))
+                                                .text_color(c_label)
+                                                .child(year_from.to_string()),
+                                        )
+                                        .child(
+                                            div()
+                                                .absolute()
+                                                .left(px(thumb_to_x))
+                                                .text_size(px(9.0))
+                                                .text_color(c_label)
+                                                .child(year_to.to_string()),
+                                        ),
                                 )
-                                .child(sync_year_from_input.clone()),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_col()
-                                .gap_1()
-                                .w(px(88.0))
                                 .child(
+                                    // Track + thumbs container
                                     div()
-                                        .text_xs()
-                                        .text_color(theme.tokens.colors.text.muted)
-                                        .child(t.year_to),
-                                )
-                                .child(sync_year_to_input.clone()),
+                                        .id("year_slider_bar")
+                                        .w(px(YEAR_SLIDER_WIDTH + 12.0))
+                                        .h(px(18.0))
+                                        .relative()
+                                        .flex()
+                                        .items_center()
+                                        .on_mouse_move(cx.listener(
+                                            |this, event: &MouseMoveEvent, _, cx| {
+                                                if this.historical.year_slider_dragging.is_some() {
+                                                    this.handle_message(
+                                                        AppMessage::YearSliderMouseMove {
+                                                            screen_x: f32::from(event.position.x),
+                                                        },
+                                                        cx,
+                                                    );
+                                                }
+                                            },
+                                        ))
+                                        .on_mouse_up(
+                                            MouseButton::Left,
+                                            cx.listener(|this, _, _, cx| {
+                                                this.handle_message(
+                                                    AppMessage::YearSliderMouseUp,
+                                                    cx,
+                                                );
+                                            }),
+                                        )
+                                        .child(
+                                            // Track background
+                                            div()
+                                                .absolute()
+                                                .left(px(6.0))
+                                                .w(px(YEAR_SLIDER_WIDTH))
+                                                .h(px(3.0))
+                                                .rounded_full()
+                                                .bg(c_track),
+                                        )
+                                        .child(
+                                            // Highlighted range
+                                            div()
+                                                .absolute()
+                                                .left(px(6.0 + thumb_from_x))
+                                                .w(px((thumb_to_x - thumb_from_x).max(0.0)))
+                                                .h(px(3.0))
+                                                .rounded_full()
+                                                .bg(c_range),
+                                        )
+                                        .child(
+                                            // "From" thumb
+                                            div()
+                                                .id("year_slider_from_thumb")
+                                                .absolute()
+                                                .left(px(thumb_from_x))
+                                                .w(px(12.0))
+                                                .h(px(12.0))
+                                                .rounded_full()
+                                                .bg(c_thumb)
+                                                .cursor_pointer()
+                                                .on_mouse_down(
+                                                    MouseButton::Left,
+                                                    cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                                                        this.handle_message(
+                                                            AppMessage::YearSliderMouseDown {
+                                                                thumb: 0,
+                                                                screen_x: f32::from(
+                                                                    event.position.x,
+                                                                ),
+                                                            },
+                                                            cx,
+                                                        );
+                                                    }),
+                                                ),
+                                        )
+                                        .child(
+                                            // "To" thumb
+                                            div()
+                                                .id("year_slider_to_thumb")
+                                                .absolute()
+                                                .left(px(thumb_to_x))
+                                                .w(px(12.0))
+                                                .h(px(12.0))
+                                                .rounded_full()
+                                                .bg(c_thumb)
+                                                .cursor_pointer()
+                                                .on_mouse_down(
+                                                    MouseButton::Left,
+                                                    cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                                                        this.handle_message(
+                                                            AppMessage::YearSliderMouseDown {
+                                                                thumb: 1,
+                                                                screen_x: f32::from(
+                                                                    event.position.x,
+                                                                ),
+                                                            },
+                                                            cx,
+                                                        );
+                                                    }),
+                                                ),
+                                        ),
+                                ),
                         )
                         .child(
                             div()

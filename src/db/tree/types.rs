@@ -62,3 +62,16 @@ pub struct PedigreeTree {
     pub levels: Vec<PedigreeLevel>,
     pub edges: Vec<PedigreeEdge>,
 }
+
+#[derive(Debug, Clone)]
+pub struct DescendantNode {
+    pub person: PersonSummary,
+    pub generation: usize,
+    pub child_indices: Vec<usize>,
+    pub parent_idx: Option<usize>,
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct DescendantsTree {
+    pub nodes: Vec<DescendantNode>,
+}

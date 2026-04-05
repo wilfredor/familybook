@@ -501,9 +501,12 @@ impl GpuiRoot {
 
         let root_x = (geometry.origin.x - bounds.min.x) * zoom;
         let root_y = (geometry.origin.y - bounds.min.y) * zoom;
-        let root_height = (root_lines.len() as f32 * root_line_height * zoom).max(24.0);
-        // Allow full circle diameter so long names are never clipped.
-        let root_width = (geometry.core_radius * 2.1 * zoom).max(60.0);
+        // Cap to ~80 % of the diameter so text never touches the circle border.
+        let root_width = (geometry.core_radius * 1.6 * zoom).max(60.0);
+        // Same cap vertically — inscribe text inside the circle with a small inset.
+        let root_height_cap = (geometry.core_radius * 1.4 * zoom).max(24.0);
+        let root_height = ((root_lines.len() as f32 * root_line_height * zoom).max(24.0))
+            .min(root_height_cap);
         let mut layer = div()
             .absolute()
             .left(px(0.0))
@@ -517,6 +520,7 @@ impl GpuiRoot {
                         .top(px(root_y - root_height * 0.5))
                         .w(px(root_width))
                         .h(px(root_height))
+                        .overflow_hidden()
                         .flex()
                         .flex_col()
                         .items_center()

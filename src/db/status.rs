@@ -5,6 +5,146 @@ use rusqlite::{Connection, OptionalExtension};
 use serde::Serialize;
 use serde_json::Value;
 
+// ── Extended stats (Fase 15) ──────────────────────────────────────────────────
+
+/// Aggregate stats computed from the DB for the Info panel advanced sections.
+#[derive(Debug, Clone, Default)]
+pub struct ExtendedDbStats {
+    /// (place_label, person_count) — top 10, sorted by count desc.
+    pub place_distribution: Vec<(String, usize)>,
+    /// (decade_start, count) — e.g. (30, 5) = 5 people died in their 30s.
+    pub lifespan_histogram: Vec<(i32, usize)>,
+    /// Average age at death (None if insufficient data).
+    pub lifespan_avg: Option<f64>,
+    /// Median age at death (None if insufficient data).
+    pub lifespan_median: Option<f64>,
+    /// (surname, count) — top 15, sorted by count desc.
+    pub surname_counts: Vec<(String, usize)>,
+}
+
+/// Top-10 places (birth_place + death_place combined) by frequency.
+pub fn get_place_distribution(conn: &Connection) -> Result<Vec<(String, usize)>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT place, COUNT(*) AS cnt
+             FROM (
+                 SELECT birth_place AS place FROM persons WHERE birth_place IS NOT NULL AND TRIM(birth_place) != ''
+                 UNION ALL
+                 SELECT death_place AS place FROM persons WHERE death_place IS NOT NULL AND TRIM(death_place) != ''
+             )
+             GROUP BY place
+             ORDER BY cnt DESC
+             LIMIT 10",
+        )
+        .context("prepare get_place_distribution")?;
+
+    let rows = stmt
+        .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? as usize)))
+        .context("query get_place_distribution")?;
+    rows.collect::<rusqlite::Result<Vec<_>>>()
+        .context("collect get_place_distribution")
+}
+
+/// Lifespan histogram in 10-year buckets plus average and median.
+/// Only includes persons with parseable birth AND death year.
+pub fn get_lifespan_histogram(
+    conn: &Connection,
+) -> Result<(Vec<(i32, usize)>, Option<f64>, Option<f64>)> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT birth_date, death_date FROM persons
+             WHERE birth_date IS NOT NULL AND death_date IS NOT NULL",
+        )
+        .context("prepare lifespan query")?;
+
+    let pairs: Vec<(String, String)> = stmt
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .context("query lifespan")?
+        .filter_map(|r| r.ok())
+        .collect();
+
+    fn extract_year(s: &str) -> Option<i32> {
+        let bytes = s.as_bytes();
+        for i in 0..bytes.len().saturating_sub(3) {
+            if bytes[i].is_ascii_digit() {
+                if let Ok(y) = s[i..i + 4].parse::<i32>() {
+                    if (1200..=2100).contains(&y) {
+                        return Some(y);
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    let mut ages: Vec<i32> = pairs
+        .iter()
+        .filter_map(|(b, d)| {
+            let by = extract_year(b)?;
+            let dy = extract_year(d)?;
+            let age = dy - by;
+            if (0..=120).contains(&age) { Some(age) } else { None }
+        })
+        .collect();
+
+    if ages.is_empty() {
+        return Ok((Vec::new(), None, None));
+    }
+
+    ages.sort_unstable();
+
+    let avg = ages.iter().map(|&a| a as f64).sum::<f64>() / ages.len() as f64;
+    let median = {
+        let mid = ages.len() / 2;
+        if ages.len() % 2 == 0 {
+            (ages[mid - 1] + ages[mid]) as f64 / 2.0
+        } else {
+            ages[mid] as f64
+        }
+    };
+
+    let mut buckets: std::collections::BTreeMap<i32, usize> = Default::default();
+    for &age in &ages {
+        *buckets.entry(age / 10 * 10).or_insert(0) += 1;
+    }
+
+    Ok((buckets.into_iter().collect(), Some(avg), Some(median)))
+}
+
+/// Top-15 surnames by frequency.
+pub fn get_surname_counts(conn: &Connection) -> Result<Vec<(String, usize)>> {
+    let mut stmt = conn
+        .prepare(
+            "SELECT surname, COUNT(*) AS cnt
+             FROM persons
+             WHERE surname IS NOT NULL AND TRIM(surname) != ''
+             GROUP BY surname
+             ORDER BY cnt DESC
+             LIMIT 15",
+        )
+        .context("prepare get_surname_counts")?;
+
+    let rows = stmt
+        .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? as usize)))
+        .context("query get_surname_counts")?;
+    rows.collect::<rusqlite::Result<Vec<_>>>()
+        .context("collect get_surname_counts")
+}
+
+/// Fetch all three extended stat datasets in a single call.
+pub fn get_extended_stats(conn: &Connection) -> Result<ExtendedDbStats> {
+    let place_distribution = get_place_distribution(conn)?;
+    let (lifespan_histogram, lifespan_avg, lifespan_median) = get_lifespan_histogram(conn)?;
+    let surname_counts = get_surname_counts(conn)?;
+    Ok(ExtendedDbStats {
+        place_distribution,
+        lifespan_histogram,
+        lifespan_avg,
+        lifespan_median,
+        surname_counts,
+    })
+}
+
 /// Mirrors the payload returned by Python's `familybook_mirror.get_status`.
 /// Note: `sync_process` and `oauth` fields (Python-only runtime state) are omitted.
 #[derive(Debug, Serialize)]

@@ -242,6 +242,30 @@ pub fn list_people_lookup(conn: &Connection) -> Result<Vec<PersonLookupRow>> {
     Ok(rows)
 }
 
+/// Lightweight query for the geographic map view — returns place fields only.
+pub fn list_people_for_map(conn: &Connection) -> Result<Vec<super::PersonMapRow>> {
+    let mut stmt = conn
+        .prepare_cached(
+            "SELECT person_id, name, birth_place, death_place FROM persons
+             WHERE birth_place IS NOT NULL OR death_place IS NOT NULL
+             ORDER BY person_id",
+        )
+        .context("prepare list_people_for_map")?;
+    let rows = stmt
+        .query_map([], |row| {
+            Ok(super::PersonMapRow {
+                person_id: row.get(0)?,
+                name: row.get(1)?,
+                birth_place: row.get(2)?,
+                death_place: row.get(3)?,
+            })
+        })
+        .context("query list_people_for_map")?
+        .collect::<rusqlite::Result<Vec<_>>>()
+        .context("collect list_people_for_map")?;
+    Ok(rows)
+}
+
 /// Get a single person by ID. Returns `None` if person doesn't exist.
 pub fn get_person(conn: &Connection, person_id: &str) -> Result<Option<PersonRow>> {
     let sql = format!(

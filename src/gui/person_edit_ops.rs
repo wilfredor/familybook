@@ -62,6 +62,17 @@ impl GpuiRoot {
         };
         let person_id = detail.person.person_id.clone();
 
+        // Capture the BEFORE state for undo before applying changes.
+        let before_snapshot = crate::gui::PersonEditUndoEntry {
+            person_id: person_id.clone(),
+            name: detail.person.name.clone(),
+            gender: detail.person.gender.clone(),
+            birth_date: detail.person.birth_date.clone(),
+            birth_place: detail.person.birth_place.clone(),
+            death_date: detail.person.death_date.clone(),
+            death_place: detail.person.death_place.clone(),
+        };
+
         let normalize = |value: String| -> Option<String> {
             let trimmed = value.trim().to_string();
             if trimmed.is_empty() {
@@ -146,9 +157,15 @@ impl GpuiRoot {
         }
 
         self.explorer.person_edit.mode = false;
+        // Push to undo stack (cap at 50), clear redo stack.
+        const MAX_UNDO: usize = 50;
+        self.person_edit_undo_stack.push(before_snapshot);
+        if self.person_edit_undo_stack.len() > MAX_UNDO {
+            self.person_edit_undo_stack.remove(0);
+        }
+        self.person_edit_redo_stack.clear();
         self.load_people_lookup_async(false, cx);
         self.mark_project_dirty();
-        self.set_info(format!("Person updated: {person_id}"));
         self.load_person_detail_for_id(person_id, cx);
         cx.notify();
     }
@@ -282,5 +299,85 @@ impl GpuiRoot {
 
         self.explorer.person_edit.validation = PersonEditValidation { blocking, warnings };
         cx.notify();
+    }
+
+    /// Apply a snapshot to the DB and reload the person detail.
+    fn apply_person_edit_snapshot(
+        &mut self,
+        snap: crate::gui::PersonEditUndoEntry,
+        cx: &mut Context<Self>,
+    ) {
+        let conn = match db::open_connection(&self.db_path)
+            .with_context(|| format!("open db {}", self.db_path.display()))
+        {
+            Ok(c) => c,
+            Err(err) => {
+                self.set_error(format!("undo/redo: {err:#}"));
+                cx.notify();
+                return;
+            }
+        };
+        let profile = db::people::PersonProfileUpdate {
+            name: snap.name.as_deref(),
+            gender: snap.gender.as_deref(),
+            birth_date: snap.birth_date.as_deref(),
+            birth_place: snap.birth_place.as_deref(),
+            death_date: snap.death_date.as_deref(),
+            death_place: snap.death_place.as_deref(),
+        };
+        if let Err(err) = db::people::update_person_profile(&conn, &snap.person_id, profile) {
+            self.set_error(format!("undo/redo apply: {err:#}"));
+            cx.notify();
+            return;
+        }
+        let pid = snap.person_id.clone();
+        self.load_people_lookup_async(false, cx);
+        self.mark_project_dirty();
+        self.load_person_detail_for_id(pid, cx);
+        cx.notify();
+    }
+
+    pub(crate) fn undo_person_edit(&mut self, cx: &mut Context<Self>) {
+        let Some(snap) = self.person_edit_undo_stack.pop() else {
+            return;
+        };
+        // Capture current state for redo.
+        if let Some(detail) = self.explorer.person_detail.as_ref()
+            .filter(|d| d.person.person_id == snap.person_id)
+        {
+            let redo_snap = crate::gui::PersonEditUndoEntry {
+                person_id: snap.person_id.clone(),
+                name: detail.person.name.clone(),
+                gender: detail.person.gender.clone(),
+                birth_date: detail.person.birth_date.clone(),
+                birth_place: detail.person.birth_place.clone(),
+                death_date: detail.person.death_date.clone(),
+                death_place: detail.person.death_place.clone(),
+            };
+            self.person_edit_redo_stack.push(redo_snap);
+        }
+        self.apply_person_edit_snapshot(snap, cx);
+    }
+
+    pub(crate) fn redo_person_edit(&mut self, cx: &mut Context<Self>) {
+        let Some(snap) = self.person_edit_redo_stack.pop() else {
+            return;
+        };
+        // Capture current state for undo.
+        if let Some(detail) = self.explorer.person_detail.as_ref()
+            .filter(|d| d.person.person_id == snap.person_id)
+        {
+            let undo_snap = crate::gui::PersonEditUndoEntry {
+                person_id: snap.person_id.clone(),
+                name: detail.person.name.clone(),
+                gender: detail.person.gender.clone(),
+                birth_date: detail.person.birth_date.clone(),
+                birth_place: detail.person.birth_place.clone(),
+                death_date: detail.person.death_date.clone(),
+                death_place: detail.person.death_place.clone(),
+            };
+            self.person_edit_undo_stack.push(undo_snap);
+        }
+        self.apply_person_edit_snapshot(snap, cx);
     }
 }

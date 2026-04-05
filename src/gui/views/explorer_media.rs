@@ -18,7 +18,7 @@ impl GpuiRoot {
         let is_local_person = crate::gui::is_local_person(&fs_person_id);
         let fs_connected = self.fs.fs_connected;
         let syncing_ids = &self.sync.syncing_person_ids;
-        if !self.explorer.person_media.is_empty() {
+        {
             fn is_img(m: &familybook::db::media::MediaItemRow) -> bool {
                 // Primary: role is the most reliable signal — set during sync from media type
                 let role = m.media_role.as_deref().unwrap_or("");
@@ -189,6 +189,7 @@ impl GpuiRoot {
                 .person_media_page
                 .min(total_img_pages.saturating_sub(1));
 
+            let pid_import = fs_person_id.clone();
             let mut gallery = div()
                 .p_3()
                 .bg(theme.tokens.colors.bg.panel)
@@ -207,15 +208,42 @@ impl GpuiRoot {
                                 .text_color(theme.tokens.colors.text.muted)
                                 .child(t.media_gallery),
                         )
-                        .child(
-                            div()
-                                .px_1()
-                                .rounded(px(3.0))
-                                .bg(theme.tokens.colors.bg.panel)
-                                .text_xs()
-                                .text_color(theme.tokens.colors.text.disabled)
-                                .child(format!("{}/{}", filtered_items.len(), total_media)),
-                        ),
+                        .when(total_media > 0, |d| {
+                            d.child(
+                                div()
+                                    .px_1()
+                                    .rounded(px(3.0))
+                                    .bg(theme.tokens.colors.border.default)
+                                    .text_size(px(9.0))
+                                    .text_color(theme.tokens.colors.text.disabled)
+                                    .child(format!("{total_media}")),
+                            )
+                        })
+                        .flex_1()
+                        .when(is_local_person, |d| {
+                            d.child(
+                                div()
+                                    .id("media_import_btn")
+                                    .px_2()
+                                    .py_0p5()
+                                    .rounded(px(3.0))
+                                    .border_1()
+                                    .border_color(theme.tokens.colors.accent.default.opacity(0.4))
+                                    .text_size(px(10.0))
+                                    .text_color(theme.tokens.colors.accent.default)
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(theme.tokens.colors.accent.default.opacity(0.08)))
+                                    .child(t.media_import_file)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.handle_message(
+                                            crate::gui::messages::AppMessage::ImportLocalMediaFile(
+                                                pid_import.clone(),
+                                            ),
+                                            cx,
+                                        );
+                                    })),
+                            )
+                        }),
                 );
 
             if !is_local_person {
@@ -340,6 +368,7 @@ impl GpuiRoot {
                     let mut row = div().flex().flex_row().gap(px(TILE_GAP));
                     for m in row_items {
                         let media_key = m.media_key.clone();
+                        let is_local_item = m.status.as_deref() == Some("local");
                         let is_selected = self.explorer.person_media_selected_key.as_deref()
                             == Some(media_key.as_str());
                         let role = m.media_role.as_deref().unwrap_or("");
@@ -576,6 +605,33 @@ impl GpuiRoot {
                             );
                         }
 
+                        // Delete button for locally imported items
+                        if is_local_item {
+                            let del_pid = fs_person_id.clone();
+                            let del_mk = media_key.clone();
+                            footer = footer.child(
+                                div()
+                                    .id(SharedString::from(format!("del-local-{}", &del_mk)))
+                                    .mt_0p5()
+                                    .px_2()
+                                    .py_0p5()
+                                    .rounded(px(3.0))
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.status.error.opacity(0.7))
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(theme.tokens.colors.status.error.opacity(0.1)))
+                                    .child("✕ Remove")
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.handle_message(
+                                            crate::gui::messages::AppMessage::DeleteLocalMediaItem(
+                                                del_pid.clone(), del_mk.clone(),
+                                            ),
+                                            cx,
+                                        );
+                                    })),
+                            );
+                        }
+
                         // ── Assemble tile ──
                         let tile = div()
                             .id(SharedString::from(media_key.clone()))
@@ -676,7 +732,49 @@ impl GpuiRoot {
                             ),
                     );
                 }
+            } else if total_media == 0 {
+                // Truly empty — show placeholder
+                let pid_empty_import = fs_person_id.clone();
+                gallery = gallery.child(
+                    div()
+                        .py_3()
+                        .flex()
+                        .flex_col()
+                        .items_center()
+                        .gap_2()
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.disabled)
+                                .child(t.media_no_items),
+                        )
+                        .when(is_local_person, |d| {
+                            d.child(
+                                div()
+                                    .id("media_import_empty_btn")
+                                    .px_3()
+                                    .py_1()
+                                    .rounded(px(4.0))
+                                    .border_1()
+                                    .border_color(theme.tokens.colors.accent.default.opacity(0.4))
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.accent.default)
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(theme.tokens.colors.accent.default.opacity(0.08)))
+                                    .child(t.media_import_file)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.handle_message(
+                                            crate::gui::messages::AppMessage::ImportLocalMediaFile(
+                                                pid_empty_import.clone(),
+                                            ),
+                                            cx,
+                                        );
+                                    })),
+                            )
+                        }),
+                );
             } else {
+                // Filter active with no results
                 gallery = gallery.child(
                     div()
                         .text_xs()
@@ -686,8 +784,6 @@ impl GpuiRoot {
             }
 
             gallery.into_any_element()
-        } else {
-            div().into_any_element()
         }
     }
 }

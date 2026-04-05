@@ -177,11 +177,11 @@ impl GpuiRoot {
                         },
                         ButtonVariant::Secondary,
                         ControlSize::Sm,
-                        sync_loading,
+                        sync_loading || !fs_connected,
                     )
                     .id("sync_reload")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        if this.sync.loading {
+                        if this.sync.loading || !this.fs.fs_connected {
                             return;
                         }
                         this.sync.runs = Vec::new();

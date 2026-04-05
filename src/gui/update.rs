@@ -12,6 +12,9 @@ impl GpuiRoot {
                     return;
                 }
                 self.active_view = view;
+                if view == View::Map && !self.map_people_loaded {
+                    self.load_map_people_async(cx);
+                }
                 cx.notify();
             }
 
@@ -106,6 +109,181 @@ impl GpuiRoot {
                 self.explorer.people_page = page;
                 cx.notify();
             }
+            AppMessage::ToggleBatchMode => {
+                self.explorer.batch_mode = !self.explorer.batch_mode;
+                self.explorer.batch_selected.clear();
+                cx.notify();
+            }
+            AppMessage::BatchTogglePerson(pid) => {
+                if self.explorer.batch_selected.contains(&pid) {
+                    self.explorer.batch_selected.remove(&pid);
+                } else {
+                    self.explorer.batch_selected.insert(pid);
+                }
+                cx.notify();
+            }
+            AppMessage::BatchSelectAll => {
+                for p in &self.explorer.person_lookup {
+                    self.explorer.batch_selected.insert(p.person_id.clone());
+                }
+                cx.notify();
+            }
+            AppMessage::BatchClearSelection => {
+                self.explorer.batch_selected.clear();
+                cx.notify();
+            }
+            AppMessage::BatchApplyBirthPlace(place) => {
+                let ids: Vec<String> = self.explorer.batch_selected.iter().cloned().collect();
+                let db_path = self.db_path.clone();
+                let place_clone = place.clone();
+                cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                    let mut cx = cx.clone();
+                    async move {
+                        let result = cx
+                            .background_executor()
+                            .spawn(async move {
+                                let conn = familybook::db::open_connection(&db_path)?;
+                                familybook::db::people::batch_set_birth_place(&conn, &ids, &place_clone)
+                            })
+                            .await;
+                        let _ = this.update(&mut cx, |this, cx: &mut gpui::Context<Self>| {
+                            match result {
+                                Ok(n) => {
+                                    this.explorer.batch_selected.clear();
+                                    this.explorer.batch_mode = false;
+                                    this.load_people_lookup_async(false, cx);
+                                    this.mark_project_dirty();
+                                    this.set_info(format!("Birth place updated for {n} persons"));
+                                }
+                                Err(e) => this.set_error(format!("batch birth place: {e:#}")),
+                            }
+                            cx.notify();
+                        });
+                    }
+                }).detach();
+            }
+            AppMessage::BatchApplyDeathPlace(place) => {
+                let ids: Vec<String> = self.explorer.batch_selected.iter().cloned().collect();
+                let db_path = self.db_path.clone();
+                let place_clone = place.clone();
+                cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                    let mut cx = cx.clone();
+                    async move {
+                        let result = cx
+                            .background_executor()
+                            .spawn(async move {
+                                let conn = familybook::db::open_connection(&db_path)?;
+                                familybook::db::people::batch_set_death_place(&conn, &ids, &place_clone)
+                            })
+                            .await;
+                        let _ = this.update(&mut cx, |this, cx: &mut gpui::Context<Self>| {
+                            match result {
+                                Ok(n) => {
+                                    this.explorer.batch_selected.clear();
+                                    this.explorer.batch_mode = false;
+                                    this.load_people_lookup_async(false, cx);
+                                    this.mark_project_dirty();
+                                    this.set_info(format!("Death place updated for {n} persons"));
+                                }
+                                Err(e) => this.set_error(format!("batch death place: {e:#}")),
+                            }
+                            cx.notify();
+                        });
+                    }
+                }).detach();
+            }
+            AppMessage::BatchMarkDeceased => {
+                let ids: Vec<String> = self.explorer.batch_selected.iter().cloned().collect();
+                let db_path = self.db_path.clone();
+                cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                    let mut cx = cx.clone();
+                    async move {
+                        let result = cx
+                            .background_executor()
+                            .spawn(async move {
+                                let conn = familybook::db::open_connection(&db_path)?;
+                                familybook::db::people::batch_mark_deceased(&conn, &ids)
+                            })
+                            .await;
+                        let _ = this.update(&mut cx, |this, cx: &mut gpui::Context<Self>| {
+                            match result {
+                                Ok(n) => {
+                                    this.explorer.batch_selected.clear();
+                                    this.explorer.batch_mode = false;
+                                    this.load_people_lookup_async(false, cx);
+                                    this.mark_project_dirty();
+                                    this.set_info(format!("Marked {n} persons as deceased"));
+                                }
+                                Err(e) => this.set_error(format!("batch mark deceased: {e:#}")),
+                            }
+                            cx.notify();
+                        });
+                    }
+                }).detach();
+            }
+
+            AppMessage::QuickSetBirthPlace(person_id, place) => {
+                let (p_name, p_gender, p_birth_date, p_death_date, p_death_place) = {
+                    let Some(d) = self.explorer.person_detail.as_ref() else { return; };
+                    if d.person.person_id != person_id { return; }
+                    (
+                        d.person.name.clone(),
+                        d.person.gender.clone(),
+                        d.person.birth_date.clone(),
+                        d.person.death_date.clone(),
+                        d.person.death_place.clone(),
+                    )
+                };
+                let new_place = if place.trim().is_empty() { None } else { Some(place.as_str()) };
+                let profile = familybook::db::people::PersonProfileUpdate {
+                    name: p_name.as_deref(),
+                    gender: p_gender.as_deref(),
+                    birth_date: p_birth_date.as_deref(),
+                    birth_place: new_place,
+                    death_date: p_death_date.as_deref(),
+                    death_place: p_death_place.as_deref(),
+                };
+                match familybook::db::open_connection(&self.db_path)
+                    .and_then(|conn| familybook::db::people::update_person_profile(&conn, &person_id, profile))
+                {
+                    Ok(()) => {
+                        self.mark_project_dirty();
+                        self.load_person_detail_for_id(person_id, cx);
+                    }
+                    Err(e) => { self.set_error(format!("set birth place: {e:#}")); cx.notify(); }
+                }
+            }
+            AppMessage::QuickSetDeathPlace(person_id, place) => {
+                let (p_name, p_gender, p_birth_date, p_birth_place, p_death_date) = {
+                    let Some(d) = self.explorer.person_detail.as_ref() else { return; };
+                    if d.person.person_id != person_id { return; }
+                    (
+                        d.person.name.clone(),
+                        d.person.gender.clone(),
+                        d.person.birth_date.clone(),
+                        d.person.birth_place.clone(),
+                        d.person.death_date.clone(),
+                    )
+                };
+                let new_place = if place.trim().is_empty() { None } else { Some(place.as_str()) };
+                let profile = familybook::db::people::PersonProfileUpdate {
+                    name: p_name.as_deref(),
+                    gender: p_gender.as_deref(),
+                    birth_date: p_birth_date.as_deref(),
+                    birth_place: p_birth_place.as_deref(),
+                    death_date: p_death_date.as_deref(),
+                    death_place: new_place,
+                };
+                match familybook::db::open_connection(&self.db_path)
+                    .and_then(|conn| familybook::db::people::update_person_profile(&conn, &person_id, profile))
+                {
+                    Ok(()) => {
+                        self.mark_project_dirty();
+                        self.load_person_detail_for_id(person_id, cx);
+                    }
+                    Err(e) => { self.set_error(format!("set death place: {e:#}")); cx.notify(); }
+                }
+            }
 
             // ─── Tree ────────────────────────────────────────────────────────────
             AppMessage::LoadTreeForRoot(root_id) => {
@@ -148,8 +326,13 @@ impl GpuiRoot {
                 cx.notify();
             }
             AppMessage::SetTreeLayoutMode(mode) => {
+                use crate::gui::views::tree::TreeLayoutMode;
                 self.tree.layout_mode = mode;
-                self.set_layout_animated(self.compose_tree_graph_layout(), cx);
+                if mode == TreeLayoutMode::Descendants {
+                    self.load_descendants_async(cx);
+                } else {
+                    self.set_layout_animated(self.compose_tree_graph_layout(), cx);
+                }
                 cx.notify();
             }
             AppMessage::SetTreeFanChartStyle(style) => {
@@ -188,6 +371,12 @@ impl GpuiRoot {
             AppMessage::SelectMedia(key) => {
                 self.explorer.person_media_selected_key = key;
                 cx.notify();
+            }
+            AppMessage::ImportLocalMediaFile(person_id) => {
+                self.import_local_media_file(person_id, cx);
+            }
+            AppMessage::DeleteLocalMediaItem(person_id, media_key) => {
+                self.delete_local_media_item(person_id, media_key, cx);
             }
 
             // ─── Backup / Data ───────────────────────────────────────────────────
@@ -887,10 +1076,12 @@ impl GpuiRoot {
             AppMessage::SelectCase { index } => {
                 self.dna.cases_ui.selected = index;
                 self.dna.cases_ui.case_matches.clear();
+                self.dna.cases_ui.history.clear();
                 if let Some(idx) = index {
                     if let Some(c) = self.dna.cases_ui.cases.get(idx) {
                         let cid = c.id;
                         self.load_case_matches(cid, cx);
+                        self.handle_message(AppMessage::LoadCaseHistory { case_id: cid }, cx);
                     }
                 }
                 cx.notify();
@@ -918,6 +1109,27 @@ impl GpuiRoot {
                 self.dna.cases_ui.form_open = !self.dna.cases_ui.form_open;
                 self.dna.cases_ui.form_error = None;
                 cx.notify();
+            }
+
+            // ─── Case History (Fase 14) ───────────────────────────────────────────
+            AppMessage::LoadCaseHistory { case_id } => {
+                self.load_case_history(case_id, cx);
+            }
+            AppMessage::CaseHistoryLoaded { case_id, events } => {
+                let current_id = self
+                    .dna
+                    .cases_ui
+                    .selected
+                    .and_then(|i| self.dna.cases_ui.cases.get(i))
+                    .map(|c| c.id);
+                if current_id == Some(case_id) {
+                    self.dna.cases_ui.history = events;
+                    self.dna.cases_ui.history_loading = false;
+                    cx.notify();
+                }
+            }
+            AppMessage::AddCaseNote { case_id, text } => {
+                self.add_case_note_async(case_id, text, cx);
             }
 
             // ─── Conflict detector (Fase 5) ──────────────────────────────────────
@@ -1055,6 +1267,49 @@ impl GpuiRoot {
                 self.historical.page = page;
                 cx.notify();
             }
+            AppMessage::YearSliderMouseDown { thumb, screen_x } => {
+                use crate::gui::state::historical_state::{
+                    YEAR_SLIDER_MAX, YEAR_SLIDER_MIN, YEAR_SLIDER_WIDTH,
+                };
+                let year_range = (YEAR_SLIDER_MAX - YEAR_SLIDER_MIN) as f32;
+                let frac = if thumb == 0 {
+                    (self.historical.year_from - YEAR_SLIDER_MIN) as f32 / year_range
+                } else {
+                    (self.historical.year_to - YEAR_SLIDER_MIN) as f32 / year_range
+                };
+                self.historical.year_slider_bar_left_x = screen_x - frac * YEAR_SLIDER_WIDTH;
+                self.historical.year_slider_dragging = Some(thumb);
+                cx.notify();
+            }
+            AppMessage::YearSliderMouseMove { screen_x } => {
+                use crate::gui::state::historical_state::{
+                    YEAR_SLIDER_MAX, YEAR_SLIDER_MIN, YEAR_SLIDER_WIDTH,
+                };
+                let Some(thumb) = self.historical.year_slider_dragging else {
+                    return;
+                };
+                let year_range = (YEAR_SLIDER_MAX - YEAR_SLIDER_MIN) as f32;
+                let frac =
+                    ((screen_x - self.historical.year_slider_bar_left_x) / YEAR_SLIDER_WIDTH)
+                        .clamp(0.0, 1.0);
+                let year = YEAR_SLIDER_MIN + (frac * year_range).round() as i32;
+                if thumb == 0 {
+                    self.historical.year_from = year.min(self.historical.year_to);
+                    self.historical.sync_input_year_from.update(cx, |i, _| {
+                        i.set_content(year.to_string());
+                    });
+                } else {
+                    self.historical.year_to = year.max(self.historical.year_from);
+                    self.historical.sync_input_year_to.update(cx, |i, _| {
+                        i.set_content(year.to_string());
+                    });
+                }
+                cx.notify();
+            }
+            AppMessage::YearSliderMouseUp => {
+                self.historical.year_slider_dragging = None;
+                cx.notify();
+            }
 
             // ─── Book ─────────────────────────────────────────────────────────────
             AppMessage::ReloadBook => {
@@ -1066,6 +1321,9 @@ impl GpuiRoot {
                     self.set_error(format!("export book PDF: {e:#}"));
                     cx.notify();
                 }
+            }
+            AppMessage::ExportFamilyGroupSheet(pid) => {
+                self.export_family_group_sheet_async(pid, cx);
             }
 
             // ─── Sync / FamilySearch ──────────────────────────────────────────────
@@ -1152,11 +1410,204 @@ impl GpuiRoot {
                 cx.notify();
             }
 
+            // ─── Sources CRUD (Fase 17) ────────────────────────────────────────────
+            AppMessage::AddPersonSource(person_id) => {
+                let ed = &mut self.explorer.source_editor;
+                ed.open = true;
+                ed.editing_key = None;
+                ed.source_type = "unknown".to_string();
+                ed.confidence = "medium".to_string();
+                ed.error = None;
+                ed.fact_links.clear();
+                ed.library_results.clear();
+                ed.save_to_library_pending = false;
+                let _ = person_id;
+                for inp in [
+                    ed.title_input.clone(), ed.author_input.clone(), ed.publisher_input.clone(),
+                    ed.year_input.clone(), ed.url_input.clone(), ed.page_input.clone(),
+                    ed.repository_input.clone(), ed.date_accessed_input.clone(), ed.notes_input.clone(),
+                ] {
+                    inp.update(cx, |i, _| i.set_content(""));
+                }
+                cx.notify();
+            }
+            AppMessage::EditPersonSource { person_id: _, source_key } => {
+                if let Some(src) = self.explorer.person_sources.iter().find(|s| s.source_key == source_key).cloned() {
+                    let ed = &mut self.explorer.source_editor;
+                    ed.editing_key = Some(source_key);
+                    ed.source_type = src.source_type.clone();
+                    ed.confidence = src.confidence.clone();
+                    ed.error = None;
+                    ed.fact_links.clear();
+                    ed.library_results.clear();
+                    ed.save_to_library_pending = false;
+                    let title = src.title.clone();
+                    let author = src.author.clone().unwrap_or_default();
+                    let publisher = src.publisher.clone().unwrap_or_default();
+                    let year = src.year_published.map(|y| y.to_string()).unwrap_or_default();
+                    let url = src.url.clone().unwrap_or_default();
+                    let page = src.page_reference.clone().unwrap_or_default();
+                    let repo = src.repository.clone().unwrap_or_default();
+                    let da = src.date_accessed.clone().unwrap_or_default();
+                    let notes = src.notes.clone().unwrap_or_default();
+                    ed.title_input.update(cx, |i, _| i.set_content(&title));
+                    ed.author_input.update(cx, |i, _| i.set_content(&author));
+                    ed.publisher_input.update(cx, |i, _| i.set_content(&publisher));
+                    ed.year_input.update(cx, |i, _| i.set_content(&year));
+                    ed.url_input.update(cx, |i, _| i.set_content(&url));
+                    ed.page_input.update(cx, |i, _| i.set_content(&page));
+                    ed.repository_input.update(cx, |i, _| i.set_content(&repo));
+                    ed.date_accessed_input.update(cx, |i, _| i.set_content(&da));
+                    ed.notes_input.update(cx, |i, _| i.set_content(&notes));
+                    ed.open = true;
+                    cx.notify();
+                }
+            }
+            AppMessage::CancelPersonSource => {
+                self.explorer.source_editor.open = false;
+                cx.notify();
+            }
+            AppMessage::SetSourceType(st) => {
+                self.explorer.source_editor.source_type = st;
+                cx.notify();
+            }
+            AppMessage::SetSourceConfidence(c) => {
+                self.explorer.source_editor.confidence = c;
+                cx.notify();
+            }
+            AppMessage::SavePersonSource { person_id, source_key, form } => {
+                self.save_person_source(person_id, source_key, form, cx);
+            }
+            AppMessage::ConfirmDeletePersonSource { person_id, source_key } => {
+                self.explorer.source_delete_confirm = Some((person_id, source_key));
+                cx.notify();
+            }
+            AppMessage::DeletePersonSource { person_id, source_key } => {
+                self.delete_person_source(person_id, source_key, cx);
+            }
+            AppMessage::PersonSourceSaved(_) => { cx.notify(); }
+            AppMessage::SearchSourceLibrary(q) => {
+                self.search_source_library(q, cx);
+            }
+            AppMessage::SourceLibraryResults(results) => {
+                self.explorer.source_editor.library_results = results;
+                cx.notify();
+            }
+            AppMessage::ImportFromLibrary(lk) => {
+                self.import_library_entry(lk, cx);
+            }
+            AppMessage::SaveSourceToLibrary => {
+                self.explorer.source_editor.save_to_library_pending = true;
+                self.save_source_to_library(cx);
+            }
+            AppMessage::ToggleFactLink { fact_type } => {
+                // Only works if a source is being edited for a known person.
+                if let (Some(sk), Some(pid)) = (
+                    self.explorer.source_editor.editing_key.clone(),
+                    self.explorer.selected_person_id.clone(),
+                ) {
+                    let already = self.explorer.source_editor.fact_links.iter()
+                        .any(|fl| fl.fact_type.as_deref() == Some(&fact_type));
+                    if already {
+                        self.explorer.source_editor.fact_links.retain(|fl| fl.fact_type.as_deref() != Some(&fact_type));
+                    } else {
+                        let db_path = self.db_path.clone();
+                        let ft = fact_type.clone();
+                        let sk2 = sk.clone();
+                        let pid2 = pid.clone();
+                        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                            let mut cx = cx.clone();
+                            async move {
+                                let _ = cx.background_executor().spawn(async move {
+                                    let conn = familybook::db::open_connection(&db_path)?;
+                                    familybook::db::sources::link_source_to_fact(&conn, &pid2, &sk2, &ft, None)
+                                }).await;
+                                this.update(&mut cx, |_this, cx: &mut gpui::Context<Self>| {
+                                    cx.notify();
+                                }).ok();
+                            }
+                        }).detach();
+                        // Optimistic update
+                        self.explorer.source_editor.fact_links.push(familybook::db::sources::SourceFactLink {
+                            id: 0, source_key: sk, fact_type: Some(fact_type), fact_id: None,
+                        });
+                    }
+                    cx.notify();
+                }
+            }
+
+            // ─── Notes CRUD (Fase 16) ──────────────────────────────────────────────
+            AppMessage::AddPersonNote(person_id) => {
+                self.explorer.note_editor.open = true;
+                self.explorer.note_editor.editing_key = None;
+                self.explorer.note_editor.note_type = "general".to_string();
+                self.explorer.note_editor.error = None;
+                self.explorer.note_editor.subject_input.update(cx, |inp, _| inp.set_content(""));
+                self.explorer.note_editor.body_input.update(cx, |inp, _| inp.set_content(""));
+                let _ = person_id; // current person implied by selected_person_id
+                cx.notify();
+            }
+            AppMessage::EditPersonNote { person_id: _, note_key } => {
+                // Find the note in the loaded list and pre-fill the editor.
+                if let Some(note) = self.explorer.person_notes.iter().find(|n| n.note_key == note_key).cloned() {
+                    let subject = note.subject.clone().unwrap_or_default();
+                    let body = note.text_value.clone().unwrap_or_default();
+                    let note_type = note.note_type.clone();
+                    self.explorer.note_editor.editing_key = Some(note_key);
+                    self.explorer.note_editor.note_type = note_type;
+                    self.explorer.note_editor.error = None;
+                    self.explorer.note_editor.subject_input.update(cx, |inp, _| inp.set_content(&subject));
+                    self.explorer.note_editor.body_input.update(cx, |inp, _| inp.set_content(&body));
+                    self.explorer.note_editor.open = true;
+                    cx.notify();
+                }
+            }
+            AppMessage::CancelPersonNote => {
+                self.explorer.note_editor.open = false;
+                cx.notify();
+            }
+            AppMessage::SetNoteType(nt) => {
+                self.explorer.note_editor.note_type = nt;
+                cx.notify();
+            }
+            AppMessage::SavePersonNote { person_id, note_key, subject, body, note_type } => {
+                self.save_person_note(person_id, note_key, subject, body, note_type, cx);
+            }
+            AppMessage::ConfirmDeletePersonNote { person_id, note_key } => {
+                self.explorer.note_delete_confirm = Some((person_id, note_key));
+                cx.notify();
+            }
+            AppMessage::DeletePersonNote { person_id, note_key } => {
+                self.delete_person_note(person_id, note_key, cx);
+            }
+            AppMessage::PersonNoteSaved(_person_id) => {
+                cx.notify();
+            }
+
             // ─── Status / Info ─────────────────────────────────────────────────────
             AppMessage::ReloadDbStatus => {
                 self.db_status = None;
                 self.db_status_loading = false;
+                self.extended_stats = None;
+                self.extended_stats_loading = false;
                 self.load_db_status_if_needed(cx);
+                self.load_extended_stats(cx);
+            }
+            AppMessage::LoadExtendedStats => {
+                self.load_extended_stats(cx);
+            }
+            AppMessage::ExtendedStatsLoaded(stats) => {
+                self.extended_stats = Some(stats);
+                self.extended_stats_loading = false;
+                cx.notify();
+            }
+            AppMessage::ToggleStatsSection(idx) => {
+                match idx {
+                    0 => self.stats_geo_expanded = !self.stats_geo_expanded,
+                    1 => self.stats_longevity_expanded = !self.stats_longevity_expanded,
+                    _ => self.stats_surnames_expanded = !self.stats_surnames_expanded,
+                }
+                cx.notify();
             }
 
             // ─── UI / Theme / Language ──────────────────────────────────────────────
@@ -1202,12 +1653,49 @@ impl GpuiRoot {
                 }
                 cx.notify();
             }
+            AppMessage::ToggleShortcutsOverlay => {
+                self.shortcuts_overlay_open = !self.shortcuts_overlay_open;
+                cx.notify();
+            }
+            AppMessage::UndoPersonEdit => {
+                self.undo_person_edit(cx);
+            }
+            AppMessage::RedoPersonEdit => {
+                self.redo_person_edit(cx);
+            }
             AppMessage::GlobalSearchNavigate(pid) => {
                 self.global_search_open = false;
                 self.global_search_input
                     .update(cx, |i, _| i.set_content(""));
-                self.active_view = View::Explorer;
-                self.handle_message(AppMessage::SelectPerson(pid), cx);
+                // If the node is visible in the current tree layout, navigate to Tree
+                // and pan/highlight it. Otherwise fall back to Explorer.
+                let in_tree = self
+                    .tree
+                    .layout
+                    .as_ref()
+                    .map(|l| l.nodes.iter().any(|n| n.person_id == pid))
+                    .unwrap_or(false);
+                if in_tree {
+                    self.active_view = View::Tree;
+                    // Highlight just this node using the existing path-highlight mechanism.
+                    self.tree.highlighted_path_ids = std::iter::once(pid.clone()).collect();
+                    // Pan to center the node.
+                    if let Some(node) = self
+                        .tree
+                        .layout
+                        .as_ref()
+                        .and_then(|l| l.nodes.iter().find(|n| n.person_id == pid))
+                    {
+                        let tx = -node.center.x * self.tree.zoom;
+                        let ty = -node.center.y * self.tree.zoom;
+                        self.animate_pan_to(tx, ty, cx);
+                    }
+                    self.explorer.selected_person_id = Some(pid.clone());
+                    self.load_person_detail_for_id(pid, cx);
+                } else {
+                    self.active_view = View::Explorer;
+                    self.handle_message(AppMessage::SelectPerson(pid), cx);
+                }
             }
             AppMessage::ImportDnaMatchesFromFs => {
                 let pid = self.dna.person_id.clone().unwrap_or_default();

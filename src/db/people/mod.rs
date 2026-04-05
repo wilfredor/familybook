@@ -36,6 +36,15 @@ pub struct PersonLookupRow {
     pub fs_id: Option<String>,
 }
 
+/// Lightweight row used by the geographic map view.
+#[derive(Debug, Clone)]
+pub struct PersonMapRow {
+    pub person_id: String,
+    pub name: Option<String>,
+    pub birth_place: Option<String>,
+    pub death_place: Option<String>,
+}
+
 #[derive(Debug, Clone, Copy, Default)]
 pub struct PersonProfileUpdate<'a> {
     pub name: Option<&'a str>,

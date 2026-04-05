@@ -8,7 +8,7 @@ use rusqlite::Connection;
 
 /// Bump this whenever SCHEMA_SQL changes so existing databases skip the
 /// expensive `execute_batch` on normal (already-migrated) startups.
-const SCHEMA_VERSION: i64 = 16;
+const SCHEMA_VERSION: i64 = 20;
 
 const DEFAULT_SYNC_CONFIG: [(&str, &str); 7] = [
     ("sync_stale_person_hours", "24"),
@@ -117,6 +117,57 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
         );",
     );
 
+    // Idempotent column additions for person_sources + new tables (schema v20 — Fase 17).
+    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN url TEXT", []);
+    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN source_type TEXT DEFAULT 'unknown'", []);
+    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN author TEXT", []);
+    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN publisher TEXT", []);
+    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN year_published INTEGER", []);
+    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN page_reference TEXT", []);
+    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN repository TEXT", []);
+    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN date_accessed TEXT", []);
+    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN confidence TEXT DEFAULT 'medium'", []);
+    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN notes TEXT", []);
+    let _ = tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS source_fact_links (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            person_id   TEXT NOT NULL,
+            source_key  TEXT NOT NULL,
+            fact_type   TEXT,
+            fact_id     TEXT,
+            created_at  TEXT NOT NULL,
+            FOREIGN KEY (person_id) REFERENCES persons(person_id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_source_fact_links_person ON source_fact_links(person_id);
+        CREATE TABLE IF NOT EXISTS source_library (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            library_key     TEXT UNIQUE NOT NULL,
+            title           TEXT NOT NULL,
+            source_type     TEXT,
+            author          TEXT,
+            publisher       TEXT,
+            year_published  INTEGER,
+            url             TEXT,
+            repository      TEXT,
+            created_at      TEXT NOT NULL,
+            updated_at      TEXT NOT NULL
+        );",
+    );
+
+    // Idempotent column additions for person_notes (schema v19 — Fase 16).
+    let _ = tx.execute(
+        "ALTER TABLE person_notes ADD COLUMN note_type TEXT DEFAULT 'general'",
+        [],
+    );
+    let _ = tx.execute(
+        "ALTER TABLE person_notes ADD COLUMN is_private INTEGER DEFAULT 0",
+        [],
+    );
+    let _ = tx.execute(
+        "ALTER TABLE person_notes ADD COLUMN sort_order INTEGER DEFAULT 0",
+        [],
+    );
+
     // Seed default sync config keys (idempotent).
     for (key, value) in DEFAULT_SYNC_CONFIG {
         tx.execute(
@@ -214,23 +265,61 @@ CREATE TABLE IF NOT EXISTS person_notes (
     text_value  TEXT,
     raw_json    TEXT NOT NULL DEFAULT '{}',
     updated_at  TEXT NOT NULL,
+    note_type   TEXT NOT NULL DEFAULT 'general',
+    is_private  INTEGER NOT NULL DEFAULT 0,
+    sort_order  INTEGER NOT NULL DEFAULT 0,
     UNIQUE(person_id, note_key),
     FOREIGN KEY (person_id) REFERENCES persons(person_id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_person_notes_person_id ON person_notes(person_id);
 
 CREATE TABLE IF NOT EXISTS person_sources (
-    id          INTEGER PRIMARY KEY AUTOINCREMENT,
-    person_id   TEXT NOT NULL,
-    source_key  TEXT NOT NULL,
-    title       TEXT,
-    citation    TEXT,
-    raw_json    TEXT NOT NULL DEFAULT '{}',
-    updated_at  TEXT NOT NULL,
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    person_id       TEXT NOT NULL,
+    source_key      TEXT NOT NULL,
+    title           TEXT,
+    citation        TEXT,
+    raw_json        TEXT NOT NULL DEFAULT '{}',
+    updated_at      TEXT NOT NULL,
+    url             TEXT,
+    source_type     TEXT NOT NULL DEFAULT 'unknown',
+    author          TEXT,
+    publisher       TEXT,
+    year_published  INTEGER,
+    page_reference  TEXT,
+    repository      TEXT,
+    date_accessed   TEXT,
+    confidence      TEXT NOT NULL DEFAULT 'medium',
+    notes           TEXT,
     UNIQUE(person_id, source_key),
     FOREIGN KEY (person_id) REFERENCES persons(person_id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_person_sources_person_id ON person_sources(person_id);
+
+CREATE TABLE IF NOT EXISTS source_fact_links (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    person_id   TEXT NOT NULL,
+    source_key  TEXT NOT NULL,
+    fact_type   TEXT,
+    fact_id     TEXT,
+    created_at  TEXT NOT NULL,
+    FOREIGN KEY (person_id) REFERENCES persons(person_id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_source_fact_links_person ON source_fact_links(person_id);
+
+CREATE TABLE IF NOT EXISTS source_library (
+    id              INTEGER PRIMARY KEY AUTOINCREMENT,
+    library_key     TEXT UNIQUE NOT NULL,
+    title           TEXT NOT NULL,
+    source_type     TEXT,
+    author          TEXT,
+    publisher       TEXT,
+    year_published  INTEGER,
+    url             TEXT,
+    repository      TEXT,
+    created_at      TEXT NOT NULL,
+    updated_at      TEXT NOT NULL
+);
 
 CREATE TABLE IF NOT EXISTS person_memories (
     id          INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -603,6 +692,16 @@ CREATE TABLE IF NOT EXISTS mrca_hypotheses (
     FOREIGN KEY (case_id) REFERENCES research_cases(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_mrca_hypotheses_case ON mrca_hypotheses(case_id, status);
+
+CREATE TABLE IF NOT EXISTS case_events (
+    id          INTEGER PRIMARY KEY AUTOINCREMENT,
+    case_id     INTEGER NOT NULL,
+    event_type  TEXT NOT NULL,
+    payload     TEXT NOT NULL DEFAULT '{}',
+    created_at  TEXT NOT NULL,
+    FOREIGN KEY (case_id) REFERENCES research_cases(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_case_events_case ON case_events(case_id, created_at);
 
 -- ── Performance indexes ────────────────────────────────────────────────────────
 

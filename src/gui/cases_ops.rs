@@ -119,6 +119,10 @@ impl GpuiRoot {
                         .spawn(async move {
                             let conn = db::open_connection(&db_path)?;
                             db::cases::set_case_status(&conn, case_id, &s)?;
+                            let payload = format!(r#"{{"to":"{}"}}"#, s);
+                            let _ = db::case_events::append_case_event(
+                                &conn, case_id, "status_changed", &payload,
+                            );
                             anyhow::Ok(())
                         })
                         .await;
@@ -199,6 +203,10 @@ impl GpuiRoot {
                         .spawn(async move {
                             let conn = db::open_connection(&db_path)?;
                             db::cases::add_match_to_case(&conn, case_id, &mn, "")?;
+                            let payload = format!(r#"{{"match":"{}"}}"#, mn.replace('"', "\\\""));
+                            let _ = db::case_events::append_case_event(
+                                &conn, case_id, "match_linked", &payload,
+                            );
                             anyhow::Ok(())
                         })
                         .await;
@@ -232,6 +240,94 @@ impl GpuiRoot {
         .detach();
     }
 
+    pub(crate) fn load_case_history(
+        &mut self,
+        case_id: i64,
+        cx: &mut Context<Self>,
+    ) {
+        self.dna.cases_ui.history_loading = true;
+        cx.notify();
+        let db_path = self.db_path.clone();
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let conn = db::open_connection(&db_path)?;
+                            db::case_events::get_case_events(&conn, case_id)
+                        })
+                        .await;
+
+                    this.update(&mut cx, |this, cx| match result {
+                        Ok(events) => {
+                            this.handle_message(
+                                super::messages::AppMessage::CaseHistoryLoaded { case_id, events },
+                                cx,
+                            );
+                        }
+                        Err(e) => {
+                            log::error!("load_case_history error: {e:?}");
+                            this.dna.cases_ui.history_loading = false;
+                            cx.notify();
+                        }
+                    })
+                    .ok();
+                }
+            },
+        )
+        .detach();
+    }
+
+    pub(crate) fn add_case_note_async(
+        &mut self,
+        case_id: i64,
+        text: String,
+        cx: &mut Context<Self>,
+    ) {
+        let db_path = self.db_path.clone();
+        let t = text.clone();
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let conn = db::open_connection(&db_path)?;
+                            // Escape quotes in payload
+                            let safe = t.replace('\\', "\\\\").replace('"', "\\\"");
+                            let payload = format!(r#"{{"text":"{}"}}"#, safe);
+                            db::case_events::append_case_event(
+                                &conn, case_id, "note_added", &payload,
+                            )
+                        })
+                        .await;
+
+                    this.update(&mut cx, |this, cx| match result {
+                        Ok(()) => {
+                            // Clear the input and reload history
+                            this.dna.cases_ui.note_input.update(cx, |input, _cx| {
+                                input.set_content("");
+                            });
+                            this.handle_message(
+                                super::messages::AppMessage::LoadCaseHistory { case_id },
+                                cx,
+                            );
+                            this.mark_project_dirty();
+                        }
+                        Err(e) => {
+                            log::error!("add_case_note error: {e:?}");
+                        }
+                    })
+                    .ok();
+                }
+            },
+        )
+        .detach();
+    }
+
     pub(crate) fn remove_match_from_case_async(
         &mut self,
         case_id: i64,
@@ -249,6 +345,10 @@ impl GpuiRoot {
                         .spawn(async move {
                             let conn = db::open_connection(&db_path)?;
                             db::cases::remove_match_from_case(&conn, case_id, &mn)?;
+                            let payload = format!(r#"{{"match":"{}"}}"#, mn.replace('"', "\\\""));
+                            let _ = db::case_events::append_case_event(
+                                &conn, case_id, "match_removed", &payload,
+                            );
                             anyhow::Ok(())
                         })
                         .await;

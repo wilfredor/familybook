@@ -216,6 +216,7 @@ impl GpuiRoot {
         cx.notify();
 
         let db_path = self.db_path.clone();
+        let wiki_lang = self.lang.code().to_string();
         let runtime = match shared_worker_runtime() {
             Ok(rt) => rt,
             Err(err) => {
@@ -233,12 +234,15 @@ impl GpuiRoot {
         let (tx, rx) = tokio::sync::oneshot::channel::<
             Result<familybook::sync::historical::HistoricalSyncReport>,
         >();
+        let wiki_lang_for_result = wiki_lang.clone();
+        let db_path_for_result = db_path.clone();
         runtime.spawn(async move {
             let result = familybook::sync::historical::sync_historical_events_from_service(
                 &db_path,
                 year_from,
                 year_to,
                 &country,
+                &wiki_lang,
                 progress_for_task,
             )
             .await;
@@ -295,6 +299,20 @@ impl GpuiRoot {
                                 if report.stored_global > 0 || report.stored_local > 0 {
                                     this.mark_project_dirty();
                                 }
+                                // Persist the language used so we can invalidate on lang change.
+                                let lang_to_save = wiki_lang_for_result.clone();
+                                let db = db_path_for_result.clone();
+                                cx.background_executor()
+                                    .spawn(async move {
+                                        if let Ok(conn) = db::open_connection(&db) {
+                                            let _ = familybook::db::metadata::set(
+                                                &conn,
+                                                "historical_events_lang",
+                                                &lang_to_save,
+                                            );
+                                        }
+                                    })
+                                    .detach();
                                 this.set_info(format!(
                                     "History synced: {} years · global {} · local {} ({})",
                                     report.years_processed,
