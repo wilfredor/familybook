@@ -25,6 +25,7 @@ impl GpuiRoot {
             notes: snapshot.notes,
             sources: snapshot.sources,
             memories: snapshot.memories,
+            timeline: snapshot.timeline,
             siblings,
         })
     }
@@ -77,9 +78,11 @@ impl GpuiRoot {
         self.explorer.person_notes = snapshot.notes;
         self.explorer.person_sources = snapshot.sources;
         self.explorer.person_memories = snapshot.memories;
-        self.explorer.person_timeline.clear();
-        self.explorer.timeline_loaded = false;
-        self.explorer.timeline_loading = false;
+        self.explorer.person_timeline = snapshot.timeline;
+        self.explorer.person_hist_events.clear();
+        self.explorer.hist_events_loaded = false;
+        self.explorer.hist_events_loading = false;
+        self.explorer.hist_events_expanded = false;
         self.explorer.person_siblings = snapshot.siblings;
         // Load marriage facts for the newly loaded person.
         self.handle_message(crate::gui::messages::AppMessage::LoadMarriageFacts, cx);
@@ -138,8 +141,10 @@ impl GpuiRoot {
         self.explorer.person_sources.clear();
         self.explorer.person_memories.clear();
         self.explorer.person_timeline.clear();
-        self.explorer.timeline_loaded = false;
-        self.explorer.timeline_loading = false;
+        self.explorer.person_hist_events.clear();
+        self.explorer.hist_events_loaded = false;
+        self.explorer.hist_events_loading = false;
+        self.explorer.hist_events_expanded = false;
         self.explorer.expanded_historical_events.clear();
         // Dismiss any open relationship link panel and its state
         self.rel_link.mode = None;

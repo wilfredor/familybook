@@ -40,8 +40,7 @@ impl GpuiRoot {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
 
-        // Skip if there is no person loaded
-        if self.explorer.selected_person_id.is_none() {
+        if self.explorer.person_detail.is_none() {
             return div().into_any_element();
         }
 
@@ -55,10 +54,11 @@ impl GpuiRoot {
         let c_success = theme.tokens.colors.status.success;
         let c_warn = theme.tokens.colors.status.warning;
 
-        let timeline_loaded = self.explorer.timeline_loaded;
-        let timeline_loading = self.explorer.timeline_loading;
         let entries = &self.explorer.person_timeline;
-        let expanded_set = &self.explorer.expanded_historical_events;
+        let hist_entries = &self.explorer.person_hist_events;
+        let hist_loaded = self.explorer.hist_events_loaded;
+        let hist_loading = self.explorer.hist_events_loading;
+        let hist_expanded = self.explorer.hist_events_expanded;
 
         let mut col = div()
             .p_3()
@@ -69,251 +69,190 @@ impl GpuiRoot {
             .flex_col()
             .gap_0p5();
 
-        // Header row: label + count/status + load button
-        let header = {
-            let mut h = div()
+        // Section header
+        col = col.child(
+            div()
                 .flex()
-                .flex_row()
                 .items_center()
                 .gap_2()
                 .mb_1()
-                .child(div().text_sm().text_color(c_muted).child(t.timeline_tab));
-
-            if timeline_loading {
-                h = h.child(
-                    div()
-                        .text_size(gpui::px(9.0))
-                        .text_color(c_dim)
-                        .child("Cargando…"),
-                );
-            } else if timeline_loaded {
-                h = h.child(
+                .child(div().text_sm().text_color(c_muted).child(t.timeline_tab))
+                .child(
                     div()
                         .text_size(gpui::px(9.0))
                         .text_color(c_dim)
                         .child(format!("{} {}", entries.len(), t.timeline_event_label)),
-                );
-            } else {
-                // Not yet loaded — show "Cargar" button
-                h = h.child(
-                    div()
-                        .id("timeline-load-btn")
-                        .px_2()
-                        .py_0p5()
-                        .rounded(gpui::px(4.0))
-                        .border_1()
-                        .border_color(c_accent.opacity(0.5))
-                        .text_size(gpui::px(9.0))
-                        .text_color(c_accent)
-                        .cursor_pointer()
-                        .hover(|s| s.bg(c_accent.opacity(0.08)))
-                        .child("Cargar línea de tiempo")
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(|this, _, _, cx| {
-                                this.handle_message(
-                                    crate::gui::messages::AppMessage::LoadTimeline,
-                                    cx,
-                                );
-                            }),
-                        ),
-                );
-            }
-            h
-        };
-        col = col.child(header);
+                ),
+        );
 
-        // If not loaded yet, only show the header
-        if !timeline_loaded {
-            return col.into_any_element();
-        }
+        // ── Personal / family events (always shown) ──────────────────────────
+        for entry in entries.iter() {
+            let (dot_color, type_label): (gpui::Hsla, &str) = match entry.entry_type.as_str() {
+                "person_life"  => (c_success, t.event_type_life),
+                "person_fact"  => (c_accent, t.event_type_fact),
+                "family_event" => (c_warn, t.event_type_family),
+                _ => (c_dim, "—"),
+            };
 
-        // ── Separate personal/family events and historical events ────────────
-        // All historical events form ONE collapsible group (collapsed by default).
-        // Personal/family events are always shown individually.
-
-        let hist_group_key = "hist_all".to_string();
-        let hist_is_expanded = expanded_set.contains(&hist_group_key);
-
-        // Collect all historical entries in order
-        let hist_entries: Vec<&familybook::db::timeline::TimelineEntry> = entries
-            .iter()
-            .filter(|e| e.entry_type == "historical_event")
-            .collect();
-
-        // Render the single historical group header (if there are any)
-        if !hist_entries.is_empty() {
-            let count = hist_entries.len();
-            let toggle_icon = if hist_is_expanded { "−" } else { "+" };
-            let key_clone = hist_group_key.clone();
-
-            col = col.child(
-                div()
-                    .id(gpui::SharedString::from("hist_group_all"))
-                    .flex()
-                    .flex_row()
-                    .gap_2()
-                    .items_center()
-                    .py_0p5()
-                    .pl_1()
-                    .border_l_2()
-                    .border_color(c_dim)
-                    .cursor_pointer()
-                    .hover(|h| h.bg(c_bg.opacity(0.5)))
-                    .on_mouse_down(
-                        gpui::MouseButton::Left,
-                        cx.listener(move |this, _, _, cx| {
-                            this.handle_message(
-                                AppMessage::ToggleHistoricalEvent(key_clone.clone()),
-                                cx,
-                            );
-                        }),
-                    )
-                    .child(
-                        div()
-                            .w(gpui::px(12.0))
-                            .text_size(gpui::px(10.0))
-                            .font_weight(gpui::FontWeight::BOLD)
-                            .text_color(c_muted)
-                            .child(toggle_icon),
-                    )
-                    .child(
-                        div()
-                            .text_size(gpui::px(10.0))
-                            .text_color(c_muted)
-                            .child(format!("Eventos históricos ({count})")),
-                    ),
+            let mut content = div().flex().flex_col().gap_0p5().flex_1();
+            content = content.child(
+                div().text_xs().text_color(c_primary).child(entry.title.clone()),
             );
-
-            // Expanded: show all historical events with year labels
-            if hist_is_expanded {
-                for (g_idx, evt) in hist_entries.iter().enumerate() {
-                    let mut content = div().flex().flex_col().gap_0p5().flex_1();
-                    // Title — visible, secondary level
+            if let Some(desc) = &entry.description {
+                if !desc.trim().is_empty() {
                     content = content.child(
                         div()
-                            .text_xs()
+                            .text_size(gpui::px(9.0))
                             .text_color(c_secondary)
-                            .child(evt.title.clone()),
-                    );
-                    if let Some(desc) = &evt.description {
-                        if !desc.trim().is_empty() {
-                            content = content.child(
-                                div()
-                                    .text_size(gpui::px(9.0))
-                                    .text_color(c_muted)
-                                    .child(desc.chars().take(200).collect::<String>()),
-                            );
-                        }
-                    }
-                    if let Some(scope) = &evt.historical_scope {
-                        if !scope.trim().is_empty() {
-                            content = content.child(
-                                div()
-                                    .text_size(gpui::px(9.0))
-                                    .text_color(c_muted)
-                                    .child(format!("🌍 {scope}")),
-                            );
-                        }
-                    }
-                    col = col.child(
-                        div()
-                            .id(gpui::SharedString::from(format!("hist_evt_{g_idx}")))
-                            .flex()
-                            .flex_row()
-                            .gap_2()
-                            .items_start()
-                            .py_0p5()
-                            .pl_4()
-                            .border_l_2()
-                            .border_color(c_muted.opacity(0.3))
-                            .child(
-                                div()
-                                    .w(gpui::px(34.0))
-                                    .text_size(gpui::px(9.0))
-                                    .text_color(c_muted)
-                                    .flex_shrink_0()
-                                    .child(evt.year_label.clone()),
-                            )
-                            .child(content),
+                            .child(desc.chars().take(120).collect::<String>()),
                     );
                 }
             }
-        }
-
-        for entry in entries.iter() {
-            if entry.entry_type == "historical_event" {
-                continue; // already rendered above as a group
+            if let Some(place) = &entry.place {
+                if !place.trim().is_empty() {
+                    content = content.child(
+                        div()
+                            .text_size(gpui::px(9.0))
+                            .text_color(c_dim)
+                            .child(format!("📍 {place}")),
+                    );
+                }
             }
-            {
-                // Personal / family events — always fully expanded
-                let (dot_color, type_label): (gpui::Hsla, &str) = match entry.entry_type.as_str() {
-                    "person_life"  => (c_success, t.event_type_life),
-                    "person_fact"  => (c_accent, t.event_type_fact),
-                    "family_event" => (c_warn, t.event_type_family),
-                    _ => (c_dim, "—"),
-                };
 
-                let mut row = div()
+            col = col.child(
+                div()
                     .flex()
-                    .flex_row()
-                    .gap_2()
                     .items_start()
+                    .gap_2()
                     .py_0p5()
                     .border_l_2()
-                    .border_color(dot_color);
+                    .border_color(dot_color)
+                    .child(div().ml_1().w(gpui::px(12.0))) // indent spacer
+                    .child(
+                        div()
+                            .w(gpui::px(34.0))
+                            .text_size(gpui::px(9.0))
+                            .text_color(c_dim)
+                            .flex_shrink_0()
+                            .child(entry.year_label.clone()),
+                    )
+                    .child(
+                        div()
+                            .w(gpui::px(46.0))
+                            .text_size(gpui::px(9.0))
+                            .text_color(dot_color)
+                            .flex_shrink_0()
+                            .child(type_label),
+                    )
+                    .child(content),
+            );
+        }
 
-                // Spacer to align with group toggle icon
-                row = row.child(div().ml_1().w(gpui::px(12.0)));
+        // ── Historical events group (on-demand toggle) ────────────────────────
+        let toggle_icon = if hist_expanded { "−" } else { "+" };
+        let hist_label = if hist_loading {
+            "Eventos históricos (cargando…)".to_string()
+        } else if hist_loaded {
+            if hist_entries.is_empty() {
+                "Eventos históricos (sin datos para este periodo)".to_string()
+            } else {
+                format!("Eventos históricos ({})", hist_entries.len())
+            }
+        } else {
+            "Eventos históricos".to_string()
+        };
 
-                // Year badge
-                row = row.child(
+        col = col.child(
+            div()
+                .id(gpui::SharedString::from("hist_group_toggle"))
+                .flex()
+                .items_center()
+                .gap_2()
+                .py_0p5()
+                .pl_1()
+                .mt_1()
+                .border_l_2()
+                .border_color(c_dim)
+                .cursor_pointer()
+                .hover(|h| h.bg(c_dim.opacity(0.05)))
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, _, cx| {
+                        this.handle_message(AppMessage::ToggleHistoricalGroup, cx);
+                    }),
+                )
+                .child(
                     div()
-                        .w(gpui::px(34.0))
-                        .text_size(gpui::px(9.0))
-                        .text_color(c_dim)
-                        .child(entry.year_label.clone()),
-                );
-
-                // Type chip
-                row = row.child(
+                        .w(gpui::px(12.0))
+                        .text_size(gpui::px(10.0))
+                        .font_weight(gpui::FontWeight::BOLD)
+                        .text_color(c_muted)
+                        .child(toggle_icon),
+                )
+                .child(
                     div()
-                        .w(gpui::px(46.0))
-                        .text_size(gpui::px(9.0))
-                        .text_color(dot_color)
-                        .child(type_label),
-                );
+                        .text_size(gpui::px(10.0))
+                        .text_color(c_muted)
+                        .child(hist_label),
+                ),
+        );
 
-                // Title + description + place
+        // Expanded historical events
+        if hist_expanded && hist_loaded && hist_entries.is_empty() {
+            col = col.child(
+                div()
+                    .pl_5()
+                    .py_0p5()
+                    .text_size(gpui::px(9.0))
+                    .text_color(c_dim)
+                    .child("Sin eventos históricos registrados para este periodo."),
+            );
+        } else if hist_expanded && hist_loaded {
+            for (g_idx, evt) in hist_entries.iter().enumerate() {
                 let mut content = div().flex().flex_col().gap_0p5().flex_1();
                 content = content.child(
-                    div()
-                        .text_xs()
-                        .text_color(c_primary)
-                        .child(entry.title.clone()),
+                    div().text_xs().text_color(c_secondary).child(evt.title.clone()),
                 );
-                if let Some(desc) = &entry.description {
+                if let Some(desc) = &evt.description {
                     if !desc.trim().is_empty() {
                         content = content.child(
                             div()
                                 .text_size(gpui::px(9.0))
-                                .text_color(c_secondary)
-                                .child(desc.chars().take(120).collect::<String>()),
+                                .text_color(c_muted)
+                                .child(desc.chars().take(200).collect::<String>()),
                         );
                     }
                 }
-                if let Some(place) = &entry.place {
-                    if !place.trim().is_empty() {
+                if let Some(scope) = &evt.historical_scope {
+                    if !scope.trim().is_empty() {
                         content = content.child(
                             div()
                                 .text_size(gpui::px(9.0))
-                                .text_color(c_dim)
-                                .child(format!("📍 {place}")),
+                                .text_color(c_muted)
+                                .child(format!("🌍 {scope}")),
                         );
                     }
                 }
-                row = row.child(content);
-                col = col.child(row);
+                col = col.child(
+                    div()
+                        .id(gpui::SharedString::from(format!("hist_evt_{g_idx}")))
+                        .flex()
+                        .items_start()
+                        .gap_2()
+                        .py_0p5()
+                        .pl_4()
+                        .border_l_2()
+                        .border_color(c_muted.opacity(0.3))
+                        .child(
+                            div()
+                                .w(gpui::px(34.0))
+                                .text_size(gpui::px(9.0))
+                                .text_color(c_muted)
+                                .flex_shrink_0()
+                                .child(evt.year_label.clone()),
+                        )
+                        .child(content),
+                );
             }
         }
 

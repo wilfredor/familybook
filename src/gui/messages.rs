@@ -717,11 +717,11 @@ pub(crate) enum AppMessage {
     /// DB write completed.
     MarriageFactSaved,
 
-    // ─── Timeline on-demand (F31 revisión) ───────────────────────────────────
-    /// Trigger async load of the timeline for the current person.
-    LoadTimeline,
-    /// Timeline loaded from DB.
-    TimelineLoaded(Vec<familybook::db::timeline::TimelineEntry>),
+    // ─── Historical events on-demand ─────────────────────────────────────────
+    /// Toggle the historical events group — loads on first expand.
+    ToggleHistoricalGroup,
+    /// Historical events loaded from DB.
+    HistoricalEventsLoaded(Vec<familybook::db::timeline::TimelineEntry>),
 
     // ─── Anniversaries (F28) ──────────────────────────────────────────────────
     /// Trigger async load of upcoming anniversaries.

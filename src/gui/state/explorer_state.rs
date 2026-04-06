@@ -102,8 +102,11 @@ pub(crate) struct ExplorerState {
     pub(crate) person_sources: Vec<familybook::db::sources::RichPersonSourceRow>,
     pub(crate) person_memories: Vec<familybook::db::media::PersonMemoryRow>,
     pub(crate) person_timeline: Vec<familybook::db::timeline::TimelineEntry>,
-    pub(crate) timeline_loaded: bool,
-    pub(crate) timeline_loading: bool,
+    /// Historical events loaded on-demand (separate from personal/family timeline).
+    pub(crate) person_hist_events: Vec<familybook::db::timeline::TimelineEntry>,
+    pub(crate) hist_events_loaded: bool,
+    pub(crate) hist_events_loading: bool,
+    pub(crate) hist_events_expanded: bool,
     pub(crate) person_siblings: Vec<familybook::db::tree::PersonSummary>,
     /// Marriage facts for the current person's spouse relationships.
     pub(crate) marriage_facts: Vec<familybook::db::relationship_facts::RelationshipFactRow>,
@@ -223,8 +226,10 @@ impl ExplorerState {
             person_sources: Vec::new(),
             person_memories: Vec::new(),
             person_timeline: Vec::new(),
-            timeline_loaded: false,
-            timeline_loading: false,
+            person_hist_events: Vec::new(),
+            hist_events_loaded: false,
+            hist_events_loading: false,
+            hist_events_expanded: false,
             person_siblings: Vec::new(),
             marriage_facts: Vec::new(),
             marriage_editor: MarriageEditorState {

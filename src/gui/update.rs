@@ -2048,14 +2048,23 @@ impl GpuiRoot {
                 self.explorer.marriage_facts = facts;
                 cx.notify();
             }
-            AppMessage::LoadTimeline => {
-                if self.explorer.timeline_loading || self.explorer.timeline_loaded {
+            AppMessage::ToggleHistoricalGroup => {
+                if self.explorer.hist_events_loading {
+                    return; // already in-flight
+                }
+                if self.explorer.hist_events_loaded {
+                    // Just toggle expand/collapse
+                    self.explorer.hist_events_expanded = !self.explorer.hist_events_expanded;
+                    cx.notify();
                     return;
                 }
-                let Some(person_id) = self.explorer.selected_person_id.clone() else {
-                    return;
-                };
-                self.explorer.timeline_loading = true;
+                // First expand: load historical events then expand
+                let person_id = self.explorer.person_detail.as_ref()
+                    .map(|d| d.person.person_id.clone())
+                    .or_else(|| self.explorer.selected_person_id.clone());
+                let Some(person_id) = person_id else { return; };
+                self.explorer.hist_events_loading = true;
+                self.explorer.hist_events_expanded = true; // optimistic
                 cx.notify();
                 let db_path = self.db_path.clone();
                 cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
@@ -2065,19 +2074,18 @@ impl GpuiRoot {
                         let result = cx.background_executor()
                             .spawn(async move {
                                 let conn = familybook::db::open_connection(&db_path)?;
-                                let entries = familybook::db::timeline::get_person_timeline(&conn, &pid)?
-                                    .unwrap_or_default();
-                                anyhow::Ok(entries)
+                                familybook::db::timeline::get_person_historical_events(&conn, &pid)
                             })
                             .await;
                         this.update(&mut cx, |this, cx| {
-                            this.explorer.timeline_loading = false;
+                            this.explorer.hist_events_loading = false;
                             match result {
                                 Ok(entries) => {
-                                    this.handle_message(AppMessage::TimelineLoaded(entries), cx);
+                                    this.handle_message(AppMessage::HistoricalEventsLoaded(entries), cx);
                                 }
                                 Err(err) => {
-                                    this.set_error(format!("load timeline: {err:#}"));
+                                    this.explorer.hist_events_expanded = false;
+                                    this.set_error(format!("load historical events: {err:#}"));
                                     cx.notify();
                                 }
                             }
@@ -2085,10 +2093,10 @@ impl GpuiRoot {
                     }
                 }).detach();
             }
-            AppMessage::TimelineLoaded(entries) => {
-                self.explorer.person_timeline = entries;
-                self.explorer.timeline_loaded = true;
-                self.explorer.timeline_loading = false;
+            AppMessage::HistoricalEventsLoaded(entries) => {
+                self.explorer.person_hist_events = entries;
+                self.explorer.hist_events_loaded = true;
+                self.explorer.hist_events_loading = false;
                 cx.notify();
             }
             AppMessage::OpenMarriageEditor(spouse_id) => {

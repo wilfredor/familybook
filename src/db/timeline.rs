@@ -112,12 +112,7 @@ pub fn get_person_timeline(
 
     add_family_timeline_events(conn, person_id, &mut timeline)?;
 
-    if let Some(birth_year) = birth_year {
-        let current_year =
-            query_current_year(conn).context("query current year for get_person_timeline")?;
-        let end_year = death_year.unwrap_or(current_year);
-        add_historical_timeline_events(conn, birth_year, end_year, &mut timeline)?;
-    }
+    // Historical events are NOT included here — load them on-demand via get_person_historical_events.
 
     timeline.sort_by(|left, right| {
         left.year
@@ -267,6 +262,78 @@ fn add_family_timeline_events(
     }
 
     Ok(())
+}
+
+/// Count how many historical events exist for a person's lifetime (cheap, for showing/hiding the toggle).
+pub fn count_person_historical_events(conn: &Connection, person_id: &str) -> usize {
+    let row: Option<(Option<String>, Option<String>)> = conn
+        .query_row(
+            "SELECT birth_date, death_date FROM persons WHERE person_id = ?1",
+            params![person_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
+        .unwrap_or(None);
+
+    let Some((birth_date, death_date)) = row else {
+        return 0;
+    };
+
+    let birth_year = birth_date
+        .as_deref()
+        .and_then(|s| extract_year_i32(s).map(i64::from));
+    let Some(birth_year) = birth_year else {
+        return 0;
+    };
+    let death_year = death_date
+        .as_deref()
+        .and_then(|s| extract_year_i32(s).map(i64::from));
+    let current_year = query_current_year(conn).unwrap_or(2025);
+    let end_year = death_year.unwrap_or(current_year);
+
+    conn.query_row(
+        "SELECT COUNT(*) FROM historical_events WHERE start_year >= ?1 AND start_year <= ?2",
+        params![birth_year.saturating_sub(5), end_year.saturating_add(5)],
+        |row| row.get::<_, i64>(0),
+    )
+    .unwrap_or(0) as usize
+}
+
+/// Load historical events for a person on-demand (keyed by their birth/death years).
+pub fn get_person_historical_events(
+    conn: &Connection,
+    person_id: &str,
+) -> Result<Vec<TimelineEntry>> {
+    let row = conn
+        .query_row(
+            "SELECT birth_date, death_date FROM persons WHERE person_id = ?1",
+            params![person_id],
+            |row| Ok((row.get::<_, Option<String>>(0)?, row.get::<_, Option<String>>(1)?)),
+        )
+        .optional()
+        .context("query person for historical events")?;
+
+    let Some((birth_date, death_date)) = row else {
+        return Ok(vec![]);
+    };
+
+    let birth_year = birth_date
+        .as_deref()
+        .and_then(|s| extract_year_i32(s).map(i64::from));
+    let death_year = death_date
+        .as_deref()
+        .and_then(|s| extract_year_i32(s).map(i64::from));
+
+    let Some(birth_year) = birth_year else {
+        return Ok(vec![]);
+    };
+    let current_year = query_current_year(conn)?;
+    let end_year = death_year.unwrap_or(current_year);
+
+    let mut entries = Vec::new();
+    add_historical_timeline_events(conn, birth_year, end_year, &mut entries)?;
+    entries.sort_by_key(|e| e.year);
+    Ok(entries)
 }
 
 fn add_historical_timeline_events(

@@ -39,6 +39,7 @@ pub(crate) struct PersonDetailSnapshot {
     pub(crate) notes: Vec<familybook::db::media::PersonNoteRow>,
     pub(crate) sources: Vec<familybook::db::sources::RichPersonSourceRow>,
     pub(crate) memories: Vec<familybook::db::media::PersonMemoryRow>,
+    pub(crate) timeline: Vec<familybook::db::timeline::TimelineEntry>,
     pub(crate) siblings: Vec<familybook::db::tree::PersonSummary>,
 }
 
