@@ -1,4 +1,4 @@
-use gpui::{IntoElement, MouseButton, SharedString, div, prelude::*, px};
+use gpui::{IntoElement, MouseButton, MouseMoveEvent, SharedString, div, prelude::*, px};
 
 use crate::gui::GpuiRoot;
 use crate::gui::messages::AppMessage;
@@ -107,7 +107,6 @@ impl GpuiRoot {
 
         let name_el: gpui::AnyElement = if let Some(pname) = maybe_name {
             let pid_for_hover = r.related_person_id.clone();
-            let hover_key = format!("{rel_kind}-id-{}", r.related_person_id);
             div()
                 .id(SharedString::from(name_id))
                 .flex_1()
@@ -120,20 +119,54 @@ impl GpuiRoot {
                             r.related_person_id
                         )))
                         .on_hover(cx.listener({
-                            let hover_key = hover_key.clone();
+                            let pid_for_hover = pid_for_hover.clone();
                             move |this, hovered, _, cx| {
                                 if *hovered {
-                                    if this.person_id_tooltip.as_deref() != Some(hover_key.as_str())
+                                    if this.person_id_overlay_pid.is_some()
+                                        && this.person_id_overlay_pid.as_deref()
+                                            != Some(pid_for_hover.as_str())
                                     {
-                                        this.person_id_tooltip = Some(hover_key.clone());
-                                        this.person_id_tooltip_copied = None;
-                                        cx.notify();
+                                        return;
                                     }
-                                } else if this.person_id_tooltip.as_deref()
-                                    == Some(hover_key.as_str())
+                                    let entering = this.person_id_overlay_pid.as_deref()
+                                        != Some(pid_for_hover.as_str());
+                                    this.person_id_overlay_trigger_hovered = true;
+                                    this.person_id_overlay_hovered = false;
+                                    if entering {
+                                        this.person_id_overlay_anchor = None;
+                                        if this.person_id_overlay_pid.as_deref()
+                                            != Some(pid_for_hover.as_str())
+                                        {
+                                            this.person_id_overlay_copied_pid = None;
+                                        }
+                                    }
+                                    this.person_id_overlay_pid = Some(pid_for_hover.clone());
+                                    cx.notify();
+                                } else {
+                                    this.person_id_overlay_trigger_hovered = false;
+                                    if this.person_id_overlay_pid.as_deref()
+                                        == Some(pid_for_hover.as_str())
+                                    {
+                                        this.schedule_person_id_overlay_hide(
+                                            pid_for_hover.clone(),
+                                            cx,
+                                        );
+                                    }
+                                    cx.notify();
+                                }
+                            }
+                        }))
+                        .on_mouse_move(cx.listener({
+                            let pid_for_hover = pid_for_hover.clone();
+                            move |this, ev: &MouseMoveEvent, _, cx| {
+                                if this.person_id_overlay_pid.as_deref()
+                                    == Some(pid_for_hover.as_str())
+                                    && this.person_id_overlay_anchor.is_none()
                                 {
-                                    this.person_id_tooltip = None;
-                                    this.person_id_tooltip_copied = None;
+                                    this.person_id_overlay_anchor = Some((
+                                        f32::from(ev.position.x),
+                                        f32::from(ev.position.y),
+                                    ));
                                     cx.notify();
                                 }
                             }
@@ -150,12 +183,6 @@ impl GpuiRoot {
                                 this.load_person_detail_for_id(nav_pid.clone(), cx);
                             }),
                         ),
-                )
-                .child(
-                    self.person_id_hover_chip(pid_for_hover, hover_key.clone(), cx)
-                        .absolute()
-                        .left(px(0.0))
-                        .top(px(16.0)),
                 )
                 .into_any_element()
         } else {

@@ -1,4 +1,4 @@
-use gpui::{ClipboardItem, CursorStyle, MouseButton, div, img, prelude::*, px};
+use gpui::{ClipboardItem, CursorStyle, MouseButton, MouseMoveEvent, div, img, prelude::*, px};
 
 use crate::gui::messages::AppMessage;
 use crate::gui::{GpuiRoot, i18n};
@@ -118,16 +118,55 @@ impl GpuiRoot {
                             .flex_1()
                             .child({
                                 let name_copy = name.clone();
+                                let detail_pid_for_overlay = detail.person.person_id.clone();
                                 div()
                                     .id("detail-name-hover-trigger")
-                                    .on_hover(cx.listener(|this, hovered, _, cx| {
-                                        if *hovered
-                                            && this.person_id_tooltip.as_deref()
-                                                != Some("detail-id")
-                                        {
-                                            this.person_id_tooltip = Some("detail-id".to_string());
-                                            this.person_id_tooltip_copied = None;
-                                            cx.notify();
+                                    .on_hover(cx.listener({
+                                        let detail_pid_for_overlay = detail_pid_for_overlay.clone();
+                                        move |this, hovered, _, cx| {
+                                            if *hovered {
+                                                let entering = this.person_id_overlay_pid.as_deref()
+                                                    != Some(detail_pid_for_overlay.as_str());
+                                                this.person_id_overlay_trigger_hovered = true;
+                                                this.person_id_overlay_hovered = false;
+                                                if entering {
+                                                    this.person_id_overlay_anchor = None;
+                                                    if this.person_id_overlay_pid.as_deref()
+                                                        != Some(detail_pid_for_overlay.as_str())
+                                                    {
+                                                        this.person_id_overlay_copied_pid = None;
+                                                    }
+                                                }
+                                                this.person_id_overlay_pid =
+                                                    Some(detail_pid_for_overlay.clone());
+                                                cx.notify();
+                                            } else {
+                                                this.person_id_overlay_trigger_hovered = false;
+                                                if this.person_id_overlay_pid.as_deref()
+                                                    == Some(detail_pid_for_overlay.as_str())
+                                                {
+                                                    this.schedule_person_id_overlay_hide(
+                                                        detail_pid_for_overlay.clone(),
+                                                        cx,
+                                                    );
+                                                }
+                                                cx.notify();
+                                            }
+                                        }
+                                    }))
+                                    .on_mouse_move(cx.listener({
+                                        let detail_pid_for_overlay = detail_pid_for_overlay.clone();
+                                        move |this, ev: &MouseMoveEvent, _, cx| {
+                                            if this.person_id_overlay_pid.as_deref()
+                                                == Some(detail_pid_for_overlay.as_str())
+                                                && this.person_id_overlay_anchor.is_none()
+                                            {
+                                                this.person_id_overlay_anchor = Some((
+                                                    f32::from(ev.position.x),
+                                                    f32::from(ev.position.y),
+                                                ));
+                                                cx.notify();
+                                            }
                                         }
                                     }))
                                     .text_lg()
@@ -366,16 +405,6 @@ impl GpuiRoot {
                                         .child(t.connect_fs_to_download),
                                 )
                             })
-                            .child(
-                                self.person_id_hover_chip(
-                                    detail.person.person_id.clone(),
-                                    "detail-id",
-                                    cx,
-                                )
-                                .absolute()
-                                .left(px(0.0))
-                                .top(px(18.0)),
-                            ),
                     ), // close inner portrait+info div
             ); // close outer header div
         header

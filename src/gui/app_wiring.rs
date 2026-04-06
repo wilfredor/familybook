@@ -14,11 +14,10 @@ use super::i18n::{self, Lang};
 use super::messages::AppMessage;
 use super::*;
 use super::{
-    MenuAbout, MenuEditCopy, MenuEditCut, MenuEditPaste, MenuEditRedo, MenuEditSelectAll,
-    MenuEditUndo, MenuExportDnaAll, MenuExportDnaEthnicity, MenuExportDnaMatches,
-    MenuExportDnaSegments, MenuExportDnaTraits, MenuExportGedcom, MenuExportSqlite,
-    MenuExportTreePdf, MenuExportTreeSvg, MenuExportZip, MenuImportBackup, MenuImportFromFs,
-    MenuGoAnniversaries, MenuImportGedcom, MenuVerifyDb,
+    MenuAbout, MenuExportDnaAll, MenuExportDnaEthnicity, MenuExportDnaMatches, MenuExportDnaSegments,
+    MenuExportDnaTraits, MenuExportGedcom, MenuExportSqlite, MenuExportTreePdf, MenuExportTreeSvg,
+    MenuExportZip, MenuGoAnniversaries, MenuImportBackup, MenuImportFromFs, MenuImportGedcom,
+    MenuVerifyDb,
 };
 
 /// Asset source that maps `/assets/<rel>` virtual paths to real files under `assets_path`.
@@ -207,19 +206,6 @@ pub(crate) fn build_menus(lang: Lang) -> Vec<Menu> {
             ],
         },
         Menu {
-            name: t.menu_edit.into(),
-            items: vec![
-                MenuItem::action(t.menu_undo, MenuEditUndo),
-                MenuItem::action(t.menu_redo, MenuEditRedo),
-                MenuItem::separator(),
-                MenuItem::action(t.menu_cut, MenuEditCut),
-                MenuItem::action(t.menu_copy, MenuEditCopy),
-                MenuItem::action(t.menu_paste, MenuEditPaste),
-                MenuItem::separator(),
-                MenuItem::action(t.menu_select_all, MenuEditSelectAll),
-            ],
-        },
-        Menu {
             name: t.menu_goto.into(),
             items: vec![
                 MenuItem::action(t.menu_people, MenuGoExplorer),
@@ -292,13 +278,6 @@ pub(crate) fn setup_native_app_menu(cx: &mut App, lang: Lang) {
     });
     cx.on_action(|_: &MenuCloseProject, cx| dispatch_message(AppMessage::CloseProject, cx));
     cx.on_action(|_: &MenuRecentFbooks, cx| dispatch_message(AppMessage::ShowRecentFbooks, cx));
-    // Edit menu — Undo/Redo for person edits; Cut/Copy/Paste/SelectAll delegated to text fields
-    cx.on_action(|_: &MenuEditUndo, cx| dispatch_message(AppMessage::UndoPersonEdit, cx));
-    cx.on_action(|_: &MenuEditRedo, cx| dispatch_message(AppMessage::RedoPersonEdit, cx));
-    cx.on_action(|_: &MenuEditCut, _cx| {});
-    cx.on_action(|_: &MenuEditCopy, _cx| {});
-    cx.on_action(|_: &MenuEditPaste, _cx| {});
-    cx.on_action(|_: &MenuEditSelectAll, _cx| {});
     // Import submenu
     cx.on_action(|_: &MenuImportGedcom, cx| dispatch_message(AppMessage::ImportGedcom, cx));
     cx.on_action(|_: &MenuImportBackup, cx| dispatch_message(AppMessage::ImportBackup, cx));

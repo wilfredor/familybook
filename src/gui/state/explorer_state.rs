@@ -128,8 +128,11 @@ pub(crate) struct ExplorerState {
     // Batch selection
     pub(crate) batch_mode: bool,
     pub(crate) batch_selected: std::collections::HashSet<String>,
-    pub(crate) batch_birth_place_input: Entity<GpuiTextInput>,
     pub(crate) batch_death_place_input: Entity<GpuiTextInput>,
+    pub(crate) people_list_width: f32,
+    pub(crate) people_list_resizing: bool,
+    pub(crate) people_list_resize_start_x: f32,
+    pub(crate) people_list_resize_start_width: f32,
 
     // Pagination
     pub(crate) people_page: usize,
@@ -252,8 +255,11 @@ impl ExplorerState {
             places_death_suggestions: Vec::new(),
             batch_mode: false,
             batch_selected: std::collections::HashSet::new(),
-            batch_birth_place_input: cx.new(|cx| GpuiTextInput::new(cx, "Birth place…")),
             batch_death_place_input: cx.new(|cx| GpuiTextInput::new(cx, "Death place…")),
+            people_list_width: 260.0,
+            people_list_resizing: false,
+            people_list_resize_start_x: 0.0,
+            people_list_resize_start_width: 260.0,
             people_page: 0,
             person_media_page: 0,
             person_media_filter: 0,

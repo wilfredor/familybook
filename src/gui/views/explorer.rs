@@ -1,4 +1,9 @@
-use gpui::{ClipboardItem, Context, IntoElement, MouseButton, SharedString, div, prelude::*, px};
+use std::time::Duration;
+
+use gpui::{
+    ClipboardItem, Context, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
+    MouseUpEvent, SharedString, Window, div, prelude::*, px,
+};
 
 use crate::gui::messages::AppMessage;
 use crate::gui::ui::primitives::{
@@ -8,6 +13,107 @@ use crate::gui::views::person_form::FormContext;
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE, i18n};
 
 impl GpuiRoot {
+    const EXPLORER_LIST_MIN_WIDTH: f32 = 220.0;
+    const EXPLORER_DETAIL_MIN_WIDTH: f32 = 320.0;
+
+    fn clamp_explorer_list_width(&self, width: f32, window: &Window) -> f32 {
+        let viewport = window.viewport_size();
+        let max_width = (f32::from(viewport.width) - Self::EXPLORER_DETAIL_MIN_WIDTH)
+            .max(Self::EXPLORER_LIST_MIN_WIDTH);
+        width.clamp(Self::EXPLORER_LIST_MIN_WIDTH, max_width)
+    }
+
+    pub(crate) fn clear_person_id_overlay(&mut self) {
+        self.person_id_overlay_pid = None;
+        self.person_id_overlay_anchor = None;
+        self.person_id_overlay_copied_pid = None;
+        self.person_id_overlay_hovered = false;
+        self.person_id_overlay_trigger_hovered = false;
+    }
+
+    pub(crate) fn schedule_person_id_overlay_hide(
+        &mut self,
+        expected_pid: String,
+        cx: &mut Context<Self>,
+    ) {
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    cx.background_executor()
+                        .timer(Duration::from_millis(450))
+                        .await;
+                    this.update(&mut cx, |this, cx| {
+                        let same_pid = this.person_id_overlay_pid.as_deref()
+                            == Some(expected_pid.as_str());
+                        if same_pid
+                            && !this.person_id_overlay_trigger_hovered
+                            && !this.person_id_overlay_hovered
+                        {
+                            this.clear_person_id_overlay();
+                            cx.notify();
+                        }
+                    })
+                    .ok();
+                }
+            },
+        )
+        .detach();
+    }
+
+    fn on_explorer_splitter_mouse_down(
+        &mut self,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if event.button != MouseButton::Left {
+            return;
+        }
+        self.explorer.people_list_resizing = true;
+        self.explorer.people_list_resize_start_x = f32::from(event.position.x);
+        self.explorer.people_list_resize_start_width = self.explorer.people_list_width;
+        window.prevent_default();
+        cx.notify();
+    }
+
+    fn on_explorer_splitter_mouse_move(
+        &mut self,
+        event: &MouseMoveEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.explorer.people_list_resizing {
+            return;
+        }
+        if event.pressed_button != Some(MouseButton::Left) {
+            self.explorer.people_list_resizing = false;
+            cx.notify();
+            return;
+        }
+
+        let dx = f32::from(event.position.x) - self.explorer.people_list_resize_start_x;
+        let desired = self.explorer.people_list_resize_start_width + dx;
+        let clamped = self.clamp_explorer_list_width(desired, window);
+        if (clamped - self.explorer.people_list_width).abs() > 0.5 {
+            self.explorer.people_list_width = clamped;
+            cx.notify();
+        }
+    }
+
+    fn on_explorer_splitter_mouse_up(
+        &mut self,
+        _event: &MouseUpEvent,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.explorer.people_list_resizing {
+            return;
+        }
+        self.explorer.people_list_resizing = false;
+        cx.notify();
+    }
+
     pub(crate) fn person_id_hover_chip(
         &self,
         person_id: impl Into<String>,
@@ -151,7 +257,141 @@ impl GpuiRoot {
         chip
     }
 
-    pub(crate) fn render_explorer(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn person_id_overlay_chip(
+        &self,
+        person_id: impl Into<String>,
+        cx: &mut Context<Self>,
+    ) -> gpui::Div {
+        let theme = &self.theme;
+        let t = crate::gui::i18n::t(self.lang);
+        let pid = person_id.into();
+
+        // Look up the FamilySearch external ID for this person, if any.
+        let fs_id: Option<String> = self
+            .explorer
+            .person_lookup
+            .iter()
+            .find(|p| p.person_id == pid)
+            .and_then(|p| p.fs_id.clone());
+
+        let fs_id_differs = fs_id.as_deref().is_some_and(|f| f != pid.as_str());
+        let copied = self.person_id_overlay_copied_pid.as_deref() == Some(pid.as_str());
+        let copy_symbol = if copied { "✓" } else { "⧉" };
+        let copy_color = if copied {
+            theme.tokens.colors.status.success
+        } else {
+            theme.tokens.colors.accent.default
+        };
+
+        let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
+        let chip_bg = if is_win95 {
+            theme.tokens.colors.bg.elevated
+        } else {
+            theme.tokens.colors.bg.selected
+        };
+        let mut chip = div()
+            .px_2()
+            .py_1()
+            .rounded(px(theme.tokens.density.radius.md))
+            .border_2()
+            .border_color(theme.tokens.colors.accent.default)
+            .bg(chip_bg)
+            .shadow_md()
+            .flex()
+            .flex_col()
+            .gap_0p5()
+            .text_xs()
+            .line_height(theme.line_height_tight());
+        if is_win95 {
+            chip = chip.rounded(px(0.0));
+        }
+
+        let show_fs_row = fs_id.is_some();
+        let fs_display = fs_id.clone().unwrap_or_else(|| pid.clone());
+        if show_fs_row {
+            let fs_val = fs_display.clone();
+            let pid_for_copy = pid.clone();
+            chip = chip.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .child("FS"),
+                    )
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.accent.default)
+                            .child(fs_val.clone()),
+                    )
+                    .child(
+                        div()
+                            .cursor_pointer()
+                            .text_color(copy_color)
+                            .child(copy_symbol)
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    cx.write_to_clipboard(ClipboardItem::new_string(
+                                        fs_val.clone(),
+                                    ));
+                                    this.person_id_overlay_copied_pid = Some(pid_for_copy.clone());
+                                    cx.notify();
+                                }),
+                            ),
+                    ),
+            );
+        }
+
+        if !show_fs_row || fs_id_differs {
+            let pid_row = pid.clone();
+            let pid_for_copy = pid.clone();
+            chip = chip.child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.disabled)
+                            .child(t.col_id),
+                    )
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .child(pid_row.clone()),
+                    )
+                    .child(
+                        div()
+                            .cursor_pointer()
+                            .text_color(theme.tokens.colors.text.disabled)
+                            .child(copy_symbol)
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(move |this, _, _, cx| {
+                                    cx.stop_propagation();
+                                    cx.write_to_clipboard(ClipboardItem::new_string(
+                                        pid_row.clone(),
+                                    ));
+                                    this.person_id_overlay_copied_pid = Some(pid_for_copy.clone());
+                                    cx.notify();
+                                }),
+                            ),
+                    ),
+            );
+        }
+
+        chip
+    }
+
+    pub(crate) fn render_explorer(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let filter = self.search_input.read(cx).content().to_lowercase();
@@ -164,6 +404,8 @@ impl GpuiRoot {
         let filter_gender = self.explorer.filter_gender.clone();
         let filter_panel_open = self.explorer.filter_panel_open;
         let has_active_filters = filter_deceased != 0 || filter_gender.is_some();
+        self.explorer.people_list_width =
+            self.clamp_explorer_list_width(self.explorer.people_list_width, window);
 
         let filtered: Vec<_> = self
             .explorer
@@ -213,11 +455,10 @@ impl GpuiRoot {
         let people_loading = self.explorer.people_lookup_loading;
         let batch_mode = self.explorer.batch_mode;
         let batch_selected_count = self.explorer.batch_selected.len();
-        let batch_birth_place_input = self.explorer.batch_birth_place_input.clone();
         let batch_death_place_input = self.explorer.batch_death_place_input.clone();
 
         let mut list_col = app_panel(theme, PanelVariant::Muted)
-            .w(px(260.0))
+            .w(px(self.explorer.people_list_width))
             .h_full()
             .flex()
             .flex_col()
@@ -495,29 +736,7 @@ impl GpuiRoot {
                                     ),
                             ),
                     )
-                    // Row 2: birth place input + apply
-                    .child(
-                        div()
-                            .flex()
-                            .gap_1()
-                            .items_center()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .child(batch_birth_place_input.into_any_element()),
-                            )
-                            .child(
-                                button(theme, t.batch_apply_birth_place, ButtonVariant::Subtle, ControlSize::Xs, batch_selected_count == 0)
-                                    .id("batch_set_birth_btn")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        let val = this.explorer.batch_birth_place_input.read(cx).content().to_string();
-                                        if !val.trim().is_empty() {
-                                            this.handle_message(AppMessage::BatchApplyBirthPlace(val), cx);
-                                        }
-                                    })),
-                            ),
-                    )
-                    // Row 3: death place input + apply
+                    // Row 2: death place input + apply
                     .child(
                         div()
                             .flex()
@@ -539,7 +758,7 @@ impl GpuiRoot {
                                     })),
                             ),
                     )
-                    // Row 4: mark deceased
+                    // Row 3: mark deceased
                     .child(
                         button(theme, t.batch_mark_deceased, ButtonVariant::Subtle, ControlSize::Xs, batch_selected_count == 0)
                             .id("batch_mark_deceased_btn")
@@ -665,19 +884,44 @@ impl GpuiRoot {
             .flex()
             .flex_row()
             .bg(theme.tokens.colors.bg.app)
+            .on_mouse_move(cx.listener(Self::on_explorer_splitter_mouse_move))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(Self::on_explorer_splitter_mouse_up),
+            )
+            .on_mouse_up_out(
+                MouseButton::Left,
+                cx.listener(Self::on_explorer_splitter_mouse_up),
+            )
             .child(list_col)
             .child(
                 div()
-                    .w(px(1.0))
+                    .id("explorer-splitter")
+                    .w(px(8.0))
                     .h_full()
-                    .bg(theme.tokens.colors.border.default),
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_ew_resize()
+                    .on_mouse_down(
+                        MouseButton::Left,
+                        cx.listener(Self::on_explorer_splitter_mouse_down),
+                    )
+                    .hover(|this| this.bg(gpui::rgba(0x00000012)))
+                    .child(
+                        div().w(px(1.0)).h_full().bg(if self.explorer.people_list_resizing {
+                            theme.tokens.colors.accent.default
+                        } else {
+                            theme.tokens.colors.border.default
+                        }),
+                    ),
             )
             .child(
                 div()
                     .id("explorer-detail-scroll")
                     .flex_grow()
                     .h_full()
-                    .overflow_scroll()
+                    .overflow_y_scroll()
                     .scrollbar_width(gpui::px(8.0))
                     .child(detail_panel),
             )

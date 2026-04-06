@@ -83,7 +83,6 @@ pub(crate) enum AppMessage {
     BatchTogglePerson(String),
     BatchSelectAll,
     BatchClearSelection,
-    BatchApplyBirthPlace(String),
     BatchApplyDeathPlace(String),
     BatchMarkDeceased,
     /// Quick inline set of birth/death place from the facts panel (no full edit mode needed).
@@ -525,10 +524,6 @@ pub(crate) enum AppMessage {
     ExportBookPdf,
     /// Export a family group sheet for the given person as an HTML file.
     ExportFamilyGroupSheet(String),
-    /// Switch book view tab: 0 = visual preview, 1 = Markdown source.
-    SetBookViewTab(u8),
-    /// Scroll/highlight the given person_id in the visual book preview.
-    BookScrollToPerson(String),
 
     // ─── Sync / FamilySearch ────────────────────────────────────────────────────
     /// Start a FamilySearch sync operation.

@@ -1,5 +1,6 @@
 use super::*;
 use crate::gui::{i18n, messages::AppMessage};
+use gpui::InteractiveElement;
 
 impl Render for GpuiRoot {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -18,7 +19,7 @@ impl Render for GpuiRoot {
         } else {
             match self.active_view {
                 View::Tree => self.render_tree_view(window, cx).into_any_element(),
-                View::Explorer => self.render_explorer(cx).into_any_element(),
+                View::Explorer => self.render_explorer(window, cx).into_any_element(),
                 View::Connections => self.render_connections(cx).into_any_element(),
                 View::Dna => self.render_dna(cx),
                 View::Historical => self.render_historical(cx).into_any_element(),
@@ -63,8 +64,23 @@ impl Render for GpuiRoot {
             .on_any_mouse_down(cx.listener(|this, _, _, cx| {
                 let had_tooltip = this.person_id_tooltip.take().is_some();
                 let had_copied = this.person_id_tooltip_copied.take().is_some();
+                let had_overlay_pid = this.person_id_overlay_pid.take().is_some();
+                let had_overlay_anchor = this.person_id_overlay_anchor.take().is_some();
+                let had_overlay_copied = this.person_id_overlay_copied_pid.take().is_some();
+                let had_overlay_hovered = this.person_id_overlay_hovered;
+                let had_overlay_trigger_hovered = this.person_id_overlay_trigger_hovered;
+                this.person_id_overlay_hovered = false;
+                this.person_id_overlay_trigger_hovered = false;
                 let had_wizard_menu = std::mem::take(&mut this.wizard_import_menu_open);
-                if had_tooltip || had_copied || had_wizard_menu {
+                if had_tooltip
+                    || had_copied
+                    || had_overlay_pid
+                    || had_overlay_anchor
+                    || had_overlay_copied
+                    || had_overlay_hovered
+                    || had_overlay_trigger_hovered
+                    || had_wizard_menu
+                {
                     cx.notify();
                 }
             }))
@@ -148,6 +164,35 @@ impl Render for GpuiRoot {
                                 this.handle_message(AppMessage::DismissNotice, cx);
                             })),
                     ),
+            );
+        }
+
+        if let (Some(pid), Some((anchor_x, anchor_y))) = (
+            self.person_id_overlay_pid.clone(),
+            self.person_id_overlay_anchor,
+        ) {
+            let vp = window.viewport_size();
+            let mut left = anchor_x + 10.0;
+            let mut top = anchor_y + 8.0;
+            let max_left = (f32::from(vp.width) - 300.0).max(8.0);
+            let max_top = (f32::from(vp.height) - 120.0).max(8.0);
+            left = left.clamp(8.0, max_left);
+            top = top.clamp(8.0, max_top);
+
+            root = root.child(
+                div()
+                    .id("person-id-overlay-layer")
+                    .absolute()
+                    .left(px(left))
+                    .top(px(top))
+                    .on_hover(cx.listener(|this, hovered, _, cx| {
+                        this.person_id_overlay_hovered = *hovered;
+                        if !*hovered && !this.person_id_overlay_trigger_hovered {
+                            this.clear_person_id_overlay();
+                        }
+                        cx.notify();
+                    }))
+                    .child(self.person_id_overlay_chip(pid, cx)),
             );
         }
 

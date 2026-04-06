@@ -471,15 +471,8 @@ pub(crate) struct GpuiRoot {
 
     // ─── Book (Fase 25) ──────────────────────────────────────────────────────
     pub(crate) book_markdown: Option<String>,
-    pub(crate) book_structured: Option<familybook::db::book::BookStructuredView>,
     pub(crate) book_loaded: bool,
     pub(crate) book_loading: bool,
-    /// 0 = visual preview, 1 = Markdown source
-    pub(crate) book_view_tab: u8,
-    /// Custom book introduction text prepended to the generated Markdown.
-    pub(crate) book_intro_input: Entity<GpuiTextInput>,
-    /// Currently highlighted person in the book preview (TOC click).
-    pub(crate) book_selected_pid: Option<String>,
 
     // ─── FBook I/O ───────────────────────────────────────────────────────────
     pub(crate) fbook_busy: bool,
@@ -510,6 +503,11 @@ pub(crate) struct GpuiRoot {
     // ─── Person ID tooltip ───────────────────────────────────────────────────
     pub(crate) person_id_tooltip: Option<String>,
     pub(crate) person_id_tooltip_copied: Option<String>,
+    pub(crate) person_id_overlay_pid: Option<String>,
+    pub(crate) person_id_overlay_anchor: Option<(f32, f32)>,
+    pub(crate) person_id_overlay_copied_pid: Option<String>,
+    pub(crate) person_id_overlay_hovered: bool,
+    pub(crate) person_id_overlay_trigger_hovered: bool,
 
     // ─── Recent projects modal ───────────────────────────────────────────────
     pub(crate) wizard_import_menu_open: bool,
@@ -599,12 +597,8 @@ impl GpuiRoot {
             stats_longevity_expanded: true,
             stats_surnames_expanded: true,
             book_markdown: None,
-            book_structured: None,
             book_loaded: false,
             book_loading: false,
-            book_view_tab: 0,
-            book_intro_input: cx.new(|cx| GpuiTextInput::new(cx, "Prólogo / introducción personalizada…")),
-            book_selected_pid: None,
             fbook_busy: false,
             current_fbook_path: None,
             project_dirty: false,
@@ -623,6 +617,11 @@ impl GpuiRoot {
             settings_open: false,
             person_id_tooltip: None,
             person_id_tooltip_copied: None,
+            person_id_overlay_pid: None,
+            person_id_overlay_anchor: None,
+            person_id_overlay_copied_pid: None,
+            person_id_overlay_hovered: false,
+            person_id_overlay_trigger_hovered: false,
             wizard_import_menu_open: false,
             showing_recent_fbooks: false,
             confirm_close_project: false,

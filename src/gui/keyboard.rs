@@ -88,6 +88,14 @@ impl GpuiRoot {
                 self.person_id_tooltip_copied = None;
                 handled = true;
             }
+            if self.person_id_overlay_pid.take().is_some()
+                || self.person_id_overlay_anchor.take().is_some()
+                || self.person_id_overlay_copied_pid.take().is_some()
+            {
+                self.person_id_overlay_hovered = false;
+                self.person_id_overlay_trigger_hovered = false;
+                handled = true;
+            }
             if self.wizard_import_menu_open {
                 self.wizard_import_menu_open = false;
                 handled = true;

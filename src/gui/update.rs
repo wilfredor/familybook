@@ -147,36 +147,6 @@ impl GpuiRoot {
                 self.explorer.batch_selected.clear();
                 cx.notify();
             }
-            AppMessage::BatchApplyBirthPlace(place) => {
-                let ids: Vec<String> = self.explorer.batch_selected.iter().cloned().collect();
-                let db_path = self.db_path.clone();
-                let place_clone = place.clone();
-                cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-                    let mut cx = cx.clone();
-                    async move {
-                        let result = cx
-                            .background_executor()
-                            .spawn(async move {
-                                let conn = familybook::db::open_connection(&db_path)?;
-                                familybook::db::people::batch_set_birth_place(&conn, &ids, &place_clone)
-                            })
-                            .await;
-                        let _ = this.update(&mut cx, |this, cx: &mut gpui::Context<Self>| {
-                            match result {
-                                Ok(n) => {
-                                    this.explorer.batch_selected.clear();
-                                    this.explorer.batch_mode = false;
-                                    this.load_people_lookup_async(false, cx);
-                                    this.mark_project_dirty();
-                                    this.set_info(format!("Birth place updated for {n} persons"));
-                                }
-                                Err(e) => this.set_error(format!("batch birth place: {e:#}")),
-                            }
-                            cx.notify();
-                        });
-                    }
-                }).detach();
-            }
             AppMessage::BatchApplyDeathPlace(place) => {
                 let ids: Vec<String> = self.explorer.batch_selected.iter().cloned().collect();
                 let db_path = self.db_path.clone();
@@ -1418,15 +1388,6 @@ impl GpuiRoot {
             AppMessage::ExportFamilyGroupSheet(pid) => {
                 self.export_family_group_sheet_async(pid, cx);
             }
-            AppMessage::SetBookViewTab(tab) => {
-                self.book_view_tab = tab;
-                cx.notify();
-            }
-            AppMessage::BookScrollToPerson(pid) => {
-                self.book_selected_pid = Some(pid);
-                cx.notify();
-            }
-
             // ─── Sync / FamilySearch ──────────────────────────────────────────────
             AppMessage::StartSync => {
                 if let Err(e) = self.start_sync_worker(crate::gui::FsWorkerMode::Sync, cx) {
