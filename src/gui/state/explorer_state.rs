@@ -108,6 +108,10 @@ pub(crate) struct ExplorerState {
     pub(crate) hist_events_loading: bool,
     pub(crate) hist_events_expanded: bool,
     pub(crate) person_siblings: Vec<familybook::db::tree::PersonSummary>,
+    /// Descendants tree for the current person, loaded on-demand.
+    pub(crate) person_descendants: Option<std::sync::Arc<familybook::db::tree::DescendantsTree>>,
+    pub(crate) descendants_loading: bool,
+    pub(crate) descendants_expanded: bool,
     /// Marriage facts for the current person's spouse relationships.
     pub(crate) marriage_facts: Vec<familybook::db::relationship_facts::RelationshipFactRow>,
     /// Marriage date/place inline editor.
@@ -231,6 +235,9 @@ impl ExplorerState {
             hist_events_loading: false,
             hist_events_expanded: false,
             person_siblings: Vec::new(),
+            person_descendants: None,
+            descendants_loading: false,
+            descendants_expanded: false,
             marriage_facts: Vec::new(),
             marriage_editor: MarriageEditorState {
                 open: false,

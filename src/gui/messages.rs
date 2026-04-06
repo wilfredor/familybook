@@ -717,6 +717,12 @@ pub(crate) enum AppMessage {
     /// DB write completed.
     MarriageFactSaved,
 
+    // ─── Descendants tree on-demand (F33) ────────────────────────────────────
+    /// Toggle the descendants section — loads on first expand.
+    ToggleDescendantsSection,
+    /// Descendants tree loaded.
+    DescendantsLoaded(std::sync::Arc<familybook::db::tree::DescendantsTree>),
+
     // ─── Historical events on-demand ─────────────────────────────────────────
     /// Toggle the historical events group — loads on first expand.
     ToggleHistoricalGroup,

@@ -83,6 +83,9 @@ impl GpuiRoot {
         self.explorer.hist_events_loaded = false;
         self.explorer.hist_events_loading = false;
         self.explorer.hist_events_expanded = false;
+        self.explorer.person_descendants = None;
+        self.explorer.descendants_loading = false;
+        self.explorer.descendants_expanded = false;
         self.explorer.person_siblings = snapshot.siblings;
         // Load marriage facts for the newly loaded person.
         self.handle_message(crate::gui::messages::AppMessage::LoadMarriageFacts, cx);
@@ -145,6 +148,9 @@ impl GpuiRoot {
         self.explorer.hist_events_loaded = false;
         self.explorer.hist_events_loading = false;
         self.explorer.hist_events_expanded = false;
+        self.explorer.person_descendants = None;
+        self.explorer.descendants_loading = false;
+        self.explorer.descendants_expanded = false;
         self.explorer.expanded_historical_events.clear();
         // Dismiss any open relationship link panel and its state
         self.rel_link.mode = None;

@@ -81,6 +81,7 @@ impl GpuiRoot {
 
         let bio_section = self.render_bio_section(detail);
 
+        let descendants_section = self.render_descendants_section(cx);
         let timeline_section = self.render_timeline_section(cx);
 
         let notes_section = self.render_notes_section(cx);
@@ -104,6 +105,7 @@ impl GpuiRoot {
             .child(edit_section)
             .child(facts_col)
             .child(rels_col)
+            .child(descendants_section)
             .child(timeline_section)
             .child(notes_section)
             .child(sources_section)
