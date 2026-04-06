@@ -24,18 +24,15 @@ impl GpuiRoot {
                         };
                         let markdown = db::book::generate_book_markdown(&conn, root_id, "es")
                             .context("generate book markdown")?;
-                        let structured = db::book::generate_book_structured(&conn, root_id, "es")
-                            .context("generate book structured")?;
-                        Ok::<_, anyhow::Error>((markdown, structured))
+                        Ok::<_, anyhow::Error>(markdown)
                     })
                     .await;
 
                 this.update(&mut cx, |this, cx| {
                     this.book_loading = false;
                     match result {
-                        Ok((markdown, structured)) => {
+                        Ok(markdown) => {
                             this.book_markdown = Some(markdown);
-                            this.book_structured = Some(structured);
                             this.book_loaded = true;
                         }
                         Err(err) => this.set_error(format!("book: {err:#}")),

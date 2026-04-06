@@ -878,8 +878,6 @@ impl GpuiRoot {
         self.book_loaded = false;
         self.book_loading = false;
         self.book_markdown = None;
-        self.book_structured = None;
-        self.book_selected_pid = None;
         self.db_status = None;
         self.db_status_loading = false;
         self.dna.loaded = false;
