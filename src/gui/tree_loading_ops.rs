@@ -352,30 +352,32 @@ impl GpuiRoot {
         let db_path = self.db_path.clone();
         let depth = self.tree.pedigree_depth;
         self.tree.descendants = None;
-        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-            let mut cx = cx.clone();
-            async move {
-                let result = cx
-                    .background_executor()
-                    .spawn(async move {
-                        let conn = db::open_connection(&db_path)?;
-                        familybook::db::tree::load_descendants_tree(&conn, &root_id, depth)
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let conn = db::open_connection(&db_path)?;
+                            familybook::db::tree::load_descendants_tree(&conn, &root_id, depth)
+                        })
+                        .await;
+                    this.update(&mut cx, |this, cx| {
+                        match result {
+                            Ok(tree) => {
+                                this.tree.descendants = Some(std::sync::Arc::new(tree));
+                            }
+                            Err(e) => {
+                                log::warn!("load descendants failed: {e:#}");
+                            }
+                        }
+                        cx.notify();
                     })
-                    .await;
-                this.update(&mut cx, |this, cx| {
-                    match result {
-                        Ok(tree) => {
-                            this.tree.descendants = Some(std::sync::Arc::new(tree));
-                        }
-                        Err(e) => {
-                            log::warn!("load descendants failed: {e:#}");
-                        }
-                    }
-                    cx.notify();
-                })
-                .ok();
-            }
-        })
+                    .ok();
+                }
+            },
+        )
         .detach();
     }
 }

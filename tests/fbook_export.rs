@@ -52,8 +52,7 @@ fn import_manifest_accepts_old_files_without_identity_fields() -> Result<()> {
         "includes_media": false
     });
 
-    let manifest: familybook::fbook::import::FbookManifest =
-        serde_json::from_value(manifest_json)?;
+    let manifest: familybook::fbook::import::FbookManifest = serde_json::from_value(manifest_json)?;
     assert!(manifest.project_uuid.is_none());
     assert!(manifest.project_title.is_none());
     assert!(manifest.last_saved_at.is_none());

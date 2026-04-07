@@ -83,15 +83,11 @@ pub struct DnaConflict {
 ///
 /// Returns new conflicts; already-known conflicts with status "acknowledged" or
 /// "deferred" are preserved but not re-generated from scratch in this call.
-pub fn detect_tree_dna_conflicts(
-    person_id: &str,
-    conn: &Connection,
-) -> Result<Vec<DnaConflict>> {
+pub fn detect_tree_dna_conflicts(person_id: &str, conn: &Connection) -> Result<Vec<DnaConflict>> {
     let mut results: Vec<DnaConflict> = Vec::new();
 
     // ── Rule A: declared relationship vs. observed cM ─────────────────────────
-    rule_a_cm_out_of_range(person_id, conn, &mut results)
-        .context("rule_a_cm_out_of_range")?;
+    rule_a_cm_out_of_range(person_id, conn, &mut results).context("rule_a_cm_out_of_range")?;
 
     // ── Rule B: accepted tree-link vs. cM ────────────────────────────────────
     rule_b_linked_match_cm_mismatch(person_id, conn, &mut results)
@@ -132,9 +128,9 @@ fn rule_a_cm_out_of_range(
     for (match_name, total_cm, rel_label) in rows {
         // Find the closest matching relationship by name (case-insensitive substring).
         let rel_lower = rel_label.to_lowercase();
-        let range = RELATIONSHIPS
-            .iter()
-            .find(|r| r.name.to_lowercase().contains(&rel_lower) || rel_lower.contains(&r.name.to_lowercase()));
+        let range = RELATIONSHIPS.iter().find(|r| {
+            r.name.to_lowercase().contains(&rel_lower) || rel_lower.contains(&r.name.to_lowercase())
+        });
 
         let Some(range) = range else {
             continue;
@@ -303,11 +299,7 @@ fn rule_c_cluster_branch_conflict(
 ///
 /// Already-existing rows (same person_id + match_name + conflict_type) are
 /// skipped so that user-assigned statuses are preserved.
-pub fn save_conflicts(
-    person_id: &str,
-    conflicts: &[DnaConflict],
-    conn: &Connection,
-) -> Result<()> {
+pub fn save_conflicts(person_id: &str, conflicts: &[DnaConflict], conn: &Connection) -> Result<()> {
     let now = crate::db::events::utc_now();
     for c in conflicts {
         let type_str = format!("{:?}", c.conflict_type);

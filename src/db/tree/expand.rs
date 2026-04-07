@@ -3,7 +3,9 @@ use std::collections::{HashSet, VecDeque};
 use anyhow::{Context, Result};
 use rusqlite::{Connection, params, params_from_iter};
 
-use super::helpers::{PERSON_SUMMARY_SELECT, load_person_summary, map_person_summary_row, unique_preserve};
+use super::helpers::{
+    PERSON_SUMMARY_SELECT, load_person_summary, map_person_summary_row, unique_preserve,
+};
 use super::types::{DescendantNode, DescendantsTree, PersonSummary};
 
 pub fn get_person_siblings(conn: &Connection, person_id: &str) -> Result<Vec<PersonSummary>> {

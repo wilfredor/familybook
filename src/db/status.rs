@@ -39,7 +39,9 @@ pub fn get_place_distribution(conn: &Connection) -> Result<Vec<(String, usize)>>
         .context("prepare get_place_distribution")?;
 
     let rows = stmt
-        .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? as usize)))
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? as usize))
+        })
         .context("query get_place_distribution")?;
     rows.collect::<rusqlite::Result<Vec<_>>>()
         .context("collect get_place_distribution")
@@ -83,7 +85,11 @@ pub fn get_lifespan_histogram(
             let by = extract_year(b)?;
             let dy = extract_year(d)?;
             let age = dy - by;
-            if (0..=120).contains(&age) { Some(age) } else { None }
+            if (0..=120).contains(&age) {
+                Some(age)
+            } else {
+                None
+            }
         })
         .collect();
 
@@ -125,7 +131,9 @@ pub fn get_surname_counts(conn: &Connection) -> Result<Vec<(String, usize)>> {
         .context("prepare get_surname_counts")?;
 
     let rows = stmt
-        .query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? as usize)))
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)? as usize))
+        })
         .context("query get_surname_counts")?;
     rows.collect::<rusqlite::Result<Vec<_>>>()
         .context("collect get_surname_counts")

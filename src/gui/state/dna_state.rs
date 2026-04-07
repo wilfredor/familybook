@@ -410,7 +410,10 @@ impl ConflictsUiState {
     }
 
     pub(crate) fn active_count(&self) -> usize {
-        self.conflicts.iter().filter(|c| c.status == "active").count()
+        self.conflicts
+            .iter()
+            .filter(|c| c.status == "active")
+            .count()
     }
 }
 

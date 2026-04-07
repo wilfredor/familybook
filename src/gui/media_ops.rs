@@ -4,82 +4,78 @@ impl GpuiRoot {
     /// Async file picker → read file bytes → store as BLOB in `media_blobs`.
     pub(crate) fn import_local_media_file(&mut self, person_id: String, cx: &mut Context<Self>) {
         let db_path = self.db_path.clone();
-        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-            let mut cx = cx.clone();
-            async move {
-                let path = rfd::AsyncFileDialog::new()
-                    .add_filter(
-                        "Media (images, documents, audio, video)",
-                        &[
-                            "jpg", "jpeg", "png", "gif", "webp", "heic",
-                            "pdf",
-                            "mp3", "m4a", "wav",
-                            "mp4", "mov",
-                        ],
-                    )
-                    .pick_file()
-                    .await
-                    .map(|h| h.path().to_owned());
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let path = rfd::AsyncFileDialog::new()
+                        .add_filter(
+                            "Media (images, documents, audio, video)",
+                            &[
+                                "jpg", "jpeg", "png", "gif", "webp", "heic", "pdf", "mp3", "m4a",
+                                "wav", "mp4", "mov",
+                            ],
+                        )
+                        .pick_file()
+                        .await
+                        .map(|h| h.path().to_owned());
 
-                let Some(path) = path else { return };
+                    let Some(path) = path else { return };
 
-                let result = cx
-                    .background_executor()
-                    .spawn(async move {
-                        let ext = path
-                            .extension()
-                            .and_then(|e| e.to_str())
-                            .unwrap_or("")
-                            .to_ascii_lowercase();
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let ext = path
+                                .extension()
+                                .and_then(|e| e.to_str())
+                                .unwrap_or("")
+                                .to_ascii_lowercase();
 
-                        let mime_type = match ext.as_str() {
-                            "jpg" | "jpeg" => "image/jpeg",
-                            "png"          => "image/png",
-                            "gif"          => "image/gif",
-                            "webp"         => "image/webp",
-                            "heic"         => "image/heic",
-                            "pdf"          => "application/pdf",
-                            "mp3"          => "audio/mpeg",
-                            "m4a"          => "audio/mp4",
-                            "wav"          => "audio/wav",
-                            "mp4"          => "video/mp4",
-                            "mov"          => "video/quicktime",
-                            _              => "application/octet-stream",
-                        };
+                            let mime_type = match ext.as_str() {
+                                "jpg" | "jpeg" => "image/jpeg",
+                                "png" => "image/png",
+                                "gif" => "image/gif",
+                                "webp" => "image/webp",
+                                "heic" => "image/heic",
+                                "pdf" => "application/pdf",
+                                "mp3" => "audio/mpeg",
+                                "m4a" => "audio/mp4",
+                                "wav" => "audio/wav",
+                                "mp4" => "video/mp4",
+                                "mov" => "video/quicktime",
+                                _ => "application/octet-stream",
+                            };
 
-                        let filename = path
-                            .file_name()
-                            .and_then(|n| n.to_str())
-                            .unwrap_or("media")
-                            .to_string();
+                            let filename = path
+                                .file_name()
+                                .and_then(|n| n.to_str())
+                                .unwrap_or("media")
+                                .to_string();
 
-                        let data = std::fs::read(&path)
-                            .map_err(|e| anyhow::anyhow!("read file: {e}"))?;
+                            let data = std::fs::read(&path)
+                                .map_err(|e| anyhow::anyhow!("read file: {e}"))?;
 
-                        let conn = familybook::db::open_connection(&db_path)?;
-                        familybook::db::media_blobs::insert_media_blob(
-                            &conn,
-                            &person_id,
-                            &filename,
-                            mime_type,
-                            &data,
-                        )?;
-                        anyhow::Ok(person_id)
-                    })
-                    .await;
+                            let conn = familybook::db::open_connection(&db_path)?;
+                            familybook::db::media_blobs::insert_media_blob(
+                                &conn, &person_id, &filename, mime_type, &data,
+                            )?;
+                            anyhow::Ok(person_id)
+                        })
+                        .await;
 
-                let _ = this.update(&mut cx, |root, cx| match result {
-                    Ok(pid) => {
-                        root.mark_project_dirty();
-                        root.load_person_detail_for_id(pid, cx);
-                    }
-                    Err(e) => {
-                        root.set_error(format!("import media: {e:#}"));
-                        cx.notify();
-                    }
-                });
-            }
-        })
+                    let _ = this.update(&mut cx, |root, cx| match result {
+                        Ok(pid) => {
+                            root.mark_project_dirty();
+                            root.load_person_detail_for_id(pid, cx);
+                        }
+                        Err(e) => {
+                            root.set_error(format!("import media: {e:#}"));
+                            cx.notify();
+                        }
+                    });
+                }
+            },
+        )
         .detach();
     }
 
@@ -186,7 +182,10 @@ impl GpuiRoot {
 
         let db_path = self.db_path.clone();
         let now = familybook::db::events::utc_now();
-        let library_key = format!("media-blob-{blob_id}-{}", now.replace([':', '-', 'T', 'Z', '.'], ""));
+        let library_key = format!(
+            "media-blob-{blob_id}-{}",
+            now.replace([':', '-', 'T', 'Z', '.'], "")
+        );
         let title = blob.filename.clone();
 
         match familybook::db::open_connection(&db_path).and_then(|conn| {

@@ -260,15 +260,18 @@ pub fn toggle(theme: &AppTheme, enabled: bool, label: Option<SharedString>) -> D
             )
     };
 
-    div().h(theme.control_sm()).flex().items_center().gap_2().child(control).when_some(
-        label,
-        |this, label| {
+    div()
+        .h(theme.control_sm())
+        .flex()
+        .items_center()
+        .gap_2()
+        .child(control)
+        .when_some(label, |this, label| {
             this.child(
                 div()
                     .text_size(theme.text_sm())
                     .text_color(theme.tokens.colors.text.secondary)
                     .child(label),
             )
-        },
-    )
+        })
 }

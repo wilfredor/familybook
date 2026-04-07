@@ -161,7 +161,14 @@ pub fn insert_raw_fact(
         "INSERT INTO person_facts_v2
             (person_id, fact_type, date_original, place_original, value, is_primary, sort_order)
          VALUES (?1, ?2, ?3, ?4, ?5, 0, ?6)",
-        params![person_id, fact_type, date_original, place_original, value, sort_order],
+        params![
+            person_id,
+            fact_type,
+            date_original,
+            place_original,
+            value,
+            sort_order
+        ],
     )
     .context("insert_raw_fact")?;
     Ok(conn.last_insert_rowid())

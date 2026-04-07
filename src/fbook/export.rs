@@ -220,10 +220,7 @@ fn temp_export_path(out_path: &Path) -> std::path::PathBuf {
         .unwrap_or("familybook.fbook");
 
     for attempt in 0..1000u32 {
-        let candidate = parent.join(format!(
-            ".{file_name}.tmp-{}-{attempt}",
-            std::process::id()
-        ));
+        let candidate = parent.join(format!(".{file_name}.tmp-{}-{attempt}", std::process::id()));
         if !candidate.exists() {
             return candidate;
         }
@@ -264,8 +261,8 @@ fn ensure_project_manifest_metadata(
         value
     };
 
-    let project_title = metadata_value(conn, "project_title")?
-        .unwrap_or_else(|| derive_project_title(out_path));
+    let project_title =
+        metadata_value(conn, "project_title")?.unwrap_or_else(|| derive_project_title(out_path));
     crate::db::metadata::set(conn, "project_title", &project_title)
         .context("persist metadata.project_title")?;
 
@@ -347,8 +344,7 @@ fn install_exported_archive(tmp_path: &Path, out_path: &Path) -> Result<()> {
     if let Some(parent) = out_path.parent()
         && !parent.as_os_str().is_empty()
     {
-        std::fs::create_dir_all(parent)
-            .with_context(|| format!("create {}", parent.display()))?;
+        std::fs::create_dir_all(parent).with_context(|| format!("create {}", parent.display()))?;
     }
 
     let backup_path = backup_export_path(out_path);

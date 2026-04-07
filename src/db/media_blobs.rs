@@ -154,10 +154,7 @@ pub fn extract_blob_to_temp(
         .and_then(|e| e.to_str())
         .unwrap_or("bin");
 
-    let db_stem = db_path
-        .file_stem()
-        .and_then(|s| s.to_str())
-        .unwrap_or("fb");
+    let db_stem = db_path.file_stem().and_then(|s| s.to_str()).unwrap_or("fb");
 
     let temp_dir = std::env::temp_dir().join("familybook_media");
     std::fs::create_dir_all(&temp_dir).context("create temp media dir")?;

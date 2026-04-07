@@ -160,7 +160,9 @@ pub fn list_person_notes(conn: &Connection, person_id: &str) -> Result<Vec<Perso
                 subject: row.get(1)?,
                 text_value: row.get(2)?,
                 updated_at: row.get(3)?,
-                note_type: row.get::<_, Option<String>>(4)?.unwrap_or_else(|| "general".to_string()),
+                note_type: row
+                    .get::<_, Option<String>>(4)?
+                    .unwrap_or_else(|| "general".to_string()),
             })
         })
         .context("query list_person_notes")?;
@@ -300,7 +302,9 @@ pub fn insert_local_media_item(
         "INSERT OR REPLACE INTO media_items
             (media_key, person_id, media_role, title, local_path, mime_type, status, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, 'local', ?7)",
-        params![media_key, person_id, media_role, title, local_path, mime_type, now],
+        params![
+            media_key, person_id, media_role, title, local_path, mime_type, now
+        ],
     )
     .context("insert local media item")?;
     Ok(media_key)

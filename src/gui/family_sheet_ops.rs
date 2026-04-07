@@ -9,48 +9,47 @@ impl GpuiRoot {
         cx: &mut gpui::Context<Self>,
     ) {
         let db_path = self.db_path.clone();
-        cx.spawn(move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
-            let mut cx = cx.clone();
-            async move {
-                // Pick save path
-                let path = rfd::AsyncFileDialog::new()
-                    .set_file_name(format!("family-group-{}.html", &person_id))
-                    .add_filter("HTML", &["html"])
-                    .save_file()
-                    .await
-                    .map(|h| h.path().to_owned());
+        cx.spawn(
+            move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    // Pick save path
+                    let path = rfd::AsyncFileDialog::new()
+                        .set_file_name(format!("family-group-{}.html", &person_id))
+                        .add_filter("HTML", &["html"])
+                        .save_file()
+                        .await
+                        .map(|h| h.path().to_owned());
 
-                let Some(path) = path else { return };
+                    let Some(path) = path else { return };
 
-                let result = cx
-                    .background_executor()
-                    .spawn(async move {
-                        let conn = db::open_connection(&db_path)?;
-                        build_family_group_sheet(&conn, &person_id)
-                    })
-                    .await;
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let conn = db::open_connection(&db_path)?;
+                            build_family_group_sheet(&conn, &person_id)
+                        })
+                        .await;
 
-                let _ = this.update(&mut cx, |this, cx| match result {
-                    Ok(html) => {
-                        if let Err(e) = std::fs::write(&path, html) {
-                            this.set_error(format!("save family sheet: {e:#}"));
-                        } else {
-                            this.set_info(format!(
-                                "Family sheet saved to {}",
-                                path.display()
-                            ));
-                            // Open in default browser
-                            let _ = open::that_detached(&path);
+                    let _ = this.update(&mut cx, |this, cx| match result {
+                        Ok(html) => {
+                            if let Err(e) = std::fs::write(&path, html) {
+                                this.set_error(format!("save family sheet: {e:#}"));
+                            } else {
+                                this.set_info(format!("Family sheet saved to {}", path.display()));
+                                // Open in default browser
+                                let _ = open::that_detached(&path);
+                            }
+                            cx.notify();
                         }
-                        cx.notify();
-                    }
-                    Err(e) => {
-                        this.set_error(format!("build family sheet: {e:#}"));
-                        cx.notify();
-                    }
-                });
-            }
-        })
+                        Err(e) => {
+                            this.set_error(format!("build family sheet: {e:#}"));
+                            cx.notify();
+                        }
+                    });
+                }
+            },
+        )
         .detach();
     }
 }
@@ -129,7 +128,11 @@ fn build_family_group_sheet(
     ));
 
     // ── Primary person ────────────────────────────────────────────────────────
-    let section_title = if gender == "F" { "Wife / Mother" } else { "Husband / Father" };
+    let section_title = if gender == "F" {
+        "Wife / Mother"
+    } else {
+        "Husband / Father"
+    };
     html.push_str(&format!("<h2>{section_title}</h2>\n"));
     html.push_str("<table>\n");
     html.push_str(&tr("Full Name", &name));
@@ -238,7 +241,20 @@ fn today_date_string() -> String {
         y += 1;
     }
     let leap = (y % 4 == 0 && y % 100 != 0) || y % 400 == 0;
-    let mdays = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+    let mdays = [
+        31,
+        if leap { 29 } else { 28 },
+        31,
+        30,
+        31,
+        30,
+        31,
+        31,
+        30,
+        31,
+        30,
+        31,
+    ];
     let mut m = 0usize;
     let mut d = doy + 1;
     for md in &mdays {

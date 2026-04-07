@@ -81,15 +81,21 @@ pub fn preview_gedcom(
     platform: GedcomPlatform,
 ) -> Result<GedcomPreview> {
     let existing_people = load_existing_people(conn)?;
-    let family_map: HashMap<String, GedcomFamily> =
-        families.iter().map(|f| (f.xref.clone(), f.clone())).collect();
+    let family_map: HashMap<String, GedcomFamily> = families
+        .iter()
+        .map(|f| (f.xref.clone(), f.clone()))
+        .collect();
 
     // Snapshot of resolved IDs (mirrors the real import pass, but read-only).
     let mut xref_to_person_id = HashMap::<String, String>::new();
-    let existing_ids: HashSet<String> =
-        existing_people.iter().map(|p| p.person_id.clone()).collect();
-    let existing_by_id: HashMap<String, ExistingPerson> =
-        existing_people.iter().map(|p| (p.person_id.clone(), p.clone())).collect();
+    let existing_ids: HashSet<String> = existing_people
+        .iter()
+        .map(|p| p.person_id.clone())
+        .collect();
+    let existing_by_id: HashMap<String, ExistingPerson> = existing_people
+        .iter()
+        .map(|p| (p.person_id.clone(), p.clone()))
+        .collect();
 
     let mut would_create = 0usize;
     let mut would_update = 0usize;
@@ -120,7 +126,8 @@ pub fn preview_gedcom(
 
         if let Some(existing_id) = matched {
             xref_to_person_id.insert(indi.xref.clone(), existing_id.clone());
-            let (changed, existing_name) = if let Some(existing) = existing_by_id.get(&existing_id) {
+            let (changed, existing_name) = if let Some(existing) = existing_by_id.get(&existing_id)
+            {
                 let c = person_changed(existing, cleaned_name.as_ref(), indi, fsid.as_deref());
                 (c, existing.name.clone())
             } else {
@@ -200,8 +207,10 @@ pub fn import_gedcom_with_opts(
         .collect();
     let mut xref_to_person_id = HashMap::<String, String>::new();
 
-    let family_map: HashMap<String, GedcomFamily> =
-        families.iter().map(|f| (f.xref.clone(), f.clone())).collect();
+    let family_map: HashMap<String, GedcomFamily> = families
+        .iter()
+        .map(|f| (f.xref.clone(), f.clone()))
+        .collect();
 
     let mut ordered: Vec<&GedcomIndividual> = individuals.iter().collect();
     ordered.sort_by_key(|i| i32::from(!i.famc.is_empty()));
@@ -529,9 +538,7 @@ fn upsert_platform_ids_or_report(
                 source_system: source.to_string(),
                 external_id: trimmed.to_string(),
             };
-            if let Err(err) =
-                crate::db::external_ids::upsert_external_id(conn, person_id, &ext)
-            {
+            if let Err(err) = crate::db::external_ids::upsert_external_id(conn, person_id, &ext) {
                 report.errors.push(format!(
                     "Error storing {source} external_id for {person_id}: {err}"
                 ));

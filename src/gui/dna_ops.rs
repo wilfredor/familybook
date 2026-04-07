@@ -150,51 +150,53 @@ impl GpuiRoot {
         let db_path = self.db_path.clone();
         self.dna.loading = true;
         cx.notify();
-        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-            let mut cx = cx.clone();
-            async move {
-                let path = rfd::AsyncFileDialog::new()
-                    .add_filter("ADN (txt, csv, zip)", &["txt", "csv", "zip"])
-                    .pick_file()
-                    .await
-                    .map(|h| h.path().to_owned());
-                let Some(path) = path else {
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let path = rfd::AsyncFileDialog::new()
+                        .add_filter("ADN (txt, csv, zip)", &["txt", "csv", "zip"])
+                        .pick_file()
+                        .await
+                        .map(|h| h.path().to_owned());
+                    let Some(path) = path else {
+                        let _ = this.update(&mut cx, |root, cx| {
+                            root.dna.loading = false;
+                            cx.notify();
+                        });
+                        return;
+                    };
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let (_, bytes) = familybook::dna::load_dna_bytes(&path)
+                                .with_context(|| format!("cargar {}", path.display()))?;
+                            let payload = String::from_utf8_lossy(&bytes).into_owned();
+                            let snps = familybook::dna::parse_dna_raw_snps_payload(&payload)
+                                .with_context(|| format!("parsear ADN {}", path.display()))?;
+                            let conn = db::open_connection(&db_path)?;
+                            let stored =
+                                familybook::db::dna::replace_dna_raw_snps(&conn, &person_id, &snps)
+                                    .context("save raw SNPs")?;
+                            anyhow::Ok((stored, person_id))
+                        })
+                        .await;
                     let _ = this.update(&mut cx, |root, cx| {
                         root.dna.loading = false;
+                        match result {
+                            Ok((stored, pid)) => {
+                                let t = i18n::t(root.lang);
+                                root.set_info(format!("{}: {stored}.", t.status_snps_imported));
+                                root.mark_project_dirty();
+                                root.refresh_dna_after_import(pid, cx);
+                            }
+                            Err(e) => root.set_error(format!("Error importando ADN: {e:#}")),
+                        }
                         cx.notify();
                     });
-                    return;
-                };
-                let result = cx
-                    .background_executor()
-                    .spawn(async move {
-                        let (_, bytes) = familybook::dna::load_dna_bytes(&path)
-                            .with_context(|| format!("cargar {}", path.display()))?;
-                        let payload = String::from_utf8_lossy(&bytes).into_owned();
-                        let snps = familybook::dna::parse_dna_raw_snps_payload(&payload)
-                            .with_context(|| format!("parsear ADN {}", path.display()))?;
-                        let conn = db::open_connection(&db_path)?;
-                        let stored =
-                            familybook::db::dna::replace_dna_raw_snps(&conn, &person_id, &snps)
-                                .context("save raw SNPs")?;
-                        anyhow::Ok((stored, person_id))
-                    })
-                    .await;
-                let _ = this.update(&mut cx, |root, cx| {
-                    root.dna.loading = false;
-                    match result {
-                        Ok((stored, pid)) => {
-                            let t = i18n::t(root.lang);
-                            root.set_info(format!("{}: {stored}.", t.status_snps_imported));
-                            root.mark_project_dirty();
-                            root.refresh_dna_after_import(pid, cx);
-                        }
-                        Err(e) => root.set_error(format!("Error importando ADN: {e:#}")),
-                    }
-                    cx.notify();
-                });
-            }
-        })
+                }
+            },
+        )
         .detach();
     }
 
@@ -207,51 +209,54 @@ impl GpuiRoot {
         let db_path = self.db_path.clone();
         self.dna.loading = true;
         cx.notify();
-        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-            let mut cx = cx.clone();
-            async move {
-                let path = rfd::AsyncFileDialog::new()
-                    .add_filter("Matches ADN (csv, txt)", &["csv", "txt"])
-                    .pick_file()
-                    .await
-                    .map(|h| h.path().to_owned());
-                let Some(path) = path else {
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let path = rfd::AsyncFileDialog::new()
+                        .add_filter("Matches ADN (csv, txt)", &["csv", "txt"])
+                        .pick_file()
+                        .await
+                        .map(|h| h.path().to_owned());
+                    let Some(path) = path else {
+                        let _ = this.update(&mut cx, |root, cx| {
+                            root.dna.loading = false;
+                            cx.notify();
+                        });
+                        return;
+                    };
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let bytes = std::fs::read(&path)
+                                .with_context(|| format!("read {}", path.display()))?;
+                            let text = String::from_utf8_lossy(&bytes).into_owned();
+                            let matches = familybook::dna::parse_dna_matches_payload(&text)
+                                .with_context(|| format!("parsear matches {}", path.display()))?;
+                            let conn = db::open_connection(&db_path)?;
+                            let stored = familybook::db::dna::replace_dna_matches(
+                                &conn, &person_id, &matches,
+                            )
+                            .context("save DNA matches")?;
+                            anyhow::Ok((stored, person_id))
+                        })
+                        .await;
                     let _ = this.update(&mut cx, |root, cx| {
                         root.dna.loading = false;
+                        match result {
+                            Ok((stored, pid)) => {
+                                let t = i18n::t(root.lang);
+                                root.set_info(format!("{}: {stored}.", t.status_matches_imported));
+                                root.mark_project_dirty();
+                                root.refresh_dna_after_import(pid, cx);
+                            }
+                            Err(e) => root.set_error(format!("Error importando matches: {e:#}")),
+                        }
                         cx.notify();
                     });
-                    return;
-                };
-                let result = cx
-                    .background_executor()
-                    .spawn(async move {
-                        let bytes = std::fs::read(&path)
-                            .with_context(|| format!("read {}", path.display()))?;
-                        let text = String::from_utf8_lossy(&bytes).into_owned();
-                        let matches = familybook::dna::parse_dna_matches_payload(&text)
-                            .with_context(|| format!("parsear matches {}", path.display()))?;
-                        let conn = db::open_connection(&db_path)?;
-                        let stored =
-                            familybook::db::dna::replace_dna_matches(&conn, &person_id, &matches)
-                                .context("save DNA matches")?;
-                        anyhow::Ok((stored, person_id))
-                    })
-                    .await;
-                let _ = this.update(&mut cx, |root, cx| {
-                    root.dna.loading = false;
-                    match result {
-                        Ok((stored, pid)) => {
-                            let t = i18n::t(root.lang);
-                            root.set_info(format!("{}: {stored}.", t.status_matches_imported));
-                            root.mark_project_dirty();
-                            root.refresh_dna_after_import(pid, cx);
-                        }
-                        Err(e) => root.set_error(format!("Error importando matches: {e:#}")),
-                    }
-                    cx.notify();
-                });
-            }
-        })
+                }
+            },
+        )
         .detach();
     }
 
@@ -329,55 +334,58 @@ impl GpuiRoot {
         let db_path = self.db_path.clone();
         self.dna.loading = true;
         cx.notify();
-        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-            let mut cx = cx.clone();
-            async move {
-                let path = rfd::AsyncFileDialog::new()
-                    .add_filter("Segmentos ADN (csv, txt)", &["csv", "txt"])
-                    .pick_file()
-                    .await
-                    .map(|h| h.path().to_owned());
-                let Some(path) = path else {
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let path = rfd::AsyncFileDialog::new()
+                        .add_filter("Segmentos ADN (csv, txt)", &["csv", "txt"])
+                        .pick_file()
+                        .await
+                        .map(|h| h.path().to_owned());
+                    let Some(path) = path else {
+                        let _ = this.update(&mut cx, |root, cx| {
+                            root.dna.loading = false;
+                            cx.notify();
+                        });
+                        return;
+                    };
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let bytes = std::fs::read(&path)
+                                .with_context(|| format!("read {}", path.display()))?;
+                            let (source, segments) = familybook::dna::parse_dna_segments_payload(
+                                &bytes,
+                            )
+                            .with_context(|| format!("parse segments {}", path.display()))?;
+                            let conn = db::open_connection(&db_path)?;
+                            let stored = familybook::db::dna::upsert_dna_segments(
+                                &conn, &person_id, &source, &segments,
+                            )
+                            .context("save DNA segments")?;
+                            anyhow::Ok((stored, source, person_id))
+                        })
+                        .await;
                     let _ = this.update(&mut cx, |root, cx| {
                         root.dna.loading = false;
+                        match result {
+                            Ok((stored, source, pid)) => {
+                                let t = i18n::t(root.lang);
+                                root.set_info(format!(
+                                    "{}: {stored} ({source}).",
+                                    t.status_dna_segments_imported
+                                ));
+                                root.mark_project_dirty();
+                                root.refresh_dna_after_import(pid, cx);
+                            }
+                            Err(e) => root.set_error(format!("Error importando segmentos: {e:#}")),
+                        }
                         cx.notify();
                     });
-                    return;
-                };
-                let result = cx
-                    .background_executor()
-                    .spawn(async move {
-                        let bytes = std::fs::read(&path)
-                            .with_context(|| format!("read {}", path.display()))?;
-                        let (source, segments) =
-                            familybook::dna::parse_dna_segments_payload(&bytes)
-                                .with_context(|| format!("parse segments {}", path.display()))?;
-                        let conn = db::open_connection(&db_path)?;
-                        let stored = familybook::db::dna::upsert_dna_segments(
-                            &conn, &person_id, &source, &segments,
-                        )
-                        .context("save DNA segments")?;
-                        anyhow::Ok((stored, source, person_id))
-                    })
-                    .await;
-                let _ = this.update(&mut cx, |root, cx| {
-                    root.dna.loading = false;
-                    match result {
-                        Ok((stored, source, pid)) => {
-                            let t = i18n::t(root.lang);
-                            root.set_info(format!(
-                                "{}: {stored} ({source}).",
-                                t.status_dna_segments_imported
-                            ));
-                            root.mark_project_dirty();
-                            root.refresh_dna_after_import(pid, cx);
-                        }
-                        Err(e) => root.set_error(format!("Error importando segmentos: {e:#}")),
-                    }
-                    cx.notify();
-                });
-            }
-        })
+                }
+            },
+        )
         .detach();
     }
 }

@@ -247,8 +247,12 @@ impl GpuiRoot {
     /// Arrow-key spatial navigation in the tree: find the closest visible node in the
     /// given cardinal direction and select it, panning the viewport to keep it in view.
     pub(crate) fn navigate_tree_node(&mut self, direction: &str, cx: &mut Context<Self>) {
-        let Some(layout) = &self.tree.layout else { return };
-        let Some(current_id) = &self.explorer.selected_person_id else { return };
+        let Some(layout) = &self.tree.layout else {
+            return;
+        };
+        let Some(current_id) = &self.explorer.selected_person_id else {
+            return;
+        };
         let Some(current) = layout.nodes.iter().find(|n| &n.person_id == current_id) else {
             return;
         };
@@ -258,22 +262,28 @@ impl GpuiRoot {
         // Score: project displacement onto the chosen axis; only consider nodes
         // that are strictly in the desired half-plane (primary component positive),
         // then break ties by perpendicular distance.
-        let best = layout.nodes.iter()
+        let best = layout
+            .nodes
+            .iter()
             .filter(|n| n.person_id != *current_id)
             .filter_map(|n| {
                 let dx = n.center.x - cx_cur;
                 let dy = n.center.y - cy_cur;
                 let (primary, perp) = match direction {
-                    "arrowup"    => (-dy,  dx.abs()),
-                    "arrowdown"  => ( dy,  dx.abs()),
-                    "arrowleft"  => (-dx,  dy.abs()),
-                    "arrowright" => ( dx,  dy.abs()),
+                    "arrowup" => (-dy, dx.abs()),
+                    "arrowdown" => (dy, dx.abs()),
+                    "arrowleft" => (-dx, dy.abs()),
+                    "arrowright" => (dx, dy.abs()),
                     _ => return None,
                 };
-                if primary <= 0.0 { return None; }
+                if primary <= 0.0 {
+                    return None;
+                }
                 // Weighted score: favour nodes that are mostly along the primary axis.
                 let score = primary - perp * 0.3;
-                if score <= 0.0 { return None; }
+                if score <= 0.0 {
+                    return None;
+                }
                 Some((score, n.person_id.clone(), n.center.x, n.center.y))
             })
             .max_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));

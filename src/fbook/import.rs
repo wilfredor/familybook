@@ -49,8 +49,7 @@ pub struct ImportReport {
 /// Read only the `manifest.json` from a `.fbook` file without importing any data.
 /// Cheap — opens the zip, reads ~1 KB of JSON, and closes the file.
 pub fn peek_fbook_manifest(path: &Path) -> Result<FbookManifest> {
-    let file = std::fs::File::open(path)
-        .with_context(|| format!("open {}", path.display()))?;
+    let file = std::fs::File::open(path).with_context(|| format!("open {}", path.display()))?;
     let mut archive = zip::ZipArchive::new(file).context("read fbook zip")?;
     read_json_entry(&mut archive, "manifest.json").context("read manifest.json")
 }
@@ -184,17 +183,17 @@ pub fn import_fbook(
 fn restore_project_metadata_from_manifest(conn: &Connection, manifest: &FbookManifest) {
     set_optional_metadata(conn, "project_uuid", manifest.project_uuid.as_deref());
     set_optional_metadata(conn, "project_title", manifest.project_title.as_deref());
-    set_optional_metadata(conn, "project_created_at", Some(manifest.created_at.as_str()));
+    set_optional_metadata(
+        conn,
+        "project_created_at",
+        Some(manifest.created_at.as_str()),
+    );
     set_optional_metadata(
         conn,
         "project_last_saved_at",
         manifest.last_saved_at.as_deref(),
     );
-    set_optional_metadata(
-        conn,
-        "project_source_kind",
-        manifest.source_kind.as_deref(),
-    );
+    set_optional_metadata(conn, "project_source_kind", manifest.source_kind.as_deref());
     set_optional_metadata(
         conn,
         "project_source_label",

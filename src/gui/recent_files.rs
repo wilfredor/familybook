@@ -147,14 +147,22 @@ fn read_fbook_preview(path: &Path) -> Option<RecentProjectPreview> {
     let manifest = familybook::fbook::import::peek_fbook_manifest(path).ok()?;
 
     Some(RecentProjectPreview {
-        project_uuid: manifest.project_uuid.filter(|value| !value.trim().is_empty()),
-        project_title: manifest.project_title.filter(|value| !value.trim().is_empty()),
-        root_person_name: manifest.root_person_name.filter(|name| !name.trim().is_empty()),
+        project_uuid: manifest
+            .project_uuid
+            .filter(|value| !value.trim().is_empty()),
+        project_title: manifest
+            .project_title
+            .filter(|value| !value.trim().is_empty()),
+        root_person_name: manifest
+            .root_person_name
+            .filter(|name| !name.trim().is_empty()),
         persons_count: manifest.persons_count,
         media_count: manifest.media_count,
         includes_dna: manifest.includes_dna,
         created_at: manifest.created_at,
-        last_saved_at: manifest.last_saved_at.filter(|value| !value.trim().is_empty()),
+        last_saved_at: manifest
+            .last_saved_at
+            .filter(|value| !value.trim().is_empty()),
     })
 }
 

@@ -5,7 +5,11 @@ use crate::gui::{GpuiRoot, SettingsSection, i18n};
 
 impl GpuiRoot {
     pub(crate) fn settings_search_query(&self, cx: &App) -> String {
-        self.settings_search_input.read(cx).content().trim().to_string()
+        self.settings_search_input
+            .read(cx)
+            .content()
+            .trim()
+            .to_string()
     }
 
     pub(crate) fn settings_matches_query(&self, query: &str, fields: &[&str]) -> bool {
@@ -19,25 +23,27 @@ impl GpuiRoot {
             .any(|field| field.to_lowercase().contains(&query))
     }
 
-    pub(crate) fn settings_section_has_results(&self, section: SettingsSection, query: &str) -> bool {
+    pub(crate) fn settings_section_has_results(
+        &self,
+        section: SettingsSection,
+        query: &str,
+    ) -> bool {
         let t = i18n::t(self.lang);
         match section {
-            SettingsSection::General => {
-                self.settings_matches_query(
-                    query,
-                    &[
-                        t.settings_general,
-                        t.db_config,
-                        t.db_path_label,
-                        t.settings_db_path_desc,
-                        t.tree_root_label,
-                        t.settings_tree_root_desc,
-                        t.settings_startup,
-                        t.setting_reopen_last_project,
-                        t.setting_reopen_last_project_desc,
-                    ],
-                )
-            }
+            SettingsSection::General => self.settings_matches_query(
+                query,
+                &[
+                    t.settings_general,
+                    t.db_config,
+                    t.db_path_label,
+                    t.settings_db_path_desc,
+                    t.tree_root_label,
+                    t.settings_tree_root_desc,
+                    t.settings_startup,
+                    t.setting_reopen_last_project,
+                    t.setting_reopen_last_project_desc,
+                ],
+            ),
             SettingsSection::Tree => self.settings_matches_query(
                 query,
                 &[
@@ -114,10 +120,7 @@ impl GpuiRoot {
             .into_any_element()
     }
 
-    pub(crate) fn render_settings_value(
-        &self,
-        value: impl Into<SharedString>,
-    ) -> gpui::AnyElement {
+    pub(crate) fn render_settings_value(&self, value: impl Into<SharedString>) -> gpui::AnyElement {
         let theme = &self.theme;
 
         // Read-only informational value — styled as plain code text, NOT as
@@ -152,10 +155,7 @@ impl GpuiRoot {
         &self,
         input: Entity<crate::gui::GpuiTextInput>,
     ) -> gpui::AnyElement {
-        div()
-            .w_full()
-            .child(input)
-            .into_any_element()
+        div().w_full().child(input).into_any_element()
     }
 
     pub(crate) fn render_settings_status_badge(
@@ -187,47 +187,35 @@ impl GpuiRoot {
         // Left column: fixed width so the right column always gets the
         // remaining space without overflow. Right column: flex_1 + min_w_0
         // ensures it shrinks instead of spilling outside the panel.
-        let mut row = div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .py(px(10.0))
-            .child(
-                div()
-                    .w_full()
-                    .flex()
-                    .items_center()
-                    .gap_4()
-                    .child(
-                        div()
-                            .w(px(240.0))
-                            .flex_none()
-                            .flex()
-                            .flex_col()
-                            .gap_0p5()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .font_weight(FontWeight::MEDIUM)
-                                    .text_color(theme.tokens.colors.text.primary)
-                                    .child(title.into()),
-                            )
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.text.muted)
-                                    .child(description.into()),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .justify_end()
-                            .child(control),
-                    ),
-            );
+        let mut row = div().flex().flex_col().gap_1().py(px(10.0)).child(
+            div()
+                .w_full()
+                .flex()
+                .items_center()
+                .gap_4()
+                .child(
+                    div()
+                        .w(px(240.0))
+                        .flex_none()
+                        .flex()
+                        .flex_col()
+                        .gap_0p5()
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_weight(FontWeight::MEDIUM)
+                                .text_color(theme.tokens.colors.text.primary)
+                                .child(title.into()),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.muted)
+                                .child(description.into()),
+                        ),
+                )
+                .child(div().flex_1().min_w_0().flex().justify_end().child(control)),
+        );
 
         if show_divider {
             row = row.child(divider(theme));
@@ -329,13 +317,7 @@ impl GpuiRoot {
                 this.bg(theme.tokens.colors.bg.hover)
                     .text_color(theme.tokens.colors.text.primary)
             })
-            .child(
-                div()
-                    .w(px(2.0))
-                    .h(px(14.0))
-                    .rounded_full()
-                    .bg(accent),
-            )
+            .child(div().w(px(2.0)).h(px(14.0)).rounded_full().bg(accent))
             .child(div().min_w_0().child(label))
             .on_click(window.listener_for(root, move |this, _, _, cx| {
                 this.settings_section = section;
@@ -393,7 +375,10 @@ impl GpuiRoot {
                             div()
                                 .text_xs()
                                 .text_color(self.theme.tokens.colors.text.muted)
-                                .child(format!("{} \"{}\"", t.settings_search_no_results, query_raw)),
+                                .child(format!(
+                                    "{} \"{}\"",
+                                    t.settings_search_no_results, query_raw
+                                )),
                         ),
                 );
             } else {
@@ -404,12 +389,10 @@ impl GpuiRoot {
                             .flex_col()
                             .gap_6()
                             .children(
-                                self.render_settings_db_panel(&query)
-                                    .into_iter()
-                                    .chain(
-                                        self.render_settings_startup_panel(root, window, &query)
-                                            .into_iter(),
-                                    ),
+                                self.render_settings_db_panel(&query).into_iter().chain(
+                                    self.render_settings_startup_panel(root, window, &query)
+                                        .into_iter(),
+                                ),
                             )
                             .into_any_element(),
                         SettingsSection::Tree => self
@@ -435,9 +418,10 @@ impl GpuiRoot {
                     .flex_col()
                     .gap_6()
                     .children(
-                        self.render_settings_db_panel("")
-                            .into_iter()
-                            .chain(self.render_settings_startup_panel(root, window, "").into_iter()),
+                        self.render_settings_db_panel("").into_iter().chain(
+                            self.render_settings_startup_panel(root, window, "")
+                                .into_iter(),
+                        ),
                     )
                     .into_any_element(),
                 SettingsSection::Tree => self
@@ -455,11 +439,11 @@ impl GpuiRoot {
             });
         }
 
-        let content = div().w_full().flex().justify_center().child(
-            div()
-                .w_full()
-                .child(content_inner),
-        );
+        let content = div()
+            .w_full()
+            .flex()
+            .justify_center()
+            .child(div().w_full().child(content_inner));
 
         content.into_any_element()
     }
@@ -629,12 +613,7 @@ impl GpuiRoot {
                                     )
                                     .child(settings_search_input),
                             )
-                            .child(
-                                div()
-                                    .h_px()
-                                    .mx_3()
-                                    .bg(theme.tokens.colors.border.muted),
-                            )
+                            .child(div().h_px().mx_3().bg(theme.tokens.colors.border.muted))
                             // Nav items — label only shown when searching
                             .when(search_active, |d| {
                                 d.child(

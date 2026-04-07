@@ -86,11 +86,12 @@ pub(super) fn build_gedcom_lines(data: &GedcomData) -> Vec<String> {
                     continue;
                 }
                 // Subject as NOTE prefix if present
-                let full_text = if let Some(subj) = note.subject.as_deref().filter(|s| !s.is_empty()) {
-                    format!("{subj}: {text}")
-                } else {
-                    text.to_string()
-                };
+                let full_text =
+                    if let Some(subj) = note.subject.as_deref().filter(|s| !s.is_empty()) {
+                        format!("{subj}: {text}")
+                    } else {
+                        text.to_string()
+                    };
                 emit_note_lines(&mut lines, 1, &full_text);
             }
         }
@@ -155,8 +156,12 @@ pub(super) fn build_gedcom_lines(data: &GedcomData) -> Vec<String> {
 
     // Shared SOUR records (deduplicated)
     for key in &source_keys {
-        let Some(sxref) = source_xref.get(key.as_str()) else { continue; };
-        let Some(src) = data.sources.get(*key) else { continue; };
+        let Some(sxref) = source_xref.get(key.as_str()) else {
+            continue;
+        };
+        let Some(src) = data.sources.get(*key) else {
+            continue;
+        };
         emit_sour_record(&mut lines, sxref, src);
     }
 

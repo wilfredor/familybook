@@ -7,11 +7,7 @@ impl GpuiRoot {
             .unwrap_or(false))
     }
 
-    fn set_metadata_if_missing(
-        conn: &rusqlite::Connection,
-        key: &str,
-        value: &str,
-    ) -> Result<()> {
+    fn set_metadata_if_missing(conn: &rusqlite::Connection, key: &str, value: &str) -> Result<()> {
         if value.trim().is_empty() || Self::metadata_has_value(conn, key)? {
             return Ok(());
         }
@@ -111,7 +107,11 @@ impl GpuiRoot {
             return false;
         }
 
-        self.set_error(i18n::t(self.lang).startup_recovery_resolve_first.to_string());
+        self.set_error(
+            i18n::t(self.lang)
+                .startup_recovery_resolve_first
+                .to_string(),
+        );
         cx.notify();
         true
     }
@@ -230,10 +230,7 @@ impl GpuiRoot {
         self.execute_project_action(action, cx);
     }
 
-    pub(crate) fn resume_pending_project_action_after_save(
-        &mut self,
-        cx: &mut Context<GpuiRoot>,
-    ) {
+    pub(crate) fn resume_pending_project_action_after_save(&mut self, cx: &mut Context<GpuiRoot>) {
         if !self.continue_pending_project_action_after_save {
             return;
         }
@@ -290,12 +287,9 @@ impl GpuiRoot {
                     return;
                 }
                 // Show the preview modal — actual import happens in confirm_gedcom_import().
-                if let Err(err) = self.import_gedcom_from_path(
-                    gedcom_path,
-                    project_path,
-                    source_label,
-                    cx,
-                ) {
+                if let Err(err) =
+                    self.import_gedcom_from_path(gedcom_path, project_path, source_label, cx)
+                {
                     self.set_error(format!("preview GEDCOM: {err:#}"));
                     cx.notify();
                     return;
@@ -318,11 +312,9 @@ impl GpuiRoot {
                     cx.notify();
                     return;
                 }
-                if let Err(err) = self.seed_project_metadata(
-                    &project_path,
-                    Some("backup"),
-                    Some(&source_label),
-                ) {
+                if let Err(err) =
+                    self.seed_project_metadata(&project_path, Some("backup"), Some(&source_label))
+                {
                     self.set_error(format!("metadata backup: {err:#}"));
                     cx.notify();
                     return;
@@ -353,11 +345,7 @@ impl GpuiRoot {
         );
     }
 
-    fn begin_open_fbook_flow(
-        &mut self,
-        project_path: PathBuf,
-        cx: &mut Context<GpuiRoot>,
-    ) {
+    fn begin_open_fbook_flow(&mut self, project_path: PathBuf, cx: &mut Context<GpuiRoot>) {
         self.run_or_queue_project_action(PendingProjectAction::OpenProject { project_path }, cx);
     }
 
@@ -543,8 +531,7 @@ impl GpuiRoot {
             .with_context(|| format!("leer {}", gedcom_path.display()))?;
 
         let (lines, individuals, families, _header) =
-            familybook::gedcom::parser::parse_gedcom_full(&bytes)
-                .context("parsear GEDCOM")?;
+            familybook::gedcom::parser::parse_gedcom_full(&bytes).context("parsear GEDCOM")?;
 
         let platform = familybook::gedcom::platform::detect_platform(&lines);
 
@@ -691,9 +678,11 @@ impl GpuiRoot {
             self.sync_project_root_inputs(cx);
             self.sync.loaded = true;
             self.activate_workspace(View::Sync);
-            if let Err(err) =
-                self.seed_project_metadata(&project_path, Some("familysearch"), Some("FamilySearch"))
-            {
+            if let Err(err) = self.seed_project_metadata(
+                &project_path,
+                Some("familysearch"),
+                Some("FamilySearch"),
+            ) {
                 self.set_error(format!("metadata FamilySearch: {err:#}"));
                 cx.notify();
                 return;

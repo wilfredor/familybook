@@ -29,7 +29,13 @@ fn days_in_month(month: u32, year: i32) -> u32 {
     match month {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
-        2 => if is_leap(year) { 29 } else { 28 },
+        2 => {
+            if is_leap(year) {
+                29
+            } else {
+                28
+            }
+        }
         _ => 30,
     }
 }
@@ -112,8 +118,12 @@ pub fn get_upcoming_anniversaries(
             .context("collect anniversaries births")?;
 
         for (pid, name, date_str) in rows {
-            let Some((month, day, year)) = parse_iso_date(&date_str) else { continue };
-            let Some(du) = days_until(today_month, today_day, month, day, window_days) else { continue };
+            let Some((month, day, year)) = parse_iso_date(&date_str) else {
+                continue;
+            };
+            let Some(du) = days_until(today_month, today_day, month, day, window_days) else {
+                continue;
+            };
             entries.push(AnniversaryEntry {
                 person_id: pid,
                 name,
@@ -151,8 +161,12 @@ pub fn get_upcoming_anniversaries(
             .context("collect anniversaries deaths")?;
 
         for (pid, name, date_str) in rows {
-            let Some((month, day, year)) = parse_iso_date(&date_str) else { continue };
-            let Some(du) = days_until(today_month, today_day, month, day, window_days) else { continue };
+            let Some((month, day, year)) = parse_iso_date(&date_str) else {
+                continue;
+            };
+            let Some(du) = days_until(today_month, today_day, month, day, window_days) else {
+                continue;
+            };
             entries.push(AnniversaryEntry {
                 person_id: pid,
                 name,
@@ -203,8 +217,12 @@ pub fn get_upcoming_anniversaries(
             if !seen_pairs.insert(pair_key) {
                 continue;
             }
-            let Some((month, day, year)) = parse_iso_date(&date_str) else { continue };
-            let Some(du) = days_until(today_month, today_day, month, day, window_days) else { continue };
+            let Some((month, day, year)) = parse_iso_date(&date_str) else {
+                continue;
+            };
+            let Some(du) = days_until(today_month, today_day, month, day, window_days) else {
+                continue;
+            };
             entries.push(AnniversaryEntry {
                 person_id: pid,
                 name,

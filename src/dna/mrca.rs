@@ -98,18 +98,18 @@ pub fn generate_hypotheses(
     let mut candidate_evidence: HashMap<String, Vec<(String, f64, u8)>> = HashMap::new();
 
     for (match_name, linked_person_id, total_cm) in &linked {
-        let ancestors =
-            walk_ancestors(linked_person_id, MAX_GENERATIONS, conn).unwrap_or_default();
+        let ancestors = walk_ancestors(linked_person_id, MAX_GENERATIONS, conn).unwrap_or_default();
         // Include the person themselves at generation 0
         candidate_evidence
             .entry(linked_person_id.clone())
             .or_default()
             .push((match_name.clone(), *total_cm, 0));
         for (ancestor_id, depth) in ancestors {
-            candidate_evidence
-                .entry(ancestor_id)
-                .or_default()
-                .push((match_name.clone(), *total_cm, depth));
+            candidate_evidence.entry(ancestor_id).or_default().push((
+                match_name.clone(),
+                *total_cm,
+                depth,
+            ));
         }
     }
 
@@ -156,8 +156,8 @@ pub fn generate_hypotheses(
         //   +10  if birth_year is plausible (> 1750)
         //   +10  if birth_place is non-empty
         //   -20  for each generation of distance above 2 (more distant = less likely)
-        let avg_gen: f32 = evidence.iter().map(|(_, _, g)| *g as f32).sum::<f32>()
-            / evidence.len() as f32;
+        let avg_gen: f32 =
+            evidence.iter().map(|(_, _, g)| *g as f32).sum::<f32>() / evidence.len() as f32;
         let gen_penalty = ((avg_gen - 2.0).max(0.0) * 20.0).min(40.0);
         let match_score = (n_matches as f32 * 30.0).min(60.0);
         let birth_bonus = if birth_year.map(|y| y > 1750).unwrap_or(false) {
@@ -165,7 +165,11 @@ pub fn generate_hypotheses(
         } else {
             0.0
         };
-        let place_bonus = if birth_place.as_deref().map(|p| !p.is_empty()).unwrap_or(false) {
+        let place_bonus = if birth_place
+            .as_deref()
+            .map(|p| !p.is_empty())
+            .unwrap_or(false)
+        {
             10.0
         } else {
             0.0
@@ -224,8 +228,7 @@ pub fn generate_hypotheses(
 
         // Check if any match has a cluster with an assigned branch
         let cluster_branches: Vec<String> = {
-            let match_names_list: Vec<&str> =
-                converging_matches.iter().copied().collect();
+            let match_names_list: Vec<&str> = converging_matches.iter().copied().collect();
             let placeholders: String = match_names_list
                 .iter()
                 .enumerate()
@@ -257,10 +260,7 @@ pub fn generate_hypotheses(
 
         if !cluster_branches.is_empty() {
             ev_for.push(EvidenceItem {
-                label: format!(
-                    "Clúster con rama asignada: {}",
-                    cluster_branches.join(", ")
-                ),
+                label: format!("Clúster con rama asignada: {}", cluster_branches.join(", ")),
                 kind: EvidenceKind::For,
             });
         } else {
@@ -294,11 +294,7 @@ pub fn generate_hypotheses(
 // ── Navegación de árbol ───────────────────────────────────────────────────────
 
 /// Returns (ancestor_person_id, generation) for up to `max_gen` generations.
-fn walk_ancestors(
-    person_id: &str,
-    max_gen: u8,
-    conn: &Connection,
-) -> Result<Vec<(String, u8)>> {
+fn walk_ancestors(person_id: &str, max_gen: u8, conn: &Connection) -> Result<Vec<(String, u8)>> {
     let mut result: Vec<(String, u8)> = Vec::new();
     let mut queue: Vec<(String, u8)> = vec![(person_id.to_string(), 0)];
 
@@ -418,10 +414,21 @@ pub fn load_hypotheses(case_id: i64, conn: &Connection) -> Result<Vec<MrcaHypoth
         })?
         .filter_map(|r| r.ok())
         .map(
-            |(id, cand_id, cand_name, birth_year, birth_place, score, n_matches,
-              ev_for_s, ev_against_s, ev_missing_s, status, created)| {
-                let ev_for: Vec<EvidenceItem> =
-                    serde_json::from_str(&ev_for_s).unwrap_or_default();
+            |(
+                id,
+                cand_id,
+                cand_name,
+                birth_year,
+                birth_place,
+                score,
+                n_matches,
+                ev_for_s,
+                ev_against_s,
+                ev_missing_s,
+                status,
+                created,
+            )| {
+                let ev_for: Vec<EvidenceItem> = serde_json::from_str(&ev_for_s).unwrap_or_default();
                 let ev_against: Vec<EvidenceItem> =
                     serde_json::from_str(&ev_against_s).unwrap_or_default();
                 let ev_missing: Vec<EvidenceItem> =

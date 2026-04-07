@@ -19,8 +19,8 @@ pub(crate) fn write_sha256_sidecar(path: &std::path::Path) -> anyhow::Result<Str
     use sha2::{Digest, Sha256};
     use std::io::Read;
 
-    let mut file = std::fs::File::open(path)
-        .with_context(|| format!("sha256 open {}", path.display()))?;
+    let mut file =
+        std::fs::File::open(path).with_context(|| format!("sha256 open {}", path.display()))?;
     let mut hasher = Sha256::new();
     let mut buf = [0u8; 65536];
     loop {
@@ -31,10 +31,7 @@ pub(crate) fn write_sha256_sidecar(path: &std::path::Path) -> anyhow::Result<Str
         hasher.update(&buf[..n]);
     }
     let hex = format!("{:x}", hasher.finalize());
-    let fname = path
-        .file_name()
-        .and_then(|s| s.to_str())
-        .unwrap_or("file");
+    let fname = path.file_name().and_then(|s| s.to_str()).unwrap_or("file");
     let sidecar = format!("{hex}  {fname}\n");
     let sidecar_path = sidecar_path_for(path);
     std::fs::write(&sidecar_path, sidecar)

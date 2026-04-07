@@ -398,7 +398,10 @@ impl GpuiRoot {
             return;
         };
         // Capture current state for redo.
-        if let Some(detail) = self.explorer.person_detail.as_ref()
+        if let Some(detail) = self
+            .explorer
+            .person_detail
+            .as_ref()
             .filter(|d| d.person.person_id == snap.person_id)
         {
             let redo_snap = crate::gui::PersonEditUndoEntry {
@@ -420,7 +423,10 @@ impl GpuiRoot {
             return;
         };
         // Capture current state for undo.
-        if let Some(detail) = self.explorer.person_detail.as_ref()
+        if let Some(detail) = self
+            .explorer
+            .person_detail
+            .as_ref()
             .filter(|d| d.person.person_id == snap.person_id)
         {
             let undo_snap = crate::gui::PersonEditUndoEntry {

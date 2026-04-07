@@ -60,7 +60,9 @@ pub fn list_notes(conn: &Connection, person_id: &str) -> Result<Vec<PersonNoteRo
                 subject: row.get(1)?,
                 text_value: row.get(2)?,
                 updated_at: row.get(3)?,
-                note_type: row.get::<_, Option<String>>(4)?.unwrap_or_else(|| "general".to_string()),
+                note_type: row
+                    .get::<_, Option<String>>(4)?
+                    .unwrap_or_else(|| "general".to_string()),
             })
         })
         .context("query list_notes")?;

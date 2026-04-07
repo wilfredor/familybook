@@ -39,7 +39,8 @@ impl GpuiRoot {
                 .trim()
                 .is_empty();
             if has_query {
-                self.settings_search_input.update(cx, |input, _| input.clear());
+                self.settings_search_input
+                    .update(cx, |input, _| input.clear());
                 cx.notify();
                 cx.stop_propagation();
                 return;

@@ -308,7 +308,12 @@ pub fn get_person_historical_events(
         .query_row(
             "SELECT birth_date, death_date FROM persons WHERE person_id = ?1",
             params![person_id],
-            |row| Ok((row.get::<_, Option<String>>(0)?, row.get::<_, Option<String>>(1)?)),
+            |row| {
+                Ok((
+                    row.get::<_, Option<String>>(0)?,
+                    row.get::<_, Option<String>>(1)?,
+                ))
+            },
         )
         .optional()
         .context("query person for historical events")?;

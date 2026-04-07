@@ -6,10 +6,10 @@
 use anyhow::{Context, Result};
 use rusqlite::Connection;
 
-use super::builder::build_ordered_pids;
 use super::book_i18n::i18n_for;
+use super::builder::build_ordered_pids;
 use super::page_model::{BookPersonView, BookStructuredView};
-use super::queries::{load_book_indexes, today_string, default_root_person_id};
+use super::queries::{default_root_person_id, load_book_indexes, today_string};
 
 pub fn generate_book_structured(
     conn: &Connection,
@@ -97,25 +97,20 @@ pub fn generate_book_structured(
             })
             .unwrap_or_default();
 
-        let notes: Vec<String> = indexes
-            .notes_index
-            .get(pid)
-            .cloned()
-            .unwrap_or_default();
+        let notes: Vec<String> = indexes.notes_index.get(pid).cloned().unwrap_or_default();
 
         let sources: Vec<String> = indexes
             .sources_index
             .get(pid)
-            .map(|v| {
-                v.iter()
-                    .filter_map(|s| s.title.clone())
-                    .collect()
-            })
+            .map(|v| v.iter().filter_map(|s| s.title.clone()).collect())
             .unwrap_or_default();
 
         persons.push(BookPersonView {
             person_id: pid.clone(),
-            name: person.name.clone().unwrap_or_else(|| lx.unknown.to_string()),
+            name: person
+                .name
+                .clone()
+                .unwrap_or_else(|| lx.unknown.to_string()),
             generation,
             gender: person.gender.clone(),
             lifespan: person.lifespan.clone(),

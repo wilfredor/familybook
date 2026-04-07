@@ -505,8 +505,8 @@ impl GpuiRoot {
         let root_width = (geometry.core_radius * 1.6 * zoom).max(60.0);
         // Same cap vertically — inscribe text inside the circle with a small inset.
         let root_height_cap = (geometry.core_radius * 1.4 * zoom).max(24.0);
-        let root_height = ((root_lines.len() as f32 * root_line_height * zoom).max(24.0))
-            .min(root_height_cap);
+        let root_height =
+            ((root_lines.len() as f32 * root_line_height * zoom).max(24.0)).min(root_height_cap);
         let mut layer = div()
             .absolute()
             .left(px(0.0))

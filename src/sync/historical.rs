@@ -56,7 +56,11 @@ pub async fn sync_historical_events_from_service(
     };
     let country_slug = slugify(&country);
     let country_term = country.to_lowercase();
-    let wiki_lang = if wiki_lang.trim().is_empty() { "en" } else { wiki_lang.trim() };
+    let wiki_lang = if wiki_lang.trim().is_empty() {
+        "en"
+    } else {
+        wiki_lang.trim()
+    };
 
     let client = Client::builder()
         .user_agent(WIKIPEDIA_UA)
@@ -96,7 +100,9 @@ pub async fn sync_historical_events_from_service(
             report.stored_global = report.stored_global.saturating_add(1);
         }
 
-        if let Some(local_event) = fetch_year_event(&client, year, Some(&country), wiki_lang).await? {
+        if let Some(local_event) =
+            fetch_year_event(&client, year, Some(&country), wiki_lang).await?
+        {
             let params = UpsertEventParams {
                 event_key: format!("svc:local:{country_slug}:{year}"),
                 scope: "local".to_string(),
@@ -161,7 +167,11 @@ async fn fetch_year_event(
     }))
 }
 
-async fn wiki_get_year_wikitext(client: &Client, page: &str, wiki_lang: &str) -> Result<Option<String>> {
+async fn wiki_get_year_wikitext(
+    client: &Client,
+    page: &str,
+    wiki_lang: &str,
+) -> Result<Option<String>> {
     let api_base = wiki_api_base(wiki_lang);
     let response = match client
         .get(&api_base)

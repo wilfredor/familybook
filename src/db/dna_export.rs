@@ -246,8 +246,7 @@ pub fn export_traits_csv(
          ORDER BY trait_name, rsid",
     )?;
 
-    let mut csv =
-        String::from("rsid,genotype,trait_name,effect,confidence,source,updated_at\n");
+    let mut csv = String::from("rsid,genotype,trait_name,effect,confidence,source,updated_at\n");
     let mut count = 0usize;
 
     let mut rows = stmt.query(rusqlite::params![person_id])?;
@@ -274,8 +273,7 @@ pub fn export_traits_csv(
 
     let file_name = format!("traits_{}.csv", sanitize_id(person_id));
     let path = out_dir.join(&file_name);
-    std::fs::write(&path, csv.as_bytes())
-        .with_context(|| format!("write {}", path.display()))?;
+    std::fs::write(&path, csv.as_bytes()).with_context(|| format!("write {}", path.display()))?;
     Ok((path, count))
 }
 
@@ -319,8 +317,7 @@ pub fn export_ethnicity_csv(
 
     let file_name = format!("ethnicity_{}.csv", sanitize_id(person_id));
     let path = out_dir.join(&file_name);
-    std::fs::write(&path, csv.as_bytes())
-        .with_context(|| format!("write {}", path.display()))?;
+    std::fs::write(&path, csv.as_bytes()).with_context(|| format!("write {}", path.display()))?;
     Ok((path, count))
 }
 

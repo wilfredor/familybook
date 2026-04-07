@@ -57,24 +57,31 @@ impl GpuiRoot {
         let fs_redirect_input = self.fs.fs_input_redirect_uri.clone();
         let fs_callback_input = self.fs.fs_input_callback_url.clone();
         let section_hit = self.settings_matches_query(query, &[t.fs_integration]);
-        let show_status =
-            section_hit || self.settings_matches_query(query, &[t.settings_fs_status, t.settings_fs_status_desc]);
-        let show_client =
-            section_hit || self.settings_matches_query(query, &[t.fs_client_id, t.settings_fs_client_id_desc]);
-        let show_auth =
-            section_hit || self.settings_matches_query(query, &[t.fs_auth_url, t.settings_fs_auth_url_desc]);
-        let show_token =
-            section_hit || self.settings_matches_query(query, &[t.fs_token_url, t.settings_fs_token_url_desc]);
-        let show_redirect =
-            section_hit || self.settings_matches_query(query, &[t.fs_redirect_uri, t.settings_fs_redirect_uri_desc]);
+        let show_status = section_hit
+            || self
+                .settings_matches_query(query, &[t.settings_fs_status, t.settings_fs_status_desc]);
+        let show_client = section_hit
+            || self.settings_matches_query(query, &[t.fs_client_id, t.settings_fs_client_id_desc]);
+        let show_auth = section_hit
+            || self.settings_matches_query(query, &[t.fs_auth_url, t.settings_fs_auth_url_desc]);
+        let show_token = section_hit
+            || self.settings_matches_query(query, &[t.fs_token_url, t.settings_fs_token_url_desc]);
+        let show_redirect = section_hit
+            || self.settings_matches_query(
+                query,
+                &[t.fs_redirect_uri, t.settings_fs_redirect_uri_desc],
+            );
         let show_callback = fs_auth_pending
             && (section_hit
                 || self.settings_matches_query(
                     query,
                     &[t.fs_callback_manual, t.settings_fs_callback_manual_desc],
                 ));
-        let show_actions =
-            section_hit || self.settings_matches_query(query, &[t.settings_fs_actions, t.settings_fs_actions_desc]);
+        let show_actions = section_hit
+            || self.settings_matches_query(
+                query,
+                &[t.settings_fs_actions, t.settings_fs_actions_desc],
+            );
 
         if !show_status
             && !show_client
@@ -98,134 +105,126 @@ impl GpuiRoot {
             .flex()
             .flex_wrap()
             .gap_2()
-                    .child(
-                        button(
-                            theme,
-                            t.fs_reload,
-                            ButtonVariant::Secondary,
-                            ControlSize::Xs,
-                            false,
-                        )
-                        .id("fs_reload_config_btn")
-                        .on_click(window.listener_for(root, |this, _, _, cx| {
-                            this.fs.fs_config_loaded = false;
-                            this.load_fs_settings_if_needed(cx);
-                        })),
-                    )
-                    .child(
-                        button(
-                            theme,
-                            if fs_auth_in_progress {
-                                t.fs_connecting
-                            } else if fs_auth_pending {
-                                t.fs_waiting_callback
-                            } else {
-                                t.fs_connect
-                            },
-                            ButtonVariant::Secondary,
-                            ControlSize::Xs,
-                            fs_connected || fs_auth_in_progress || fs_auth_pending,
-                        )
-                        .id("fs_connect_btn")
-                        .on_click(window.listener_for(root, |this, _, _, cx| {
-                            if this.fs.fs_connected
-                                || this.fs.fs_auth_in_progress
-                                || this.fs.fs_pending_auth.is_some()
-                            {
-                                return;
-                            }
-                            if let Err(err) = this.start_fs_auth(cx) {
-                                this.set_error(format!("iniciar oauth familysearch: {err:#}"));
-                            }
-                            cx.notify();
-                        })),
-                    )
-                    .when(fs_auth_pending, |row| {
-                        row.child(
-                            button(
-                                theme,
-                                if fs_auth_in_progress {
-                                    t.fs_processing_callback
-                                } else {
-                                    t.fs_complete_auth
-                                },
-                                ButtonVariant::Primary,
-                                ControlSize::Xs,
-                                fs_auth_in_progress,
-                            )
-                            .id("fs_complete_auth_btn")
-                            .on_click(window.listener_for(root, |this, _, _, cx| {
-                                if this.fs.fs_auth_in_progress || this.fs.fs_pending_auth.is_none()
-                                {
-                                    return;
-                                }
-                                if let Err(err) = this.complete_fs_auth_from_callback(cx) {
-                                    this.set_error(format!(
-                                        "completar oauth familysearch: {err:#}"
-                                    ));
-                                }
-                                cx.notify();
-                            })),
-                        )
-                        .child(
-                            button(
-                                theme,
-                                t.fs_cancel_auth,
-                                ButtonVariant::Subtle,
-                                ControlSize::Xs,
-                                fs_auth_in_progress,
-                            )
-                            .id("fs_cancel_auth_btn")
-                            .on_click(window.listener_for(root, |this, _, _, cx| {
-                                if this.fs.fs_auth_in_progress || this.fs.fs_pending_auth.is_none()
-                                {
-                                    return;
-                                }
-                                this.cancel_fs_auth(cx);
-                                cx.notify();
-                            })),
-                        )
-                    })
-                    .child(
-                        button(
-                            theme,
-                            t.fs_disconnect,
-                            ButtonVariant::Danger,
-                            ControlSize::Xs,
-                            !fs_connected || fs_auth_in_progress || fs_auth_pending,
-                        )
-                        .id("fs_disconnect_btn")
-                        .on_click(window.listener_for(root, |this, _, _, cx| {
-                            if !this.fs.fs_connected
-                                || this.fs.fs_auth_in_progress
-                                || this.fs.fs_pending_auth.is_some()
-                            {
-                                return;
-                            }
-                            if let Err(err) = this.disconnect_familysearch(cx) {
-                                this.set_error(format!("desconectar familysearch: {err:#}"));
-                            }
-                            cx.notify();
-                        }))
-                    );
-
-        let mut section = div()
-            .flex()
-            .flex_col()
-            .gap_3()
             .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(self.render_settings_section_header(t.fs_integration))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.muted)
-                                .child(t.fs_optional_hint),
-                    ),
+                button(
+                    theme,
+                    t.fs_reload,
+                    ButtonVariant::Secondary,
+                    ControlSize::Xs,
+                    false,
+                )
+                .id("fs_reload_config_btn")
+                .on_click(window.listener_for(root, |this, _, _, cx| {
+                    this.fs.fs_config_loaded = false;
+                    this.load_fs_settings_if_needed(cx);
+                })),
+            )
+            .child(
+                button(
+                    theme,
+                    if fs_auth_in_progress {
+                        t.fs_connecting
+                    } else if fs_auth_pending {
+                        t.fs_waiting_callback
+                    } else {
+                        t.fs_connect
+                    },
+                    ButtonVariant::Secondary,
+                    ControlSize::Xs,
+                    fs_connected || fs_auth_in_progress || fs_auth_pending,
+                )
+                .id("fs_connect_btn")
+                .on_click(window.listener_for(root, |this, _, _, cx| {
+                    if this.fs.fs_connected
+                        || this.fs.fs_auth_in_progress
+                        || this.fs.fs_pending_auth.is_some()
+                    {
+                        return;
+                    }
+                    if let Err(err) = this.start_fs_auth(cx) {
+                        this.set_error(format!("iniciar oauth familysearch: {err:#}"));
+                    }
+                    cx.notify();
+                })),
+            )
+            .when(fs_auth_pending, |row| {
+                row.child(
+                    button(
+                        theme,
+                        if fs_auth_in_progress {
+                            t.fs_processing_callback
+                        } else {
+                            t.fs_complete_auth
+                        },
+                        ButtonVariant::Primary,
+                        ControlSize::Xs,
+                        fs_auth_in_progress,
+                    )
+                    .id("fs_complete_auth_btn")
+                    .on_click(window.listener_for(root, |this, _, _, cx| {
+                        if this.fs.fs_auth_in_progress || this.fs.fs_pending_auth.is_none() {
+                            return;
+                        }
+                        if let Err(err) = this.complete_fs_auth_from_callback(cx) {
+                            this.set_error(format!("completar oauth familysearch: {err:#}"));
+                        }
+                        cx.notify();
+                    })),
+                )
+                .child(
+                    button(
+                        theme,
+                        t.fs_cancel_auth,
+                        ButtonVariant::Subtle,
+                        ControlSize::Xs,
+                        fs_auth_in_progress,
+                    )
+                    .id("fs_cancel_auth_btn")
+                    .on_click(window.listener_for(root, |this, _, _, cx| {
+                        if this.fs.fs_auth_in_progress || this.fs.fs_pending_auth.is_none() {
+                            return;
+                        }
+                        this.cancel_fs_auth(cx);
+                        cx.notify();
+                    })),
+                )
+            })
+            .child(
+                button(
+                    theme,
+                    t.fs_disconnect,
+                    ButtonVariant::Danger,
+                    ControlSize::Xs,
+                    !fs_connected || fs_auth_in_progress || fs_auth_pending,
+                )
+                .id("fs_disconnect_btn")
+                .on_click(window.listener_for(root, |this, _, _, cx| {
+                    if !this.fs.fs_connected
+                        || this.fs.fs_auth_in_progress
+                        || this.fs.fs_pending_auth.is_some()
+                    {
+                        return;
+                    }
+                    if let Err(err) = this.disconnect_familysearch(cx) {
+                        this.set_error(format!("desconectar familysearch: {err:#}"));
+                    }
+                    cx.notify();
+                })),
             );
+
+        let mut section = div().flex().flex_col().gap_3().child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(self.render_settings_section_header(t.fs_integration))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.tokens.colors.text.muted)
+                        .child(t.fs_optional_hint),
+                ),
+        );
 
         let trailing_rows = [
             show_client,
@@ -245,7 +244,13 @@ impl GpuiRoot {
             ));
         }
 
-        let trailing_rows = [show_auth, show_token, show_redirect, show_callback, show_actions];
+        let trailing_rows = [
+            show_auth,
+            show_token,
+            show_redirect,
+            show_callback,
+            show_actions,
+        ];
         if show_client {
             section = section.child(self.render_settings_row_stacked(
                 t.fs_client_id,
@@ -286,23 +291,25 @@ impl GpuiRoot {
         }
 
         if show_callback {
-            section = section.child(self.render_settings_row_stacked(
-                t.fs_callback_manual,
-                t.settings_fs_callback_manual_desc,
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .child(self.render_settings_input_control_full(fs_callback_input.clone()))
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.muted)
-                            .child(t.fs_callback_hint),
-                    )
-                    .into_any_element(),
-                show_actions,
-            ));
+            section = section.child(
+                self.render_settings_row_stacked(
+                    t.fs_callback_manual,
+                    t.settings_fs_callback_manual_desc,
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(self.render_settings_input_control_full(fs_callback_input.clone()))
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.muted)
+                                .child(t.fs_callback_hint),
+                        )
+                        .into_any_element(),
+                    show_actions,
+                ),
+            );
         }
 
         if show_actions {

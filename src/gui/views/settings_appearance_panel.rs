@@ -12,10 +12,10 @@ impl GpuiRoot {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let section_hit = self.settings_matches_query(query, &[t.appearance]);
-        let show_theme =
-            section_hit || self.settings_matches_query(query, &[t.app_theme, t.settings_app_theme_desc]);
-        let show_language =
-            section_hit || self.settings_matches_query(query, &[t.language_label, t.settings_language_desc]);
+        let show_theme = section_hit
+            || self.settings_matches_query(query, &[t.app_theme, t.settings_app_theme_desc]);
+        let show_language = section_hit
+            || self.settings_matches_query(query, &[t.language_label, t.settings_language_desc]);
 
         if !show_theme && !show_language {
             return None;
@@ -51,279 +51,312 @@ impl GpuiRoot {
                 )
         };
 
-        let theme_control = div()
-            .flex()
-            .justify_end()
-            .child(
-                div()
-                    .w(px(220.0))
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .relative()  // anchor for absolute dropdown
-                    .child(
-                        render_trigger(
-                            "theme_combo_trigger",
-                            match self.theme.mode {
-                                crate::gui::theme::ThemeMode::Dark => t.theme_dark,
-                                crate::gui::theme::ThemeMode::Light => t.theme_light,
-                                crate::gui::theme::ThemeMode::Win95 => t.theme_win95,
-                            },
-                            self.theme_combo_open,
-                        )
-                        .on_click(window.listener_for(root, |this, _, _, cx| {
-                            this.lang_combo_open = false;
-                            this.theme_combo_open = !this.theme_combo_open;
-                            cx.notify();
-                        })),
+        let theme_control = div().flex().justify_end().child(
+            div()
+                .w(px(220.0))
+                .flex()
+                .flex_col()
+                .gap_1()
+                .relative() // anchor for absolute dropdown
+                .child(
+                    render_trigger(
+                        "theme_combo_trigger",
+                        match self.theme.mode {
+                            crate::gui::theme::ThemeMode::Dark => t.theme_dark,
+                            crate::gui::theme::ThemeMode::Light => t.theme_light,
+                            crate::gui::theme::ThemeMode::Win95 => t.theme_win95,
+                        },
+                        self.theme_combo_open,
                     )
-                    .when(self.theme_combo_open, |d| {
-                        d.child(
-                            div()
-                                .absolute()
-                                .top(px(24.0))  // float below trigger, no layout push
-                                .left_0()
-                                .w_full()
-                                .child(
+                    .on_click(window.listener_for(root, |this, _, _, cx| {
+                        this.lang_combo_open = false;
+                        this.theme_combo_open = !this.theme_combo_open;
+                        cx.notify();
+                    })),
+                )
+                .when(self.theme_combo_open, |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .top(px(24.0)) // float below trigger, no layout push
+                            .left_0()
+                            .w_full()
+                            .child(
                                 div()
-                                .bg(theme.tokens.colors.bg.elevated)
-                                .border_1()
-                                .border_color(theme.tokens.colors.border.strong)
-                                .rounded(px(6.0))
-                                .shadow_md()
-                                .overflow_hidden()
-                                .flex()
-                                .flex_col()
-                                .child(
-                                    div()
-                                        .id("theme_option_dark")
-                                        .px_2()
-                                        .h(theme.control_sm())
-                                        .text_xs()
-                                        .cursor_pointer()
-                                        .flex()
-                                        .items_center()
-                                        .justify_between()
-                                        .bg(if self.theme.mode == crate::gui::theme::ThemeMode::Dark
-                                        {
-                                            theme.tokens.colors.bg.selected.opacity(0.44)
-                                        } else {
-                                            theme.tokens.colors.bg.elevated
-                                        })
-                                        .text_color(
-                                            if self.theme.mode == crate::gui::theme::ThemeMode::Dark
-                                            {
-                                                theme.tokens.colors.text.primary
-                                            } else {
-                                                theme.tokens.colors.text.secondary
-                                            },
-                                        )
-                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                        .child(t.theme_dark)
-                                        .child(if self.theme.mode == crate::gui::theme::ThemeMode::Dark {
-                                            "✓"
-                                        } else {
-                                            ""
-                                        })
-                                        .on_click(window.listener_for(root, |this, _, _, cx| {
-                                            this.set_theme_mode(
-                                                crate::gui::theme::ThemeMode::Dark,
-                                                cx,
-                                            );
-                                            cx.notify();
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .id("theme_option_light")
-                                        .px_2()
-                                        .h(theme.control_sm())
-                                        .text_xs()
-                                        .cursor_pointer()
-                                        .flex()
-                                        .items_center()
-                                        .justify_between()
-                                        .bg(if self.theme.mode == crate::gui::theme::ThemeMode::Light
-                                        {
-                                            theme.tokens.colors.bg.selected.opacity(0.44)
-                                        } else {
-                                            theme.tokens.colors.bg.elevated
-                                        })
-                                        .text_color(
-                                            if self.theme.mode
-                                                == crate::gui::theme::ThemeMode::Light
-                                            {
-                                                theme.tokens.colors.text.primary
-                                            } else {
-                                                theme.tokens.colors.text.secondary
-                                            },
-                                        )
-                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                        .child(t.theme_light)
-                                        .child(if self.theme.mode == crate::gui::theme::ThemeMode::Light {
-                                            "✓"
-                                        } else {
-                                            ""
-                                        })
-                                        .on_click(window.listener_for(root, |this, _, _, cx| {
-                                            this.set_theme_mode(
-                                                crate::gui::theme::ThemeMode::Light,
-                                                cx,
-                                            );
-                                            cx.notify();
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .id("theme_option_win95")
-                                        .px_2()
-                                        .h(theme.control_sm())
-                                        .text_xs()
-                                        .cursor_pointer()
-                                        .flex()
-                                        .items_center()
-                                        .justify_between()
-                                        .bg(if self.theme.mode == crate::gui::theme::ThemeMode::Win95
-                                        {
-                                            theme.tokens.colors.bg.selected.opacity(0.44)
-                                        } else {
-                                            theme.tokens.colors.bg.elevated
-                                        })
-                                        .text_color(
-                                            if self.theme.mode
-                                                == crate::gui::theme::ThemeMode::Win95
-                                            {
-                                                theme.tokens.colors.text.primary
-                                            } else {
-                                                theme.tokens.colors.text.secondary
-                                            },
-                                        )
-                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                        .child(t.theme_win95)
-                                        .child(if self.theme.mode == crate::gui::theme::ThemeMode::Win95 {
-                                            "✓"
-                                        } else {
-                                            ""
-                                        })
-                                        .on_click(window.listener_for(root, |this, _, _, cx| {
-                                            this.set_theme_mode(
-                                                crate::gui::theme::ThemeMode::Win95,
-                                                cx,
-                                            );
-                                            cx.notify();
-                                        })),
-                                ),
-                        ))  // close .child( of absolute wrapper
-                    }),
-            );
+                                    .bg(theme.tokens.colors.bg.elevated)
+                                    .border_1()
+                                    .border_color(theme.tokens.colors.border.strong)
+                                    .rounded(px(6.0))
+                                    .shadow_md()
+                                    .overflow_hidden()
+                                    .flex()
+                                    .flex_col()
+                                    .child(
+                                        div()
+                                            .id("theme_option_dark")
+                                            .px_2()
+                                            .h(theme.control_sm())
+                                            .text_xs()
+                                            .cursor_pointer()
+                                            .flex()
+                                            .items_center()
+                                            .justify_between()
+                                            .bg(
+                                                if self.theme.mode
+                                                    == crate::gui::theme::ThemeMode::Dark
+                                                {
+                                                    theme.tokens.colors.bg.selected.opacity(0.44)
+                                                } else {
+                                                    theme.tokens.colors.bg.elevated
+                                                },
+                                            )
+                                            .text_color(
+                                                if self.theme.mode
+                                                    == crate::gui::theme::ThemeMode::Dark
+                                                {
+                                                    theme.tokens.colors.text.primary
+                                                } else {
+                                                    theme.tokens.colors.text.secondary
+                                                },
+                                            )
+                                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                            .child(t.theme_dark)
+                                            .child(
+                                                if self.theme.mode
+                                                    == crate::gui::theme::ThemeMode::Dark
+                                                {
+                                                    "✓"
+                                                } else {
+                                                    ""
+                                                },
+                                            )
+                                            .on_click(window.listener_for(
+                                                root,
+                                                |this, _, _, cx| {
+                                                    this.set_theme_mode(
+                                                        crate::gui::theme::ThemeMode::Dark,
+                                                        cx,
+                                                    );
+                                                    cx.notify();
+                                                },
+                                            )),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("theme_option_light")
+                                            .px_2()
+                                            .h(theme.control_sm())
+                                            .text_xs()
+                                            .cursor_pointer()
+                                            .flex()
+                                            .items_center()
+                                            .justify_between()
+                                            .bg(
+                                                if self.theme.mode
+                                                    == crate::gui::theme::ThemeMode::Light
+                                                {
+                                                    theme.tokens.colors.bg.selected.opacity(0.44)
+                                                } else {
+                                                    theme.tokens.colors.bg.elevated
+                                                },
+                                            )
+                                            .text_color(
+                                                if self.theme.mode
+                                                    == crate::gui::theme::ThemeMode::Light
+                                                {
+                                                    theme.tokens.colors.text.primary
+                                                } else {
+                                                    theme.tokens.colors.text.secondary
+                                                },
+                                            )
+                                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                            .child(t.theme_light)
+                                            .child(
+                                                if self.theme.mode
+                                                    == crate::gui::theme::ThemeMode::Light
+                                                {
+                                                    "✓"
+                                                } else {
+                                                    ""
+                                                },
+                                            )
+                                            .on_click(window.listener_for(
+                                                root,
+                                                |this, _, _, cx| {
+                                                    this.set_theme_mode(
+                                                        crate::gui::theme::ThemeMode::Light,
+                                                        cx,
+                                                    );
+                                                    cx.notify();
+                                                },
+                                            )),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("theme_option_win95")
+                                            .px_2()
+                                            .h(theme.control_sm())
+                                            .text_xs()
+                                            .cursor_pointer()
+                                            .flex()
+                                            .items_center()
+                                            .justify_between()
+                                            .bg(
+                                                if self.theme.mode
+                                                    == crate::gui::theme::ThemeMode::Win95
+                                                {
+                                                    theme.tokens.colors.bg.selected.opacity(0.44)
+                                                } else {
+                                                    theme.tokens.colors.bg.elevated
+                                                },
+                                            )
+                                            .text_color(
+                                                if self.theme.mode
+                                                    == crate::gui::theme::ThemeMode::Win95
+                                                {
+                                                    theme.tokens.colors.text.primary
+                                                } else {
+                                                    theme.tokens.colors.text.secondary
+                                                },
+                                            )
+                                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                            .child(t.theme_win95)
+                                            .child(
+                                                if self.theme.mode
+                                                    == crate::gui::theme::ThemeMode::Win95
+                                                {
+                                                    "✓"
+                                                } else {
+                                                    ""
+                                                },
+                                            )
+                                            .on_click(window.listener_for(
+                                                root,
+                                                |this, _, _, cx| {
+                                                    this.set_theme_mode(
+                                                        crate::gui::theme::ThemeMode::Win95,
+                                                        cx,
+                                                    );
+                                                    cx.notify();
+                                                },
+                                            )),
+                                    ),
+                            ),
+                    ) // close .child( of absolute wrapper
+                }),
+        );
 
-        let lang_control = div()
-            .flex()
-            .justify_end()
-            .child(
-                div()
-                    .w(px(220.0))
-                    .flex()
-                    .flex_col()
-                    .gap_1()
-                    .relative()  // anchor for absolute dropdown
-                    .child(
-                        render_trigger(
-                            "lang_combo_trigger",
-                            match self.lang {
-                                i18n::Lang::Es => t.language_es,
-                                i18n::Lang::En => t.language_en,
-                            },
-                            self.lang_combo_open,
-                        )
-                        .on_click(window.listener_for(root, |this, _, _, cx| {
-                            this.theme_combo_open = false;
-                            this.lang_combo_open = !this.lang_combo_open;
-                            cx.notify();
-                        })),
+        let lang_control = div().flex().justify_end().child(
+            div()
+                .w(px(220.0))
+                .flex()
+                .flex_col()
+                .gap_1()
+                .relative() // anchor for absolute dropdown
+                .child(
+                    render_trigger(
+                        "lang_combo_trigger",
+                        match self.lang {
+                            i18n::Lang::Es => t.language_es,
+                            i18n::Lang::En => t.language_en,
+                        },
+                        self.lang_combo_open,
                     )
-                    .when(self.lang_combo_open, |d| {
-                        d.child(
-                            div()
-                                .absolute()
-                                .top(px(24.0))  // float below trigger, no layout push
-                                .left_0()
-                                .w_full()
-                                .child(
+                    .on_click(window.listener_for(root, |this, _, _, cx| {
+                        this.theme_combo_open = false;
+                        this.lang_combo_open = !this.lang_combo_open;
+                        cx.notify();
+                    })),
+                )
+                .when(self.lang_combo_open, |d| {
+                    d.child(
+                        div()
+                            .absolute()
+                            .top(px(24.0)) // float below trigger, no layout push
+                            .left_0()
+                            .w_full()
+                            .child(
                                 div()
-                                .bg(theme.tokens.colors.bg.elevated)
-                                .border_1()
-                                .border_color(theme.tokens.colors.border.strong)
-                                .rounded(px(6.0))
-                                .shadow_md()
-                                .overflow_hidden()
-                                .flex()
-                                .flex_col()
-                                .child(
-                                    div()
-                                        .id("lang_option_es")
-                                        .px_2()
-                                        .h(theme.control_sm())
-                                        .text_xs()
-                                        .cursor_pointer()
-                                        .flex()
-                                        .items_center()
-                                        .justify_between()
-                                        .bg(if self.lang == i18n::Lang::Es {
-                                            theme.tokens.colors.bg.selected.opacity(0.44)
-                                        } else {
-                                            theme.tokens.colors.bg.elevated
-                                        })
-                                        .text_color(if self.lang == i18n::Lang::Es {
-                                            theme.tokens.colors.text.primary
-                                        } else {
-                                            theme.tokens.colors.text.secondary
-                                        })
-                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                        .child(t.language_es)
-                                        .child(if self.lang == i18n::Lang::Es {
-                                            "✓"
-                                        } else {
-                                            ""
-                                        })
-                                        .on_click(window.listener_for(root, |this, _, _, cx| {
-                                            this.set_lang(i18n::Lang::Es, cx);
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .id("lang_option_en")
-                                        .px_2()
-                                        .h(theme.control_sm())
-                                        .text_xs()
-                                        .cursor_pointer()
-                                        .flex()
-                                        .items_center()
-                                        .justify_between()
-                                        .bg(if self.lang == i18n::Lang::En {
-                                            theme.tokens.colors.bg.selected.opacity(0.44)
-                                        } else {
-                                            theme.tokens.colors.bg.elevated
-                                        })
-                                        .text_color(if self.lang == i18n::Lang::En {
-                                            theme.tokens.colors.text.primary
-                                        } else {
-                                            theme.tokens.colors.text.secondary
-                                        })
-                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                        .child(t.language_en)
-                                        .child(if self.lang == i18n::Lang::En {
-                                            "✓"
-                                        } else {
-                                            ""
-                                        })
-                                        .on_click(window.listener_for(root, |this, _, _, cx| {
-                                            this.set_lang(i18n::Lang::En, cx);
-                                        })),
-                                ),
-                        ))  // close .child( of absolute wrapper
-                    }),
-            );
+                                    .bg(theme.tokens.colors.bg.elevated)
+                                    .border_1()
+                                    .border_color(theme.tokens.colors.border.strong)
+                                    .rounded(px(6.0))
+                                    .shadow_md()
+                                    .overflow_hidden()
+                                    .flex()
+                                    .flex_col()
+                                    .child(
+                                        div()
+                                            .id("lang_option_es")
+                                            .px_2()
+                                            .h(theme.control_sm())
+                                            .text_xs()
+                                            .cursor_pointer()
+                                            .flex()
+                                            .items_center()
+                                            .justify_between()
+                                            .bg(if self.lang == i18n::Lang::Es {
+                                                theme.tokens.colors.bg.selected.opacity(0.44)
+                                            } else {
+                                                theme.tokens.colors.bg.elevated
+                                            })
+                                            .text_color(if self.lang == i18n::Lang::Es {
+                                                theme.tokens.colors.text.primary
+                                            } else {
+                                                theme.tokens.colors.text.secondary
+                                            })
+                                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                            .child(t.language_es)
+                                            .child(if self.lang == i18n::Lang::Es {
+                                                "✓"
+                                            } else {
+                                                ""
+                                            })
+                                            .on_click(window.listener_for(
+                                                root,
+                                                |this, _, _, cx| {
+                                                    this.set_lang(i18n::Lang::Es, cx);
+                                                },
+                                            )),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("lang_option_en")
+                                            .px_2()
+                                            .h(theme.control_sm())
+                                            .text_xs()
+                                            .cursor_pointer()
+                                            .flex()
+                                            .items_center()
+                                            .justify_between()
+                                            .bg(if self.lang == i18n::Lang::En {
+                                                theme.tokens.colors.bg.selected.opacity(0.44)
+                                            } else {
+                                                theme.tokens.colors.bg.elevated
+                                            })
+                                            .text_color(if self.lang == i18n::Lang::En {
+                                                theme.tokens.colors.text.primary
+                                            } else {
+                                                theme.tokens.colors.text.secondary
+                                            })
+                                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                            .child(t.language_en)
+                                            .child(if self.lang == i18n::Lang::En {
+                                                "✓"
+                                            } else {
+                                                ""
+                                            })
+                                            .on_click(window.listener_for(
+                                                root,
+                                                |this, _, _, cx| {
+                                                    this.set_lang(i18n::Lang::En, cx);
+                                                },
+                                            )),
+                                    ),
+                            ),
+                    ) // close .child( of absolute wrapper
+                }),
+        );
 
         let mut section = div()
             .flex()

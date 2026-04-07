@@ -17,17 +17,13 @@ impl GpuiRoot {
             .gap_2()
             .items_center()
             .child(
-                div()
-                    .flex()
-                    .flex_1()
-                    .items_center()
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .text_color(theme.tokens.colors.text.primary)
-                            .child(t.book_title),
-                    ),
+                div().flex().flex_1().items_center().child(
+                    div()
+                        .text_sm()
+                        .font_weight(gpui::FontWeight::SEMIBOLD)
+                        .text_color(theme.tokens.colors.text.primary)
+                        .child(t.book_title),
+                ),
             )
             .child(
                 div()
@@ -54,12 +50,17 @@ impl GpuiRoot {
                             } else {
                                 t.book_regen
                             })
-                            .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                                if this.book_loading { return; }
-                                this.book_loaded = false;
-                                this.book_markdown = None;
-                                this.load_book_if_needed(cx);
-                            })),
+                            .on_mouse_down(
+                                MouseButton::Left,
+                                cx.listener(|this, _, _, cx| {
+                                    if this.book_loading {
+                                        return;
+                                    }
+                                    this.book_loaded = false;
+                                    this.book_markdown = None;
+                                    this.load_book_if_needed(cx);
+                                }),
+                            ),
                     )
                     .when(has_content && !book_loading, |d| {
                         d.child(
@@ -73,43 +74,61 @@ impl GpuiRoot {
                                 .cursor_pointer()
                                 .hover(|h| h.bg(theme.tokens.colors.accent.hover))
                                 .child(t.book_save_pdf)
-                                .on_mouse_down(MouseButton::Left, cx.listener(|this, _, _, cx| {
-                                    let md = this.book_markdown.clone().unwrap_or_default();
-                                    let Some(path) = pick_save_path("familybook.pdf") else { return; };
-                                    let pandoc = "/opt/homebrew/bin/pandoc";
-                                    if !std::path::Path::new(pandoc).exists() {
-                                        let t2 = crate::gui::i18n::t(this.lang);
-                                        this.set_error(t2.book_pandoc_missing);
-                                        cx.notify();
-                                        return;
-                                    }
-                                    use std::io::Write;
-                                    let mut child = match std::process::Command::new(pandoc)
-                                        .args(["-f", "markdown", "-o", path.to_str().unwrap_or("familybook.pdf")])
-                                        .stdin(std::process::Stdio::piped())
-                                        .spawn()
-                                    {
-                                        Ok(c) => c,
-                                        Err(err) => {
-                                            this.set_error(format!("iniciar pandoc: {err:#}"));
+                                .on_mouse_down(
+                                    MouseButton::Left,
+                                    cx.listener(|this, _, _, cx| {
+                                        let md = this.book_markdown.clone().unwrap_or_default();
+                                        let Some(path) = pick_save_path("familybook.pdf") else {
+                                            return;
+                                        };
+                                        let pandoc = "/opt/homebrew/bin/pandoc";
+                                        if !std::path::Path::new(pandoc).exists() {
+                                            let t2 = crate::gui::i18n::t(this.lang);
+                                            this.set_error(t2.book_pandoc_missing);
                                             cx.notify();
                                             return;
                                         }
-                                    };
-                                    if let Some(stdin) = child.stdin.as_mut() {
-                                        let _ = stdin.write_all(md.as_bytes());
-                                    }
-                                    match child.wait() {
-                                        Ok(status) if status.success() => {
-                                            let _ = open::that_detached(&path);
-                                            let t3 = crate::gui::i18n::t(this.lang);
-                                            this.set_info(format!("{}: {}", t3.book_pdf_saved, path.display()));
+                                        use std::io::Write;
+                                        let mut child = match std::process::Command::new(pandoc)
+                                            .args([
+                                                "-f",
+                                                "markdown",
+                                                "-o",
+                                                path.to_str().unwrap_or("familybook.pdf"),
+                                            ])
+                                            .stdin(std::process::Stdio::piped())
+                                            .spawn()
+                                        {
+                                            Ok(c) => c,
+                                            Err(err) => {
+                                                this.set_error(format!("iniciar pandoc: {err:#}"));
+                                                cx.notify();
+                                                return;
+                                            }
+                                        };
+                                        if let Some(stdin) = child.stdin.as_mut() {
+                                            let _ = stdin.write_all(md.as_bytes());
                                         }
-                                        Ok(status) => { this.set_error(format!("pandoc error: {status}")); }
-                                        Err(err) => { this.set_error(format!("esperar pandoc: {err:#}")); }
-                                    }
-                                    cx.notify();
-                                })),
+                                        match child.wait() {
+                                            Ok(status) if status.success() => {
+                                                let _ = open::that_detached(&path);
+                                                let t3 = crate::gui::i18n::t(this.lang);
+                                                this.set_info(format!(
+                                                    "{}: {}",
+                                                    t3.book_pdf_saved,
+                                                    path.display()
+                                                ));
+                                            }
+                                            Ok(status) => {
+                                                this.set_error(format!("pandoc error: {status}"));
+                                            }
+                                            Err(err) => {
+                                                this.set_error(format!("esperar pandoc: {err:#}"));
+                                            }
+                                        }
+                                        cx.notify();
+                                    }),
+                                ),
                         )
                     }),
             );

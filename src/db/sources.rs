@@ -128,20 +128,61 @@ pub fn upsert_source(
              confidence     = excluded.confidence,
              notes          = excluded.notes",
         params![
-            person_id, source_key,
+            person_id,
+            source_key,
             &form.title,
-            if form.citation.is_empty() { None } else { Some(&form.citation) },
+            if form.citation.is_empty() {
+                None
+            } else {
+                Some(&form.citation)
+            },
             now,
-            if form.url.is_empty() { None } else { Some(&form.url) },
-            if form.source_type.is_empty() { "unknown" } else { &form.source_type },
-            if form.author.is_empty() { None } else { Some(&form.author) },
-            if form.publisher.is_empty() { None } else { Some(&form.publisher) },
+            if form.url.is_empty() {
+                None
+            } else {
+                Some(&form.url)
+            },
+            if form.source_type.is_empty() {
+                "unknown"
+            } else {
+                &form.source_type
+            },
+            if form.author.is_empty() {
+                None
+            } else {
+                Some(&form.author)
+            },
+            if form.publisher.is_empty() {
+                None
+            } else {
+                Some(&form.publisher)
+            },
             form.year_published,
-            if form.page_reference.is_empty() { None } else { Some(&form.page_reference) },
-            if form.repository.is_empty() { None } else { Some(&form.repository) },
-            if form.date_accessed.is_empty() { None } else { Some(&form.date_accessed) },
-            if form.confidence.is_empty() { "medium" } else { &form.confidence },
-            if form.notes.is_empty() { None } else { Some(&form.notes) },
+            if form.page_reference.is_empty() {
+                None
+            } else {
+                Some(&form.page_reference)
+            },
+            if form.repository.is_empty() {
+                None
+            } else {
+                Some(&form.repository)
+            },
+            if form.date_accessed.is_empty() {
+                None
+            } else {
+                Some(&form.date_accessed)
+            },
+            if form.confidence.is_empty() {
+                "medium"
+            } else {
+                &form.confidence
+            },
+            if form.notes.is_empty() {
+                None
+            } else {
+                Some(&form.notes)
+            },
         ],
     )
     .context("upsert_source")?;
@@ -188,20 +229,20 @@ pub fn list_sources(conn: &Connection, person_id: &str) -> Result<Vec<RichPerson
     let rows = stmt
         .query_map(params![person_id], |row| {
             Ok(RichPersonSourceRow {
-                source_key:        row.get(0)?,
-                title:             row.get(1)?,
-                citation:          row.get(2)?,
-                url:               row.get(3)?,
-                source_type:       row.get(4)?,
-                author:            row.get(5)?,
-                publisher:         row.get(6)?,
-                year_published:    row.get(7)?,
-                page_reference:    row.get(8)?,
-                repository:        row.get(9)?,
-                date_accessed:     row.get(10)?,
-                confidence:        row.get(11)?,
-                notes:             row.get(12)?,
-                updated_at:        row.get(13)?,
+                source_key: row.get(0)?,
+                title: row.get(1)?,
+                citation: row.get(2)?,
+                url: row.get(3)?,
+                source_type: row.get(4)?,
+                author: row.get(5)?,
+                publisher: row.get(6)?,
+                year_published: row.get(7)?,
+                page_reference: row.get(8)?,
+                repository: row.get(9)?,
+                date_accessed: row.get(10)?,
+                confidence: row.get(11)?,
+                notes: row.get(12)?,
+                updated_at: row.get(13)?,
                 linked_fact_count: row.get::<_, i64>(14)? as usize,
             })
         })
@@ -262,10 +303,10 @@ pub fn get_fact_links(
     let rows = stmt
         .query_map(params![person_id, source_key], |row| {
             Ok(SourceFactLink {
-                id:         row.get(0)?,
+                id: row.get(0)?,
                 source_key: row.get(1)?,
-                fact_type:  row.get(2)?,
-                fact_id:    row.get(3)?,
+                fact_type: row.get(2)?,
+                fact_id: row.get(3)?,
             })
         })
         .context("query get_fact_links")?;
@@ -291,15 +332,15 @@ pub fn search_source_library(conn: &Connection, query: &str) -> Result<Vec<Sourc
     let rows = stmt
         .query_map(params![pattern], |row| {
             Ok(SourceLibraryRow {
-                id:             row.get(0)?,
-                library_key:    row.get(1)?,
-                title:          row.get(2)?,
-                source_type:    row.get(3)?,
-                author:         row.get(4)?,
-                publisher:      row.get(5)?,
+                id: row.get(0)?,
+                library_key: row.get(1)?,
+                title: row.get(2)?,
+                source_type: row.get(3)?,
+                author: row.get(4)?,
+                publisher: row.get(5)?,
                 year_published: row.get(6)?,
-                url:            row.get(7)?,
-                repository:     row.get(8)?,
+                url: row.get(7)?,
+                repository: row.get(8)?,
             })
         })
         .context("query search_source_library")?;
@@ -345,13 +386,13 @@ pub fn load_library_entry(conn: &Connection, library_key: &str) -> Result<Option
         params![library_key],
         |row| {
             Ok(SourceFormData {
-                title:          row.get(0)?,
-                source_type:    row.get(1)?,
-                author:         row.get(2)?,
-                publisher:      row.get(3)?,
+                title: row.get(0)?,
+                source_type: row.get(1)?,
+                author: row.get(2)?,
+                publisher: row.get(3)?,
                 year_published: row.get(4)?,
-                url:            row.get(5)?,
-                repository:     row.get(6)?,
+                url: row.get(5)?,
+                repository: row.get(6)?,
                 ..Default::default()
             })
         },

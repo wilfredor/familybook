@@ -136,10 +136,7 @@ pub fn remove_match_from_case(conn: &Connection, case_id: i64, match_name: &str)
     Ok(())
 }
 
-pub fn list_case_matches(
-    conn: &Connection,
-    case_id: i64,
-) -> Result<Vec<(String, String)>> {
+pub fn list_case_matches(conn: &Connection, case_id: i64) -> Result<Vec<(String, String)>> {
     let mut stmt = conn
         .prepare(
             "SELECT match_name, relevance_note

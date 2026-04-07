@@ -53,8 +53,18 @@ pub fn search_places(conn: &Connection, query: &str) -> Result<Vec<PlaceRow>> {
     )
     .context("prepare search_places")?;
 
-    let rows: Vec<(i64, String, String, String, String, Option<i64>, Option<String>, Option<i32>, Option<i32>)> =
-        stmt.query_map([&pattern], |row| {
+    let rows: Vec<(
+        i64,
+        String,
+        String,
+        String,
+        String,
+        Option<i64>,
+        Option<String>,
+        Option<i32>,
+        Option<i32>,
+    )> = stmt
+        .query_map([&pattern], |row| {
             Ok((
                 row.get(0)?,
                 row.get(1)?,
@@ -72,7 +82,9 @@ pub fn search_places(conn: &Connection, query: &str) -> Result<Vec<PlaceRow>> {
         .context("collect search_places")?;
 
     let mut places = Vec::with_capacity(rows.len());
-    for (id, slug, name, alt_names, place_type, parent_id, country_code, valid_from, valid_to) in rows {
+    for (id, slug, name, alt_names, place_type, parent_id, country_code, valid_from, valid_to) in
+        rows
+    {
         let display_path = build_display_path(conn, &name, parent_id);
         places.push(PlaceRow {
             id,

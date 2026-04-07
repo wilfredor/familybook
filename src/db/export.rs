@@ -313,7 +313,9 @@ fn load_gedcom_data(conn: &Connection) -> Result<GedcomData> {
                     NoteRec {
                         subject: row.get(1)?,
                         text_value: row.get(2)?,
-                        note_type: row.get::<_, Option<String>>(3)?.unwrap_or_else(|| "general".to_string()),
+                        note_type: row
+                            .get::<_, Option<String>>(3)?
+                            .unwrap_or_else(|| "general".to_string()),
                     },
                 ))
             })

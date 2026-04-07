@@ -119,14 +119,29 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
 
     // Idempotent column additions for person_sources + new tables (schema v20 — Fase 17).
     let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN url TEXT", []);
-    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN source_type TEXT DEFAULT 'unknown'", []);
+    let _ = tx.execute(
+        "ALTER TABLE person_sources ADD COLUMN source_type TEXT DEFAULT 'unknown'",
+        [],
+    );
     let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN author TEXT", []);
     let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN publisher TEXT", []);
-    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN year_published INTEGER", []);
-    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN page_reference TEXT", []);
+    let _ = tx.execute(
+        "ALTER TABLE person_sources ADD COLUMN year_published INTEGER",
+        [],
+    );
+    let _ = tx.execute(
+        "ALTER TABLE person_sources ADD COLUMN page_reference TEXT",
+        [],
+    );
     let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN repository TEXT", []);
-    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN date_accessed TEXT", []);
-    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN confidence TEXT DEFAULT 'medium'", []);
+    let _ = tx.execute(
+        "ALTER TABLE person_sources ADD COLUMN date_accessed TEXT",
+        [],
+    );
+    let _ = tx.execute(
+        "ALTER TABLE person_sources ADD COLUMN confidence TEXT DEFAULT 'medium'",
+        [],
+    );
     let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN notes TEXT", []);
     let _ = tx.execute_batch(
         "CREATE TABLE IF NOT EXISTS source_fact_links (
@@ -173,14 +188,8 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
     );
 
     // Idempotent places table + persons place-id columns (Fase 24).
-    let _ = tx.execute(
-        "ALTER TABLE persons ADD COLUMN birth_place_id INTEGER",
-        [],
-    );
-    let _ = tx.execute(
-        "ALTER TABLE persons ADD COLUMN death_place_id INTEGER",
-        [],
-    );
+    let _ = tx.execute("ALTER TABLE persons ADD COLUMN birth_place_id INTEGER", []);
+    let _ = tx.execute("ALTER TABLE persons ADD COLUMN death_place_id INTEGER", []);
     let _ = tx.execute_batch(
         "CREATE TABLE IF NOT EXISTS places (
             id           INTEGER PRIMARY KEY AUTOINCREMENT,
