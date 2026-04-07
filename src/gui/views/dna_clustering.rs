@@ -13,7 +13,7 @@ use gpui::{Context, IntoElement, SharedString, canvas, div, prelude::*, px, rgb}
 
 use familybook::dna::clustering::{ClusterStats, MatchCluster, compute_clusters};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
 
 // ── Chromosome ordering (used by coverage map) ────────────────────────────────
@@ -129,7 +129,7 @@ impl GpuiRoot {
                         t.dna_cluster_calc
                     })
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::ComputeClusters, cx);
+                        this.handle_message(DnaMsg::ComputeClusters, cx);
                     })),
             )
             // Threshold info
@@ -190,7 +190,7 @@ impl GpuiRoot {
                         t.dna_cluster_show_singletons
                     })
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::ToggleClusterSingletons, cx);
+                        this.handle_message(DnaMsg::ToggleClusterSingletons, cx);
                     })),
             );
         }
@@ -399,7 +399,7 @@ impl GpuiRoot {
                                 .hover(move |h| h.bg(c_hover))
                                 .child(t.dna_cluster_rename_confirm)
                                 .on_click(cx.listener(move |this, _, _, cx| {
-                                    this.handle_message(AppMessage::ConfirmRenameCluster(cid), cx);
+                                    this.handle_message(DnaMsg::ConfirmRenameCluster(cid), cx);
                                 })),
                         )
                         // Cancel
@@ -415,7 +415,7 @@ impl GpuiRoot {
                                 .hover(move |h| h.bg(c_hover))
                                 .child(t.dna_cluster_rename_cancel)
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    this.handle_message(AppMessage::CancelRenameCluster, cx);
+                                    this.handle_message(DnaMsg::CancelRenameCluster, cx);
                                 })),
                         ),
                 );
@@ -442,7 +442,7 @@ impl GpuiRoot {
                         } else {
                             Some(cid)
                         };
-                        this.handle_message(AppMessage::SelectCluster(new), cx);
+                        this.handle_message(DnaMsg::SelectCluster(new), cx);
                     }))
                     // Color swatch
                     .child(
@@ -481,10 +481,7 @@ impl GpuiRoot {
                                     .hover(move |h| h.text_color(c_accent))
                                     .child(t.dna_cluster_rename)
                                     .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.handle_message(
-                                            AppMessage::BeginRenameCluster(cid),
-                                            cx,
-                                        );
+                                        this.handle_message(DnaMsg::BeginRenameCluster(cid), cx);
                                     })),
                             ),
                     )
@@ -628,7 +625,7 @@ impl GpuiRoot {
                 .child(label)
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.handle_message(
-                        AppMessage::SetClusterBranch {
+                        DnaMsg::SetClusterBranch {
                             cluster_id: cid,
                             branch: value.to_string(),
                         },
@@ -925,7 +922,7 @@ impl GpuiRoot {
                             .child(exclude_label)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.handle_message(
-                                    AppMessage::ToggleMatchExcluded(name_raw.clone()),
+                                    DnaMsg::ToggleMatchExcluded(name_raw.clone()),
                                     cx,
                                 );
                             })),

@@ -1,6 +1,6 @@
 use gpui::{ClipboardItem, CursorStyle, MouseButton, MouseMoveEvent, div, img, prelude::*, px};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::{BookMsg, ExplorerMsg, SyncMsg};
 use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
@@ -98,7 +98,7 @@ impl GpuiRoot {
                         .hover(|h| h.text_color(theme.tokens.colors.accent.default))
                         .child(t.back)
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.handle_message(AppMessage::NavigateBack, cx);
+                            this.handle_message(ExplorerMsg::NavigateBack, cx);
                         })),
                 )
             })
@@ -125,8 +125,9 @@ impl GpuiRoot {
                                         let detail_pid_for_overlay = detail_pid_for_overlay.clone();
                                         move |this, hovered, _, cx| {
                                             if *hovered {
-                                                let entering = this.person_id_overlay_pid.as_deref()
-                                                    != Some(detail_pid_for_overlay.as_str());
+                                                let entering =
+                                                    this.person_id_overlay_pid.as_deref()
+                                                        != Some(detail_pid_for_overlay.as_str());
                                                 this.person_id_overlay_trigger_hovered = true;
                                                 this.person_id_overlay_hovered = false;
                                                 if entering {
@@ -267,7 +268,7 @@ impl GpuiRoot {
                                             .child(t.edit)
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.handle_message(
-                                                    AppMessage::BeginPersonEdit,
+                                                    ExplorerMsg::BeginPersonEdit,
                                                     cx,
                                                 );
                                             })),
@@ -288,7 +289,7 @@ impl GpuiRoot {
                                             .child(t.export_family_sheet)
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 this.handle_message(
-                                                    AppMessage::ExportFamilyGroupSheet(
+                                                    BookMsg::ExportFamilyGroupSheet(
                                                         pid_for_sheet.clone(),
                                                     ),
                                                     cx,
@@ -309,7 +310,7 @@ impl GpuiRoot {
                                                 .child(t.save)
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.handle_message(
-                                                        AppMessage::SavePersonEdit,
+                                                        ExplorerMsg::SavePersonEdit,
                                                         cx,
                                                     );
                                                 })),
@@ -329,7 +330,7 @@ impl GpuiRoot {
                                                 .child(t.cancel)
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.handle_message(
-                                                        AppMessage::CancelPersonEdit,
+                                                        ExplorerMsg::CancelPersonEdit,
                                                         cx,
                                                     );
                                                 })),
@@ -362,7 +363,7 @@ impl GpuiRoot {
                                                 .child(t.delete)
                                                 .on_click(cx.listener(move |this, _, _, cx| {
                                                     this.handle_message(
-                                                        AppMessage::ConfirmDeletePerson(
+                                                        ExplorerMsg::ConfirmDeletePerson(
                                                             pid_for_del.clone(),
                                                         ),
                                                         cx,
@@ -390,7 +391,7 @@ impl GpuiRoot {
                                         .child(t.download_from_fs)
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.handle_message(
-                                                AppMessage::SyncSinglePerson(pid_for_sync.clone()),
+                                                SyncMsg::SyncSinglePerson(pid_for_sync.clone()),
                                                 cx,
                                             );
                                         })),
@@ -404,7 +405,7 @@ impl GpuiRoot {
                                         .text_color(theme.tokens.colors.text.disabled)
                                         .child(t.connect_fs_to_download),
                                 )
-                            })
+                            }),
                     ), // close inner portrait+info div
             ); // close outer header div
         header

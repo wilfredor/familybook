@@ -7,7 +7,6 @@
 /// and compute their top-N haplogroup candidates from raw SNPs.
 use gpui::{IntoElement, div, prelude::*};
 
-use crate::gui::messages::AppMessage;
 use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
@@ -148,7 +147,7 @@ impl GpuiRoot {
                         .child(t.dna_import_y_db)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.handle_message(
-                                AppMessage::ImportHaplogroupDb("Y".to_string()),
+                                crate::gui::messages::DnaMsg::ImportHaplogroupDb("Y".to_string()),
                                 cx,
                             );
                         })),
@@ -167,7 +166,7 @@ impl GpuiRoot {
                         .child(t.dna_import_mt_db)
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.handle_message(
-                                AppMessage::ImportHaplogroupDb("MT".to_string()),
+                                crate::gui::messages::DnaMsg::ImportHaplogroupDb("MT".to_string()),
                                 cx,
                             );
                         })),
@@ -204,7 +203,10 @@ impl GpuiRoot {
                             .text_color(c_muted)
                             .child("✕")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.handle_message(AppMessage::DismissHaplogroupResult, cx);
+                                this.handle_message(
+                                    crate::gui::messages::DnaMsg::DismissHaplogroupResult,
+                                    cx,
+                                );
                             })),
                     ),
             );
@@ -229,7 +231,7 @@ impl GpuiRoot {
                     t.dna_calc_haplogroup
                 })
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.handle_message(AppMessage::ComputeHaplogroups, cx);
+                    this.handle_message(crate::gui::messages::DnaMsg::ComputeHaplogroups, cx);
                 })),
         );
 
@@ -255,7 +257,10 @@ impl GpuiRoot {
                             .text_color(c_muted)
                             .child("✕")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.handle_message(AppMessage::DismissHaplogroupResult, cx);
+                                this.handle_message(
+                                    crate::gui::messages::DnaMsg::DismissHaplogroupResult,
+                                    cx,
+                                );
                             })),
                     ),
             );

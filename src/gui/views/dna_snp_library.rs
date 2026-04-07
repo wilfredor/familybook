@@ -10,7 +10,7 @@
 /// This tab does NOT require a person to be loaded.
 use gpui::{Context, IntoElement, SharedString, div, prelude::*, px, rgb};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
 
 const PAGE_SIZE: usize = 40;
@@ -140,7 +140,7 @@ impl GpuiRoot {
                             .to_string();
                         let cat = this.dna.snp_lib_ui.category.clone();
                         this.handle_message(
-                            AppMessage::LoadSnpLibrary {
+                            DnaMsg::LoadSnpLibrary {
                                 filter: q,
                                 category: cat,
                                 page: 0,
@@ -174,10 +174,7 @@ impl GpuiRoot {
                             })
                             .child(t.dna_filter_all)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.handle_message(
-                                    AppMessage::SetSnpLibCategory(String::new()),
-                                    cx,
-                                );
+                                this.handle_message(DnaMsg::SetSnpLibCategory(String::new()), cx);
                             })),
                     )
                     .child(
@@ -199,10 +196,7 @@ impl GpuiRoot {
                             })
                             .child(t.dna_filter_health)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.handle_message(
-                                    AppMessage::SetSnpLibCategory("health".into()),
-                                    cx,
-                                );
+                                this.handle_message(DnaMsg::SetSnpLibCategory("health".into()), cx);
                             })),
                     )
                     .child(
@@ -225,7 +219,7 @@ impl GpuiRoot {
                             .child(t.dna_filter_physical)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.handle_message(
-                                    AppMessage::SetSnpLibCategory("physical".into()),
+                                    DnaMsg::SetSnpLibCategory("physical".into()),
                                     cx,
                                 );
                             })),
@@ -250,7 +244,7 @@ impl GpuiRoot {
                             .child(t.dna_filter_behavior)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.handle_message(
-                                    AppMessage::SetSnpLibCategory("behavior".into()),
+                                    DnaMsg::SetSnpLibCategory("behavior".into()),
                                     cx,
                                 );
                             })),
@@ -286,7 +280,7 @@ impl GpuiRoot {
                                     return;
                                 }
                                 this.handle_message(
-                                    AppMessage::SetSnpLibPage(this.dna.snp_lib_ui.page - 1),
+                                    DnaMsg::SetSnpLibPage(this.dna.snp_lib_ui.page - 1),
                                     cx,
                                 );
                             }))
@@ -315,7 +309,7 @@ impl GpuiRoot {
                                     return;
                                 }
                                 this.handle_message(
-                                    AppMessage::SetSnpLibPage(this.dna.snp_lib_ui.page + 1),
+                                    DnaMsg::SetSnpLibPage(this.dna.snp_lib_ui.page + 1),
                                     cx,
                                 );
                             }))
@@ -396,7 +390,7 @@ impl GpuiRoot {
                 .when(is_sel, |d| d.bg(c_bg_hover))
                 .when(!is_sel, |d| d.hover(move |h| h.bg(c_bg_hover)))
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    this.handle_message(AppMessage::SelectSnpLibEntry(Some(idx)), cx);
+                    this.handle_message(DnaMsg::SelectSnpLibEntry(Some(idx)), cx);
                 }));
 
             // rsid + gene on first line
@@ -874,7 +868,7 @@ impl GpuiRoot {
                                     return;
                                 }
                                 this.handle_message(
-                                    AppMessage::FetchSnpediaPage(rsid_for_fetch.clone()),
+                                    DnaMsg::FetchSnpediaPage(rsid_for_fetch.clone()),
                                     cx,
                                 );
                             })),

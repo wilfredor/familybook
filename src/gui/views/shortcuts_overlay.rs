@@ -1,6 +1,6 @@
 use gpui::{Context, IntoElement, SharedString, div, prelude::*, px};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::UiMsg;
 use crate::gui::{GpuiRoot, i18n};
 
 /// A shortcut entry: (key_label, description)
@@ -27,18 +27,8 @@ const SHORTCUTS: &[(&str, &[ShortcutEntry])] = &[
             ("0 / Cmd+0", "Zoom 100 % y centrar"),
         ],
     ),
-    (
-        "Explorador",
-        &[
-            ("F / Cmd+F", "Ir a búsqueda de personas"),
-        ],
-    ),
-    (
-        "DNA",
-        &[
-            ("Cmd+1…9", "Cambiar tab DNA (desde vista DNA)"),
-        ],
-    ),
+    ("Explorador", &[("F / Cmd+F", "Ir a búsqueda de personas")]),
+    ("DNA", &[("Cmd+1…9", "Cambiar tab DNA (desde vista DNA)")]),
     (
         "Personas",
         &[
@@ -48,9 +38,7 @@ const SHORTCUTS: &[(&str, &[ShortcutEntry])] = &[
     ),
     (
         "Temas y apariencia",
-        &[
-            ("Cmd+Shift+L", "Ciclar tema claro/oscuro"),
-        ],
+        &[("Cmd+Shift+L", "Ciclar tema claro/oscuro")],
     ),
 ];
 
@@ -59,7 +47,12 @@ impl GpuiRoot {
         let theme = &self.theme;
         let _t = i18n::t(self.lang);
 
-        let c_overlay = gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.65 };
+        let c_overlay = gpui::Hsla {
+            h: 0.0,
+            s: 0.0,
+            l: 0.0,
+            a: 0.65,
+        };
         let c_bg = theme.tokens.colors.bg.panel;
         let c_border = theme.tokens.colors.border.default;
         let c_section = theme.tokens.colors.text.secondary;
@@ -76,7 +69,7 @@ impl GpuiRoot {
             .inset_0()
             .bg(c_overlay)
             .on_click(cx.listener(|this, _, _, cx| {
-                this.handle_message(AppMessage::ToggleShortcutsOverlay, cx);
+                this.handle_message(UiMsg::ToggleShortcutsOverlay, cx);
             }));
 
         // Panel content
@@ -160,12 +153,7 @@ impl GpuiRoot {
                                 .text_color(c_key_text)
                                 .child(key_s),
                         )
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(c_desc_text)
-                                .child(desc_s),
-                        ),
+                        .child(div().text_xs().text_color(c_desc_text).child(desc_s)),
                 );
             }
 

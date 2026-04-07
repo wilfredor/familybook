@@ -1,9 +1,9 @@
 use gpui::{IntoElement, div, prelude::*, px, rgb};
 
-use familybook::dna::clustering::CLUSTER_COLORS;
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::DnaMsg;
 use crate::gui::views::tree_helpers::find_person_lookup_matches;
 use crate::gui::{GpuiRoot, i18n};
+use familybook::dna::clustering::CLUSTER_COLORS;
 
 /// Colours for each kit slot (reuse cluster palette).
 fn kit_color(idx: usize) -> gpui::Rgba {
@@ -99,7 +99,7 @@ impl GpuiRoot {
                             .hover(|h| h.text_color(c_primary))
                             .child(t.dna_compare_remove_kit)
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.handle_message(AppMessage::RemoveCompareKit(idx), cx);
+                                this.handle_message(DnaMsg::RemoveCompareKit(idx), cx);
                             })),
                     ),
             );
@@ -155,25 +155,18 @@ impl GpuiRoot {
                 );
 
             if picker_results.is_empty() {
-                picker_div = picker_div.child(
-                    div()
-                        .px_3()
-                        .py_2()
-                        .text_xs()
-                        .text_color(c_muted)
-                        .child(if picker_query_str.is_empty() {
+                picker_div =
+                    picker_div.child(div().px_3().py_2().text_xs().text_color(c_muted).child(
+                        if picker_query_str.is_empty() {
                             t.dna_compare_pick_hint
                         } else {
                             "Sin resultados"
-                        }),
-                );
+                        },
+                    ));
             } else {
                 for (row_idx, person) in picker_results.iter().enumerate() {
                     let pid = person.person_id.clone();
-                    let display_name = person
-                        .name
-                        .clone()
-                        .unwrap_or_else(|| pid.clone());
+                    let display_name = person.name.clone().unwrap_or_else(|| pid.clone());
                     let name_for_msg = display_name.clone();
                     picker_div = picker_div.child(
                         div()
@@ -196,7 +189,7 @@ impl GpuiRoot {
                             )
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.handle_message(
-                                    AppMessage::AddCompareKit {
+                                    DnaMsg::AddCompareKit {
                                         person_id: pid.clone(),
                                         name: name_for_msg.clone(),
                                     },
@@ -233,19 +226,14 @@ impl GpuiRoot {
                         .child(picker),
                 )
                 .child(
-                    div()
-                        .flex_1()
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(
-                            div()
-                                .max_w(px(400.0))
-                                .text_sm()
-                                .text_color(c_muted)
-                                .text_center()
-                                .child(t.dna_compare_no_kits),
-                        ),
+                    div().flex_1().flex().items_center().justify_center().child(
+                        div()
+                            .max_w(px(400.0))
+                            .text_sm()
+                            .text_color(c_muted)
+                            .text_center()
+                            .child(t.dna_compare_no_kits),
+                    ),
                 )
                 .into_any_element();
         }
@@ -306,16 +294,13 @@ impl GpuiRoot {
                                             .text_color(c_muted)
                                             .child(t.dna_compare_summary_total_cm),
                                     )
-                                    .child(
-                                        div()
-                                            .text_sm()
-                                            .text_color(c_primary)
-                                            .child(if loading {
-                                                "…".to_string()
-                                            } else {
-                                                format!("{:.0}", total_cm)
-                                            }),
-                                    ),
+                                    .child(div().text_sm().text_color(c_primary).child(
+                                        if loading {
+                                            "…".to_string()
+                                        } else {
+                                            format!("{:.0}", total_cm)
+                                        },
+                                    )),
                             )
                             .child(
                                 div()
@@ -327,16 +312,13 @@ impl GpuiRoot {
                                             .text_color(c_muted)
                                             .child(t.dna_compare_summary_segments),
                                     )
-                                    .child(
-                                        div()
-                                            .text_sm()
-                                            .text_color(c_primary)
-                                            .child(if loading {
-                                                "…".to_string()
-                                            } else {
-                                                seg_count.to_string()
-                                            }),
-                                    ),
+                                    .child(div().text_sm().text_color(c_primary).child(
+                                        if loading {
+                                            "…".to_string()
+                                        } else {
+                                            seg_count.to_string()
+                                        },
+                                    )),
                             ),
                     ),
             );
@@ -368,7 +350,7 @@ impl GpuiRoot {
                 })
                 .child(t.dna_compare_all_chrs)
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.handle_message(AppMessage::SetCompareChrFilter(None), cx);
+                    this.handle_message(DnaMsg::SetCompareChrFilter(None), cx);
                 })),
         );
 
@@ -394,7 +376,7 @@ impl GpuiRoot {
                     .child(chr_str)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.handle_message(
-                            AppMessage::SetCompareChrFilter(Some(chr_owned.clone())),
+                            DnaMsg::SetCompareChrFilter(Some(chr_owned.clone())),
                             cx,
                         );
                     })),
@@ -495,11 +477,7 @@ impl GpuiRoot {
             );
         } else {
             for (row_idx, seg) in visible_segs.iter().enumerate().take(500) {
-                let bg = if row_idx % 2 == 1 {
-                    c_surface
-                } else {
-                    c_bg
-                };
+                let bg = if row_idx % 2 == 1 { c_surface } else { c_bg };
                 let kit_idx = kits.iter().position(|k| k == &seg.person_id);
                 let row_accent = kit_idx
                     .map(|i| gpui::Hsla::from(kit_color(i)))
@@ -546,27 +524,22 @@ impl GpuiRoot {
                 for (idx, pid) in kits.iter().enumerate() {
                     let has_seg = &seg.person_id == pid;
                     let color = gpui::Hsla::from(kit_color(idx));
-                    row = row.child(
-                        div()
-                            .flex_1()
-                            .min_w_0()
-                            .flex()
-                            .items_center()
-                            .child(if has_seg {
-                                div()
-                                    .w(px(10.0))
-                                    .h(px(10.0))
-                                    .rounded_full()
-                                    .bg(color)
-                                    .into_any_element()
-                            } else {
-                                div()
-                                    .text_size(px(10.0))
-                                    .text_color(c_muted)
-                                    .child("–")
-                                    .into_any_element()
-                            }),
-                    );
+                    row = row.child(div().flex_1().min_w_0().flex().items_center().child(
+                        if has_seg {
+                            div()
+                                .w(px(10.0))
+                                .h(px(10.0))
+                                .rounded_full()
+                                .bg(color)
+                                .into_any_element()
+                        } else {
+                            div()
+                                .text_size(px(10.0))
+                                .text_color(c_muted)
+                                .child("–")
+                                .into_any_element()
+                        },
+                    ));
                 }
 
                 table_rows = table_rows.child(row);
@@ -579,10 +552,7 @@ impl GpuiRoot {
                         .py_2()
                         .text_size(px(10.0))
                         .text_color(c_muted)
-                        .child(format!(
-                            "Mostrando 500 de {} segmentos",
-                            visible_segs.len()
-                        )),
+                        .child(format!("Mostrando 500 de {} segmentos", visible_segs.len())),
                 );
             }
         }

@@ -16,7 +16,7 @@ use familybook::dna::kinship::{
 };
 
 use crate::gui::GpuiRoot;
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::DnaMsg;
 
 // ── Chromosome order helper ───────────────────────────────────────────────────
 
@@ -163,7 +163,7 @@ impl GpuiRoot {
                         t.dna_kinship_triang_groups
                     })
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::ToggleKinshipPanel, cx);
+                        this.handle_message(DnaMsg::ToggleKinshipPanel, cx);
                     })),
             );
 
@@ -280,7 +280,7 @@ impl GpuiRoot {
                         } else {
                             Some(i)
                         };
-                        this.handle_message(AppMessage::SelectKinshipMatch(new), cx);
+                        this.handle_message(DnaMsg::SelectKinshipMatch(new), cx);
                     }))
                     .child(
                         div()

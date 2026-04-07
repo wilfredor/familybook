@@ -31,37 +31,37 @@ pub use app_wiring::{run, run_with_error};
 pub(crate) mod backup_import_ops;
 pub(crate) mod backup_ops;
 pub(crate) mod book_dna_ops;
+pub(crate) mod cases_ops;
+pub(crate) mod compare_ops;
+pub(crate) mod conflict_ops;
 pub(crate) mod dedupe_ops;
 pub(crate) mod dna_ops;
+pub(crate) mod family_sheet_ops;
 pub(crate) mod fs_auth;
 pub(crate) mod fs_auth_events;
 pub(crate) mod fs_config;
 pub(crate) mod fs_settings;
 pub(crate) mod historical_edit_ops;
 pub(crate) mod historical_ops;
-pub(crate) mod map_ops;
-pub(crate) mod family_sheet_ops;
-pub(crate) mod media_ops;
+pub(crate) mod hypotheses_ops;
 pub(crate) mod i18n;
 pub(crate) mod input;
 pub(crate) mod input_element;
 pub(crate) mod link_ops;
+pub(crate) mod map_ops;
+pub(crate) mod media_ops;
 pub(crate) mod messages;
+pub(crate) mod notes_ops;
 pub(crate) mod people_lookup_ops;
 pub(crate) mod person_edit_ops;
 pub(crate) mod person_link_ops;
 pub(crate) mod person_ops;
-pub(crate) mod cases_ops;
-pub(crate) mod notes_ops;
-pub(crate) mod sources_ops;
-pub(crate) mod compare_ops;
-pub(crate) mod conflict_ops;
-pub(crate) mod hypotheses_ops;
 pub(crate) mod priority_ops;
 pub(crate) mod project_recovery;
 pub(crate) mod recent_files;
 pub(crate) mod render;
 pub(crate) mod settings_window;
+pub(crate) mod sources_ops;
 pub(crate) mod state;
 pub(crate) mod status_connection_ops;
 pub(crate) mod sync_snapshot_ops;
@@ -306,6 +306,7 @@ pub(crate) enum FsAuthEvent {
 
 // Re-export state types so sibling modules (which use `use super::*`) can
 // continue to access them without changes.
+pub(crate) use project_recovery::StartupRecoveryOffer;
 pub(crate) use state::connection_state::ConnectionViewState;
 pub(crate) use state::dna_state::DnaViewState;
 pub(crate) use state::historical_state::HistoricalViewState;
@@ -313,7 +314,6 @@ pub(crate) use state::snapshots::{
     FsSessionSnapshot, PeopleLookupSnapshot, PersonDetailSnapshot, SyncSnapshot, TreeLoadSnapshot,
 };
 pub(crate) use state::sync_state::{FsWorkerMode, SyncLogEntry, SyncViewState};
-pub(crate) use project_recovery::StartupRecoveryOffer;
 
 #[derive(Debug, Clone)]
 pub(crate) struct PendingFsAuth {
@@ -519,7 +519,8 @@ pub(crate) struct GpuiRoot {
     // ─── GEDCOM import preview (F26) ─────────────────────────────────────────
     pub(crate) gedcom_pending_import: Option<GedcomPendingImport>,
     /// Per-conflict resolution choices: xref → ConflictResolution.
-    pub(crate) gedcom_conflict_resolutions: std::collections::HashMap<String, familybook::gedcom::importer::ConflictResolution>,
+    pub(crate) gedcom_conflict_resolutions:
+        std::collections::HashMap<String, familybook::gedcom::importer::ConflictResolution>,
 
     // ─── Anniversaries (F28) ─────────────────────────────────────────────────
     pub(crate) anniversaries: Vec<familybook::db::anniversaries::AnniversaryEntry>,
@@ -665,7 +666,9 @@ impl GpuiRoot {
         if this.startup_recovery_offer.is_none() && this.reopen_last_project {
             let startup_path = db::open_connection(&this.db_path)
                 .ok()
-                .and_then(|conn| familybook::db::metadata::get(&conn, "last_open_project_path").ok())
+                .and_then(|conn| {
+                    familybook::db::metadata::get(&conn, "last_open_project_path").ok()
+                })
                 .flatten()
                 .map(PathBuf::from)
                 .filter(|path| path.exists())
@@ -674,10 +677,7 @@ impl GpuiRoot {
                 let entity = cx.entity();
                 cx.defer(move |cx| {
                     let _ = entity.update(cx, |this, cx| {
-                        this.handle_message(
-                            messages::AppMessage::OpenRecentFbook(recent_path),
-                            cx,
-                        );
+                        this.handle_message(messages::ProjectMsg::OpenRecentFbook(recent_path), cx);
                     });
                 });
             }

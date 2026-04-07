@@ -10,7 +10,6 @@ use gpui::{Context, IntoElement, SharedString, canvas, div, prelude::*, px, rgb}
 
 use familybook::dna::clustering::{cluster_color, compute_clusters};
 
-use crate::gui::messages::AppMessage;
 use crate::gui::{GpuiRoot, i18n};
 
 // ── Layout constants ──────────────────────────────────────────────────────────
@@ -376,7 +375,7 @@ impl GpuiRoot {
                     } else {
                         Some(name_click.clone())
                     };
-                    this.handle_message(AppMessage::SelectMatch(new_sel), cx);
+                    this.handle_message(crate::gui::messages::DnaMsg::SelectMatch(new_sel), cx);
                 }))
                 .child(
                     div()

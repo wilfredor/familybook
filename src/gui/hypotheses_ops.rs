@@ -3,7 +3,7 @@
 use gpui::Context;
 
 use super::GpuiRoot;
-use super::messages::AppMessage;
+use super::messages::DnaMsg;
 use familybook::db;
 use familybook::dna::mrca;
 
@@ -39,7 +39,10 @@ impl GpuiRoot {
                             mrca::save_hypotheses(case_id, &fresh, &conn)?;
                             let payload = format!(r#"{{"count":{}}}"#, count);
                             let _ = db::case_events::append_case_event(
-                                &conn, case_id, "hypothesis_added", &payload,
+                                &conn,
+                                case_id,
+                                "hypothesis_added",
+                                &payload,
                             );
                             mrca::load_hypotheses(case_id, &conn)
                         })
@@ -48,7 +51,10 @@ impl GpuiRoot {
                     this.update(&mut cx, |this, cx| match result {
                         Ok(hypotheses) => {
                             this.handle_message(
-                                AppMessage::MrcaHypothesesLoaded { case_id, hypotheses },
+                                DnaMsg::MrcaHypothesesLoaded {
+                                    case_id,
+                                    hypotheses,
+                                },
                                 cx,
                             );
                         }
@@ -108,7 +114,10 @@ impl GpuiRoot {
                     this.update(&mut cx, |this, cx| match result {
                         Ok(hypotheses) => {
                             this.handle_message(
-                                AppMessage::MrcaHypothesesLoaded { case_id, hypotheses },
+                                DnaMsg::MrcaHypothesesLoaded {
+                                    case_id,
+                                    hypotheses,
+                                },
                                 cx,
                             );
                         }

@@ -1,6 +1,6 @@
 use gpui::{IntoElement, SharedString, div, prelude::*, px};
 
-use crate::gui::{GpuiRoot, i18n, messages::AppMessage};
+use crate::gui::{GpuiRoot, i18n, messages::ExplorerMsg};
 
 impl GpuiRoot {
     pub(crate) fn render_rels_siblings_section(
@@ -75,7 +75,7 @@ impl GpuiRoot {
                             .child(sib_name)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.handle_message(
-                                    AppMessage::NavigateToPerson(nav_pid.clone()),
+                                    ExplorerMsg::NavigateToPerson(nav_pid.clone()),
                                     cx,
                                 );
                             })),

@@ -25,7 +25,7 @@ impl GpuiRoot {
                         match result {
                             Ok(stats) => {
                                 this.handle_message(
-                                    super::messages::AppMessage::ExtendedStatsLoaded(stats),
+                                    super::messages::UiMsg::ExtendedStatsLoaded(stats),
                                     cx,
                                 );
                             }

@@ -1,7 +1,7 @@
 use gpui::{IntoElement, MouseButton, MouseMoveEvent, SharedString, div, prelude::*, px};
 
 use crate::gui::GpuiRoot;
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::{ExplorerMsg, SyncMsg};
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 
 impl GpuiRoot {
@@ -78,8 +78,8 @@ impl GpuiRoot {
         let btn_id = format!("{rel_kind}_unlink_{}", r.related_person_id);
         let hover_pid = r.related_person_id.clone();
         let hover_pid_leave = r.related_person_id.clone();
-        let is_row_hovered = self.explorer.hovered_relative.as_deref()
-            == Some(r.related_person_id.as_str());
+        let is_row_hovered =
+            self.explorer.hovered_relative.as_deref() == Some(r.related_person_id.as_str());
         let sync_btn_id = format!("{rel_kind}_sync_{}", r.related_person_id);
         let is_fs_stub = maybe_name.is_none()
             && !crate::gui::is_local_person(&r.related_person_id)
@@ -163,10 +163,8 @@ impl GpuiRoot {
                                     == Some(pid_for_hover.as_str())
                                     && this.person_id_overlay_anchor.is_none()
                                 {
-                                    this.person_id_overlay_anchor = Some((
-                                        f32::from(ev.position.x),
-                                        f32::from(ev.position.y),
-                                    ));
+                                    this.person_id_overlay_anchor =
+                                        Some((f32::from(ev.position.x), f32::from(ev.position.y)));
                                     cx.notify();
                                 }
                             }
@@ -212,7 +210,11 @@ impl GpuiRoot {
             .bg(theme.tokens.colors.bg.app)
             .rounded(px(4.0))
             .on_hover(cx.listener(move |this, hovered: &bool, _, cx| {
-                let new_hover = if *hovered { Some(hover_pid.clone()) } else { None };
+                let new_hover = if *hovered {
+                    Some(hover_pid.clone())
+                } else {
+                    None
+                };
                 // Only clear if this row was the one hovered (avoid clearing sibling rows)
                 if !*hovered {
                     if this.explorer.hovered_relative.as_deref() == Some(hover_pid_leave.as_str()) {
@@ -241,7 +243,7 @@ impl GpuiRoot {
                         .id(SharedString::from(sync_btn_id))
                         .text_color(theme.tokens.colors.status.warning)
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.handle_message(AppMessage::SyncSinglePerson(sync_pid.clone()), cx);
+                            this.handle_message(SyncMsg::SyncSinglePerson(sync_pid.clone()), cx);
                         })),
                 );
             } else {
@@ -272,7 +274,7 @@ impl GpuiRoot {
                     .id(SharedString::from(btn_id))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.handle_message(
-                            AppMessage::ConfirmDeleteRel {
+                            ExplorerMsg::ConfirmDeleteRel {
                                 person_id: unlink_pid.clone(),
                                 relation_type: unlink_rt.clone(),
                                 related_person_id: unlink_rid.clone(),
@@ -395,7 +397,7 @@ impl GpuiRoot {
                         .id(SharedString::from(cand_btn_id))
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.handle_message(
-                                AppMessage::DoLinkExistingPerson(cand_pid.clone()),
+                                ExplorerMsg::DoLinkExistingPerson(cand_pid.clone()),
                                 cx,
                             );
                         })),
@@ -413,7 +415,7 @@ impl GpuiRoot {
                 .hover(|h| h.text_color(theme.tokens.colors.status.error))
                 .child(t.cancel)
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.handle_message(AppMessage::CloseRelLinkMode, cx);
+                    this.handle_message(ExplorerMsg::CloseRelLinkMode, cx);
                 })),
         );
         cand_col.into_any_element()

@@ -11,13 +11,13 @@ use gpui::{
 };
 
 use super::i18n::{self, Lang};
-use super::messages::AppMessage;
+use super::messages::{AppMessage, DnaMsg, ProjectMsg, TreeMsg, UiMsg};
 use super::*;
 use super::{
-    MenuAbout, MenuExportDnaAll, MenuExportDnaEthnicity, MenuExportDnaMatches, MenuExportDnaSegments,
-    MenuExportDnaTraits, MenuExportGedcom, MenuExportSqlite, MenuExportTreePdf, MenuExportTreeSvg,
-    MenuExportZip, MenuGoAnniversaries, MenuImportBackup, MenuImportFromFs, MenuImportGedcom,
-    MenuVerifyDb,
+    MenuAbout, MenuExportDnaAll, MenuExportDnaEthnicity, MenuExportDnaMatches,
+    MenuExportDnaSegments, MenuExportDnaTraits, MenuExportGedcom, MenuExportSqlite,
+    MenuExportTreePdf, MenuExportTreeSvg, MenuExportZip, MenuGoAnniversaries, MenuImportBackup,
+    MenuImportFromFs, MenuImportGedcom, MenuVerifyDb,
 };
 
 /// Asset source that maps `/assets/<rel>` virtual paths to real files under `assets_path`.
@@ -116,7 +116,8 @@ fn navigate_active_window_to(view: View, cx: &mut App) {
     });
 }
 
-fn dispatch_message(msg: AppMessage, cx: &mut App) {
+fn dispatch_message(msg: impl Into<AppMessage>, cx: &mut App) {
+    let msg = msg.into();
     let target = cx
         .active_window()
         .or_else(|| cx.window_stack().and_then(|stack| stack.into_iter().next()))
@@ -192,7 +193,10 @@ pub(crate) fn build_menus(lang: Lang) -> Vec<Menu> {
                                 MenuItem::action(t.menu_export_dna_matches, MenuExportDnaMatches),
                                 MenuItem::action(t.menu_export_dna_segments, MenuExportDnaSegments),
                                 MenuItem::action(t.menu_export_dna_traits, MenuExportDnaTraits),
-                                MenuItem::action(t.menu_export_dna_ethnicity, MenuExportDnaEthnicity),
+                                MenuItem::action(
+                                    t.menu_export_dna_ethnicity,
+                                    MenuExportDnaEthnicity,
+                                ),
                             ],
                         }),
                         MenuItem::separator(),
@@ -242,7 +246,7 @@ pub(crate) fn build_menus(lang: Lang) -> Vec<Menu> {
 }
 
 pub(crate) fn setup_native_app_menu(cx: &mut App, lang: Lang) {
-    cx.on_action(|_: &MenuQuit, cx| dispatch_message(AppMessage::QuitApp, cx));
+    cx.on_action(|_: &MenuQuit, cx| dispatch_message(ProjectMsg::QuitApp, cx));
     cx.on_action(|_: &MenuGoExplorer, cx| navigate_active_window_to(View::Explorer, cx));
     cx.on_action(|_: &MenuGoTree, cx| navigate_active_window_to(View::Tree, cx));
     cx.on_action(|_: &MenuGoConnections, cx| navigate_active_window_to(View::Connections, cx));
@@ -263,41 +267,43 @@ pub(crate) fn setup_native_app_menu(cx: &mut App, lang: Lang) {
         cx.open_url("https://github.com/wilfredor/familybook/issues/new?labels=enhancement&title=Feature%3A+");
     });
     cx.on_action(|_: &MenuAbout, cx| navigate_active_window_to(View::Info, cx));
-    cx.on_action(|_: &MenuOpenFbook, cx| dispatch_message(AppMessage::OpenFbook, cx));
-    cx.on_action(|_: &MenuSaveFbook, cx| dispatch_message(AppMessage::ExportFbook, cx));
-    cx.on_action(|_: &MenuSaveProject, cx| dispatch_message(AppMessage::SaveProject, cx));
-    cx.on_action(|_: &MenuNewProject, cx| dispatch_message(AppMessage::NewProject, cx));
-    cx.on_action(|_: &MenuNewProjectFromGedcom, cx| {
-        dispatch_message(AppMessage::ImportGedcom, cx)
-    });
-    cx.on_action(|_: &MenuNewProjectFromBackup, cx| {
-        dispatch_message(AppMessage::ImportBackup, cx)
-    });
+    cx.on_action(|_: &MenuOpenFbook, cx| dispatch_message(ProjectMsg::OpenFbook, cx));
+    cx.on_action(|_: &MenuSaveFbook, cx| dispatch_message(ProjectMsg::ExportFbook, cx));
+    cx.on_action(|_: &MenuSaveProject, cx| dispatch_message(ProjectMsg::SaveProject, cx));
+    cx.on_action(|_: &MenuNewProject, cx| dispatch_message(ProjectMsg::NewProject, cx));
+    cx.on_action(|_: &MenuNewProjectFromGedcom, cx| dispatch_message(ProjectMsg::ImportGedcom, cx));
+    cx.on_action(|_: &MenuNewProjectFromBackup, cx| dispatch_message(ProjectMsg::ImportBackup, cx));
     cx.on_action(|_: &MenuNewProjectFromFamilySearch, cx| {
-        dispatch_message(AppMessage::StartFamilySearchProject, cx)
+        dispatch_message(ProjectMsg::StartFamilySearchProject, cx)
     });
-    cx.on_action(|_: &MenuCloseProject, cx| dispatch_message(AppMessage::CloseProject, cx));
-    cx.on_action(|_: &MenuRecentFbooks, cx| dispatch_message(AppMessage::ShowRecentFbooks, cx));
+    cx.on_action(|_: &MenuCloseProject, cx| dispatch_message(ProjectMsg::CloseProject, cx));
+    cx.on_action(|_: &MenuRecentFbooks, cx| dispatch_message(ProjectMsg::ShowRecentFbooks, cx));
     // Import submenu
-    cx.on_action(|_: &MenuImportGedcom, cx| dispatch_message(AppMessage::ImportGedcom, cx));
-    cx.on_action(|_: &MenuImportBackup, cx| dispatch_message(AppMessage::ImportBackup, cx));
-    cx.on_action(|_: &MenuImportFromFs, cx| dispatch_message(AppMessage::StartFamilySearchProject, cx));
+    cx.on_action(|_: &MenuImportGedcom, cx| dispatch_message(ProjectMsg::ImportGedcom, cx));
+    cx.on_action(|_: &MenuImportBackup, cx| dispatch_message(ProjectMsg::ImportBackup, cx));
+    cx.on_action(|_: &MenuImportFromFs, cx| {
+        dispatch_message(ProjectMsg::StartFamilySearchProject, cx)
+    });
     // Export → Tree
-    cx.on_action(|_: &MenuExportTreeSvg, cx| dispatch_message(AppMessage::ExportTreeSvg, cx));
-    cx.on_action(|_: &MenuExportTreePdf, cx| dispatch_message(AppMessage::ExportTreePdf, cx));
+    cx.on_action(|_: &MenuExportTreeSvg, cx| dispatch_message(TreeMsg::ExportTreeSvg, cx));
+    cx.on_action(|_: &MenuExportTreePdf, cx| dispatch_message(TreeMsg::ExportTreePdf, cx));
     // Export → DNA
-    cx.on_action(|_: &MenuExportDnaAll, cx| dispatch_message(AppMessage::ExportDnaCsv, cx));
-    cx.on_action(|_: &MenuExportDnaMatches, cx| dispatch_message(AppMessage::ExportDnaMatchesCsv, cx));
-    cx.on_action(|_: &MenuExportDnaSegments, cx| dispatch_message(AppMessage::ExportDnaSegmentsCsv, cx));
-    cx.on_action(|_: &MenuExportDnaTraits, cx| dispatch_message(AppMessage::ExportDnaTraitsCsv, cx));
-    cx.on_action(|_: &MenuExportDnaEthnicity, cx| dispatch_message(AppMessage::ExportDnaEthnicityCsv, cx));
+    cx.on_action(|_: &MenuExportDnaAll, cx| dispatch_message(DnaMsg::ExportDnaCsv, cx));
+    cx.on_action(|_: &MenuExportDnaMatches, cx| dispatch_message(DnaMsg::ExportDnaMatchesCsv, cx));
+    cx.on_action(|_: &MenuExportDnaSegments, cx| {
+        dispatch_message(DnaMsg::ExportDnaSegmentsCsv, cx)
+    });
+    cx.on_action(|_: &MenuExportDnaTraits, cx| dispatch_message(DnaMsg::ExportDnaTraitsCsv, cx));
+    cx.on_action(|_: &MenuExportDnaEthnicity, cx| {
+        dispatch_message(DnaMsg::ExportDnaEthnicityCsv, cx)
+    });
     // Export → other formats
-    cx.on_action(|_: &MenuExportGedcom, cx| dispatch_message(AppMessage::ExportGedcom, cx));
-    cx.on_action(|_: &MenuExportSqlite, cx| dispatch_message(AppMessage::BackupSqlite, cx));
-    cx.on_action(|_: &MenuExportZip, cx| dispatch_message(AppMessage::BackupZip, cx));
+    cx.on_action(|_: &MenuExportGedcom, cx| dispatch_message(ProjectMsg::ExportGedcom, cx));
+    cx.on_action(|_: &MenuExportSqlite, cx| dispatch_message(ProjectMsg::BackupSqlite, cx));
+    cx.on_action(|_: &MenuExportZip, cx| dispatch_message(ProjectMsg::BackupZip, cx));
     // Tools
     cx.on_action(|_: &MenuVerifyDb, cx| {
-        dispatch_message(AppMessage::ReloadDbStatus, cx);
+        dispatch_message(UiMsg::ReloadDbStatus, cx);
         navigate_active_window_to(View::Data, cx);
     });
 

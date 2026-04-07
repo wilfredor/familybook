@@ -8,7 +8,7 @@
 /// This table is the backbone of the per-person "Rasgos" (Traits) tab.
 use gpui::{Context, IntoElement, SharedString, div, prelude::*, px, rgb};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
 
 const PAGE_SIZE: usize = 80;
@@ -99,7 +99,7 @@ impl GpuiRoot {
                             .content()
                             .trim()
                             .to_string();
-                        this.handle_message(AppMessage::LoadTraitDb { filter: q, page: 0 }, cx);
+                        this.handle_message(DnaMsg::LoadTraitDb { filter: q, page: 0 }, cx);
                     })),
             )
             .child(div().text_xs().text_color(c_muted).child(count_label))
@@ -117,7 +117,7 @@ impl GpuiRoot {
                     .hover(move |h| h.bg(c_bg_hover))
                     .child(t.dna_trait_db_new)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::OpenTraitForm(None), cx);
+                        this.handle_message(DnaMsg::OpenTraitForm(None), cx);
                     })),
             )
             .child(
@@ -134,7 +134,7 @@ impl GpuiRoot {
                     .hover(move |h| h.bg(c_bg_hover))
                     .child(t.dna_trait_db_import_csv)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::ImportTraitsCsv, cx);
+                        this.handle_message(DnaMsg::ImportTraitsCsv, cx);
                     })),
             );
 
@@ -165,7 +165,7 @@ impl GpuiRoot {
                                     return;
                                 }
                                 this.handle_message(
-                                    AppMessage::SetTraitDbPage(this.dna.trait_ui.page - 1),
+                                    DnaMsg::SetTraitDbPage(this.dna.trait_ui.page - 1),
                                     cx,
                                 );
                             }))
@@ -194,7 +194,7 @@ impl GpuiRoot {
                                     return;
                                 }
                                 this.handle_message(
-                                    AppMessage::SetTraitDbPage(this.dna.trait_ui.page + 1),
+                                    DnaMsg::SetTraitDbPage(this.dna.trait_ui.page + 1),
                                     cx,
                                 );
                             }))
@@ -269,7 +269,7 @@ impl GpuiRoot {
                             .text_color(gpui::rgb(0x065F46))
                             .child("✕")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.handle_message(AppMessage::DismissTraitImportResult, cx);
+                                this.handle_message(DnaMsg::DismissTraitImportResult, cx);
                             })),
                     )
                     .into_any_element()
@@ -422,7 +422,7 @@ impl GpuiRoot {
                         } else {
                             Some(i)
                         };
-                        this.handle_message(AppMessage::SelectTraitRow(new), cx);
+                        this.handle_message(DnaMsg::SelectTraitRow(new), cx);
                     }))
                     // rsID
                     .child(
@@ -503,7 +503,7 @@ impl GpuiRoot {
                                             &trait_name_clone,
                                             &allele_clone,
                                         );
-                                        this.handle_message(AppMessage::OpenTraitForm(Some(i)), cx);
+                                        this.handle_message(DnaMsg::OpenTraitForm(Some(i)), cx);
                                     })),
                             )
                             .child(
@@ -517,7 +517,7 @@ impl GpuiRoot {
                                     .child("✕")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.handle_message(
-                                            AppMessage::DeleteTrait {
+                                            DnaMsg::DeleteTrait {
                                                 rsid: del_rsid.clone(),
                                                 category: del_category.clone(),
                                                 trait_name: del_trait_name.clone(),
@@ -626,7 +626,7 @@ impl GpuiRoot {
                             .hover(move |h| h.bg(c_bg_hover))
                             .child("✕")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.handle_message(AppMessage::CloseTraitForm, cx);
+                                this.handle_message(DnaMsg::CloseTraitForm, cx);
                             })),
                     ),
             )
@@ -687,7 +687,7 @@ impl GpuiRoot {
                                     .child(t.trait_cat_health)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.handle_message(
-                                            AppMessage::SetTraitFormCategory("health".to_string()),
+                                            DnaMsg::SetTraitFormCategory("health".to_string()),
                                             cx,
                                         );
                                     })),
@@ -716,9 +716,7 @@ impl GpuiRoot {
                                     .child(t.trait_cat_physical)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.handle_message(
-                                            AppMessage::SetTraitFormCategory(
-                                                "physical".to_string(),
-                                            ),
+                                            DnaMsg::SetTraitFormCategory("physical".to_string()),
                                             cx,
                                         );
                                     })),
@@ -747,9 +745,7 @@ impl GpuiRoot {
                                     .child(t.trait_cat_behavior)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.handle_message(
-                                            AppMessage::SetTraitFormCategory(
-                                                "behavior".to_string(),
-                                            ),
+                                            DnaMsg::SetTraitFormCategory("behavior".to_string()),
                                             cx,
                                         );
                                     })),
@@ -791,7 +787,7 @@ impl GpuiRoot {
                                 t.dna_trait_add
                             })
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.handle_message(AppMessage::SaveTraitForm, cx);
+                                this.handle_message(DnaMsg::SaveTraitForm, cx);
                             })),
                     )
                     .child(
@@ -808,7 +804,7 @@ impl GpuiRoot {
                             .hover(move |h| h.bg(c_bg_hover))
                             .child(t.cancel)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.handle_message(AppMessage::CloseTraitForm, cx);
+                                this.handle_message(DnaMsg::CloseTraitForm, cx);
                             })),
                     ),
             )

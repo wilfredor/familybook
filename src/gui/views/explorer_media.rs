@@ -4,8 +4,8 @@ use super::explorer_media_detail::{
     clean_media_title, render_media_audio_card, render_media_doc_card, render_media_image_card,
     render_media_video_card,
 };
+use crate::gui::messages::MediaMsg;
 use crate::gui::{GpuiRoot, i18n};
-use crate::gui::messages::AppMessage;
 
 impl GpuiRoot {
     pub(crate) fn render_media_gallery(
@@ -234,13 +234,13 @@ impl GpuiRoot {
                                     .text_size(px(10.0))
                                     .text_color(theme.tokens.colors.accent.default)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.accent.default.opacity(0.08)))
+                                    .hover(|h| {
+                                        h.bg(theme.tokens.colors.accent.default.opacity(0.08))
+                                    })
                                     .child(t.media_import_file)
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.handle_message(
-                                            crate::gui::messages::AppMessage::ImportLocalMediaFile(
-                                                pid_import.clone(),
-                                            ),
+                                            MediaMsg::ImportLocalMediaFile(pid_import.clone()),
                                             cx,
                                         );
                                     })),
@@ -625,8 +625,9 @@ impl GpuiRoot {
                                     .child("✕ Remove")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.handle_message(
-                                            crate::gui::messages::AppMessage::DeleteLocalMediaItem(
-                                                del_pid.clone(), del_mk.clone(),
+                                            MediaMsg::DeleteLocalMediaItem(
+                                                del_pid.clone(),
+                                                del_mk.clone(),
                                             ),
                                             cx,
                                         );
@@ -762,11 +763,13 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(theme.tokens.colors.accent.default)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.accent.default.opacity(0.08)))
+                                    .hover(|h| {
+                                        h.bg(theme.tokens.colors.accent.default.opacity(0.08))
+                                    })
                                     .child(t.media_import_file)
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.handle_message(
-                                            crate::gui::messages::AppMessage::ImportLocalMediaFile(
+                                            MediaMsg::ImportLocalMediaFile(
                                                 pid_empty_import.clone(),
                                             ),
                                             cx,
@@ -832,9 +835,21 @@ impl GpuiRoot {
                             render_media_image_card(None, false, IMG_TILE, theme, t)
                         }
                     } else if blob.is_audio() {
-                        render_media_audio_card(&format!("{bid}"), &blob.ext_hint(), IMG_TILE, theme, None)
+                        render_media_audio_card(
+                            &format!("{bid}"),
+                            &blob.ext_hint(),
+                            IMG_TILE,
+                            theme,
+                            None,
+                        )
                     } else if blob.is_video() {
-                        render_media_video_card(&format!("{bid}"), &blob.ext_hint(), IMG_TILE, theme, None)
+                        render_media_video_card(
+                            &format!("{bid}"),
+                            &blob.ext_hint(),
+                            IMG_TILE,
+                            theme,
+                            None,
+                        )
                     } else {
                         let (icon, label) = if blob.is_pdf() {
                             ("📄", "PDF")
@@ -842,9 +857,12 @@ impl GpuiRoot {
                             ("📎", "Archivo")
                         };
                         render_media_doc_card(
-                            icon, label,
+                            icon,
+                            label,
                             theme.tokens.colors.status.warning,
-                            &blob.ext_hint(), IMG_TILE, theme,
+                            &blob.ext_hint(),
+                            IMG_TILE,
+                            theme,
                         )
                     };
 
@@ -912,7 +930,7 @@ impl GpuiRoot {
                             .child(t.open_file)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.handle_message(
-                                    AppMessage::OpenMediaBlob {
+                                    MediaMsg::OpenMediaBlob {
                                         person_id: pid_open.clone(),
                                         blob_id: bid,
                                     },
@@ -937,7 +955,7 @@ impl GpuiRoot {
                                     .child("Quitar perfil")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.handle_message(
-                                            AppMessage::ClearProfileMedia {
+                                            MediaMsg::ClearProfileMedia {
                                                 person_id: pid_profile_clear.clone(),
                                             },
                                             cx,
@@ -954,11 +972,13 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(theme.tokens.colors.accent.default)
                                     .cursor_pointer()
-                                    .hover(|h| h.bg(theme.tokens.colors.accent.default.opacity(0.08)))
+                                    .hover(|h| {
+                                        h.bg(theme.tokens.colors.accent.default.opacity(0.08))
+                                    })
                                     .child("Usar como perfil")
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.handle_message(
-                                            AppMessage::SetProfileMedia {
+                                            MediaMsg::SetProfileMedia {
                                                 person_id: pid_profile.clone(),
                                                 blob_id: bid,
                                             },
@@ -983,7 +1003,7 @@ impl GpuiRoot {
                             .child("Usar como fuente")
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.handle_message(
-                                    AppMessage::PromoteMediaToSource {
+                                    MediaMsg::PromoteMediaToSource {
                                         person_id: pid_source.clone(),
                                         blob_id: bid,
                                     },
@@ -1007,7 +1027,7 @@ impl GpuiRoot {
                                 .child("✕ Eliminar")
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.handle_message(
-                                        AppMessage::ConfirmDeleteMediaBlob {
+                                        MediaMsg::ConfirmDeleteMediaBlob {
                                             person_id: pid_del.clone(),
                                             blob_id: bid,
                                         },
@@ -1085,9 +1105,7 @@ impl GpuiRoot {
                             div()
                                 .text_xs()
                                 .text_color(theme.tokens.colors.text.secondary)
-                                .child(format!(
-                                    "¿Eliminar \"{blob_name}\" permanentemente?"
-                                )),
+                                .child(format!("¿Eliminar \"{blob_name}\" permanentemente?")),
                         )
                         .child(
                             div()
@@ -1110,7 +1128,7 @@ impl GpuiRoot {
                                         .child(t.cancel)
                                         .on_click(cx.listener(|this, _, _, cx| {
                                             this.handle_message(
-                                                AppMessage::DismissDeleteMediaBlobConfirm,
+                                                MediaMsg::DismissDeleteMediaBlobConfirm,
                                                 cx,
                                             );
                                         })),
@@ -1125,11 +1143,13 @@ impl GpuiRoot {
                                         .text_color(theme.tokens.colors.text.inverse)
                                         .cursor_pointer()
                                         .rounded(px(4.0))
-                                        .hover(|h| h.bg(theme.tokens.colors.status.error.opacity(0.8)))
+                                        .hover(|h| {
+                                            h.bg(theme.tokens.colors.status.error.opacity(0.8))
+                                        })
                                         .child("Eliminar")
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.handle_message(
-                                                AppMessage::ExecuteDeleteMediaBlob {
+                                                MediaMsg::ExecuteDeleteMediaBlob {
                                                     person_id: dpid.clone(),
                                                     blob_id: dbid,
                                                 },
@@ -1143,9 +1163,14 @@ impl GpuiRoot {
                         .id("blob_del_backdrop")
                         .absolute()
                         .inset_0()
-                        .bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.4 })
+                        .bg(gpui::Hsla {
+                            h: 0.0,
+                            s: 0.0,
+                            l: 0.0,
+                            a: 0.4,
+                        })
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.handle_message(AppMessage::DismissDeleteMediaBlobConfirm, cx);
+                            this.handle_message(MediaMsg::DismissDeleteMediaBlobConfirm, cx);
                         }));
 
                     // Append overlay to gallery (gallery has .relative() from its parent)

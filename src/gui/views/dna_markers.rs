@@ -10,7 +10,7 @@
 ///                         stats (heterozygosity, coverage), and inline SNP card.
 use gpui::{Context, IntoElement, SharedString, canvas, div, prelude::*, px, rgb};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
 
 // ── hg38 centromere reference data ──────────────────────────────────────────
@@ -258,7 +258,7 @@ impl GpuiRoot {
                             return;
                         }
                         let q = this.dna.chr_ui.search.read(cx).content().trim().to_string();
-                        this.handle_message(AppMessage::LoadSnpMarkers { filter: q, page: 0 }, cx);
+                        this.handle_message(DnaMsg::LoadSnpMarkers { filter: q, page: 0 }, cx);
                     })),
             )
             .child(div().text_xs().text_color(c_muted).child(count_label))
@@ -290,7 +290,7 @@ impl GpuiRoot {
                     })
                     .on_click(cx.listener(|this, _, _, cx| {
                         if !this.dna.analysis_ui.roh_loading {
-                            this.handle_message(AppMessage::LoadRoh, cx);
+                            this.handle_message(DnaMsg::LoadRoh, cx);
                         }
                     })),
             )
@@ -319,7 +319,7 @@ impl GpuiRoot {
                     })
                     .on_click(cx.listener(|this, _, _, cx| {
                         if !this.dna.chr_ui.stats_loading {
-                            this.handle_message(AppMessage::LoadSnpGenomeStats, cx);
+                            this.handle_message(DnaMsg::LoadSnpGenomeStats, cx);
                         }
                     })),
             )
@@ -354,7 +354,7 @@ impl GpuiRoot {
                     .child(label)
                     .on_click(cx.listener(|this, _, _, cx| {
                         if !this.dna.chr_ui.annot_loading {
-                            this.handle_message(AppMessage::DownloadSnpAnnotations, cx);
+                            this.handle_message(DnaMsg::DownloadSnpAnnotations, cx);
                         }
                     }))
             });
@@ -374,7 +374,7 @@ impl GpuiRoot {
                     .hover(move |h| h.bg(c_bg_hover))
                     .child(t.dna_markers_back_all)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::SelectChromosome(None), cx);
+                        this.handle_message(DnaMsg::SelectChromosome(None), cx);
                     })),
             );
         } else {
@@ -405,7 +405,7 @@ impl GpuiRoot {
                                         return;
                                     }
                                     this.handle_message(
-                                        AppMessage::SetSnpPage(this.dna.chr_ui.page - 1),
+                                        DnaMsg::SetSnpPage(this.dna.chr_ui.page - 1),
                                         cx,
                                     );
                                 }))
@@ -434,7 +434,7 @@ impl GpuiRoot {
                                         return;
                                     }
                                     this.handle_message(
-                                        AppMessage::SetSnpPage(this.dna.chr_ui.page + 1),
+                                        DnaMsg::SetSnpPage(this.dna.chr_ui.page + 1),
                                         cx,
                                     );
                                 }))
@@ -602,7 +602,7 @@ impl GpuiRoot {
                             .hover(move |h| h.text_color(c_accent))
                             .child("✕")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.handle_message(AppMessage::DismissSnpAnnotResult, cx);
+                                this.handle_message(DnaMsg::DismissSnpAnnotResult, cx);
                             })),
                     )
                     .into_any_element()
@@ -845,7 +845,7 @@ impl GpuiRoot {
                         } else {
                             Some(i)
                         };
-                        this.handle_message(AppMessage::SelectSnpRow(new_idx), cx);
+                        this.handle_message(DnaMsg::SelectSnpRow(new_idx), cx);
                     }))
                     .child(
                         div()
@@ -982,7 +982,7 @@ impl GpuiRoot {
                         } else {
                             Some(i)
                         };
-                        this.handle_message(AppMessage::SelectSnpRow(new_idx), cx);
+                        this.handle_message(DnaMsg::SelectSnpRow(new_idx), cx);
                     }))
                     .child(
                         div()
@@ -1225,7 +1225,7 @@ impl GpuiRoot {
                     .hover(move |h| h.bg(c_hover))
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.handle_message(
-                            AppMessage::SelectChromosome(Some(chr_for_click.clone())),
+                            DnaMsg::SelectChromosome(Some(chr_for_click.clone())),
                             cx,
                         );
                     }))

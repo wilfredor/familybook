@@ -1,6 +1,5 @@
-use gpui::{ElementId, div, px, prelude::*, rgb};
+use gpui::{ElementId, div, prelude::*, px, rgb};
 
-use crate::gui::messages::AppMessage;
 use crate::gui::theme::AppTheme;
 use crate::gui::{GedcomPendingImport, GpuiRoot};
 use familybook::gedcom::importer::{ConflictResolution, GedcomConflict};
@@ -16,10 +15,12 @@ impl GpuiRoot {
         let resolutions = self.gedcom_conflict_resolutions.clone();
 
         // ── Backdrop ──────────────────────────────────────────────────────────
-        let backdrop = div()
-            .absolute()
-            .inset_0()
-            .bg(gpui::Rgba { r: 0.0, g: 0.0, b: 0.0, a: 0.6 });
+        let backdrop = div().absolute().inset_0().bg(gpui::Rgba {
+            r: 0.0,
+            g: 0.0,
+            b: 0.0,
+            a: 0.6,
+        });
 
         // ── Platform badge ────────────────────────────────────────────────────
         let platform_label = format!(
@@ -42,15 +43,10 @@ impl GpuiRoot {
                     .text_color(rgb(0xCDD9E5))
                     .child(platform_label),
             )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(rgb(0x768390))
-                    .child(format!(
-                        "{} personas · {} familias",
-                        preview.total_individuals, preview.total_families
-                    )),
-            );
+            .child(div().text_xs().text_color(rgb(0x768390)).child(format!(
+                "{} personas · {} familias",
+                preview.total_individuals, preview.total_families
+            )));
 
         // ── Summary counters ──────────────────────────────────────────────────
         let summary_row = div()
@@ -118,7 +114,7 @@ impl GpuiRoot {
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
-                    this.handle_message(AppMessage::GedcomCancelPreview, cx);
+                    this.handle_message(crate::gui::messages::ProjectMsg::GedcomCancelPreview, cx);
                 }),
             )
             .child("Cancelar");
@@ -135,7 +131,7 @@ impl GpuiRoot {
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
-                    this.handle_message(AppMessage::GedcomConfirmImport, cx);
+                    this.handle_message(crate::gui::messages::ProjectMsg::GedcomConfirmImport, cx);
                 }),
             )
             .child("Importar");
@@ -265,15 +261,23 @@ fn conflict_row(
         .px_2()
         .py_1()
         .rounded_md()
-        .bg(if is_update { rgb(0xE3B341) } else { rgb(0x373E47) })
+        .bg(if is_update {
+            rgb(0xE3B341)
+        } else {
+            rgb(0x373E47)
+        })
         .text_xs()
-        .text_color(if is_update { rgb(0x000000) } else { rgb(0x768390) })
+        .text_color(if is_update {
+            rgb(0x000000)
+        } else {
+            rgb(0x768390)
+        })
         .cursor_pointer()
         .on_mouse_down(
             gpui::MouseButton::Left,
             cx.listener(move |this, _, _, cx| {
                 this.handle_message(
-                    AppMessage::GedcomSetResolution {
+                    crate::gui::messages::ProjectMsg::GedcomSetResolution {
                         xref: xref_u.clone(),
                         resolution: ConflictResolution::Update,
                     },
@@ -287,15 +291,23 @@ fn conflict_row(
         .px_2()
         .py_1()
         .rounded_md()
-        .bg(if is_skip { rgb(0x768390) } else { rgb(0x373E47) })
+        .bg(if is_skip {
+            rgb(0x768390)
+        } else {
+            rgb(0x373E47)
+        })
         .text_xs()
-        .text_color(if is_skip { rgb(0xFFFFFF) } else { rgb(0x768390) })
+        .text_color(if is_skip {
+            rgb(0xFFFFFF)
+        } else {
+            rgb(0x768390)
+        })
         .cursor_pointer()
         .on_mouse_down(
             gpui::MouseButton::Left,
             cx.listener(move |this, _, _, cx| {
                 this.handle_message(
-                    AppMessage::GedcomSetResolution {
+                    crate::gui::messages::ProjectMsg::GedcomSetResolution {
                         xref: xref_s.clone(),
                         resolution: ConflictResolution::Skip,
                     },
@@ -317,7 +329,7 @@ fn conflict_row(
             gpui::MouseButton::Left,
             cx.listener(move |this, _, _, cx| {
                 this.handle_message(
-                    AppMessage::GedcomSetResolution {
+                    crate::gui::messages::ProjectMsg::GedcomSetResolution {
                         xref: xref_n.clone(),
                         resolution: ConflictResolution::CreateNew,
                     },
@@ -338,29 +350,25 @@ fn conflict_row(
         .rounded_md()
         .bg(rgb(0x2D333B))
         .child(
-            div()
-                .flex()
-                .flex_col()
-                .flex_1()
-                .child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .gap_1()
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(rgb(0xCDD9E5))
-                                .child(format!("{incoming}{birth_hint}")),
-                        )
-                        .child(div().text_xs().text_color(rgb(0x768390)).child("→"))
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(rgb(0xA8B9CC))
-                                .child(existing_name),
-                        ),
-                ),
+            div().flex().flex_col().flex_1().child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .gap_1()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(0xCDD9E5))
+                            .child(format!("{incoming}{birth_hint}")),
+                    )
+                    .child(div().text_xs().text_color(rgb(0x768390)).child("→"))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(rgb(0xA8B9CC))
+                            .child(existing_name),
+                    ),
+            ),
         )
         .child(btn_update)
         .child(btn_skip)

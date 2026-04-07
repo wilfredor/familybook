@@ -1,5 +1,8 @@
 use super::*;
-use crate::gui::{i18n, messages::AppMessage};
+use crate::gui::{
+    i18n,
+    messages::{ProjectMsg, SyncMsg, UiMsg},
+};
 use gpui::InteractiveElement;
 
 impl Render for GpuiRoot {
@@ -161,7 +164,7 @@ impl Render for GpuiRoot {
                             .hover(|h| h.bg(rgb(0x2C313C)))
                             .child(i18n::t(self.lang).modal_close)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.handle_message(AppMessage::DismissNotice, cx);
+                                this.handle_message(UiMsg::DismissNotice, cx);
                             })),
                     ),
             );
@@ -217,7 +220,10 @@ impl GpuiRoot {
             parts.push(format!("{} {saved_date}", t.recent_saved_label));
         }
 
-        parts.push(format!("{} {}", preview.persons_count, t.recent_people_label));
+        parts.push(format!(
+            "{} {}",
+            preview.persons_count, t.recent_people_label
+        ));
 
         if preview.media_count > 0 {
             parts.push(format!("{} {}", preview.media_count, t.recent_media_label));
@@ -319,30 +325,63 @@ impl GpuiRoot {
             let badge = match self.project_save_state {
                 ProjectSaveState::Saving => Some(
                     div()
-                        .flex().items_center().gap_1()
-                        .child(div().w(px(6.0)).h(px(6.0)).rounded_full()
-                            .bg(t.tokens.colors.accent.default))
-                        .child(div().text_size(t.text_xs()).line_height(t.line_height_tight())
-                            .text_color(t.tokens.colors.text.muted)
-                            .child(tr.data_project_saving)),
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .child(
+                            div().w(px(6.0)).h(px(6.0)).rounded_full().bg(t
+                                .tokens
+                                .colors
+                                .accent
+                                .default),
+                        )
+                        .child(
+                            div()
+                                .text_size(t.text_xs())
+                                .line_height(t.line_height_tight())
+                                .text_color(t.tokens.colors.text.muted)
+                                .child(tr.data_project_saving),
+                        ),
                 ),
                 ProjectSaveState::Failed => Some(
                     div()
-                        .flex().items_center().gap_1()
-                        .child(div().w(px(6.0)).h(px(6.0)).rounded_full()
-                            .bg(t.tokens.colors.status.error))
-                        .child(div().text_size(t.text_xs()).line_height(t.line_height_tight())
-                            .text_color(t.tokens.colors.status.error)
-                            .child(tr.data_project_save_failed)),
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .child(
+                            div().w(px(6.0)).h(px(6.0)).rounded_full().bg(t
+                                .tokens
+                                .colors
+                                .status
+                                .error),
+                        )
+                        .child(
+                            div()
+                                .text_size(t.text_xs())
+                                .line_height(t.line_height_tight())
+                                .text_color(t.tokens.colors.status.error)
+                                .child(tr.data_project_save_failed),
+                        ),
                 ),
                 ProjectSaveState::Idle if self.project_dirty => Some(
                     div()
-                        .flex().items_center().gap_1()
-                        .child(div().w(px(6.0)).h(px(6.0)).rounded_full()
-                            .bg(t.tokens.colors.status.warning))
-                        .child(div().text_size(t.text_xs()).line_height(t.line_height_tight())
-                            .text_color(t.tokens.colors.text.muted)
-                            .child(tr.data_project_unsaved)),
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .child(
+                            div().w(px(6.0)).h(px(6.0)).rounded_full().bg(t
+                                .tokens
+                                .colors
+                                .status
+                                .warning),
+                        )
+                        .child(
+                            div()
+                                .text_size(t.text_xs())
+                                .line_height(t.line_height_tight())
+                                .text_color(t.tokens.colors.text.muted)
+                                .child(tr.data_project_unsaved),
+                        ),
                 ),
                 _ => None,
             };
@@ -503,7 +542,7 @@ impl GpuiRoot {
                     .hover(|h| h.bg(t.tokens.colors.status.error.opacity(0.20)))
                     .child(i18n::t(self.lang).stop_process_btn)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::CancelSync, cx);
+                        this.handle_message(SyncMsg::CancelSync, cx);
                     })),
             )
     }
@@ -578,7 +617,7 @@ impl GpuiRoot {
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.handle_message(
-                                AppMessage::OpenRecentFbook(path_clone.clone()),
+                                ProjectMsg::OpenRecentFbook(path_clone.clone()),
                                 cx,
                             );
                         })),
@@ -655,7 +694,7 @@ impl GpuiRoot {
                             .child(tr.open_other_fbook)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.showing_recent_fbooks = false;
-                                this.handle_message(AppMessage::OpenFbook, cx);
+                                this.handle_message(ProjectMsg::OpenFbook, cx);
                             })),
                     ),
             );
@@ -679,7 +718,10 @@ impl GpuiRoot {
     fn render_confirm_close_modal(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
         let tr = i18n::t(self.lang);
-        let is_quit = matches!(self.pending_project_action, Some(PendingProjectAction::QuitApp));
+        let is_quit = matches!(
+            self.pending_project_action,
+            Some(PendingProjectAction::QuitApp)
+        );
         let title = if is_quit {
             tr.quit_without_saving_title
         } else {
@@ -757,7 +799,7 @@ impl GpuiRoot {
                                     .child(tr.cancel)
                                     .on_click(cx.listener(|this, _, _, cx| {
                                         this.handle_message(
-                                            AppMessage::DismissCloseProjectConfirm,
+                                            ProjectMsg::DismissCloseProjectConfirm,
                                             cx,
                                         );
                                     })),
@@ -779,7 +821,7 @@ impl GpuiRoot {
                                         this.continue_pending_project_action_after_save =
                                             this.pending_project_action.is_some();
                                         cx.notify();
-                                        this.handle_message(AppMessage::SaveProject, cx);
+                                        this.handle_message(ProjectMsg::SaveProject, cx);
                                     })),
                             )
                             .child(
@@ -795,7 +837,7 @@ impl GpuiRoot {
                                     .hover(|h| h.opacity(0.85))
                                     .child(confirm_label)
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.handle_message(AppMessage::ConfirmCloseProject, cx);
+                                        this.handle_message(ProjectMsg::ConfirmCloseProject, cx);
                                     })),
                             ),
                     ),

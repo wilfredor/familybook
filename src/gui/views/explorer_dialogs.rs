@@ -1,6 +1,6 @@
 use gpui::{div, prelude::*, px};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::ExplorerMsg;
 use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
@@ -55,7 +55,7 @@ impl GpuiRoot {
                                         .person_delete_confirm
                                         .clone()
                                         .unwrap_or_default();
-                                    this.handle_message(AppMessage::DeletePerson(pid), cx);
+                                    this.handle_message(ExplorerMsg::DeletePerson(pid), cx);
                                 })),
                         )
                         .child(
@@ -73,7 +73,10 @@ impl GpuiRoot {
                                 .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                 .child(t.cancel)
                                 .on_click(cx.listener(|this, _, _, cx| {
-                                    this.handle_message(AppMessage::DismissDeletePersonConfirm, cx);
+                                    this.handle_message(
+                                        ExplorerMsg::DismissDeletePersonConfirm,
+                                        cx,
+                                    );
                                 })),
                         ),
                 )
@@ -159,7 +162,7 @@ impl GpuiRoot {
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child(t.cancel)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.handle_message(AppMessage::DismissDeleteRelConfirm, cx);
+                                this.handle_message(ExplorerMsg::DismissDeleteRelConfirm, cx);
                             })),
                     )
                     .child(
@@ -179,7 +182,7 @@ impl GpuiRoot {
                                     this.explorer.rel_delete_confirm.clone()
                                 {
                                     this.handle_message(
-                                        AppMessage::DeleteRel {
+                                        ExplorerMsg::DeleteRel {
                                             person_id: pid,
                                             relation_type: rt,
                                             related_person_id: rid,
@@ -195,9 +198,14 @@ impl GpuiRoot {
             .id("rel_confirm_backdrop")
             .absolute()
             .inset_0()
-            .bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.4 })
+            .bg(gpui::Hsla {
+                h: 0.0,
+                s: 0.0,
+                l: 0.0,
+                a: 0.4,
+            })
             .on_click(cx.listener(|this, _, _, cx| {
-                this.handle_message(AppMessage::DismissDeleteRelConfirm, cx);
+                this.handle_message(ExplorerMsg::DismissDeleteRelConfirm, cx);
             }));
 
         div()

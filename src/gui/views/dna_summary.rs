@@ -5,7 +5,7 @@
 /// top-matches mini-list, top-ethnicity mini-bars, and quick-navigate buttons.
 use gpui::{Context, IntoElement, div, prelude::*, px, rgb};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
 
 // ── colour helpers ────────────────────────────────────────────────────────────
@@ -74,7 +74,7 @@ fn stat_card(
         )
         .child(div().text_xs().text_color(c_muted).child(label))
         .on_click(cx.listener(move |this, _, _, cx| {
-            this.handle_message(AppMessage::SetDnaTab(tab_target), cx);
+            this.handle_message(DnaMsg::SetDnaTab(tab_target), cx);
         }))
         .when(sub.is_some(), move |d| {
             d.child(
@@ -453,7 +453,7 @@ impl GpuiRoot {
                                 }),
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.handle_message(AppMessage::SetDnaTab(2), cx);
+                            this.handle_message(DnaMsg::SetDnaTab(2), cx);
                         })),
                 );
             }
@@ -527,7 +527,7 @@ impl GpuiRoot {
                                 .child(pct_str),
                         )
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.handle_message(AppMessage::SetDnaTab(1), cx);
+                            this.handle_message(DnaMsg::SetDnaTab(1), cx);
                         })),
                 );
             }
@@ -734,7 +734,7 @@ fn missing_shortcut(
                 .child(format!("{data_name}: {hint}")),
         )
         .on_click(cx.listener(move |this, _, _, cx| {
-            this.handle_message(AppMessage::SetDnaTab(tab), cx);
+            this.handle_message(DnaMsg::SetDnaTab(tab), cx);
         }))
 }
 

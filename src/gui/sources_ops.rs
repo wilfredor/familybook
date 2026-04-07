@@ -3,7 +3,7 @@
 use gpui::Context;
 
 use super::GpuiRoot;
-use super::messages::AppMessage;
+use super::messages::SourcesMsg;
 use familybook::db;
 use familybook::db::sources::SourceFormData;
 
@@ -112,13 +112,11 @@ impl GpuiRoot {
                         })
                         .await;
 
-                    this.update(&mut cx, |this, cx| {
-                        match result {
-                            Ok(results) => {
-                                this.handle_message(AppMessage::SourceLibraryResults(results), cx);
-                            }
-                            Err(e) => log::error!("search_source_library: {e:#}"),
+                    this.update(&mut cx, |this, cx| match result {
+                        Ok(results) => {
+                            this.handle_message(SourcesMsg::SourceLibraryResults(results), cx);
                         }
+                        Err(e) => log::error!("search_source_library: {e:#}"),
                     })
                     .ok();
                 }
@@ -130,10 +128,20 @@ impl GpuiRoot {
     /// Save the current source editor form to the global library.
     pub(crate) fn save_source_to_library(&mut self, cx: &mut Context<Self>) {
         let db_path = self.db_path.clone();
-        let source_key = self.explorer.source_editor.editing_key.clone()
-            .unwrap_or_else(|| format!("lib-{}", std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_millis()).unwrap_or(0)));
+        let source_key = self
+            .explorer
+            .source_editor
+            .editing_key
+            .clone()
+            .unwrap_or_else(|| {
+                format!(
+                    "lib-{}",
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_millis())
+                        .unwrap_or(0)
+                )
+            });
         let form = self.collect_source_form(cx);
         cx.spawn(
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
@@ -178,16 +186,34 @@ impl GpuiRoot {
 
                     this.update(&mut cx, |this, cx| {
                         if let Ok(Some(form)) = result {
-                            this.explorer.source_editor.title_input.update(cx, |inp, _| inp.set_content(&form.title));
-                            this.explorer.source_editor.author_input.update(cx, |inp, _| inp.set_content(&form.author));
-                            this.explorer.source_editor.publisher_input.update(cx, |inp, _| inp.set_content(&form.publisher));
-                            this.explorer.source_editor.url_input.update(cx, |inp, _| inp.set_content(&form.url));
-                            this.explorer.source_editor.repository_input.update(cx, |inp, _| inp.set_content(&form.repository));
+                            this.explorer
+                                .source_editor
+                                .title_input
+                                .update(cx, |inp, _| inp.set_content(&form.title));
+                            this.explorer
+                                .source_editor
+                                .author_input
+                                .update(cx, |inp, _| inp.set_content(&form.author));
+                            this.explorer
+                                .source_editor
+                                .publisher_input
+                                .update(cx, |inp, _| inp.set_content(&form.publisher));
+                            this.explorer
+                                .source_editor
+                                .url_input
+                                .update(cx, |inp, _| inp.set_content(&form.url));
+                            this.explorer
+                                .source_editor
+                                .repository_input
+                                .update(cx, |inp, _| inp.set_content(&form.repository));
                             if !form.source_type.is_empty() {
                                 this.explorer.source_editor.source_type = form.source_type;
                             }
                             if let Some(y) = form.year_published {
-                                this.explorer.source_editor.year_input.update(cx, |inp, _| inp.set_content(&y.to_string()));
+                                this.explorer
+                                    .source_editor
+                                    .year_input
+                                    .update(cx, |inp, _| inp.set_content(&y.to_string()));
                             }
                         }
                         cx.notify();
@@ -204,18 +230,18 @@ impl GpuiRoot {
         let ed = &self.explorer.source_editor;
         let year: Option<i64> = ed.year_input.read(cx).content().parse().ok();
         SourceFormData {
-            title:          ed.title_input.read(cx).content().to_string(),
-            source_type:    ed.source_type.clone(),
-            author:         ed.author_input.read(cx).content().to_string(),
-            publisher:      ed.publisher_input.read(cx).content().to_string(),
+            title: ed.title_input.read(cx).content().to_string(),
+            source_type: ed.source_type.clone(),
+            author: ed.author_input.read(cx).content().to_string(),
+            publisher: ed.publisher_input.read(cx).content().to_string(),
             year_published: year,
-            url:            ed.url_input.read(cx).content().to_string(),
+            url: ed.url_input.read(cx).content().to_string(),
             page_reference: ed.page_input.read(cx).content().to_string(),
-            repository:     ed.repository_input.read(cx).content().to_string(),
-            date_accessed:  ed.date_accessed_input.read(cx).content().to_string(),
-            confidence:     ed.confidence.clone(),
-            notes:          ed.notes_input.read(cx).content().to_string(),
-            citation:       String::new(),
+            repository: ed.repository_input.read(cx).content().to_string(),
+            date_accessed: ed.date_accessed_input.read(cx).content().to_string(),
+            confidence: ed.confidence.clone(),
+            notes: ed.notes_input.read(cx).content().to_string(),
+            citation: String::new(),
         }
     }
 }

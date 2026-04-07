@@ -1,6 +1,6 @@
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::{ExplorerMsg, UiMsg};
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{GpuiRoot, View, i18n};
 
@@ -203,7 +203,10 @@ impl GpuiRoot {
         // Collect pins from map data cache
         let mut pins: Vec<MapPin> = Vec::new();
         for person in &self.map_people {
-            let name = person.name.clone().unwrap_or_else(|| person.person_id.clone());
+            let name = person
+                .name
+                .clone()
+                .unwrap_or_else(|| person.person_id.clone());
             if map_filter != 2 {
                 if let Some(place) = &person.birth_place {
                     if let Some((lat, lon)) = geocode(place) {
@@ -242,38 +245,42 @@ impl GpuiRoot {
 
         // Build pin elements
         let pin_size = 8.0_f32;
-        let pin_elements: Vec<_> = pins.iter().enumerate().map(|(pin_idx, pin)| {
-            let x = project_x(pin.lon, canvas_w);
-            let y = project_y(pin.lat, canvas_h);
-            let pid = pin.person_id.clone();
-            let (bg_color, border_color) = match pin.kind {
-                PinKind::Birth => (
-                    theme.tokens.colors.status.info,
-                    theme.tokens.colors.status.info,
-                ),
-                PinKind::Death => (
-                    theme.tokens.colors.status.error,
-                    theme.tokens.colors.status.error,
-                ),
-            };
-            div()
-                .id(("map_pin", pin_idx))
-                .absolute()
-                .left(px(x - pin_size * 0.5))
-                .top(px(y - pin_size * 0.5))
-                .w(px(pin_size))
-                .h(px(pin_size))
-                .rounded_full()
-                .bg(bg_color.opacity(0.75))
-                .border_1()
-                .border_color(border_color)
-                .cursor_pointer()
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    this.handle_message(AppMessage::SelectPerson(pid.clone()), cx);
-                    this.handle_message(AppMessage::NavigateTo(View::Explorer), cx);
-                }))
-                .into_any_element()
-        }).collect();
+        let pin_elements: Vec<_> = pins
+            .iter()
+            .enumerate()
+            .map(|(pin_idx, pin)| {
+                let x = project_x(pin.lon, canvas_w);
+                let y = project_y(pin.lat, canvas_h);
+                let pid = pin.person_id.clone();
+                let (bg_color, border_color) = match pin.kind {
+                    PinKind::Birth => (
+                        theme.tokens.colors.status.info,
+                        theme.tokens.colors.status.info,
+                    ),
+                    PinKind::Death => (
+                        theme.tokens.colors.status.error,
+                        theme.tokens.colors.status.error,
+                    ),
+                };
+                div()
+                    .id(("map_pin", pin_idx))
+                    .absolute()
+                    .left(px(x - pin_size * 0.5))
+                    .top(px(y - pin_size * 0.5))
+                    .w(px(pin_size))
+                    .h(px(pin_size))
+                    .rounded_full()
+                    .bg(bg_color.opacity(0.75))
+                    .border_1()
+                    .border_color(border_color)
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.handle_message(ExplorerMsg::SelectPerson(pid.clone()), cx);
+                        this.handle_message(UiMsg::NavigateTo(View::Explorer), cx);
+                    }))
+                    .into_any_element()
+            })
+            .collect();
 
         // Controls bar
         let filter_bar = div()
@@ -284,32 +291,65 @@ impl GpuiRoot {
                 div()
                     .text_xs()
                     .text_color(theme.tokens.colors.text.muted)
-                    .child(format!("{geocoded_count} pins  ·  {} {}", birth_count, t.map_birth))
-                    .child(format!("  ·  {} {}", death_count, t.map_death))
+                    .child(format!(
+                        "{geocoded_count} pins  ·  {} {}",
+                        birth_count, t.map_birth
+                    ))
+                    .child(format!("  ·  {} {}", death_count, t.map_death)),
             )
             .child(
-                button(theme, t.map_filter_both, if map_filter == 0 { ButtonVariant::Primary } else { ButtonVariant::Ghost }, ControlSize::Xs, false)
-                    .id("map_filter_both")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.map_filter = 0;
-                        cx.notify();
-                    })),
+                button(
+                    theme,
+                    t.map_filter_both,
+                    if map_filter == 0 {
+                        ButtonVariant::Primary
+                    } else {
+                        ButtonVariant::Ghost
+                    },
+                    ControlSize::Xs,
+                    false,
+                )
+                .id("map_filter_both")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.map_filter = 0;
+                    cx.notify();
+                })),
             )
             .child(
-                button(theme, t.map_filter_birth, if map_filter == 1 { ButtonVariant::Primary } else { ButtonVariant::Ghost }, ControlSize::Xs, false)
-                    .id("map_filter_birth")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.map_filter = 1;
-                        cx.notify();
-                    })),
+                button(
+                    theme,
+                    t.map_filter_birth,
+                    if map_filter == 1 {
+                        ButtonVariant::Primary
+                    } else {
+                        ButtonVariant::Ghost
+                    },
+                    ControlSize::Xs,
+                    false,
+                )
+                .id("map_filter_birth")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.map_filter = 1;
+                    cx.notify();
+                })),
             )
             .child(
-                button(theme, t.map_filter_death, if map_filter == 2 { ButtonVariant::Primary } else { ButtonVariant::Ghost }, ControlSize::Xs, false)
-                    .id("map_filter_death")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.map_filter = 2;
-                        cx.notify();
-                    })),
+                button(
+                    theme,
+                    t.map_filter_death,
+                    if map_filter == 2 {
+                        ButtonVariant::Primary
+                    } else {
+                        ButtonVariant::Ghost
+                    },
+                    ControlSize::Xs,
+                    false,
+                )
+                .id("map_filter_death")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.map_filter = 2;
+                    cx.notify();
+                })),
             );
 
         // Legend
@@ -318,18 +358,42 @@ impl GpuiRoot {
             .items_center()
             .gap_3()
             .child(
-                div().flex().items_center().gap_1()
-                    .child(div().w(px(8.0)).h(px(8.0)).rounded_full()
-                        .bg(theme.tokens.colors.status.info))
-                    .child(div().text_xs().text_color(theme.tokens.colors.text.muted)
-                        .child(t.map_birth)),
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        div().w(px(8.0)).h(px(8.0)).rounded_full().bg(theme
+                            .tokens
+                            .colors
+                            .status
+                            .info),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .child(t.map_birth),
+                    ),
             )
             .child(
-                div().flex().items_center().gap_1()
-                    .child(div().w(px(8.0)).h(px(8.0)).rounded_full()
-                        .bg(theme.tokens.colors.status.error))
-                    .child(div().text_xs().text_color(theme.tokens.colors.text.muted)
-                        .child(t.map_death)),
+                div()
+                    .flex()
+                    .items_center()
+                    .gap_1()
+                    .child(
+                        div().w(px(8.0)).h(px(8.0)).rounded_full().bg(theme
+                            .tokens
+                            .colors
+                            .status
+                            .error),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .child(t.map_death),
+                    ),
             );
 
         // Empty state
@@ -360,34 +424,37 @@ impl GpuiRoot {
             .h(px(canvas_h))
             .rounded(px(4.0))
             .overflow_hidden()
-            .bg(gpui::rgb(0x1a3a5c))  // ocean blue
+            .bg(gpui::rgb(0x1a3a5c)) // ocean blue
             // Latitude grid lines (approximate, rendered as thin horizontal divs)
             .child(
                 // Equator line (~latitude 0)
-                div().absolute()
+                div()
+                    .absolute()
                     .left(px(0.0))
                     .top(px(project_y(0.0, canvas_h)))
                     .w(px(canvas_w))
                     .h(px(1.0))
-                    .bg(gpui::rgb(0x2a4a6a)),  // equator line
+                    .bg(gpui::rgb(0x2a4a6a)), // equator line
             )
             .child(
                 // Tropic of Cancer (~23.5°N)
-                div().absolute()
+                div()
+                    .absolute()
                     .left(px(0.0))
                     .top(px(project_y(23.5, canvas_h)))
                     .w(px(canvas_w))
                     .h(px(1.0))
-                    .bg(gpui::rgb(0x223d5a)),  // tropic line
+                    .bg(gpui::rgb(0x223d5a)), // tropic line
             )
             .child(
                 // Tropic of Capricorn (~-23.5°)
-                div().absolute()
+                div()
+                    .absolute()
                     .left(px(0.0))
                     .top(px(project_y(-23.5, canvas_h)))
                     .w(px(canvas_w))
                     .h(px(1.0))
-                    .bg(gpui::rgb(0x223d5a)),  // tropic line
+                    .bg(gpui::rgb(0x223d5a)), // tropic line
             );
 
         // Add all pins

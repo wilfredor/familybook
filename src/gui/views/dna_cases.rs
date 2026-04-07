@@ -1,7 +1,7 @@
 use gpui::{Context, IntoElement, SharedString, div, prelude::*, px};
 use serde_json;
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::DnaMsg;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{GpuiRoot, i18n};
 
@@ -59,12 +59,7 @@ impl GpuiRoot {
                     .justify_between()
                     .border_b_1()
                     .border_color(c_border)
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(c_secondary)
-                            .child(t.cases_title),
-                    )
+                    .child(div().text_xs().text_color(c_secondary).child(t.cases_title))
                     .child(
                         button(
                             theme,
@@ -75,7 +70,7 @@ impl GpuiRoot {
                         )
                         .id("cases_new_btn")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.handle_message(AppMessage::ToggleCaseForm, cx);
+                            this.handle_message(DnaMsg::ToggleCaseForm, cx);
                         })),
                     ),
             );
@@ -154,7 +149,7 @@ impl GpuiRoot {
                                 .trim()
                                 .to_string();
                             this.handle_message(
-                                AppMessage::NewCase {
+                                DnaMsg::NewCase {
                                     person_id: pid2.clone(),
                                     title,
                                     objective,
@@ -173,7 +168,7 @@ impl GpuiRoot {
                         )
                         .id("cases_form_cancel")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.handle_message(AppMessage::ToggleCaseForm, cx);
+                            this.handle_message(DnaMsg::ToggleCaseForm, cx);
                         })),
                     ),
             );
@@ -225,8 +220,7 @@ impl GpuiRoot {
                         .border_color(c_border)
                         .when(is_selected, |d| d.bg(c_accent).text_color(c_inverse))
                         .when(!is_selected, move |d| {
-                            d.text_color(c_primary)
-                                .hover(move |h| h.bg(c_hover))
+                            d.text_color(c_primary).hover(move |h| h.bg(c_hover))
                         })
                         .flex()
                         .flex_row()
@@ -264,10 +258,7 @@ impl GpuiRoot {
                                 ),
                         )
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.handle_message(
-                                AppMessage::SelectCase { index: Some(i) },
-                                cx,
-                            );
+                            this.handle_message(DnaMsg::SelectCase { index: Some(i) }, cx);
                         })),
                 );
             }
@@ -359,15 +350,17 @@ impl GpuiRoot {
                                         false,
                                     )
                                     .id("case_reopen_btn")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.handle_message(
-                                            AppMessage::SetCaseStatus {
-                                                case_id,
-                                                status: "active".to_string(),
-                                            },
-                                            cx,
-                                        );
-                                    })),
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            this.handle_message(
+                                                DnaMsg::SetCaseStatus {
+                                                    case_id,
+                                                    status: "active".to_string(),
+                                                },
+                                                cx,
+                                            );
+                                        },
+                                    )),
                                 )
                             })
                             .when(!is_paused, |d| {
@@ -380,15 +373,17 @@ impl GpuiRoot {
                                         false,
                                     )
                                     .id("case_pause_btn")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.handle_message(
-                                            AppMessage::SetCaseStatus {
-                                                case_id,
-                                                status: "paused".to_string(),
-                                            },
-                                            cx,
-                                        );
-                                    })),
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            this.handle_message(
+                                                DnaMsg::SetCaseStatus {
+                                                    case_id,
+                                                    status: "paused".to_string(),
+                                                },
+                                                cx,
+                                            );
+                                        },
+                                    )),
                                 )
                             })
                             .when(!is_closed, |d| {
@@ -401,15 +396,17 @@ impl GpuiRoot {
                                         false,
                                     )
                                     .id("case_close_btn")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.handle_message(
-                                            AppMessage::SetCaseStatus {
-                                                case_id,
-                                                status: "closed".to_string(),
-                                            },
-                                            cx,
-                                        );
-                                    })),
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
+                                            this.handle_message(
+                                                DnaMsg::SetCaseStatus {
+                                                    case_id,
+                                                    status: "closed".to_string(),
+                                                },
+                                                cx,
+                                            );
+                                        },
+                                    )),
                                 )
                             }),
                     );
@@ -434,7 +431,11 @@ impl GpuiRoot {
                         .child(
                             div()
                                 .text_xs()
-                                .text_color(if case.notes.is_empty() { c_dim } else { c_muted })
+                                .text_color(if case.notes.is_empty() {
+                                    c_dim
+                                } else {
+                                    c_muted
+                                })
                                 .child(if case.notes.is_empty() {
                                     t.cases_notes_empty.to_string()
                                 } else {
@@ -459,16 +460,11 @@ impl GpuiRoot {
                             .flex_row()
                             .items_center()
                             .justify_between()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(c_muted)
-                                    .child(format!(
-                                        "{} ({})",
-                                        t.cases_matches_label,
-                                        case_matches.len()
-                                    )),
-                            )
+                            .child(div().text_xs().text_color(c_muted).child(format!(
+                                "{} ({})",
+                                t.cases_matches_label,
+                                case_matches.len()
+                            )))
                             .when(selected_match_name.is_some(), |d| {
                                 let mn = selected_match_name.clone().unwrap_or_default();
                                 let already_in = case_matches.iter().any(|(m, _)| m == &mn);
@@ -484,28 +480,31 @@ impl GpuiRoot {
                                             false,
                                         )
                                         .id("case_add_match_btn")
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            if let Some(mn) = this.dna.matches_ui.selected.clone()
-                                            {
-                                                let selected_case_id = this
-                                                    .dna
-                                                    .cases_ui
-                                                    .selected
-                                                    .and_then(|i| {
-                                                        this.dna.cases_ui.cases.get(i)
-                                                    })
-                                                    .map(|c| c.id);
-                                                if let Some(cid) = selected_case_id {
-                                                    this.handle_message(
-                                                        AppMessage::AddMatchToCase {
-                                                            case_id: cid,
-                                                            match_name: mn,
-                                                        },
-                                                        cx,
-                                                    );
+                                        .on_click(
+                                            cx.listener(move |this, _, _, cx| {
+                                                if let Some(mn) =
+                                                    this.dna.matches_ui.selected.clone()
+                                                {
+                                                    let selected_case_id = this
+                                                        .dna
+                                                        .cases_ui
+                                                        .selected
+                                                        .and_then(|i| {
+                                                            this.dna.cases_ui.cases.get(i)
+                                                        })
+                                                        .map(|c| c.id);
+                                                    if let Some(cid) = selected_case_id {
+                                                        this.handle_message(
+                                                            DnaMsg::AddMatchToCase {
+                                                                case_id: cid,
+                                                                match_name: mn,
+                                                            },
+                                                            cx,
+                                                        );
+                                                    }
                                                 }
-                                            }
-                                        })),
+                                            }),
+                                        ),
                                     )
                                 }
                             }),
@@ -530,17 +529,10 @@ impl GpuiRoot {
                                 .py_0p5()
                                 .border_b_1()
                                 .border_color(c_border)
+                                .child(div().text_xs().text_color(c_muted).child(mn.clone()))
                                 .child(
                                     div()
-                                        .text_xs()
-                                        .text_color(c_muted)
-                                        .child(mn.clone()),
-                                )
-                                .child(
-                                    div()
-                                        .id(SharedString::from(format!(
-                                            "case_rm_match_{mn_clone}"
-                                        )))
+                                        .id(SharedString::from(format!("case_rm_match_{mn_clone}")))
                                         .px_1()
                                         .text_size(px(9.0))
                                         .text_color(c_dim)
@@ -549,7 +541,7 @@ impl GpuiRoot {
                                         .child("✕")
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.handle_message(
-                                                AppMessage::RemoveMatchFromCase {
+                                                DnaMsg::RemoveMatchFromCase {
                                                     case_id,
                                                     match_name: mn_clone.clone(),
                                                 },
@@ -593,22 +585,24 @@ impl GpuiRoot {
                                     false,
                                 )
                                 .id("case_add_note_btn")
-                                .on_click(cx.listener(move |this, _, _, cx| {
-                                    let text = this
-                                        .dna
-                                        .cases_ui
-                                        .note_input
-                                        .read(cx)
-                                        .content()
-                                        .trim()
-                                        .to_string();
-                                    if !text.is_empty() {
-                                        this.handle_message(
-                                            AppMessage::AddCaseNote { case_id, text },
-                                            cx,
-                                        );
-                                    }
-                                })),
+                                .on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        let text = this
+                                            .dna
+                                            .cases_ui
+                                            .note_input
+                                            .read(cx)
+                                            .content()
+                                            .trim()
+                                            .to_string();
+                                        if !text.is_empty() {
+                                            this.handle_message(
+                                                DnaMsg::AddCaseNote { case_id, text },
+                                                cx,
+                                            );
+                                        }
+                                    },
+                                )),
                             ),
                     )
                     // Note input
@@ -656,7 +650,11 @@ impl GpuiRoot {
                         } else {
                             None
                         };
-                        let ts = event.created_at.get(..16).unwrap_or(&event.created_at).to_string();
+                        let ts = event
+                            .created_at
+                            .get(..16)
+                            .unwrap_or(&event.created_at)
+                            .to_string();
                         history_section = history_section.child(
                             div()
                                 .flex()
@@ -711,19 +709,13 @@ impl GpuiRoot {
                     }
                 }
 
-                detail = detail
-                    .child(matches_section)
-                    .child(history_section)
-                    .child(
-                        div()
-                            .text_size(px(9.0))
-                            .text_color(c_dim)
-                            .child(format!(
-                                "{}: {}",
-                                t.cases_created_label,
-                                case.created_at.get(..10).unwrap_or(&case.created_at)
-                            )),
-                    );
+                detail = detail.child(matches_section).child(history_section).child(
+                    div().text_size(px(9.0)).text_color(c_dim).child(format!(
+                        "{}: {}",
+                        t.cases_created_label,
+                        case.created_at.get(..10).unwrap_or(&case.created_at)
+                    )),
+                );
 
                 detail.into_any_element()
             } else {

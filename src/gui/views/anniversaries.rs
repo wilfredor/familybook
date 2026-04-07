@@ -1,12 +1,15 @@
 use gpui::{IntoElement, MouseButton, SharedString, div, prelude::*, px};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::{ExplorerMsg, HistoricalMsg};
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{GpuiRoot, i18n};
 use familybook::db::anniversaries::AnniversaryEntry;
 
 impl GpuiRoot {
-    pub(crate) fn render_anniversaries(&mut self, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+    pub(crate) fn render_anniversaries(
+        &mut self,
+        cx: &mut gpui::Context<Self>,
+    ) -> impl IntoElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let loading = self.anniversaries_loading;
@@ -57,7 +60,7 @@ impl GpuiRoot {
                     .id("anniversaries_reload_btn")
                     .on_click(cx.listener(|this, _, _, cx| {
                         this.anniversaries_loaded = false;
-                        this.handle_message(AppMessage::LoadAnniversaries, cx);
+                        this.handle_message(HistoricalMsg::LoadAnniversaries, cx);
                     })),
             );
 
@@ -80,12 +83,7 @@ impl GpuiRoot {
                 .items_center()
                 .justify_center()
                 .gap_2()
-                .child(
-                    div()
-                        .text_2xl()
-                        .text_color(c_dim)
-                        .child("📅"),
-                )
+                .child(div().text_2xl().text_color(c_dim).child("📅"))
                 .child(
                     div()
                         .text_sm()
@@ -133,10 +131,8 @@ impl GpuiRoot {
                 }
 
                 col = col.child(anniversary_row(
-                    entry,
-                    c_accent, c_success, c_warn, c_error, c_sec, c_dim,
-                    c_panel, c_muted, c_border,
-                    cx,
+                    entry, c_accent, c_success, c_warn, c_error, c_sec, c_dim, c_panel, c_muted,
+                    c_border, cx,
                 ));
             }
 
@@ -162,17 +158,25 @@ fn window_btn(
     cx: &mut gpui::Context<GpuiRoot>,
 ) -> gpui::AnyElement {
     let active = current == value;
-    let label: &'static str = match value { 7 => "7d", 30 => "30d", _ => "90d" };
+    let label: &'static str = match value {
+        7 => "7d",
+        30 => "30d",
+        _ => "90d",
+    };
     button(
         theme,
         label,
-        if active { ButtonVariant::Secondary } else { ButtonVariant::Subtle },
+        if active {
+            ButtonVariant::Secondary
+        } else {
+            ButtonVariant::Subtle
+        },
         ControlSize::Xs,
         false,
     )
     .id(SharedString::from(format!("ann_win_{value}")))
     .on_click(cx.listener(move |this, _, _, cx| {
-        this.handle_message(AppMessage::AnniversariesSetWindow(value), cx);
+        this.handle_message(HistoricalMsg::AnniversariesSetWindow(value), cx);
     }))
     .into_any_element()
 }
@@ -192,13 +196,16 @@ fn anniversary_row(
     cx: &mut gpui::Context<GpuiRoot>,
 ) -> gpui::AnyElement {
     let (dot_color, event_emoji) = match entry.event_type.as_str() {
-        "birth"    => (_c_success, "🎂"),
-        "death"    => (c_dim,      "✝"),
-        "marriage" => (_c_warn,    "💍"),
-        _          => (c_dim,      "•"),
+        "birth" => (_c_success, "🎂"),
+        "death" => (c_dim, "✝"),
+        "marriage" => (_c_warn, "💍"),
+        _ => (c_dim, "•"),
     };
 
-    let name = entry.name.clone().unwrap_or_else(|| entry.person_id.clone());
+    let name = entry
+        .name
+        .clone()
+        .unwrap_or_else(|| entry.person_id.clone());
 
     let year_hint: Option<String> = entry.original_year.map(|orig| {
         // Use 2026 as reference year (compile-time approximation for elapsed years).
@@ -236,12 +243,7 @@ fn anniversary_row(
                 .bg(dot_color)
                 .flex_shrink_0(),
         )
-        .child(
-            div()
-                .text_sm()
-                .flex_shrink_0()
-                .child(event_emoji),
-        )
+        .child(div().text_sm().flex_shrink_0().child(event_emoji))
         .child(
             div()
                 .flex_1()
@@ -254,10 +256,7 @@ fn anniversary_row(
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(move |this, _, _, cx| {
-                        this.handle_message(
-                            AppMessage::NavigateToPerson(nav_pid.clone()),
-                            cx,
-                        );
+                        this.handle_message(ExplorerMsg::NavigateToPerson(nav_pid.clone()), cx);
                     }),
                 ),
         )
@@ -274,13 +273,7 @@ fn anniversary_row(
         let spouse_pid = entry.related_person_id.clone().unwrap_or_default();
         let spouse_clone = spouse.clone();
         row = row
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(c_dim)
-                    .flex_shrink_0()
-                    .child("×"),
-            )
+            .child(div().text_xs().text_color(c_dim).flex_shrink_0().child("×"))
             .child(
                 div()
                     .text_xs()
@@ -293,7 +286,7 @@ fn anniversary_row(
                         cx.listener(move |this, _, _, cx| {
                             if !spouse_pid.is_empty() {
                                 this.handle_message(
-                                    AppMessage::NavigateToPerson(spouse_pid.clone()),
+                                    ExplorerMsg::NavigateToPerson(spouse_pid.clone()),
                                     cx,
                                 );
                             }

@@ -5,7 +5,7 @@
 
 use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
 use familybook::dna::conflict_detector::{ConflictSeverity, ConflictType, DnaConflict};
 
@@ -77,7 +77,7 @@ impl GpuiRoot {
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if !this.dna.conflicts_ui.loading {
                         this.handle_message(
-                            AppMessage::RunConflictDetection {
+                            DnaMsg::RunConflictDetection {
                                 person_id: pid_run.clone(),
                             },
                             cx,
@@ -99,13 +99,10 @@ impl GpuiRoot {
                     .text_xs()
                     .cursor_pointer()
                     .when(active, |d| {
-                        d.border_1()
-                            .border_color(c_accent)
-                            .text_color(c_accent)
+                        d.border_1().border_color(c_accent).text_color(c_accent)
                     })
                     .when(!active, |d| {
-                        d.text_color(c_muted)
-                            .hover(move |h| h.bg(c_hover))
+                        d.text_color(c_muted).hover(move |h| h.bg(c_hover))
                     })
                     .child(*label)
                     .on_click(cx.listener(move |this, _, _, cx| {
@@ -119,19 +116,17 @@ impl GpuiRoot {
         // ── Active conflict count badge (right-aligned) ──────────────────────
         let active_count = conflicts.iter().filter(|c| c.status == "active").count();
         if active_count > 0 {
-            filter_row = filter_row
-                .child(div().flex_grow())
-                .child(
-                    div()
-                        .px_2()
-                        .py_0p5()
-                        .rounded(px(10.0))
-                        .bg(c_error)
-                        .text_color(c_inv)
-                        .text_xs()
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(format!("{} {}", active_count, t.dna_conflicts_badge)),
-                );
+            filter_row = filter_row.child(div().flex_grow()).child(
+                div()
+                    .px_2()
+                    .py_0p5()
+                    .rounded(px(10.0))
+                    .bg(c_error)
+                    .text_color(c_inv)
+                    .text_xs()
+                    .font_weight(FontWeight::MEDIUM)
+                    .child(format!("{} {}", active_count, t.dna_conflicts_badge)),
+            );
         }
 
         // ── Body ─────────────────────────────────────────────────────────────
@@ -176,7 +171,7 @@ impl GpuiRoot {
                                 .child(t.dna_conflicts_run)
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.handle_message(
-                                        AppMessage::RunConflictDetection {
+                                        DnaMsg::RunConflictDetection {
                                             person_id: pid_init.clone(),
                                         },
                                         cx,
@@ -200,7 +195,12 @@ impl GpuiRoot {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(div().text_sm().text_color(c_muted).child(t.dna_conflicts_loading)),
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(c_muted)
+                                .child(t.dna_conflicts_loading),
+                        ),
                 )
                 .into_any_element();
         }
@@ -218,7 +218,12 @@ impl GpuiRoot {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(div().text_sm().text_color(c_muted).child(t.dna_conflicts_empty)),
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(c_muted)
+                                .child(t.dna_conflicts_empty),
+                        ),
                 )
                 .into_any_element();
         }
@@ -240,12 +245,7 @@ impl GpuiRoot {
         let mut scroll_inner = div().flex().flex_col();
         for (i, conflict) in visible.iter().enumerate() {
             let is_selected = selected == Some(i);
-            let sev_color = severity_color(
-                &conflict.severity,
-                c_error,
-                c_warning,
-                c_dim,
-            );
+            let sev_color = severity_color(&conflict.severity, c_error, c_warning, c_dim);
             let idx = i;
             let row = div()
                 .id(("conflict_row", i))
@@ -295,12 +295,7 @@ impl GpuiRoot {
                     // Row 3: status chip
                     div()
                         .text_xs()
-                        .text_color(status_color(
-                            &conflict.status,
-                            c_success,
-                            c_muted,
-                            c_dim,
-                        ))
+                        .text_color(status_color(&conflict.status, c_success, c_muted, c_dim))
                         .child(conflict.status.clone()),
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -342,7 +337,7 @@ impl GpuiRoot {
                     .child(label)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.handle_message(
-                            AppMessage::SetConflictStatus {
+                            DnaMsg::SetConflictStatus {
                                 conflict_id: cid,
                                 status: new_status.to_string(),
                             },
@@ -507,10 +502,7 @@ fn severity_label<'a>(sev: &ConflictSeverity, t: &'a crate::gui::i18n::Translati
     }
 }
 
-fn conflict_type_label<'a>(
-    ct: &ConflictType,
-    t: &'a crate::gui::i18n::Translations,
-) -> &'a str {
+fn conflict_type_label<'a>(ct: &ConflictType, t: &'a crate::gui::i18n::Translations) -> &'a str {
     match ct {
         ConflictType::CmOutOfRange => t.dna_conflicts_type_cm,
         ConflictType::LinkedMatchCmMismatch => t.dna_conflicts_type_link,

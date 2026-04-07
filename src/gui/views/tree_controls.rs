@@ -1,7 +1,7 @@
 use gpui::{Context, IntoElement, Window, div, prelude::*, px};
 
 use super::tree_types::format_zoom_percent;
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::TreeMsg;
 use crate::gui::ui::buttons::{ButtonVariant, ControlSize, IconButtonVariant, button, icon_button};
 use crate::gui::{GpuiRoot, i18n};
 
@@ -71,7 +71,7 @@ impl GpuiRoot {
                         layout_mode == TreeLayoutMode::Standard,
                         cx.listener(|this, _, _, cx| {
                             this.handle_message(
-                                AppMessage::SetTreeLayoutMode(TreeLayoutMode::Standard),
+                                TreeMsg::SetTreeLayoutMode(TreeLayoutMode::Standard),
                                 cx,
                             );
                             this.tree.layout_combo_open = false;
@@ -85,7 +85,7 @@ impl GpuiRoot {
                         layout_mode == TreeLayoutMode::Fan,
                         cx.listener(|this, _, _, cx| {
                             this.handle_message(
-                                AppMessage::SetTreeLayoutMode(TreeLayoutMode::Fan),
+                                TreeMsg::SetTreeLayoutMode(TreeLayoutMode::Fan),
                                 cx,
                             );
                             this.tree.layout_combo_open = false;
@@ -99,7 +99,7 @@ impl GpuiRoot {
                         layout_mode == TreeLayoutMode::Symbols,
                         cx.listener(|this, _, _, cx| {
                             this.handle_message(
-                                AppMessage::SetTreeLayoutMode(TreeLayoutMode::Symbols),
+                                TreeMsg::SetTreeLayoutMode(TreeLayoutMode::Symbols),
                                 cx,
                             );
                             this.tree.layout_combo_open = false;
@@ -113,7 +113,7 @@ impl GpuiRoot {
                         layout_mode == TreeLayoutMode::Landscape,
                         cx.listener(|this, _, _, cx| {
                             this.handle_message(
-                                AppMessage::SetTreeLayoutMode(TreeLayoutMode::Landscape),
+                                TreeMsg::SetTreeLayoutMode(TreeLayoutMode::Landscape),
                                 cx,
                             );
                             this.tree.layout_combo_open = false;
@@ -127,7 +127,7 @@ impl GpuiRoot {
                         layout_mode == TreeLayoutMode::Descendants,
                         cx.listener(|this, _, _, cx| {
                             this.handle_message(
-                                AppMessage::SetTreeLayoutMode(TreeLayoutMode::Descendants),
+                                TreeMsg::SetTreeLayoutMode(TreeLayoutMode::Descendants),
                                 cx,
                             );
                             this.tree.layout_combo_open = false;
@@ -315,7 +315,7 @@ impl GpuiRoot {
                         .id("tree_fan_style_traditional")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.handle_message(
-                                AppMessage::SetTreeFanChartStyle(FanChartStyle::Traditional),
+                                TreeMsg::SetTreeFanChartStyle(FanChartStyle::Traditional),
                                 cx,
                             );
                         })),
@@ -335,7 +335,7 @@ impl GpuiRoot {
                         .id("tree_fan_style_familysearch")
                         .on_click(cx.listener(|this, _, _, cx| {
                             this.handle_message(
-                                AppMessage::SetTreeFanChartStyle(FanChartStyle::FamilySearch),
+                                TreeMsg::SetTreeFanChartStyle(FanChartStyle::FamilySearch),
                                 cx,
                             );
                         })),

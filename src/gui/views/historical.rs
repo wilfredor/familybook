@@ -1,6 +1,6 @@
 use gpui::{Context, IntoElement, MouseButton, MouseMoveEvent, div, prelude::*, px};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::HistoricalMsg;
 use crate::gui::state::historical_state::{YEAR_SLIDER_MAX, YEAR_SLIDER_MIN, YEAR_SLIDER_WIDTH};
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE, i18n};
 
@@ -191,7 +191,7 @@ impl GpuiRoot {
                                             |this, event: &MouseMoveEvent, _, cx| {
                                                 if this.historical.year_slider_dragging.is_some() {
                                                     this.handle_message(
-                                                        AppMessage::YearSliderMouseMove {
+                                                        HistoricalMsg::YearSliderMouseMove {
                                                             screen_x: f32::from(event.position.x),
                                                         },
                                                         cx,
@@ -203,7 +203,7 @@ impl GpuiRoot {
                                             MouseButton::Left,
                                             cx.listener(|this, _, _, cx| {
                                                 this.handle_message(
-                                                    AppMessage::YearSliderMouseUp,
+                                                    HistoricalMsg::YearSliderMouseUp,
                                                     cx,
                                                 );
                                             }),
@@ -243,7 +243,7 @@ impl GpuiRoot {
                                                     MouseButton::Left,
                                                     cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
                                                         this.handle_message(
-                                                            AppMessage::YearSliderMouseDown {
+                                                            HistoricalMsg::YearSliderMouseDown {
                                                                 thumb: 0,
                                                                 screen_x: f32::from(
                                                                     event.position.x,
@@ -269,7 +269,7 @@ impl GpuiRoot {
                                                     MouseButton::Left,
                                                     cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
                                                         this.handle_message(
-                                                            AppMessage::YearSliderMouseDown {
+                                                            HistoricalMsg::YearSliderMouseDown {
                                                                 thumb: 1,
                                                                 screen_x: f32::from(
                                                                     event.position.x,

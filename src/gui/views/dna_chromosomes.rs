@@ -12,7 +12,7 @@
 /// State: `chromosomes_view_mode: u8` in DnaViewState (0=ideograma, 1=tabla, 2=x-adn).
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
@@ -57,7 +57,7 @@ impl GpuiRoot {
                     })
                     .child(t.dna_view_ideogram)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::SetChromosomesViewMode(0), cx);
+                        this.handle_message(DnaMsg::SetChromosomesViewMode(0), cx);
                     })),
             )
             .child(
@@ -77,7 +77,7 @@ impl GpuiRoot {
                     })
                     .child(t.dna_view_snp_table)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::SetChromosomesViewMode(1), cx);
+                        this.handle_message(DnaMsg::SetChromosomesViewMode(1), cx);
                     })),
             )
             .child(
@@ -97,7 +97,7 @@ impl GpuiRoot {
                     })
                     .child(t.dna_view_x_dna)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::SetChromosomesViewMode(2), cx);
+                        this.handle_message(DnaMsg::SetChromosomesViewMode(2), cx);
                     })),
             );
 
@@ -140,7 +140,12 @@ impl GpuiRoot {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(div().text_sm().text_color(c_disabled).child(t.dna_x_no_data))
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(c_disabled)
+                        .child(t.dna_x_no_data),
+                )
                 .into_any_element();
         };
 
@@ -153,7 +158,12 @@ impl GpuiRoot {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(div().text_sm().text_color(c_disabled).child(t.dna_x_no_data))
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(c_disabled)
+                        .child(t.dna_x_no_data),
+                )
                 .into_any_element();
         }
 
@@ -181,12 +191,15 @@ impl GpuiRoot {
         // ── Summary cards ──────────────────────────────────────────────────────
         let stat_items: Vec<(&str, String)> = vec![
             (t.dna_x_summary_matches, summary.matches_with_x.to_string()),
+            (t.dna_x_summary_cm, format!("{:.1}", summary.total_x_cm)),
             (
-                t.dna_x_summary_cm,
-                format!("{:.1}", summary.total_x_cm),
+                t.dna_x_summary_maternal,
+                summary.maternal_matches.to_string(),
             ),
-            (t.dna_x_summary_maternal, summary.maternal_matches.to_string()),
-            (t.dna_x_summary_paternal, summary.paternal_matches.to_string()),
+            (
+                t.dna_x_summary_paternal,
+                summary.paternal_matches.to_string(),
+            ),
             (t.dna_x_summary_mixed, summary.mixed_matches.to_string()),
             (t.dna_x_summary_unknown, summary.unknown_matches.to_string()),
             (
@@ -326,30 +339,10 @@ impl GpuiRoot {
                     .border_b_1()
                     .border_color(c_border)
                     .hover(|h| h.bg(c_panel))
-                    .when(incompatible, |d| {
-                        d.bg(c_warning.opacity(0.06))
-                    })
-                    .child(
-                        div()
-                            .flex_1()
-                            .text_xs()
-                            .text_color(c_primary)
-                            .child(name),
-                    )
-                    .child(
-                        div()
-                            .w(px(80.0))
-                            .text_xs()
-                            .text_color(c_x)
-                            .child(cm_str),
-                    )
-                    .child(
-                        div()
-                            .w(px(50.0))
-                            .text_xs()
-                            .text_color(c_muted)
-                            .child(segs),
-                    )
+                    .when(incompatible, |d| d.bg(c_warning.opacity(0.06)))
+                    .child(div().flex_1().text_xs().text_color(c_primary).child(name))
+                    .child(div().w(px(80.0)).text_xs().text_color(c_x).child(cm_str))
+                    .child(div().w(px(50.0)).text_xs().text_color(c_muted).child(segs))
                     .child(
                         div()
                             .w(px(100.0))
@@ -357,12 +350,7 @@ impl GpuiRoot {
                             .flex_row()
                             .items_center()
                             .gap_1()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(path_color)
-                                    .child(path_label),
-                            )
+                            .child(div().text_xs().text_color(path_color).child(path_label))
                             .when(incompatible, |d| {
                                 d.child(
                                     div()

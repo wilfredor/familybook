@@ -3,7 +3,7 @@
 use gpui::Context;
 
 use super::GpuiRoot;
-use super::messages::AppMessage;
+use super::messages::DnaMsg;
 use familybook::db;
 use familybook::dna::conflict_detector;
 
@@ -11,11 +11,7 @@ impl GpuiRoot {
     /// Run conflict detection for `person_id` and persist new conflicts.
     ///
     /// Loads the resulting conflict list back into `conflicts_ui`.
-    pub(crate) fn run_conflict_detection(
-        &mut self,
-        person_id: String,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn run_conflict_detection(&mut self, person_id: String, cx: &mut Context<Self>) {
         if self.dna.conflicts_ui.loading {
             return;
         }
@@ -42,7 +38,7 @@ impl GpuiRoot {
                     this.update(&mut cx, |this, cx| match result {
                         Ok(conflicts) => {
                             this.handle_message(
-                                AppMessage::ConflictsLoaded {
+                                DnaMsg::ConflictsLoaded {
                                     person_id: person_id.clone(),
                                     conflicts,
                                 },
@@ -91,7 +87,7 @@ impl GpuiRoot {
                     this.update(&mut cx, |this, cx| match result {
                         Ok(conflicts) => {
                             this.handle_message(
-                                AppMessage::ConflictsLoaded {
+                                DnaMsg::ConflictsLoaded {
                                     person_id: person_id.clone(),
                                     conflicts,
                                 },

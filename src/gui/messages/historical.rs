@@ -1,0 +1,8 @@
+#[derive(Debug, Clone)]
+pub(crate) enum HistoricalMsg {
+    LoadAnniversaries,
+    AnniversariesSetWindow(u32),
+    YearSliderMouseDown { thumb: u8, screen_x: f32 },
+    YearSliderMouseMove { screen_x: f32 },
+    YearSliderMouseUp,
+}

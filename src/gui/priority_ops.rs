@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 use gpui::Context;
 
 use super::GpuiRoot;
-use super::messages::AppMessage;
+use super::messages::DnaMsg;
 use familybook::db;
 use familybook::dna::{analysis, clustering, match_scorer, tree_linker};
 
@@ -129,7 +129,7 @@ impl GpuiRoot {
                     this.update(&mut cx, |this, cx| match result {
                         Ok((scores, reasons, analyzed)) => {
                             this.handle_message(
-                                AppMessage::MatchPrioritiesLoaded {
+                                DnaMsg::MatchPrioritiesLoaded {
                                     person_id: person_id.clone(),
                                     scores,
                                     reasons,

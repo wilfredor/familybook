@@ -1,6 +1,6 @@
 use gpui::{Context, IntoElement, div, prelude::*, px, uniform_list};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::SyncMsg;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{FsWorkerMode, GpuiRoot, i18n};
 
@@ -91,7 +91,7 @@ impl GpuiRoot {
                 if this.fs.fs_auth_in_progress {
                     return;
                 }
-                this.handle_message(AppMessage::FsLogout, cx);
+                this.handle_message(SyncMsg::FsLogout, cx);
             }))
             .into_any_element()
         } else {
@@ -117,7 +117,7 @@ impl GpuiRoot {
                 {
                     return;
                 }
-                this.handle_message(AppMessage::FsStartAuth, cx);
+                this.handle_message(SyncMsg::FsStartAuth, cx);
             }))
             .into_any_element()
         };
@@ -186,7 +186,7 @@ impl GpuiRoot {
                         }
                         this.sync.runs = Vec::new();
                         this.sync.queue_count = 0;
-                        this.handle_message(AppMessage::ReloadSyncView, cx);
+                        this.handle_message(SyncMsg::ReloadSyncView, cx);
                     })),
                 ),
         );
@@ -271,7 +271,7 @@ impl GpuiRoot {
                                         if !this.fs.fs_connected || this.sync.running {
                                             return;
                                         }
-                                        this.handle_message(AppMessage::StartSync, cx);
+                                        this.handle_message(SyncMsg::StartSync, cx);
                                     },
                                 )),
                             )
@@ -292,7 +292,7 @@ impl GpuiRoot {
                                         {
                                             return;
                                         }
-                                        this.handle_message(AppMessage::StartStubSync, cx);
+                                        this.handle_message(SyncMsg::StartStubSync, cx);
                                     },
                                 )),
                             )
@@ -310,7 +310,7 @@ impl GpuiRoot {
                                         if !this.sync.running {
                                             return;
                                         }
-                                        this.handle_message(AppMessage::CancelSync, cx);
+                                        this.handle_message(SyncMsg::CancelSync, cx);
                                     },
                                 )),
                             ),
@@ -383,7 +383,7 @@ impl GpuiRoot {
                                 if !this.fs.fs_connected || this.sync.running {
                                     return;
                                 }
-                                this.handle_message(AppMessage::StartTreeImport, cx);
+                                this.handle_message(SyncMsg::StartTreeImport, cx);
                             })),
                         ),
                     ),

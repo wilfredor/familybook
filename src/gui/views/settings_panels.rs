@@ -1,6 +1,6 @@
 use gpui::{Entity, IntoElement, Window, div, prelude::*, px};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::UiMsg;
 use crate::gui::ui::forms::toggle;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{GpuiRoot, View, i18n};
@@ -18,39 +18,39 @@ impl GpuiRoot {
         let show_reopen = section_hit
             || self.settings_matches_query(
                 query,
-                &[t.setting_reopen_last_project, t.setting_reopen_last_project_desc],
+                &[
+                    t.setting_reopen_last_project,
+                    t.setting_reopen_last_project_desc,
+                ],
             );
 
         if !show_reopen {
             return None;
         }
 
-        let toggle = div()
-            .flex()
-            .justify_end()
-            .child(
-                div()
-                    .cursor_pointer()
-                    .id("reopen_last_toggle")
-                    .on_click(window.listener_for(root, move |this, _, _, cx| {
-                        this.handle_message(AppMessage::SetReopenLastProject(!reopen), cx);
-                    }))
-                    .child(toggle(&self.theme, reopen, None)),
-            );
+        let toggle = div().flex().justify_end().child(
+            div()
+                .cursor_pointer()
+                .id("reopen_last_toggle")
+                .on_click(window.listener_for(root, move |this, _, _, cx| {
+                    this.handle_message(UiMsg::SetReopenLastProject(!reopen), cx);
+                }))
+                .child(toggle(&self.theme, reopen, None)),
+        );
 
         Some(
             div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(self.render_settings_section_header(t.settings_startup))
-            .child(self.render_settings_row(
-                t.setting_reopen_last_project,
-                t.setting_reopen_last_project_desc,
-                toggle.into_any_element(),
-                false,
-            ))
-            .into_any_element(),
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(self.render_settings_section_header(t.settings_startup))
+                .child(self.render_settings_row(
+                    t.setting_reopen_last_project,
+                    t.setting_reopen_last_project_desc,
+                    toggle.into_any_element(),
+                    false,
+                ))
+                .into_any_element(),
         )
     }
 
@@ -58,8 +58,8 @@ impl GpuiRoot {
         let t = i18n::t(self.lang);
         let db_path = self.db_path.display().to_string();
         let section_hit = self.settings_matches_query(query, &[t.db_config]);
-        let show_db_path =
-            section_hit || self.settings_matches_query(query, &[t.db_path_label, t.settings_db_path_desc]);
+        let show_db_path = section_hit
+            || self.settings_matches_query(query, &[t.db_path_label, t.settings_db_path_desc]);
 
         if !show_db_path {
             return None;
@@ -95,60 +95,61 @@ impl GpuiRoot {
         let tree_loading = self.tree.tree_loading;
         let people_lookup_loading = self.explorer.people_lookup_loading;
         let section_hit = self.settings_matches_query(query, &[t.family_tree]);
-        let show_depth =
-            section_hit || self.settings_matches_query(query, &[t.pedigree_depth, t.settings_pedigree_depth_desc]);
-        let show_root =
-            section_hit || self.settings_matches_query(query, &[t.root_person_id_label, t.settings_root_person_desc]);
+        let show_depth = section_hit
+            || self
+                .settings_matches_query(query, &[t.pedigree_depth, t.settings_pedigree_depth_desc]);
+        let show_root = section_hit
+            || self.settings_matches_query(
+                query,
+                &[t.root_person_id_label, t.settings_root_person_desc],
+            );
 
         if !show_depth && !show_root {
             return None;
         }
 
-        let depth_control = div()
-            .flex()
-            .justify_end()
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .items_center()
-                    .child(
-                        button(theme, "−", ButtonVariant::Subtle, ControlSize::Xs, false)
-                            .id("depth_minus")
-                            .on_click(window.listener_for(root, |this, _, _, cx| {
-                                if this.tree.pedigree_depth > 3 {
-                                    this.tree.pedigree_depth -= 1;
-                                    let root = this.explorer.root_person_id.clone();
-                                    if !root.is_empty() {
-                                        this.load_tree_for_root_async(root, false, cx);
-                                    }
-                                    cx.notify();
+        let depth_control = div().flex().justify_end().child(
+            div()
+                .flex()
+                .gap_2()
+                .items_center()
+                .child(
+                    button(theme, "−", ButtonVariant::Subtle, ControlSize::Xs, false)
+                        .id("depth_minus")
+                        .on_click(window.listener_for(root, |this, _, _, cx| {
+                            if this.tree.pedigree_depth > 3 {
+                                this.tree.pedigree_depth -= 1;
+                                let root = this.explorer.root_person_id.clone();
+                                if !root.is_empty() {
+                                    this.load_tree_for_root_async(root, false, cx);
                                 }
-                            })),
-                    )
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(theme.tokens.colors.text.primary)
-                            .w(px(24.0))
-                            .text_center()
-                            .child(format!("{}", self.tree.pedigree_depth)),
-                    )
-                    .child(
-                        button(theme, "+", ButtonVariant::Subtle, ControlSize::Xs, false)
-                            .id("depth_plus")
-                            .on_click(window.listener_for(root, |this, _, _, cx| {
-                                if this.tree.pedigree_depth < 10 {
-                                    this.tree.pedigree_depth += 1;
-                                    let root = this.explorer.root_person_id.clone();
-                                    if !root.is_empty() {
-                                        this.load_tree_for_root_async(root, false, cx);
-                                    }
-                                    cx.notify();
+                                cx.notify();
+                            }
+                        })),
+                )
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(theme.tokens.colors.text.primary)
+                        .w(px(24.0))
+                        .text_center()
+                        .child(format!("{}", self.tree.pedigree_depth)),
+                )
+                .child(
+                    button(theme, "+", ButtonVariant::Subtle, ControlSize::Xs, false)
+                        .id("depth_plus")
+                        .on_click(window.listener_for(root, |this, _, _, cx| {
+                            if this.tree.pedigree_depth < 10 {
+                                this.tree.pedigree_depth += 1;
+                                let root = this.explorer.root_person_id.clone();
+                                if !root.is_empty() {
+                                    this.load_tree_for_root_async(root, false, cx);
                                 }
-                            })),
-                    ),
-            );
+                                cx.notify();
+                            }
+                        })),
+                ),
+        );
 
         let root_control = div()
             .flex()
@@ -215,12 +216,18 @@ impl GpuiRoot {
         let t = i18n::t(self.lang);
         let people_lookup_loading = self.explorer.people_lookup_loading;
         let section_hit = self.settings_matches_query(query, &[t.section_actions]);
-        let show_reload =
-            section_hit || self.settings_matches_query(query, &[t.reload_people_list, t.settings_reload_people_desc]);
+        let show_reload = section_hit
+            || self.settings_matches_query(
+                query,
+                &[t.reload_people_list, t.settings_reload_people_desc],
+            );
         let show_open_db = section_hit
             || self.settings_matches_query(
                 query,
-                &[t.settings_open_db_in_finder, t.settings_open_db_in_finder_desc],
+                &[
+                    t.settings_open_db_in_finder,
+                    t.settings_open_db_in_finder_desc,
+                ],
             );
         let show_go_tree = false;
 
@@ -279,7 +286,7 @@ impl GpuiRoot {
             )
             .id("go_tree_btn")
             .on_click(window.listener_for(root, |this, _, _, cx| {
-                this.handle_message(AppMessage::NavigateTo(View::Tree), cx);
+                this.handle_message(UiMsg::NavigateTo(View::Tree), cx);
             })),
         );
 

@@ -3,7 +3,7 @@ use super::*;
 impl GpuiRoot {
     /// Delete a historical event by its position index in `self.historical.events`.
     ///
-    /// The `AppMessage::DeleteHistoricalEvent` carries an `i64` that represents
+    /// `DeleteHistoricalEvent` carries an `i64` that represents
     /// the index (row number) of the event in the currently loaded list, not a
     /// database row-id. We use it to look up the `event_key` string, then call
     /// `db::events::delete_event`.

@@ -1,11 +1,11 @@
 use std::time::Duration;
 
 use gpui::{
-    ClipboardItem, Context, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, SharedString, Window, div, prelude::*, px,
+    ClipboardItem, Context, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent,
+    SharedString, Window, div, prelude::*, px,
 };
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::ExplorerMsg;
 use crate::gui::ui::primitives::{
     ButtonVariant, ControlSize, PanelVariant, app_panel, button, list_row,
 };
@@ -44,8 +44,8 @@ impl GpuiRoot {
                         .timer(Duration::from_millis(450))
                         .await;
                     this.update(&mut cx, |this, cx| {
-                        let same_pid = this.person_id_overlay_pid.as_deref()
-                            == Some(expected_pid.as_str());
+                        let same_pid =
+                            this.person_id_overlay_pid.as_deref() == Some(expected_pid.as_str());
                         if same_pid
                             && !this.person_id_overlay_trigger_hovered
                             && !this.person_id_overlay_hovered
@@ -316,11 +316,7 @@ impl GpuiRoot {
                     .flex()
                     .items_center()
                     .gap_1()
-                    .child(
-                        div()
-                            .text_color(theme.tokens.colors.text.muted)
-                            .child("FS"),
-                    )
+                    .child(div().text_color(theme.tokens.colors.text.muted).child("FS"))
                     .child(
                         div()
                             .text_color(theme.tokens.colors.accent.default)
@@ -414,16 +410,34 @@ impl GpuiRoot {
             .filter(|p| {
                 // Text search: name or ID
                 if !filter.is_empty()
-                    && !p.name.as_deref().unwrap_or("").to_lowercase().contains(&filter)
+                    && !p
+                        .name
+                        .as_deref()
+                        .unwrap_or("")
+                        .to_lowercase()
+                        .contains(&filter)
                     && !p.person_id.to_lowercase().contains(&filter)
-                    && !p.birth_place.as_deref().unwrap_or("").to_lowercase().contains(&filter)
+                    && !p
+                        .birth_place
+                        .as_deref()
+                        .unwrap_or("")
+                        .to_lowercase()
+                        .contains(&filter)
                 {
                     return false;
                 }
                 // Deceased filter
                 match filter_deceased {
-                    1 => { if p.death_date.as_deref().map_or(false, |d| !d.is_empty()) { return false; } }
-                    2 => { if p.death_date.as_deref().map_or(true, |d| d.is_empty()) { return false; } }
+                    1 => {
+                        if p.death_date.as_deref().map_or(false, |d| !d.is_empty()) {
+                            return false;
+                        }
+                    }
+                    2 => {
+                        if p.death_date.as_deref().map_or(true, |d| d.is_empty()) {
+                            return false;
+                        }
+                    }
                     _ => {}
                 }
                 // Gender filter
@@ -431,7 +445,9 @@ impl GpuiRoot {
                     let pg = p.gender.as_deref().unwrap_or("");
                     let first = pg.chars().next().map(|c| c.to_ascii_uppercase());
                     let want = g.chars().next().map(|c| c.to_ascii_uppercase());
-                    if first != want { return false; }
+                    if first != want {
+                        return false;
+                    }
                 }
                 true
             })
@@ -494,37 +510,60 @@ impl GpuiRoot {
                                 }),
                         )
                         .child(
-                            div().flex().gap_1().items_center()
+                            div()
+                                .flex()
+                                .gap_1()
+                                .items_center()
                                 .child(
                                     button(
                                         theme,
-                                        if batch_mode { t.batch_cancel } else { t.batch_select },
-                                        if batch_mode { ButtonVariant::Subtle } else { ButtonVariant::Ghost },
+                                        if batch_mode {
+                                            t.batch_cancel
+                                        } else {
+                                            t.batch_select
+                                        },
+                                        if batch_mode {
+                                            ButtonVariant::Subtle
+                                        } else {
+                                            ButtonVariant::Ghost
+                                        },
                                         ControlSize::Xs,
                                         false,
                                     )
                                     .id("batch_toggle_btn")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.handle_message(AppMessage::ToggleBatchMode, cx);
-                                    })),
+                                    .on_click(cx.listener(
+                                        |this, _, _, cx| {
+                                            this.handle_message(ExplorerMsg::ToggleBatchMode, cx);
+                                        },
+                                    )),
                                 )
-                                .when(!batch_mode, |d| d.child(
-                                    button(
-                                        theme,
-                                        t.people_new,
-                                        ButtonVariant::Primary,
-                                        ControlSize::Xs,
-                                        false,
+                                .when(!batch_mode, |d| {
+                                    d.child(
+                                        button(
+                                            theme,
+                                            t.people_new,
+                                            ButtonVariant::Primary,
+                                            ControlSize::Xs,
+                                            false,
+                                        )
+                                        .id("new_person_btn")
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| {
+                                                this.open_person_form(FormContext::Standalone, cx);
+                                            }),
+                                        ),
                                     )
-                                    .id("new_person_btn")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        this.open_person_form(FormContext::Standalone, cx);
-                                    })),
-                                )),
+                                }),
                         ),
                 )
                 .child(search_entity.clone())
-                .child(self.render_explorer_filter_row(filter_panel_open, has_active_filters, filter_gender.as_deref(), filter_deceased, cx)),
+                .child(self.render_explorer_filter_row(
+                    filter_panel_open,
+                    has_active_filters,
+                    filter_gender.as_deref(),
+                    filter_deceased,
+                    cx,
+                )),
         );
 
         let mut rows = div()
@@ -667,9 +706,9 @@ impl GpuiRoot {
                 })
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if this.explorer.batch_mode {
-                        this.handle_message(AppMessage::BatchTogglePerson(pid.clone()), cx);
+                        this.handle_message(ExplorerMsg::BatchTogglePerson(pid.clone()), cx);
                     } else {
-                        this.handle_message(AppMessage::SelectPerson(pid.clone()), cx);
+                        this.handle_message(ExplorerMsg::SelectPerson(pid.clone()), cx);
                     }
                 }));
             rows = rows.child(row);
@@ -689,11 +728,7 @@ impl GpuiRoot {
         // Batch action bar — shown at bottom of list when batch_mode is active
         if batch_mode {
             let accent = theme.tokens.colors.accent.default;
-            let count_label = format!(
-                "{} {}",
-                batch_selected_count,
-                t.batch_selected_count
-            );
+            let count_label = format!("{} {}", batch_selected_count, t.batch_selected_count);
             list_col = list_col.child(
                 div()
                     .px_2()
@@ -721,18 +756,40 @@ impl GpuiRoot {
                                     .flex()
                                     .gap_1()
                                     .child(
-                                        button(theme, t.batch_select_all, ButtonVariant::Ghost, ControlSize::Xs, false)
-                                            .id("batch_all_btn")
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.handle_message(AppMessage::BatchSelectAll, cx);
-                                            })),
+                                        button(
+                                            theme,
+                                            t.batch_select_all,
+                                            ButtonVariant::Ghost,
+                                            ControlSize::Xs,
+                                            false,
+                                        )
+                                        .id("batch_all_btn")
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| {
+                                                this.handle_message(
+                                                    ExplorerMsg::BatchSelectAll,
+                                                    cx,
+                                                );
+                                            }),
+                                        ),
                                     )
                                     .child(
-                                        button(theme, t.batch_clear, ButtonVariant::Ghost, ControlSize::Xs, false)
-                                            .id("batch_clear_btn")
-                                            .on_click(cx.listener(|this, _, _, cx| {
-                                                this.handle_message(AppMessage::BatchClearSelection, cx);
-                                            })),
+                                        button(
+                                            theme,
+                                            t.batch_clear,
+                                            ButtonVariant::Ghost,
+                                            ControlSize::Xs,
+                                            false,
+                                        )
+                                        .id("batch_clear_btn")
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| {
+                                                this.handle_message(
+                                                    ExplorerMsg::BatchClearSelection,
+                                                    cx,
+                                                );
+                                            }),
+                                        ),
                                     ),
                             ),
                     )
@@ -748,26 +805,48 @@ impl GpuiRoot {
                                     .child(batch_death_place_input.into_any_element()),
                             )
                             .child(
-                                button(theme, t.batch_apply_death_place, ButtonVariant::Subtle, ControlSize::Xs, batch_selected_count == 0)
-                                    .id("batch_set_death_btn")
-                                    .on_click(cx.listener(|this, _, _, cx| {
-                                        let val = this.explorer.batch_death_place_input.read(cx).content().to_string();
+                                button(
+                                    theme,
+                                    t.batch_apply_death_place,
+                                    ButtonVariant::Subtle,
+                                    ControlSize::Xs,
+                                    batch_selected_count == 0,
+                                )
+                                .id("batch_set_death_btn")
+                                .on_click(cx.listener(
+                                    |this, _, _, cx| {
+                                        let val = this
+                                            .explorer
+                                            .batch_death_place_input
+                                            .read(cx)
+                                            .content()
+                                            .to_string();
                                         if !val.trim().is_empty() {
-                                            this.handle_message(AppMessage::BatchApplyDeathPlace(val), cx);
+                                            this.handle_message(
+                                                ExplorerMsg::BatchApplyDeathPlace(val),
+                                                cx,
+                                            );
                                         }
-                                    })),
+                                    },
+                                )),
                             ),
                     )
                     // Row 3: mark deceased
                     .child(
-                        button(theme, t.batch_mark_deceased, ButtonVariant::Subtle, ControlSize::Xs, batch_selected_count == 0)
-                            .id("batch_mark_deceased_btn")
-                            .w_full()
-                            .justify_center()
-                            .border_color(accent)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.handle_message(AppMessage::BatchMarkDeceased, cx);
-                            })),
+                        button(
+                            theme,
+                            t.batch_mark_deceased,
+                            ButtonVariant::Subtle,
+                            ControlSize::Xs,
+                            batch_selected_count == 0,
+                        )
+                        .id("batch_mark_deceased_btn")
+                        .w_full()
+                        .justify_center()
+                        .border_color(accent)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.handle_message(ExplorerMsg::BatchMarkDeceased, cx);
+                        })),
                     ),
             );
         }
@@ -790,7 +869,7 @@ impl GpuiRoot {
                             .on_click(cx.listener(|this, _, _, cx| {
                                 if this.explorer.people_page > 0 {
                                     let prev = this.explorer.people_page - 1;
-                                    this.handle_message(AppMessage::SetPeoplePage(prev), cx);
+                                    this.handle_message(ExplorerMsg::SetPeoplePage(prev), cx);
                                 }
                             })),
                     )
@@ -806,7 +885,7 @@ impl GpuiRoot {
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 if this.explorer.people_page + 1 < total_pages {
                                     let next = this.explorer.people_page + 1;
-                                    this.handle_message(AppMessage::SetPeoplePage(next), cx);
+                                    this.handle_message(ExplorerMsg::SetPeoplePage(next), cx);
                                 }
                             })),
                     ),
@@ -909,11 +988,14 @@ impl GpuiRoot {
                     )
                     .hover(|this| this.bg(gpui::rgba(0x00000012)))
                     .child(
-                        div().w(px(1.0)).h_full().bg(if self.explorer.people_list_resizing {
-                            theme.tokens.colors.accent.default
-                        } else {
-                            theme.tokens.colors.border.default
-                        }),
+                        div()
+                            .w(px(1.0))
+                            .h_full()
+                            .bg(if self.explorer.people_list_resizing {
+                                theme.tokens.colors.accent.default
+                            } else {
+                                theme.tokens.colors.border.default
+                            }),
                     ),
             )
             .child(
@@ -939,7 +1021,11 @@ impl GpuiRoot {
         let _t = i18n::t(self.lang);
 
         // Toggle button label
-        let toggle_label = if filter_panel_open { "▲ Filtros" } else { "▼ Filtros" };
+        let toggle_label = if filter_panel_open {
+            "▲ Filtros"
+        } else {
+            "▼ Filtros"
+        };
         let toggle_variant = if has_active_filters {
             ButtonVariant::Subtle
         } else {
@@ -949,14 +1035,20 @@ impl GpuiRoot {
         let toggle_btn = button(theme, toggle_label, toggle_variant, ControlSize::Xs, false)
             .id("filter_toggle_btn")
             .on_click(cx.listener(|this, _, _, cx| {
-                this.handle_message(AppMessage::ToggleExplorerFilterPanel, cx);
+                this.handle_message(ExplorerMsg::ToggleExplorerFilterPanel, cx);
             }));
 
-        let clear_btn = button(theme, "✕ Limpiar", ButtonVariant::Ghost, ControlSize::Xs, false)
-            .id("filter_clear_btn")
-            .on_click(cx.listener(|this, _, _, cx| {
-                this.handle_message(AppMessage::ClearExplorerFilters, cx);
-            }));
+        let clear_btn = button(
+            theme,
+            "✕ Limpiar",
+            ButtonVariant::Ghost,
+            ControlSize::Xs,
+            false,
+        )
+        .id("filter_clear_btn")
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.handle_message(ExplorerMsg::ClearExplorerFilters, cx);
+        }));
 
         // Header row: toggle + optional clear
         let header = div()
@@ -981,18 +1073,28 @@ impl GpuiRoot {
         let gender_pills = {
             let cur = filter_gender;
 
-            let make_pill = |label: &'static str, value: Option<&'static str>, id: &'static str, cx: &mut gpui::Context<GpuiRoot>| {
+            let make_pill = |label: &'static str,
+                             value: Option<&'static str>,
+                             id: &'static str,
+                             cx: &mut gpui::Context<GpuiRoot>| {
                 let active = cur == value;
                 button(
                     theme,
                     label,
-                    if active { ButtonVariant::Subtle } else { ButtonVariant::Ghost },
+                    if active {
+                        ButtonVariant::Subtle
+                    } else {
+                        ButtonVariant::Ghost
+                    },
                     ControlSize::Xs,
                     active,
                 )
                 .id(id)
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    this.handle_message(AppMessage::SetFilterGender(value.map(|s| s.to_string())), cx);
+                    this.handle_message(
+                        ExplorerMsg::SetFilterGender(value.map(|s| s.to_string())),
+                        cx,
+                    );
                 }))
             };
 
@@ -1001,12 +1103,7 @@ impl GpuiRoot {
                 .flex_row()
                 .gap_1()
                 .items_center()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(text_muted)
-                        .child("Sexo:"),
-                )
+                .child(div().text_xs().text_color(text_muted).child("Sexo:"))
                 .child(make_pill("Todos", None, "fg_all", cx))
                 .child(make_pill("M", Some("M"), "fg_male", cx))
                 .child(make_pill("F", Some("F"), "fg_female", cx))
@@ -1014,18 +1111,25 @@ impl GpuiRoot {
 
         // Deceased status pills
         let status_pills = {
-            let make_pill = |label: &'static str, value: u8, id: &'static str, cx: &mut gpui::Context<GpuiRoot>| {
+            let make_pill = |label: &'static str,
+                             value: u8,
+                             id: &'static str,
+                             cx: &mut gpui::Context<GpuiRoot>| {
                 let active = filter_deceased == value;
                 button(
                     theme,
                     label,
-                    if active { ButtonVariant::Subtle } else { ButtonVariant::Ghost },
+                    if active {
+                        ButtonVariant::Subtle
+                    } else {
+                        ButtonVariant::Ghost
+                    },
                     ControlSize::Xs,
                     active,
                 )
                 .id(id)
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    this.handle_message(AppMessage::SetFilterDeceased(value), cx);
+                    this.handle_message(ExplorerMsg::SetFilterDeceased(value), cx);
                 }))
             };
 
@@ -1034,12 +1138,7 @@ impl GpuiRoot {
                 .flex_row()
                 .gap_1()
                 .items_center()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(text_muted)
-                        .child("Estado:"),
-                )
+                .child(div().text_xs().text_color(text_muted).child("Estado:"))
                 .child(make_pill("Todos", 0, "fd_all", cx))
                 .child(make_pill("Vivos", 1, "fd_living", cx))
                 .child(make_pill("Fallecidos", 2, "fd_deceased", cx))

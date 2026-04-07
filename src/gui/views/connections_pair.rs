@@ -3,6 +3,7 @@ use gpui::{Context, IntoElement, div, prelude::*, px};
 use super::connections_pair_helpers::{
     filter_by_name, make_person_col_base, make_scrollable_rows, render_pair_result,
 };
+use crate::gui::messages::UiMsg;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button, list_row};
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE, i18n};
 
@@ -270,10 +271,7 @@ impl GpuiRoot {
                     )
                     .id("conn_view_in_tree_btn")
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.handle_message(
-                            crate::gui::messages::AppMessage::HighlightPathInTree(path_ids.clone()),
-                            cx,
-                        );
+                        this.handle_message(UiMsg::HighlightPathInTree(path_ids.clone()), cx);
                     })),
                 )
                 .when(already_highlighted, |d| {
@@ -287,10 +285,7 @@ impl GpuiRoot {
                         )
                         .id("conn_clear_highlight_btn")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.handle_message(
-                                crate::gui::messages::AppMessage::ClearTreePathHighlight,
-                                cx,
-                            );
+                            this.handle_message(UiMsg::ClearTreePathHighlight, cx);
                         })),
                     )
                 })

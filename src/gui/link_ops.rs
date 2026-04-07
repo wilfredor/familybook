@@ -3,7 +3,7 @@
 use gpui::Context;
 
 use super::GpuiRoot;
-use super::messages::AppMessage;
+use super::messages::DnaMsg;
 use familybook::db;
 use familybook::dna::tree_linker;
 
@@ -58,7 +58,7 @@ impl GpuiRoot {
                     this.update(&mut cx, |this, cx| match result {
                         Ok((candidates, status_map)) => {
                             this.handle_message(
-                                AppMessage::MatchLinksLoaded {
+                                DnaMsg::MatchLinksLoaded {
                                     match_name: match_name.clone(),
                                     candidates,
                                     status_map,
@@ -113,7 +113,7 @@ impl GpuiRoot {
                         Ok((mn, candidates, status_map)) => {
                             this.mark_project_dirty();
                             this.handle_message(
-                                AppMessage::MatchLinksLoaded {
+                                DnaMsg::MatchLinksLoaded {
                                     match_name: mn,
                                     candidates,
                                     status_map,
@@ -167,7 +167,7 @@ impl GpuiRoot {
                         Ok((mn, candidates, status_map)) => {
                             this.mark_project_dirty();
                             this.handle_message(
-                                AppMessage::MatchLinksLoaded {
+                                DnaMsg::MatchLinksLoaded {
                                     match_name: mn,
                                     candidates,
                                     status_map,
@@ -215,7 +215,7 @@ impl GpuiRoot {
                         Ok((mn, candidates, status_map)) => {
                             this.mark_project_dirty();
                             this.handle_message(
-                                AppMessage::MatchLinksLoaded {
+                                DnaMsg::MatchLinksLoaded {
                                     match_name: mn,
                                     candidates,
                                     status_map,

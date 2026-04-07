@@ -1,6 +1,7 @@
 use gpui::{Context, PathBuilder, canvas, div, point, prelude::*, px};
 
 use super::tree_helpers::{display_name, person_year_span};
+use crate::gui::messages::ExplorerMsg;
 use crate::gui::{GpuiRoot, i18n};
 
 // ── Layout constants ──────────────────────────────────────────────────────────
@@ -12,9 +13,7 @@ const ROW_H: f32 = 110.0; // vertical spacing between generations
 // ── Layout computation ────────────────────────────────────────────────────────
 
 /// Compute (world_x_center, world_y_center) for each node index.
-fn compute_layout(
-    nodes: &[familybook::db::tree::DescendantNode],
-) -> Vec<(f32, f32)> {
+fn compute_layout(nodes: &[familybook::db::tree::DescendantNode]) -> Vec<(f32, f32)> {
     let n = nodes.len();
     if n == 0 {
         return Vec::new();
@@ -111,10 +110,7 @@ fn paint_desc_connectors(
 // ── Renderer ──────────────────────────────────────────────────────────────────
 
 impl GpuiRoot {
-    pub(crate) fn render_tree_descendants_scene(
-        &self,
-        cx: &mut Context<Self>,
-    ) -> gpui::AnyElement {
+    pub(crate) fn render_tree_descendants_scene(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let tree_w = self.tree.tree_w;
         let tree_h = self.tree.tree_h;
         let theme = &self.theme;
@@ -271,8 +267,7 @@ impl GpuiRoot {
                 .on_click({
                     let pid = person_id.clone();
                     cx.listener(move |this, _, _, cx| {
-                        use crate::gui::messages::AppMessage;
-                        this.handle_message(AppMessage::SelectPerson(pid.clone()), cx);
+                        this.handle_message(ExplorerMsg::SelectPerson(pid.clone()), cx);
                     })
                 })
                 .child(

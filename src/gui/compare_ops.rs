@@ -3,7 +3,7 @@ use gpui::Context;
 use familybook::db;
 
 use crate::gui::state::dna_state::CompareSegmentRow;
-use crate::gui::{GpuiRoot, messages::AppMessage};
+use crate::gui::{GpuiRoot, messages::DnaMsg};
 
 impl GpuiRoot {
     /// Reload segments for all kits currently in `compare_ui.kits`.
@@ -66,7 +66,7 @@ impl GpuiRoot {
                         .await;
 
                     this.update(&mut cx, |root, cx| match result {
-                        Ok(segs) => root.handle_message(AppMessage::CompareKitsLoaded(segs), cx),
+                        Ok(segs) => root.handle_message(DnaMsg::CompareKitsLoaded(segs), cx),
                         Err(e) => {
                             root.dna.compare_ui.loading = false;
                             root.set_error(format!("compare segments: {e:#}"));

@@ -893,7 +893,7 @@ impl GpuiRoot {
                             }
                         }
                         this.handle_message(
-                            crate::gui::messages::AppMessage::SnpediaPageResult {
+                            crate::gui::messages::DnaMsg::SnpediaPageResult {
                                 rsid: rsid.clone(),
                                 summary,
                             },
@@ -969,7 +969,7 @@ impl GpuiRoot {
                                     r.matches_path.parent().unwrap_or(&r.matches_path),
                                 );
                                 this.handle_message(
-                                    crate::gui::messages::AppMessage::DnaExportDone(msg),
+                                    crate::gui::messages::DnaMsg::DnaExportDone(msg),
                                     cx,
                                 );
                             }
@@ -1005,33 +1005,40 @@ impl GpuiRoot {
         self.dna.export_result = None;
         cx.notify();
         let db_path = self.db_path.clone();
-        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-            let mut cx = cx.clone();
-            async move {
-                let result = cx
-                    .background_executor()
-                    .spawn(async move {
-                        let conn = familybook::db::open_connection(&db_path)?;
-                        familybook::db::dna_export::export_matches_csv(&conn, &person_id, &out_dir)
-                    })
-                    .await;
-                this.update(&mut cx, |this, cx| {
-                    this.dna.export_loading = false;
-                    match result {
-                        Ok((path, n)) => {
-                            let msg = format!("{n} coincidencias exportadas.");
-                            this.dna.export_result = Some(msg.clone());
-                            let _ = open::that_detached(path.parent().unwrap_or(&path));
-                            this.handle_message(
-                                crate::gui::messages::AppMessage::DnaExportDone(msg), cx,
-                            );
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let conn = familybook::db::open_connection(&db_path)?;
+                            familybook::db::dna_export::export_matches_csv(
+                                &conn, &person_id, &out_dir,
+                            )
+                        })
+                        .await;
+                    this.update(&mut cx, |this, cx| {
+                        this.dna.export_loading = false;
+                        match result {
+                            Ok((path, n)) => {
+                                let msg = format!("{n} coincidencias exportadas.");
+                                this.dna.export_result = Some(msg.clone());
+                                let _ = open::that_detached(path.parent().unwrap_or(&path));
+                                this.handle_message(
+                                    crate::gui::messages::DnaMsg::DnaExportDone(msg),
+                                    cx,
+                                );
+                            }
+                            Err(e) => this.dna.export_result = Some(format!("Error: {e:#}")),
                         }
-                        Err(e) => this.dna.export_result = Some(format!("Error: {e:#}")),
-                    }
-                    cx.notify();
-                }).ok();
-            }
-        }).detach();
+                        cx.notify();
+                    })
+                    .ok();
+                }
+            },
+        )
+        .detach();
     }
 
     /// Export only shared segments CSV for the current DNA person.
@@ -1053,33 +1060,40 @@ impl GpuiRoot {
         self.dna.export_result = None;
         cx.notify();
         let db_path = self.db_path.clone();
-        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-            let mut cx = cx.clone();
-            async move {
-                let result = cx
-                    .background_executor()
-                    .spawn(async move {
-                        let conn = familybook::db::open_connection(&db_path)?;
-                        familybook::db::dna_export::export_segments_csv(&conn, &person_id, &out_dir)
-                    })
-                    .await;
-                this.update(&mut cx, |this, cx| {
-                    this.dna.export_loading = false;
-                    match result {
-                        Ok((path, n)) => {
-                            let msg = format!("{n} segmentos exportados.");
-                            this.dna.export_result = Some(msg.clone());
-                            let _ = open::that_detached(path.parent().unwrap_or(&path));
-                            this.handle_message(
-                                crate::gui::messages::AppMessage::DnaExportDone(msg), cx,
-                            );
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let conn = familybook::db::open_connection(&db_path)?;
+                            familybook::db::dna_export::export_segments_csv(
+                                &conn, &person_id, &out_dir,
+                            )
+                        })
+                        .await;
+                    this.update(&mut cx, |this, cx| {
+                        this.dna.export_loading = false;
+                        match result {
+                            Ok((path, n)) => {
+                                let msg = format!("{n} segmentos exportados.");
+                                this.dna.export_result = Some(msg.clone());
+                                let _ = open::that_detached(path.parent().unwrap_or(&path));
+                                this.handle_message(
+                                    crate::gui::messages::DnaMsg::DnaExportDone(msg),
+                                    cx,
+                                );
+                            }
+                            Err(e) => this.dna.export_result = Some(format!("Error: {e:#}")),
                         }
-                        Err(e) => this.dna.export_result = Some(format!("Error: {e:#}")),
-                    }
-                    cx.notify();
-                }).ok();
-            }
-        }).detach();
+                        cx.notify();
+                    })
+                    .ok();
+                }
+            },
+        )
+        .detach();
     }
 
     /// Export traits CSV for the current DNA person.
@@ -1101,33 +1115,40 @@ impl GpuiRoot {
         self.dna.export_result = None;
         cx.notify();
         let db_path = self.db_path.clone();
-        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-            let mut cx = cx.clone();
-            async move {
-                let result = cx
-                    .background_executor()
-                    .spawn(async move {
-                        let conn = familybook::db::open_connection(&db_path)?;
-                        familybook::db::dna_export::export_traits_csv(&conn, &person_id, &out_dir)
-                    })
-                    .await;
-                this.update(&mut cx, |this, cx| {
-                    this.dna.export_loading = false;
-                    match result {
-                        Ok((path, n)) => {
-                            let msg = format!("{n} rasgos exportados.");
-                            this.dna.export_result = Some(msg.clone());
-                            let _ = open::that_detached(path.parent().unwrap_or(&path));
-                            this.handle_message(
-                                crate::gui::messages::AppMessage::DnaExportDone(msg), cx,
-                            );
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let conn = familybook::db::open_connection(&db_path)?;
+                            familybook::db::dna_export::export_traits_csv(
+                                &conn, &person_id, &out_dir,
+                            )
+                        })
+                        .await;
+                    this.update(&mut cx, |this, cx| {
+                        this.dna.export_loading = false;
+                        match result {
+                            Ok((path, n)) => {
+                                let msg = format!("{n} rasgos exportados.");
+                                this.dna.export_result = Some(msg.clone());
+                                let _ = open::that_detached(path.parent().unwrap_or(&path));
+                                this.handle_message(
+                                    crate::gui::messages::DnaMsg::DnaExportDone(msg),
+                                    cx,
+                                );
+                            }
+                            Err(e) => this.dna.export_result = Some(format!("Error: {e:#}")),
                         }
-                        Err(e) => this.dna.export_result = Some(format!("Error: {e:#}")),
-                    }
-                    cx.notify();
-                }).ok();
-            }
-        }).detach();
+                        cx.notify();
+                    })
+                    .ok();
+                }
+            },
+        )
+        .detach();
     }
 
     /// Export ethnicity CSV for the current DNA person.
@@ -1149,33 +1170,40 @@ impl GpuiRoot {
         self.dna.export_result = None;
         cx.notify();
         let db_path = self.db_path.clone();
-        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
-            let mut cx = cx.clone();
-            async move {
-                let result = cx
-                    .background_executor()
-                    .spawn(async move {
-                        let conn = familybook::db::open_connection(&db_path)?;
-                        familybook::db::dna_export::export_ethnicity_csv(&conn, &person_id, &out_dir)
-                    })
-                    .await;
-                this.update(&mut cx, |this, cx| {
-                    this.dna.export_loading = false;
-                    match result {
-                        Ok((path, n)) => {
-                            let msg = format!("{n} etnias exportadas.");
-                            this.dna.export_result = Some(msg.clone());
-                            let _ = open::that_detached(path.parent().unwrap_or(&path));
-                            this.handle_message(
-                                crate::gui::messages::AppMessage::DnaExportDone(msg), cx,
-                            );
+        cx.spawn(
+            move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let result = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let conn = familybook::db::open_connection(&db_path)?;
+                            familybook::db::dna_export::export_ethnicity_csv(
+                                &conn, &person_id, &out_dir,
+                            )
+                        })
+                        .await;
+                    this.update(&mut cx, |this, cx| {
+                        this.dna.export_loading = false;
+                        match result {
+                            Ok((path, n)) => {
+                                let msg = format!("{n} etnias exportadas.");
+                                this.dna.export_result = Some(msg.clone());
+                                let _ = open::that_detached(path.parent().unwrap_or(&path));
+                                this.handle_message(
+                                    crate::gui::messages::DnaMsg::DnaExportDone(msg),
+                                    cx,
+                                );
+                            }
+                            Err(e) => this.dna.export_result = Some(format!("Error: {e:#}")),
                         }
-                        Err(e) => this.dna.export_result = Some(format!("Error: {e:#}")),
-                    }
-                    cx.notify();
-                }).ok();
-            }
-        }).detach();
+                        cx.notify();
+                    })
+                    .ok();
+                }
+            },
+        )
+        .detach();
     }
 
     // ── Haplogroup determination ───────────────────────────────────────────────
@@ -1246,7 +1274,7 @@ impl GpuiRoot {
                             this.dna.haplo_ui.mt_db_count = stats.mt_count;
                             let msg = format!("{n} mutaciones importadas correctamente.");
                             this.handle_message(
-                                crate::gui::messages::AppMessage::HaplogroupDbImported(msg),
+                                crate::gui::messages::DnaMsg::HaplogroupDbImported(msg),
                                 cx,
                             );
                         }
@@ -1395,15 +1423,15 @@ impl GpuiRoot {
                                 },
                             );
                             this.handle_message(
-                                crate::gui::messages::AppMessage::HaplogroupsComputed(Ok(msg)),
+                                crate::gui::messages::DnaMsg::HaplogroupsComputed(Ok(msg)),
                                 cx,
                             );
                         }
                         Err(err) => {
                             this.handle_message(
-                                crate::gui::messages::AppMessage::HaplogroupsComputed(Err(
-                                    format!("{err:#}"),
-                                )),
+                                crate::gui::messages::DnaMsg::HaplogroupsComputed(Err(format!(
+                                    "{err:#}"
+                                ))),
                                 cx,
                             );
                         }

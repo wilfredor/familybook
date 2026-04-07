@@ -1,6 +1,6 @@
 use gpui::{IntoElement, MouseButton, div, prelude::*, px, rgb};
 
-use crate::gui::{GpuiRoot, i18n, messages::AppMessage};
+use crate::gui::{GpuiRoot, i18n, messages::ExplorerMsg};
 
 impl GpuiRoot {
     pub(crate) fn render_person_edit_section(
@@ -271,9 +271,17 @@ impl GpuiRoot {
                                                 .cursor_pointer()
                                                 .text_color(theme.tokens.colors.text.muted)
                                                 .child("🔍")
-                                                .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
-                                                    this.handle_message(AppMessage::PlacesSearchBirth(birth_query.clone()), cx);
-                                                })),
+                                                .on_mouse_down(
+                                                    MouseButton::Left,
+                                                    cx.listener(move |this, _, _, cx| {
+                                                        this.handle_message(
+                                                            ExplorerMsg::PlacesSearchBirth(
+                                                                birth_query.clone(),
+                                                            ),
+                                                            cx,
+                                                        );
+                                                    }),
+                                                ),
                                         ),
                                 )
                                 .when(!birth_suggestions.is_empty(), |d| {
@@ -284,22 +292,36 @@ impl GpuiRoot {
                                             .border_1()
                                             .border_color(theme.tokens.colors.border.default)
                                             .bg(theme.tokens.colors.bg.app)
-                                            .children(birth_suggestions.iter().enumerate().map(|(i, place)| {
-                                                let text = place.display_path.clone();
-                                                let text2 = text.clone();
-                                                div()
-                                                    .id(("places-birth-item", i))
-                                                    .px_2()
-                                                    .py_0p5()
-                                                    .text_xs()
-                                                    .cursor_pointer()
-                                                    .text_color(theme.tokens.colors.text.primary)
-                                                    .hover(|s| s.bg(theme.tokens.colors.bg.selected))
-                                                    .child(text2)
-                                                    .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
-                                                        this.handle_message(AppMessage::PlacesSelectBirth(text.clone()), cx);
-                                                    }))
-                                            }))
+                                            .children(birth_suggestions.iter().enumerate().map(
+                                                |(i, place)| {
+                                                    let text = place.display_path.clone();
+                                                    let text2 = text.clone();
+                                                    div()
+                                                        .id(("places-birth-item", i))
+                                                        .px_2()
+                                                        .py_0p5()
+                                                        .text_xs()
+                                                        .cursor_pointer()
+                                                        .text_color(
+                                                            theme.tokens.colors.text.primary,
+                                                        )
+                                                        .hover(|s| {
+                                                            s.bg(theme.tokens.colors.bg.selected)
+                                                        })
+                                                        .child(text2)
+                                                        .on_mouse_down(
+                                                            MouseButton::Left,
+                                                            cx.listener(move |this, _, _, cx| {
+                                                                this.handle_message(
+                                                                    ExplorerMsg::PlacesSelectBirth(
+                                                                        text.clone(),
+                                                                    ),
+                                                                    cx,
+                                                                );
+                                                            }),
+                                                        )
+                                                },
+                                            )),
                                     )
                                 }),
                         ),
@@ -352,9 +374,17 @@ impl GpuiRoot {
                                                 .cursor_pointer()
                                                 .text_color(theme.tokens.colors.text.muted)
                                                 .child("🔍")
-                                                .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
-                                                    this.handle_message(AppMessage::PlacesSearchDeath(death_query.clone()), cx);
-                                                })),
+                                                .on_mouse_down(
+                                                    MouseButton::Left,
+                                                    cx.listener(move |this, _, _, cx| {
+                                                        this.handle_message(
+                                                            ExplorerMsg::PlacesSearchDeath(
+                                                                death_query.clone(),
+                                                            ),
+                                                            cx,
+                                                        );
+                                                    }),
+                                                ),
                                         ),
                                 )
                                 .when(!death_suggestions.is_empty(), |d| {
@@ -365,22 +395,36 @@ impl GpuiRoot {
                                             .border_1()
                                             .border_color(theme.tokens.colors.border.default)
                                             .bg(theme.tokens.colors.bg.app)
-                                            .children(death_suggestions.iter().enumerate().map(|(i, place)| {
-                                                let text = place.display_path.clone();
-                                                let text2 = text.clone();
-                                                div()
-                                                    .id(("places-death-item", i))
-                                                    .px_2()
-                                                    .py_0p5()
-                                                    .text_xs()
-                                                    .cursor_pointer()
-                                                    .text_color(theme.tokens.colors.text.primary)
-                                                    .hover(|s| s.bg(theme.tokens.colors.bg.selected))
-                                                    .child(text2)
-                                                    .on_mouse_down(MouseButton::Left, cx.listener(move |this, _, _, cx| {
-                                                        this.handle_message(AppMessage::PlacesSelectDeath(text.clone()), cx);
-                                                    }))
-                                            }))
+                                            .children(death_suggestions.iter().enumerate().map(
+                                                |(i, place)| {
+                                                    let text = place.display_path.clone();
+                                                    let text2 = text.clone();
+                                                    div()
+                                                        .id(("places-death-item", i))
+                                                        .px_2()
+                                                        .py_0p5()
+                                                        .text_xs()
+                                                        .cursor_pointer()
+                                                        .text_color(
+                                                            theme.tokens.colors.text.primary,
+                                                        )
+                                                        .hover(|s| {
+                                                            s.bg(theme.tokens.colors.bg.selected)
+                                                        })
+                                                        .child(text2)
+                                                        .on_mouse_down(
+                                                            MouseButton::Left,
+                                                            cx.listener(move |this, _, _, cx| {
+                                                                this.handle_message(
+                                                                    ExplorerMsg::PlacesSelectDeath(
+                                                                        text.clone(),
+                                                                    ),
+                                                                    cx,
+                                                                );
+                                                            }),
+                                                        )
+                                                },
+                                            )),
                                     )
                                 }),
                         ),

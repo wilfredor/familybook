@@ -6,7 +6,7 @@
 ///   Right 40% — Match detail panel (segments list, metadata, link to Kinship)
 use gpui::{Context, IntoElement, SharedString, div, prelude::*, px, rgb};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
 use familybook::dna::analysis::DnaMatchItem;
 use familybook::dna::relationship_calc::calc_probabilities;
@@ -201,7 +201,7 @@ fn sort_chip(
         })
         .child(format!("{label}{icon}"))
         .on_click(cx.listener(move |this, _, _, cx| {
-            this.handle_message(AppMessage::SetMatchesSort(col), cx);
+            this.handle_message(DnaMsg::SetMatchesSort(col), cx);
         }))
 }
 
@@ -258,7 +258,7 @@ impl GpuiRoot {
                     })
                     .child(t.dna_view_table)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::SetMatchesViewMode(0), cx);
+                        this.handle_message(DnaMsg::SetMatchesViewMode(0), cx);
                     })),
             )
             .child(
@@ -280,7 +280,7 @@ impl GpuiRoot {
                     .on_click(cx.listener(|this, _, _, cx| {
                         // Exit work-queue mode when switching to painter.
                         this.dna.matches_ui.work_queue_mode = false;
-                        this.handle_message(AppMessage::SetMatchesViewMode(1), cx);
+                        this.handle_message(DnaMsg::SetMatchesViewMode(1), cx);
                     })),
             )
             .child(
@@ -300,7 +300,7 @@ impl GpuiRoot {
                     })
                     .child(t.dna_view_work_queue)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::ToggleMatchWorkQueue, cx);
+                        this.handle_message(DnaMsg::ToggleMatchWorkQueue, cx);
                     })),
             )
             .child(
@@ -324,7 +324,7 @@ impl GpuiRoot {
                     })
                     .child(t.dna_view_x_dna_filter)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::ToggleXDnaFilter, cx);
+                        this.handle_message(DnaMsg::ToggleXDnaFilter, cx);
                     })),
             );
 
@@ -434,7 +434,7 @@ impl GpuiRoot {
                                     .content()
                                     .trim()
                                     .to_string();
-                                this.handle_message(AppMessage::SetMatchesFilter(q), cx);
+                                this.handle_message(DnaMsg::SetMatchesFilter(q), cx);
                             })),
                     )
                     .child(div().text_xs().text_color(c_muted).child(stats_label))
@@ -675,7 +675,7 @@ impl GpuiRoot {
                         } else {
                             Some(name_key.clone())
                         };
-                        this.handle_message(AppMessage::SelectMatch(new_sel), cx);
+                        this.handle_message(DnaMsg::SelectMatch(new_sel), cx);
                     })
                 });
 
@@ -707,7 +707,7 @@ impl GpuiRoot {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if this.dna.matches_ui.page > 0 {
                             this.handle_message(
-                                AppMessage::SetMatchesPage(this.dna.matches_ui.page - 1),
+                                DnaMsg::SetMatchesPage(this.dna.matches_ui.page - 1),
                                 cx,
                             );
                         }
@@ -737,7 +737,7 @@ impl GpuiRoot {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         let cur = this.dna.matches_ui.page;
                         if cur + 1 < total_pages {
-                            this.handle_message(AppMessage::SetMatchesPage(cur + 1), cx);
+                            this.handle_message(DnaMsg::SetMatchesPage(cur + 1), cx);
                         }
                     })),
             );
@@ -1148,8 +1148,8 @@ impl GpuiRoot {
                     .child(t.dna_view_kinship)
                     .on_click(cx.listener(|this, _, _, cx| {
                         // Tab 6 = Análisis, sub_tab 0 = Parentesco / Kinship
-                        this.handle_message(AppMessage::SetDnaTab(6), cx);
-                        this.handle_message(AppMessage::SetAnalysisSubTab(0), cx);
+                        this.handle_message(DnaMsg::SetDnaTab(6), cx);
+                        this.handle_message(DnaMsg::SetAnalysisSubTab(0), cx);
                     })),
             )
             .child(
@@ -1167,8 +1167,8 @@ impl GpuiRoot {
                     .child(t.dna_view_clusters)
                     .on_click(cx.listener(|this, _, _, cx| {
                         // Tab 6 = Análisis, sub_tab 1 = Clusters
-                        this.handle_message(AppMessage::SetDnaTab(6), cx);
-                        this.handle_message(AppMessage::SetAnalysisSubTab(1), cx);
+                        this.handle_message(DnaMsg::SetDnaTab(6), cx);
+                        this.handle_message(DnaMsg::SetAnalysisSubTab(1), cx);
                     })),
             );
 
@@ -1210,7 +1210,7 @@ impl GpuiRoot {
                         .child(t.link_suggest_btn)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.handle_message(
-                                AppMessage::SuggestMatchLinks {
+                                DnaMsg::SuggestMatchLinks {
                                     match_name: mn.clone(),
                                 },
                                 cx,
@@ -1310,7 +1310,7 @@ impl GpuiRoot {
                                         .child(t.link_accept_btn)
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.handle_message(
-                                                AppMessage::AcceptMatchLink {
+                                                DnaMsg::AcceptMatchLink {
                                                     match_name: accept_mn.clone(),
                                                     candidate_person_id: accept_pid.clone(),
                                                 },
@@ -1332,7 +1332,7 @@ impl GpuiRoot {
                                         .child(t.link_reject_btn)
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.handle_message(
-                                                AppMessage::RejectMatchLink {
+                                                DnaMsg::RejectMatchLink {
                                                     match_name: reject_mn.clone(),
                                                     candidate_person_id: reject_pid.clone(),
                                                 },
@@ -1365,7 +1365,7 @@ impl GpuiRoot {
                             .child(t.link_defer_btn)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.handle_message(
-                                    AppMessage::DeferMatchLink {
+                                    DnaMsg::DeferMatchLink {
                                         match_name: mn_defer.clone(),
                                     },
                                     cx,
@@ -1446,7 +1446,7 @@ impl GpuiRoot {
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if let Some(ref p) = pid {
                         this.handle_message(
-                            AppMessage::RecalculateMatchPriorities {
+                            DnaMsg::RecalculateMatchPriorities {
                                 person_id: p.clone(),
                             },
                             cx,
@@ -1670,7 +1670,7 @@ impl GpuiRoot {
                         .on_click(cx.listener(move |this, _, _, cx| {
                             if let Some(ref p) = pid_for_btn {
                                 this.handle_message(
-                                    AppMessage::ToggleMatchAnalyzed {
+                                    DnaMsg::ToggleMatchAnalyzed {
                                         person_id: p.clone(),
                                         match_name: mn_for_btn.clone(),
                                     },

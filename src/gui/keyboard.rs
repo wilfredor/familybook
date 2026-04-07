@@ -1,7 +1,7 @@
 use gpui::{Context, Window};
 
+use super::messages::UiMsg;
 use super::{GpuiRoot, MenuGoSettings, NAV_VIEWS, View};
-use super::messages::AppMessage;
 
 impl GpuiRoot {
     pub(crate) fn on_navigate_to(
@@ -130,7 +130,7 @@ impl GpuiRoot {
         // ? key (no modifier needed) — toggle keyboard shortcuts overlay
         if key == "?" && !mods.secondary() && !mods.alt && !mods.function {
             if self.workspace_active {
-                self.handle_message(AppMessage::ToggleShortcutsOverlay, cx);
+                self.handle_message(UiMsg::ToggleShortcutsOverlay, cx);
                 cx.stop_propagation();
             }
             return;

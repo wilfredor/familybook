@@ -7,15 +7,12 @@
 
 use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
 use familybook::dna::mrca::{EvidenceKind, MrcaHypothesis};
 
 impl GpuiRoot {
-    pub(crate) fn render_dna_hypotheses(
-        &mut self,
-        cx: &mut Context<Self>,
-    ) -> gpui::AnyElement {
+    pub(crate) fn render_dna_hypotheses(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
 
@@ -81,11 +78,15 @@ impl GpuiRoot {
                     .bg(c_accent)
                     .text_color(c_inv)
                     .when(loading, |d| d.opacity(0.55))
-                    .child(if loading { t.dna_hyp_loading } else { gen_label })
+                    .child(if loading {
+                        t.dna_hyp_loading
+                    } else {
+                        gen_label
+                    })
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if !this.dna.hypotheses_ui.loading {
                             this.handle_message(
-                                AppMessage::GenerateMrcaHypotheses {
+                                DnaMsg::GenerateMrcaHypotheses {
                                     case_id,
                                     person_id: pid.clone(),
                                 },
@@ -123,7 +124,7 @@ impl GpuiRoot {
                     .child(*label)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.handle_message(
-                            AppMessage::SetHypothesesFilter {
+                            DnaMsg::SetHypothesesFilter {
                                 filter: key_owned.clone(),
                             },
                             cx,
@@ -146,12 +147,7 @@ impl GpuiRoot {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .child(
-                            div()
-                                .text_sm()
-                                .text_color(c_muted)
-                                .child(t.dna_hyp_no_case),
-                        ),
+                        .child(div().text_sm().text_color(c_muted).child(t.dna_hyp_no_case)),
                 )
                 .into_any_element();
         }
@@ -215,12 +211,8 @@ impl GpuiRoot {
                 .border_color(c_border_m)
                 .cursor_pointer()
                 .when(is_sel, |d| d.bg(c_hover))
-                .when(is_cmp && !is_sel, |d| {
-                    d.border_l_2().border_color(c_accent)
-                })
-                .when(!is_sel && !is_cmp, |d| {
-                    d.hover(move |h| h.bg(c_hover))
-                })
+                .when(is_cmp && !is_sel, |d| d.border_l_2().border_color(c_accent))
+                .when(!is_sel && !is_cmp, |d| d.hover(move |h| h.bg(c_hover)))
                 .flex()
                 .flex_col()
                 .gap_0p5()
@@ -254,12 +246,7 @@ impl GpuiRoot {
                                 .child(h.candidate_name.clone()),
                         )
                         .when(is_cmp, |d| {
-                            d.child(
-                                div()
-                                    .text_xs()
-                                    .text_color(c_accent)
-                                    .child("B"),
-                            )
+                            d.child(div().text_xs().text_color(c_accent).child("B"))
                         }),
                 )
                 .child(
@@ -271,18 +258,10 @@ impl GpuiRoot {
                             div()
                                 .text_xs()
                                 .text_color(c_muted)
-                                .child(format!(
-                                    "{} {}",
-                                    h.converging_matches, t.dna_hyp_matches
-                                )),
+                                .child(format!("{} {}", h.converging_matches, t.dna_hyp_matches)),
                         )
                         .when_some(h.candidate_birth_year, |d, y| {
-                            d.child(
-                                div()
-                                    .text_xs()
-                                    .text_color(c_dim)
-                                    .child(format!("b. {y}")),
-                            )
+                            d.child(div().text_xs().text_color(c_dim).child(format!("b. {y}")))
                         }),
                 )
                 .on_click(cx.listener(move |this, _, _, cx| {
@@ -291,13 +270,10 @@ impl GpuiRoot {
                     } else {
                         Some(idx)
                     };
-                    this.handle_message(AppMessage::SelectHypothesis { index: new_sel }, cx);
+                    this.handle_message(DnaMsg::SelectHypothesis { index: new_sel }, cx);
                     // Auto-clear compare if selecting primary
                     if new_sel.is_none() {
-                        this.handle_message(
-                            AppMessage::SetCompareHypothesis { index: None },
-                            cx,
-                        );
+                        this.handle_message(DnaMsg::SetCompareHypothesis { index: None }, cx);
                     }
                     let _ = hid; // used for status ops via detail panel
                 }));
@@ -360,7 +336,7 @@ impl GpuiRoot {
                                 .child(t.dna_hyp_compare_clear)
                                 .on_click(cx.listener(|this, _, _, cx| {
                                     this.handle_message(
-                                        AppMessage::SetCompareHypothesis { index: None },
+                                        DnaMsg::SetCompareHypothesis { index: None },
                                         cx,
                                     );
                                 })),
@@ -377,14 +353,34 @@ impl GpuiRoot {
                         .gap_0()
                         .when_some(h_a, |d, h| {
                             d.child(render_hypothesis_column(
-                                &h, "A", c_primary, c_secondary, c_muted, c_dim,
-                                c_success, c_warning, c_error, c_inv, c_border_m, t,
+                                &h,
+                                "A",
+                                c_primary,
+                                c_secondary,
+                                c_muted,
+                                c_dim,
+                                c_success,
+                                c_warning,
+                                c_error,
+                                c_inv,
+                                c_border_m,
+                                t,
                             ))
                         })
                         .when_some(h_b, |d, h| {
                             d.child(render_hypothesis_column(
-                                &h, "B", c_primary, c_secondary, c_muted, c_dim,
-                                c_success, c_warning, c_error, c_inv, c_border_m, t,
+                                &h,
+                                "B",
+                                c_primary,
+                                c_secondary,
+                                c_muted,
+                                c_dim,
+                                c_success,
+                                c_warning,
+                                c_error,
+                                c_inv,
+                                c_border_m,
+                                t,
                             ))
                         }),
                 )
@@ -394,7 +390,13 @@ impl GpuiRoot {
             let status = h.status.clone();
             let cmp_idx = if selected.is_some() && visible.len() > 1 {
                 // suggest the next hypothesis for comparison
-                selected.map(|s| if s + 1 < visible.len() { s + 1 } else { s.saturating_sub(1) })
+                selected.map(|s| {
+                    if s + 1 < visible.len() {
+                        s + 1
+                    } else {
+                        s.saturating_sub(1)
+                    }
+                })
             } else {
                 None
             };
@@ -426,18 +428,13 @@ impl GpuiRoot {
                                         .text_color(c_primary)
                                         .child(h.candidate_name.clone()),
                                 )
-                                .child(
-                                    div()
-                                        .text_xs()
-                                        .text_color(c_muted)
-                                        .child(format!(
-                                            "{}: {:.0}  ·  {} {}",
-                                            t.dna_hyp_score,
-                                            h.rank_score,
-                                            h.converging_matches,
-                                            t.dna_hyp_matches,
-                                        )),
-                                ),
+                                .child(div().text_xs().text_color(c_muted).child(format!(
+                                    "{}: {:.0}  ·  {} {}",
+                                    t.dna_hyp_score,
+                                    h.rank_score,
+                                    h.converging_matches,
+                                    t.dna_hyp_matches,
+                                ))),
                         )
                         .child(
                             div()
@@ -493,7 +490,7 @@ impl GpuiRoot {
                                             .child(t.dna_hyp_compare)
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 this.handle_message(
-                                                    AppMessage::SetCompareHypothesis {
+                                                    DnaMsg::SetCompareHypothesis {
                                                         index: Some(ci),
                                                     },
                                                     cx,
@@ -512,8 +509,18 @@ impl GpuiRoot {
                         .px_4()
                         .py_3()
                         .child(render_hypothesis_column(
-                            &h, "", c_primary, c_secondary, c_muted, c_dim,
-                            c_success, c_warning, c_error, c_inv, c_border_m, t,
+                            &h,
+                            "",
+                            c_primary,
+                            c_secondary,
+                            c_muted,
+                            c_dim,
+                            c_success,
+                            c_warning,
+                            c_error,
+                            c_inv,
+                            c_border_m,
+                            t,
                         )),
                 )
         } else {
@@ -523,7 +530,12 @@ impl GpuiRoot {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(div().text_sm().text_color(c_dim).child(t.dna_hyp_select_hint))
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(c_dim)
+                        .child(t.dna_hyp_select_hint),
+                )
         };
 
         div()
@@ -603,7 +615,12 @@ fn render_hypothesis_column(
     }
 
     // Person details
-    let mut meta_row = div().flex().flex_row().gap_3().text_xs().text_color(c_muted);
+    let mut meta_row = div()
+        .flex()
+        .flex_row()
+        .gap_3()
+        .text_xs()
+        .text_color(c_muted);
     if let Some(y) = h.candidate_birth_year {
         meta_row = meta_row.child(div().child(format!("b. {y}")));
     }
@@ -623,20 +640,16 @@ fn render_hypothesis_column(
         if items.is_empty() {
             continue;
         }
-        let mut section = div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                div()
-                    .text_xs()
-                    .font_weight(gpui::FontWeight::MEDIUM)
-                    .text_color(color)
-                    .pb_0p5()
-                    .border_b_1()
-                    .border_color(c_border_m)
-                    .child(section_label),
-            );
+        let mut section = div().flex().flex_col().gap_1().child(
+            div()
+                .text_xs()
+                .font_weight(gpui::FontWeight::MEDIUM)
+                .text_color(color)
+                .pb_0p5()
+                .border_b_1()
+                .border_color(c_border_m)
+                .child(section_label),
+        );
         for item in items {
             let dot_color = match item.kind {
                 EvidenceKind::For => c_success,
@@ -660,7 +673,12 @@ fn render_hypothesis_column(
                             .bg(dot_color)
                             .flex_shrink_0(),
                     )
-                    .child(div().text_xs().text_color(c_primary).child(item.label.clone())),
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(c_primary)
+                            .child(item.label.clone()),
+                    ),
             );
         }
         col = col.child(section);
@@ -690,7 +708,7 @@ fn action_btn(
         .child(label)
         .on_click(cx.listener(move |this, _, _, cx| {
             this.handle_message(
-                AppMessage::SetHypothesisStatus {
+                DnaMsg::SetHypothesisStatus {
                     hypothesis_id: hid,
                     status: new_status.to_string(),
                 },

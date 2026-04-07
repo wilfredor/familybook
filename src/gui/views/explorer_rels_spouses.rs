@@ -1,6 +1,6 @@
 use gpui::{IntoElement, MouseButton, MouseMoveEvent, SharedString, div, prelude::*, px};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::{ExplorerMsg, FactsMsg};
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::views::person_form::FormContext;
 use crate::gui::{GpuiRoot, i18n};
@@ -176,7 +176,7 @@ impl GpuiRoot {
                             .on_click(cx.listener(
                                 move |this, _, _, cx| {
                                     this.handle_message(
-                                        AppMessage::DoLinkExistingPerson(cand_pid.clone()),
+                                        ExplorerMsg::DoLinkExistingPerson(cand_pid.clone()),
                                         cx,
                                     );
                                 },
@@ -194,7 +194,7 @@ impl GpuiRoot {
                     .hover(|h| h.text_color(theme.tokens.colors.status.error))
                     .child(t.cancel)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::CloseRelLinkMode, cx);
+                        this.handle_message(ExplorerMsg::CloseRelLinkMode, cx);
                     })),
             );
             group_col = group_col.child(cand_col);
@@ -226,8 +226,8 @@ impl GpuiRoot {
             let sync_btn_id = format!("spouse_sync_{}", r.related_person_id);
             let hover_pid_enter = r.related_person_id.clone();
             let hover_pid_leave = r.related_person_id.clone();
-            let is_row_hovered = self.explorer.hovered_relative.as_deref()
-                == Some(r.related_person_id.as_str());
+            let is_row_hovered =
+                self.explorer.hovered_relative.as_deref() == Some(r.related_person_id.as_str());
             let is_fs_stub = maybe_name.is_none()
                 && !crate::gui::is_local_person(&r.related_person_id)
                 && rel_summary.map_or(true, |p| p.is_stub != 0);
@@ -350,19 +350,25 @@ impl GpuiRoot {
                     .into_any_element()
             };
             // Marriage date/place for this spouse
-            let marriage_fact = self.explorer.marriage_facts.iter()
+            let marriage_fact = self
+                .explorer
+                .marriage_facts
+                .iter()
                 .find(|f| f.related_person_id == r.related_person_id && f.fact_type == "marriage")
                 .cloned();
-            let marriage_line: Option<String> = marriage_fact.as_ref().map(|f| {
-                let d = f.date_original.clone().unwrap_or_default();
-                let p = f.place_original.clone().unwrap_or_default();
-                match (!d.is_empty(), !p.is_empty()) {
-                    (true, true) => format!("♥ {d} · {p}"),
-                    (true, false) => format!("♥ {d}"),
-                    (false, true) => format!("♥ {p}"),
-                    _ => String::new(),
-                }
-            }).filter(|s| !s.is_empty());
+            let marriage_line: Option<String> = marriage_fact
+                .as_ref()
+                .map(|f| {
+                    let d = f.date_original.clone().unwrap_or_default();
+                    let p = f.place_original.clone().unwrap_or_default();
+                    match (!d.is_empty(), !p.is_empty()) {
+                        (true, true) => format!("♥ {d} · {p}"),
+                        (true, false) => format!("♥ {d}"),
+                        (false, true) => format!("♥ {p}"),
+                        _ => String::new(),
+                    }
+                })
+                .filter(|s| !s.is_empty());
             let spouse_id_for_edit = r.related_person_id.clone();
             let is_local_for_edit = is_local_person;
 
@@ -397,55 +403,85 @@ impl GpuiRoot {
                         // Sync/stub controls inline in the name row
                         .when(is_fs_stub, |d: gpui::Stateful<gpui::Div>| {
                             if is_syncing {
-                                d.child(div()
-                                    .id(SharedString::from(sync_btn_id.clone()))
-                                    .px_1().text_xs()
-                                    .text_color(theme.tokens.colors.status.warning)
-                                    .child(spinner_frame))
+                                d.child(
+                                    div()
+                                        .id(SharedString::from(sync_btn_id.clone()))
+                                        .px_1()
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.status.warning)
+                                        .child(spinner_frame),
+                                )
                             } else if fs_connected {
                                 d.child(
-                                    button(theme, "⬇", ButtonVariant::Subtle, ControlSize::Xs, false)
-                                        .id(SharedString::from(sync_btn_id.clone()))
-                                        .text_color(theme.tokens.colors.status.warning)
-                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                    button(
+                                        theme,
+                                        "⬇",
+                                        ButtonVariant::Subtle,
+                                        ControlSize::Xs,
+                                        false,
+                                    )
+                                    .id(SharedString::from(sync_btn_id.clone()))
+                                    .text_color(theme.tokens.colors.status.warning)
+                                    .on_click(cx.listener(
+                                        move |this, _, _, cx| {
                                             this.sync_single_person(sync_pid.clone(), cx);
-                                        })))
+                                        },
+                                    )),
+                                )
                             } else {
-                                d.child(div().id(SharedString::from(sync_btn_id.clone()))
-                                    .px_1().text_xs()
-                                    .text_color(theme.tokens.colors.text.muted).child("·"))
+                                d.child(
+                                    div()
+                                        .id(SharedString::from(sync_btn_id.clone()))
+                                        .px_1()
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.text.muted)
+                                        .child("·"),
+                                )
                             }
                         })
                         // Hover-reveal bio chip
                         .when_some(bio_hint, |d: gpui::Stateful<gpui::Div>, bio| {
-                            d.child(div().text_xs().text_color(theme.tokens.colors.text.muted)
-                                .flex_shrink_0().child(bio))
-                        })
-                        // Hover-reveal marriage edit + delete buttons
-                        .when(is_row_hovered && is_local_for_edit, |d: gpui::Stateful<gpui::Div>| {
                             d.child(
                                 div()
-                                    .id(SharedString::from(format!("marriage_edit_{}", spouse_id_for_edit.clone())))
                                     .text_xs()
-                                    .text_color(theme.tokens.colors.accent.default)
-                                    .cursor_pointer()
-                                    .px_1()
-                                    .child("♥ Editar")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        this.handle_message(
-                                            AppMessage::OpenMarriageEditor(spouse_id_for_edit.clone()),
-                                            cx,
-                                        );
-                                    })),
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .flex_shrink_0()
+                                    .child(bio),
                             )
                         })
+                        // Hover-reveal marriage edit + delete buttons
+                        .when(
+                            is_row_hovered && is_local_for_edit,
+                            |d: gpui::Stateful<gpui::Div>| {
+                                d.child(
+                                    div()
+                                        .id(SharedString::from(format!(
+                                            "marriage_edit_{}",
+                                            spouse_id_for_edit.clone()
+                                        )))
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.accent.default)
+                                        .cursor_pointer()
+                                        .px_1()
+                                        .child("♥ Editar")
+                                        .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.handle_message(
+                                                FactsMsg::OpenMarriageEditor(
+                                                    spouse_id_for_edit.clone(),
+                                                ),
+                                                cx,
+                                            );
+                                        })),
+                                )
+                            },
+                        )
                         .when(is_row_hovered, |d: gpui::Stateful<gpui::Div>| {
                             d.child(
                                 button(theme, "✕", ButtonVariant::Danger, ControlSize::Xs, false)
                                     .id(SharedString::from(btn_id))
                                     .on_click(cx.listener(move |this, _, _, cx| {
                                         this.handle_message(
-                                            AppMessage::ConfirmDeleteRel {
+                                            ExplorerMsg::ConfirmDeleteRel {
                                                 person_id: unlink_pid.clone(),
                                                 relation_type: unlink_rt.clone(),
                                                 related_person_id: unlink_rid.clone(),
@@ -455,7 +491,9 @@ impl GpuiRoot {
                                     })),
                             )
                         })
-                        .when(!is_row_hovered, |d: gpui::Stateful<gpui::Div>| d.child(div().w(px(24.0)))),
+                        .when(!is_row_hovered, |d: gpui::Stateful<gpui::Div>| {
+                            d.child(div().w(px(24.0)))
+                        }),
                 );
 
             // Marriage date/place line (always visible if data exists)
@@ -485,7 +523,12 @@ impl GpuiRoot {
                 .flex()
                 .items_center()
                 .justify_center()
-                .bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.5 })
+                .bg(gpui::Hsla {
+                    h: 0.0,
+                    s: 0.0,
+                    l: 0.0,
+                    a: 0.5,
+                })
                 .child(
                     div()
                         .bg(theme.tokens.colors.bg.elevated)
@@ -505,42 +548,74 @@ impl GpuiRoot {
                                 .child("Datos del matrimonio"),
                         )
                         .child(
-                            div().flex().flex_col().gap_1()
-                                .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Fecha"))
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.text.muted)
+                                        .child("Fecha"),
+                                )
                                 .child(date_ent),
                         )
                         .child(
-                            div().flex().flex_col().gap_1()
-                                .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Lugar"))
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.text.muted)
+                                        .child("Lugar"),
+                                )
                                 .child(place_ent),
                         )
                         .when_some(err, |d, e| {
-                            d.child(div().text_xs().text_color(theme.tokens.colors.status.error).child(e))
+                            d.child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.status.error)
+                                    .child(e),
+                            )
                         })
                         .child(
-                            div().flex().gap_2().justify_end().mt_1()
+                            div()
+                                .flex()
+                                .gap_2()
+                                .justify_end()
+                                .mt_1()
                                 .child(
                                     div()
                                         .id("marriage_cancel")
-                                        .px_3().py_1().text_xs().border_1()
+                                        .px_3()
+                                        .py_1()
+                                        .text_xs()
+                                        .border_1()
                                         .border_color(theme.tokens.colors.border.default)
-                                        .rounded_md().cursor_pointer()
+                                        .rounded_md()
+                                        .cursor_pointer()
                                         .text_color(theme.tokens.colors.text.secondary)
                                         .child("Cancelar")
                                         .on_click(cx.listener(|this, _, _, cx| {
-                                            this.handle_message(AppMessage::CloseMarriageEditor, cx);
+                                            this.handle_message(FactsMsg::CloseMarriageEditor, cx);
                                         })),
                                 )
                                 .child(
                                     div()
                                         .id("marriage_save")
-                                        .px_3().py_1().text_xs()
+                                        .px_3()
+                                        .py_1()
+                                        .text_xs()
                                         .bg(theme.tokens.colors.accent.default)
-                                        .rounded_md().cursor_pointer()
+                                        .rounded_md()
+                                        .cursor_pointer()
                                         .text_color(gpui::white())
                                         .child("Guardar")
                                         .on_click(cx.listener(|this, _, _, cx| {
-                                            this.handle_message(AppMessage::SaveMarriageFact, cx);
+                                            this.handle_message(FactsMsg::SaveMarriageFact, cx);
                                         })),
                                 ),
                         ),

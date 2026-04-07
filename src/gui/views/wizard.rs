@@ -1,9 +1,9 @@
 use gpui::{Context, FontWeight, IntoElement, SharedString, div, prelude::*, px};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::GpuiRoot;
+use crate::gui::messages::ProjectMsg;
 use crate::gui::recent_files::RecentProjectEntry;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
-use crate::gui::GpuiRoot;
 
 impl GpuiRoot {
     /// Launcher screen: shown when no project is open, or when the active view
@@ -65,7 +65,12 @@ impl GpuiRoot {
             )
             // ── Inline recents (only when there are entries) ──────────────
             .when(!recent_entries.is_empty(), |parent| {
-                parent.child(wizard_recents_inline(self, cx, &recent_entries, recovery_pending))
+                parent.child(wizard_recents_inline(
+                    self,
+                    cx,
+                    &recent_entries,
+                    recovery_pending,
+                ))
             })
     }
 
@@ -112,7 +117,7 @@ impl GpuiRoot {
                 )
                 .id("wizard_open_fbook_btn")
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.handle_message(AppMessage::OpenFbook, cx);
+                    this.handle_message(ProjectMsg::OpenFbook, cx);
                 })),
             );
 
@@ -130,7 +135,7 @@ impl GpuiRoot {
                 )
                 .id("wizard_continue_last_btn")
                 .on_click(cx.listener(move |this, _, _, cx| {
-                    this.handle_message(AppMessage::OpenRecentFbook(path_clone.clone()), cx);
+                    this.handle_message(ProjectMsg::OpenRecentFbook(path_clone.clone()), cx);
                 })),
             );
         }
@@ -140,11 +145,7 @@ impl GpuiRoot {
 
     // ── Card: new project (empty / GEDCOM / backup / FamilySearch) ────────────
 
-    fn wizard_card_new(
-        &mut self,
-        cx: &mut Context<Self>,
-        disabled: bool,
-    ) -> impl IntoElement {
+    fn wizard_card_new(&mut self, cx: &mut Context<Self>, disabled: bool) -> impl IntoElement {
         let theme = &self.theme;
         let t = crate::gui::i18n::t(self.lang);
         div()
@@ -185,7 +186,7 @@ impl GpuiRoot {
                         )
                         .id("wizard_new_empty_btn")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.handle_message(AppMessage::NewProject, cx);
+                            this.handle_message(ProjectMsg::NewProject, cx);
                         })),
                     )
                     // From GEDCOM
@@ -199,7 +200,7 @@ impl GpuiRoot {
                         )
                         .id("wizard_new_gedcom_btn")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.handle_message(AppMessage::ImportGedcom, cx);
+                            this.handle_message(ProjectMsg::ImportGedcom, cx);
                         })),
                     )
                     // From backup
@@ -213,7 +214,7 @@ impl GpuiRoot {
                         )
                         .id("wizard_new_backup_btn")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.handle_message(AppMessage::ImportBackup, cx);
+                            this.handle_message(ProjectMsg::ImportBackup, cx);
                         })),
                     )
                     // FamilySearch
@@ -227,7 +228,7 @@ impl GpuiRoot {
                         )
                         .id("wizard_new_fs_btn")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.handle_message(AppMessage::StartFamilySearchProject, cx);
+                            this.handle_message(ProjectMsg::StartFamilySearchProject, cx);
                         })),
                     ),
             )
@@ -241,7 +242,10 @@ impl GpuiRoot {
         let theme = &self.theme;
         let t = crate::gui::i18n::t(self.lang);
 
-        let mut detail_lines = vec![offer.project_title.clone(), t.startup_recovery_found_unsaved.to_string()];
+        let mut detail_lines = vec![
+            offer.project_title.clone(),
+            t.startup_recovery_found_unsaved.to_string(),
+        ];
         if let Some(saved_at) = offer.workspace_last_saved_at.as_deref() {
             let saved_label = saved_at.get(..10).unwrap_or(saved_at);
             if !saved_label.is_empty() {
@@ -257,8 +261,7 @@ impl GpuiRoot {
                     let saved_label = saved_at.get(..10).unwrap_or(saved_at);
                     format!(
                         "{} · {} {saved_label}",
-                        t.startup_recovery_saved_available,
-                        t.recent_saved_label
+                        t.startup_recovery_saved_available, t.recent_saved_label
                     )
                 })
                 .unwrap_or_else(|| t.startup_recovery_saved_available.to_string())
@@ -315,7 +318,7 @@ impl GpuiRoot {
                         )
                         .id("wizard_resume_recovery_btn")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.handle_message(AppMessage::ResumeStartupRecovery, cx);
+                            this.handle_message(ProjectMsg::ResumeStartupRecovery, cx);
                         })),
                     )
                     .when(offer.can_open_saved_project(), |row| {
@@ -329,7 +332,7 @@ impl GpuiRoot {
                             )
                             .id("wizard_open_saved_recovery_btn")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.handle_message(AppMessage::OpenSavedProjectFromRecovery, cx);
+                                this.handle_message(ProjectMsg::OpenSavedProjectFromRecovery, cx);
                             })),
                         )
                     })
@@ -343,7 +346,7 @@ impl GpuiRoot {
                         )
                         .id("wizard_discard_recovery_btn")
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.handle_message(AppMessage::DiscardStartupRecovery, cx);
+                            this.handle_message(ProjectMsg::DiscardStartupRecovery, cx);
                         })),
                     ),
             )
@@ -373,7 +376,10 @@ fn wizard_recents_inline(
         let meta = recent_entry_meta(entry, t);
 
         let item = div()
-            .id(SharedString::from(format!("wiz-recent-{}", entry.path.display())))
+            .id(SharedString::from(format!(
+                "wiz-recent-{}",
+                entry.path.display()
+            )))
             .px_2()
             .py_1p5()
             .rounded(px(4.0))
@@ -422,7 +428,7 @@ fn wizard_recents_inline(
                 item.cursor_pointer()
                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.handle_message(AppMessage::OpenRecentFbook(path_clone.clone()), cx);
+                        this.handle_message(ProjectMsg::OpenRecentFbook(path_clone.clone()), cx);
                     })),
             )
         };
@@ -463,7 +469,7 @@ fn wizard_recents_inline(
                     )
                     .id("wiz-open-other")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::OpenFbook, cx);
+                        this.handle_message(ProjectMsg::OpenFbook, cx);
                     })),
                 )
                 .child(
@@ -476,19 +482,21 @@ fn wizard_recents_inline(
                     )
                     .id("wiz-show-all-recents")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::ShowRecentFbooks, cx);
+                        this.handle_message(ProjectMsg::ShowRecentFbooks, cx);
                     })),
                 ),
         )
 }
 
 fn recent_entry_title(entry: &RecentProjectEntry) -> String {
-    entry.preview
+    entry
+        .preview
         .as_ref()
         .and_then(|preview| preview.project_title.clone())
         .filter(|title| !title.trim().is_empty())
         .or_else(|| {
-            entry.preview
+            entry
+                .preview
                 .as_ref()
                 .and_then(|preview| preview.root_person_name.clone())
                 .filter(|name| !name.trim().is_empty())
@@ -512,7 +520,10 @@ fn recent_entry_meta(
         parts.push(format!("{} {saved_date}", t.recent_saved_label));
     }
 
-    parts.push(format!("{} {}", preview.persons_count, t.recent_people_label));
+    parts.push(format!(
+        "{} {}",
+        preview.persons_count, t.recent_people_label
+    ));
 
     if preview.media_count > 0 {
         parts.push(format!("{} {}", preview.media_count, t.recent_media_label));

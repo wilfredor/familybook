@@ -1,6 +1,6 @@
 use gpui::{Context, IntoElement, SharedString, div, prelude::*, px};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::DnaMsg;
 use crate::gui::views::tree::find_person_lookup_matches;
 use crate::gui::{GpuiRoot, i18n};
 
@@ -136,7 +136,7 @@ impl GpuiRoot {
                         .hover(|h| h.bg(c_bg_hover))
                         .child(if picker_open { "✕" } else { t.dna_change })
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.handle_message(AppMessage::ToggleDnaPersonPicker, cx);
+                            this.handle_message(DnaMsg::ToggleDnaPersonPicker, cx);
                             if !this.dna.person_picker_open {
                                 this.dna.person_search.update(cx, |i, _| i.set_content(""));
                             }
@@ -157,14 +157,18 @@ impl GpuiRoot {
                 .py_1()
                 .border_1()
                 .border_color(c_border)
-                .bg(if import_menu_open { c_bg_hover } else { c_bg_panel })
+                .bg(if import_menu_open {
+                    c_bg_hover
+                } else {
+                    c_bg_panel
+                })
                 .text_xs()
                 .text_color(c_accent)
                 .cursor_pointer()
                 .hover(move |h| h.bg(c_bg_hover))
                 .child(format!("{} {import_arrow}", t.dna_import_btn))
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.handle_message(AppMessage::ToggleDnaImportMenu, cx);
+                    this.handle_message(DnaMsg::ToggleDnaImportMenu, cx);
                 })),
         );
 
@@ -177,7 +181,11 @@ impl GpuiRoot {
                     .py_1()
                     .border_1()
                     .border_color(c_border)
-                    .bg(if export_menu_open { c_bg_hover } else { c_bg_panel })
+                    .bg(if export_menu_open {
+                        c_bg_hover
+                    } else {
+                        c_bg_panel
+                    })
                     .text_xs()
                     .text_color(if export_loading { c_dim } else { c_accent })
                     .cursor_pointer()
@@ -188,7 +196,7 @@ impl GpuiRoot {
                         format!("{} {export_arrow}", t.dna_export_btn)
                     })
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::ToggleDnaExportMenu, cx);
+                        this.handle_message(DnaMsg::ToggleDnaExportMenu, cx);
                     })),
             );
         }
@@ -330,7 +338,7 @@ impl GpuiRoot {
                             .child(cname)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.handle_message(
-                                    AppMessage::DnaImportPickerSelectPerson(cpid.clone()),
+                                    DnaMsg::DnaImportPickerSelectPerson(cpid.clone()),
                                     cx,
                                 );
                             })),
@@ -378,44 +386,97 @@ impl GpuiRoot {
                         .flex()
                         .flex_col()
                         .w(px(260.0))
-                        .child(div().px_3().py_1().text_size(px(9.0)).text_color(c_dim).child(t.dna_by_person))
                         .child(
-                            make_import_item("dna_import_file_btn_nl", "↑ ADN en bruto (23andMe, FTDNA, Ancestry…)", !loading)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    if this.dna.loading { return; }
-                                    this.handle_message(AppMessage::OpenDnaImportPicker(0), cx);
-                                })),
+                            div()
+                                .px_3()
+                                .py_1()
+                                .text_size(px(9.0))
+                                .text_color(c_dim)
+                                .child(t.dna_by_person),
                         )
                         .child(
-                            make_import_item("dna_import_matches_btn_nl", "↑ Lista de matches (CSV)", !loading)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    if this.dna.loading { return; }
-                                    this.handle_message(AppMessage::OpenDnaImportPicker(2), cx);
-                                })),
+                            make_import_item(
+                                "dna_import_file_btn_nl",
+                                "↑ ADN en bruto (23andMe, FTDNA, Ancestry…)",
+                                !loading,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.dna.loading {
+                                    return;
+                                }
+                                this.handle_message(DnaMsg::OpenDnaImportPicker(0), cx);
+                            })),
                         )
                         .child(
-                            make_import_item("dna_import_segments_btn_nl", "↑ Segmentos IBD (CSV)", !loading)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    if this.dna.loading { return; }
-                                    this.handle_message(AppMessage::OpenDnaImportPicker(1), cx);
-                                })),
+                            make_import_item(
+                                "dna_import_matches_btn_nl",
+                                "↑ Lista de matches (CSV)",
+                                !loading,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.dna.loading {
+                                    return;
+                                }
+                                this.handle_message(DnaMsg::OpenDnaImportPicker(2), cx);
+                            })),
                         )
-                        .child(div().px_3().py_1().text_size(px(9.0)).text_color(c_dim).border_t_1().border_color(c_border).child("FamilySearch"))
                         .child(
-                            make_import_item("dna_import_fs_matches_btn_nl", "↑ Matches desde FamilySearch", fs_ok)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    if !this.fs.fs_connected || this.dna.loading { return; }
-                                    this.dna.import_menu_open = false;
-                                    this.handle_message(AppMessage::ImportDnaMatchesFromFs, cx);
-                                })),
+                            make_import_item(
+                                "dna_import_segments_btn_nl",
+                                "↑ Segmentos IBD (CSV)",
+                                !loading,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if this.dna.loading {
+                                    return;
+                                }
+                                this.handle_message(DnaMsg::OpenDnaImportPicker(1), cx);
+                            })),
                         )
-                        .child(div().px_3().py_1().text_size(px(9.0)).text_color(c_dim).border_t_1().border_color(c_border).child(t.dna_global_ref))
                         .child(
-                            make_import_item("dna_import_traits_csv_btn_nl", "↑ Rasgos / Traits (CSV)", true)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.dna.import_menu_open = false;
-                                    this.handle_message(AppMessage::ImportTraitsCsv, cx);
-                                })),
+                            div()
+                                .px_3()
+                                .py_1()
+                                .text_size(px(9.0))
+                                .text_color(c_dim)
+                                .border_t_1()
+                                .border_color(c_border)
+                                .child("FamilySearch"),
+                        )
+                        .child(
+                            make_import_item(
+                                "dna_import_fs_matches_btn_nl",
+                                "↑ Matches desde FamilySearch",
+                                fs_ok,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if !this.fs.fs_connected || this.dna.loading {
+                                    return;
+                                }
+                                this.dna.import_menu_open = false;
+                                this.handle_message(DnaMsg::ImportDnaMatchesFromFs, cx);
+                            })),
+                        )
+                        .child(
+                            div()
+                                .px_3()
+                                .py_1()
+                                .text_size(px(9.0))
+                                .text_color(c_dim)
+                                .border_t_1()
+                                .border_color(c_border)
+                                .child(t.dna_global_ref),
+                        )
+                        .child(
+                            make_import_item(
+                                "dna_import_traits_csv_btn_nl",
+                                "↑ Rasgos / Traits (CSV)",
+                                true,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.dna.import_menu_open = false;
+                                this.handle_message(DnaMsg::ImportTraitsCsv, cx);
+                            })),
                         ),
                 )
             } else {
@@ -440,7 +501,9 @@ impl GpuiRoot {
                             "Importa el ADN de una persona para comenzar."
                         })),
                 );
-            if let Some(p) = import_panel_nl { not_loaded_root = not_loaded_root.child(p); }
+            if let Some(p) = import_panel_nl {
+                not_loaded_root = not_loaded_root.child(p);
+            }
             return not_loaded_root.into_any_element();
         }
 
@@ -503,7 +566,7 @@ impl GpuiRoot {
                     .child(label)
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.dna.tab_overflow_open = false;
-                        this.handle_message(AppMessage::SetDnaTab(idx), cx);
+                        this.handle_message(DnaMsg::SetDnaTab(idx), cx);
                     })),
             );
         }
@@ -529,7 +592,7 @@ impl GpuiRoot {
                 })
                 .child(overflow_label)
                 .on_click(cx.listener(|this, _, _, cx| {
-                    this.handle_message(AppMessage::ToggleDnaTabOverflow, cx);
+                    this.handle_message(DnaMsg::ToggleDnaTabOverflow, cx);
                 })),
         );
 
@@ -538,7 +601,7 @@ impl GpuiRoot {
         if tab_overflow_open {
             let mut od = div()
                 .absolute()
-                .top(px(60.0))  // below top_bar (~32px) + tab_bar (~28px)
+                .top(px(60.0)) // below top_bar (~32px) + tab_bar (~28px)
                 .right(px(12.0))
                 .border_1()
                 .border_color(c_border)
@@ -567,7 +630,7 @@ impl GpuiRoot {
                         .child(label)
                         .on_click(cx.listener(move |this, _, _, cx| {
                             this.dna.tab_overflow_open = false;
-                            this.handle_message(AppMessage::SetDnaTab(idx), cx);
+                            this.handle_message(DnaMsg::SetDnaTab(idx), cx);
                         })),
                 );
             }
@@ -599,25 +662,43 @@ impl GpuiRoot {
                             .child(t.dna_by_person),
                     )
                     .child(
-                        make_import_item("dna_import_file_btn", "↑ ADN en bruto (23andMe, FTDNA, Ancestry…)", !loading)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if this.dna.loading { return; }
-                                this.handle_message(AppMessage::OpenDnaImportPicker(0), cx);
-                            })),
+                        make_import_item(
+                            "dna_import_file_btn",
+                            "↑ ADN en bruto (23andMe, FTDNA, Ancestry…)",
+                            !loading,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if this.dna.loading {
+                                return;
+                            }
+                            this.handle_message(DnaMsg::OpenDnaImportPicker(0), cx);
+                        })),
                     )
                     .child(
-                        make_import_item("dna_import_matches_btn", "↑ Lista de matches (CSV)", !loading)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if this.dna.loading { return; }
-                                this.handle_message(AppMessage::OpenDnaImportPicker(2), cx);
-                            })),
+                        make_import_item(
+                            "dna_import_matches_btn",
+                            "↑ Lista de matches (CSV)",
+                            !loading,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if this.dna.loading {
+                                return;
+                            }
+                            this.handle_message(DnaMsg::OpenDnaImportPicker(2), cx);
+                        })),
                     )
                     .child(
-                        make_import_item("dna_import_segments_btn", "↑ Segmentos IBD (CSV)", !loading)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if this.dna.loading { return; }
-                                this.handle_message(AppMessage::OpenDnaImportPicker(1), cx);
-                            })),
+                        make_import_item(
+                            "dna_import_segments_btn",
+                            "↑ Segmentos IBD (CSV)",
+                            !loading,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if this.dna.loading {
+                                return;
+                            }
+                            this.handle_message(DnaMsg::OpenDnaImportPicker(1), cx);
+                        })),
                     )
                     .child(
                         div()
@@ -630,12 +711,18 @@ impl GpuiRoot {
                             .child("FamilySearch"),
                     )
                     .child(
-                        make_import_item("dna_import_fs_matches_btn", "↑ Matches desde FamilySearch", fs_ok)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if !this.fs.fs_connected || this.dna.loading { return; }
-                                this.dna.import_menu_open = false;
-                                this.handle_message(AppMessage::ImportDnaMatchesFromFs, cx);
-                            })),
+                        make_import_item(
+                            "dna_import_fs_matches_btn",
+                            "↑ Matches desde FamilySearch",
+                            fs_ok,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if !this.fs.fs_connected || this.dna.loading {
+                                return;
+                            }
+                            this.dna.import_menu_open = false;
+                            this.handle_message(DnaMsg::ImportDnaMatchesFromFs, cx);
+                        })),
                     )
                     .child(
                         div()
@@ -648,11 +735,15 @@ impl GpuiRoot {
                             .child(t.dna_global_ref),
                     )
                     .child(
-                        make_import_item("dna_import_traits_csv_btn", "↑ Rasgos / Traits (CSV)", true)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.dna.import_menu_open = false;
-                                this.handle_message(AppMessage::ImportTraitsCsv, cx);
-                            })),
+                        make_import_item(
+                            "dna_import_traits_csv_btn",
+                            "↑ Rasgos / Traits (CSV)",
+                            true,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.dna.import_menu_open = false;
+                            this.handle_message(DnaMsg::ImportTraitsCsv, cx);
+                        })),
                     ),
             )
         } else {
@@ -691,8 +782,10 @@ impl GpuiRoot {
                             .child(t.dna_export_csv_btn)
                             .on_click(cx.listener(|this, _, _, cx| {
                                 this.dna.export_menu_open = false;
-                                if !this.dna.loaded || this.dna.export_loading { return; }
-                                this.handle_message(AppMessage::ExportDnaCsv, cx);
+                                if !this.dna.loaded || this.dna.export_loading {
+                                    return;
+                                }
+                                this.handle_message(DnaMsg::ExportDnaCsv, cx);
                             })),
                     ),
             )
@@ -728,9 +821,15 @@ impl GpuiRoot {
             .child(tab_bar)
             .child(div().flex_grow().overflow_hidden().child(content));
 
-        if let Some(p) = import_panel { root = root.child(p); }
-        if let Some(p) = export_panel { root = root.child(p); }
-        if let Some(p) = overflow_panel { root = root.child(p); }
+        if let Some(p) = import_panel {
+            root = root.child(p);
+        }
+        if let Some(p) = export_panel {
+            root = root.child(p);
+        }
+        if let Some(p) = overflow_panel {
+            root = root.child(p);
+        }
 
         root.into_any_element()
     }

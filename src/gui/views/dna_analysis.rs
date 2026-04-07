@@ -12,7 +12,7 @@
 /// State: `analysis_sub_tab: u8` in DnaViewState (default 0).
 use gpui::{Context, IntoElement, div, prelude::*, px};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
@@ -74,7 +74,7 @@ impl GpuiRoot {
                     })
                     .child(label)
                     .on_click(cx.listener(move |this, _, _, cx| {
-                        this.handle_message(AppMessage::SetAnalysisSubTab(idx), cx);
+                        this.handle_message(DnaMsg::SetAnalysisSubTab(idx), cx);
                     })),
             );
         }

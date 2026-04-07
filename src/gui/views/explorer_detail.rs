@@ -1,6 +1,9 @@
 use gpui::{IntoElement, div, prelude::*, px};
 
-use crate::gui::{GpuiRoot, i18n, messages::AppMessage};
+use crate::gui::{
+    GpuiRoot, i18n,
+    messages::{ExplorerMsg, FactsMsg},
+};
 
 impl GpuiRoot {
     pub(crate) fn render_person_detail(&self, cx: &mut gpui::Context<Self>) -> gpui::AnyElement {
@@ -77,7 +80,6 @@ impl GpuiRoot {
         let rel_confirm_dialog = self.render_rel_delete_confirm_dialog(detail, cx);
 
         let rels_col = self.render_person_rels_col(detail, cx);
-
 
         let bio_section = self.render_bio_section(detail);
 
@@ -262,7 +264,11 @@ impl GpuiRoot {
                             .flex_col()
                             .gap_0p5()
                             .flex_1()
-                            .child(div().text_color(theme.tokens.colors.text.primary).child(birth.clone()))
+                            .child(
+                                div()
+                                    .text_color(theme.tokens.colors.text.primary)
+                                    .child(birth.clone()),
+                            )
                             .child(quick_birth_input.clone())
                             .child(
                                 div()
@@ -272,19 +278,40 @@ impl GpuiRoot {
                                     .cursor_pointer()
                                     .child(t.apply)
                                     .on_click(cx.listener(move |this, _, _, cx| {
-                                        let val = this.explorer.quick_birth_place_input.read(cx).content().to_string();
-                                        this.handle_message(AppMessage::QuickSetBirthPlace(person_id.clone(), val), cx);
+                                        let val = this
+                                            .explorer
+                                            .quick_birth_place_input
+                                            .read(cx)
+                                            .content()
+                                            .to_string();
+                                        this.handle_message(
+                                            ExplorerMsg::QuickSetBirthPlace(person_id.clone(), val),
+                                            cx,
+                                        );
                                     })),
                             ),
                     )
             } else {
-                let birth_val = if birth_place.is_empty() { birth.clone() } else { format!("{birth} · {birth_place}") };
+                let birth_val = if birth_place.is_empty() {
+                    birth.clone()
+                } else {
+                    format!("{birth} · {birth_place}")
+                };
                 div()
                     .flex()
                     .gap_2()
                     .text_xs()
-                    .child(div().text_color(theme.tokens.colors.text.muted).w(px(80.0)).child(t.fact_birth))
-                    .child(div().text_color(theme.tokens.colors.text.primary).child(birth_val))
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .w(px(80.0))
+                            .child(t.fact_birth),
+                    )
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.primary)
+                            .child(birth_val),
+                    )
             });
         }
 
@@ -309,7 +336,11 @@ impl GpuiRoot {
                             .flex_col()
                             .gap_0p5()
                             .flex_1()
-                            .child(div().text_color(theme.tokens.colors.text.primary).child(death.clone()))
+                            .child(
+                                div()
+                                    .text_color(theme.tokens.colors.text.primary)
+                                    .child(death.clone()),
+                            )
                             .child(quick_death_input.clone())
                             .child(
                                 div()
@@ -319,30 +350,54 @@ impl GpuiRoot {
                                     .cursor_pointer()
                                     .child(t.apply)
                                     .on_click(cx.listener(move |this, _, _, cx| {
-                                        let val = this.explorer.quick_death_place_input.read(cx).content().to_string();
-                                        this.handle_message(AppMessage::QuickSetDeathPlace(person_id2.clone(), val), cx);
+                                        let val = this
+                                            .explorer
+                                            .quick_death_place_input
+                                            .read(cx)
+                                            .content()
+                                            .to_string();
+                                        this.handle_message(
+                                            ExplorerMsg::QuickSetDeathPlace(
+                                                person_id2.clone(),
+                                                val,
+                                            ),
+                                            cx,
+                                        );
                                     })),
                             ),
                     )
             } else {
-                let death_val = if death_place.is_empty() { death.clone() } else { format!("{death} · {death_place}") };
+                let death_val = if death_place.is_empty() {
+                    death.clone()
+                } else {
+                    format!("{death} · {death_place}")
+                };
                 div()
                     .flex()
                     .gap_2()
                     .text_xs()
-                    .child(div().text_color(theme.tokens.colors.text.muted).w(px(80.0)).child(t.fact_death))
-                    .child(div().text_color(theme.tokens.colors.text.primary).child(death_val))
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .w(px(80.0))
+                            .child(t.fact_death),
+                    )
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.primary)
+                            .child(death_val),
+                    )
             });
         }
 
         // ── FamilySearch standard fields: christening, burial, occupation, religion ──
         // These are shown prominently when present, with a quick-add link for local persons.
         let standard_extra = &[
-            ("christening",   "Bautismo"),
-            ("burial",        "Entierro"),
-            ("occupation",    "Ocupación"),
-            ("religion",      "Religión"),
-            ("nationality",   "Nacionalidad"),
+            ("christening", "Bautismo"),
+            ("burial", "Entierro"),
+            ("occupation", "Ocupación"),
+            ("religion", "Religión"),
+            ("nationality", "Nacionalidad"),
         ];
         let mut shown_standard: std::collections::HashSet<&str> = std::collections::HashSet::new();
         for &(fact_type_key, label) in standard_extra.iter() {
@@ -356,10 +411,15 @@ impl GpuiRoot {
                 let date = f.date_original.clone().unwrap_or_default();
                 let place = f.place_original.clone().unwrap_or_default();
                 let value = f.fact_value.clone().unwrap_or_default();
-                let val = if !value.is_empty() { value.clone() }
-                    else if !date.is_empty() && !place.is_empty() { format!("{date} · {place}") }
-                    else if !date.is_empty() { date.clone() }
-                    else { place.clone() };
+                let val = if !value.is_empty() {
+                    value.clone()
+                } else if !date.is_empty() && !place.is_empty() {
+                    format!("{date} · {place}")
+                } else if !date.is_empty() {
+                    date.clone()
+                } else {
+                    place.clone()
+                };
                 let fid = f.fact_id;
                 let pid_std = person_id_for_facts.clone();
                 let row = div()
@@ -367,47 +427,107 @@ impl GpuiRoot {
                     .gap_2()
                     .text_xs()
                     .items_center()
-                    .child(div().text_color(theme.tokens.colors.text.muted).w(px(80.0)).flex_shrink_0().child(label))
-                    .child(div().flex_1().text_color(theme.tokens.colors.text.primary).child(val));
+                    .child(
+                        div()
+                            .text_color(theme.tokens.colors.text.muted)
+                            .w(px(80.0))
+                            .flex_shrink_0()
+                            .child(label),
+                    )
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_color(theme.tokens.colors.text.primary)
+                            .child(val),
+                    );
                 let row = if is_local {
                     if let Some(fid) = fid {
-                        let confirm_pending = self.explorer.fact_delete_confirm
-                            .as_ref().is_some_and(|(_, id)| *id == fid);
+                        let confirm_pending = self
+                            .explorer
+                            .fact_delete_confirm
+                            .as_ref()
+                            .is_some_and(|(_, id)| *id == fid);
                         if confirm_pending {
                             row.child(
-                                div().flex().gap_1().items_center()
-                                    .child(div().id(("std_del_confirm", fid as usize)).text_xs()
-                                        .text_color(theme.tokens.colors.status.error).cursor_pointer().px_1()
-                                        .child("✓ Eliminar")
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.handle_message(AppMessage::DeleteFact(pid_std.clone(), fid), cx);
-                                        })))
-                                    .child(div().id(("std_del_cancel", fid as usize)).text_xs()
-                                        .text_color(theme.tokens.colors.text.muted).cursor_pointer().px_1()
-                                        .child("✕")
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.handle_message(AppMessage::CancelDeleteFact, cx);
-                                        })))
+                                div()
+                                    .flex()
+                                    .gap_1()
+                                    .items_center()
+                                    .child(
+                                        div()
+                                            .id(("std_del_confirm", fid as usize))
+                                            .text_xs()
+                                            .text_color(theme.tokens.colors.status.error)
+                                            .cursor_pointer()
+                                            .px_1()
+                                            .child("✓ Eliminar")
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                this.handle_message(
+                                                    FactsMsg::DeleteFact(pid_std.clone(), fid),
+                                                    cx,
+                                                );
+                                            })),
+                                    )
+                                    .child(
+                                        div()
+                                            .id(("std_del_cancel", fid as usize))
+                                            .text_xs()
+                                            .text_color(theme.tokens.colors.text.muted)
+                                            .cursor_pointer()
+                                            .px_1()
+                                            .child("✕")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.handle_message(FactsMsg::CancelDeleteFact, cx);
+                                            })),
+                                    ),
                             )
                         } else {
                             row.child(
-                                div().flex().gap_1().items_center()
-                                    .child(div().id(("std_edit", fid as usize)).text_xs()
-                                        .text_color(theme.tokens.colors.accent.default).cursor_pointer().px_1()
-                                        .child("✎")
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.handle_message(AppMessage::OpenFactEditor(Some(fid)), cx);
-                                        })))
-                                    .child(div().id(("std_del", fid as usize)).text_xs()
-                                        .text_color(theme.tokens.colors.text.muted).cursor_pointer().px_1()
-                                        .child("✕")
-                                        .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.handle_message(AppMessage::ConfirmDeleteFact(pid_std.clone(), fid), cx);
-                                        })))
+                                div()
+                                    .flex()
+                                    .gap_1()
+                                    .items_center()
+                                    .child(
+                                        div()
+                                            .id(("std_edit", fid as usize))
+                                            .text_xs()
+                                            .text_color(theme.tokens.colors.accent.default)
+                                            .cursor_pointer()
+                                            .px_1()
+                                            .child("✎")
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                this.handle_message(
+                                                    FactsMsg::OpenFactEditor(Some(fid)),
+                                                    cx,
+                                                );
+                                            })),
+                                    )
+                                    .child(
+                                        div()
+                                            .id(("std_del", fid as usize))
+                                            .text_xs()
+                                            .text_color(theme.tokens.colors.text.muted)
+                                            .cursor_pointer()
+                                            .px_1()
+                                            .child("✕")
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                this.handle_message(
+                                                    FactsMsg::ConfirmDeleteFact(
+                                                        pid_std.clone(),
+                                                        fid,
+                                                    ),
+                                                    cx,
+                                                );
+                                            })),
+                                    ),
                             )
                         }
-                    } else { row }
-                } else { row };
+                    } else {
+                        row
+                    }
+                } else {
+                    row
+                };
                 facts_col = facts_col.child(row);
             } else if is_local {
                 // Show greyed-out label with quick-add link
@@ -418,7 +538,13 @@ impl GpuiRoot {
                         .gap_2()
                         .text_xs()
                         .items_center()
-                        .child(div().text_color(theme.tokens.colors.text.disabled).w(px(80.0)).flex_shrink_0().child(label))
+                        .child(
+                            div()
+                                .text_color(theme.tokens.colors.text.disabled)
+                                .w(px(80.0))
+                                .flex_shrink_0()
+                                .child(label),
+                        )
                         .child(
                             div()
                                 .text_color(theme.tokens.colors.text.disabled)
@@ -435,7 +561,7 @@ impl GpuiRoot {
                                 .child("+ Añadir")
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.explorer.fact_editor.fact_type = type_key_s.to_string();
-                                    this.handle_message(AppMessage::OpenFactEditor(None), cx);
+                                    this.handle_message(FactsMsg::OpenFactEditor(None), cx);
                                 })),
                         ),
                 );
@@ -445,22 +571,25 @@ impl GpuiRoot {
         // Divider between standard fields and additional facts
         if is_local {
             facts_col = facts_col.child(
-                div()
-                    .mt_1()
-                    .mb_0p5()
-                    .h(px(1.0))
-                    .bg(theme.tokens.colors.border.default.opacity(0.4)),
+                div().mt_1().mb_0p5().h(px(1.0)).bg(theme
+                    .tokens
+                    .colors
+                    .border
+                    .default
+                    .opacity(0.4)),
             );
         }
 
         for (idx, fact) in detail.facts.iter().take(12).enumerate() {
             // Skip Birth, Death, and the standard extra facts already shown above
             let ft_lower = fact.fact_type.to_ascii_lowercase();
-            let is_standard = standard_extra.iter().any(|(k, _)| {
-                ft_lower == *k || ft_lower.ends_with(&format!("/{k}"))
-            });
-            if fact.fact_label == "Birth" || fact.fact_label == "Death"
-                || is_standard || !fact.has_visible_value
+            let is_standard = standard_extra
+                .iter()
+                .any(|(k, _)| ft_lower == *k || ft_lower.ends_with(&format!("/{k}")));
+            if fact.fact_label == "Birth"
+                || fact.fact_label == "Death"
+                || is_standard
+                || !fact.has_visible_value
             {
                 continue;
             }
@@ -482,7 +611,9 @@ impl GpuiRoot {
 
             // Check if a media blob is attached to this fact
             let attached_thumb = fact_id_opt.and_then(|fid| {
-                self.explorer.person_media_blobs.iter()
+                self.explorer
+                    .person_media_blobs
+                    .iter()
                     .find(|b| b.fact_id == Some(fid) && b.is_image())
                     .and_then(|b| self.explorer.media_blob_cache.get(&b.id).cloned())
             });
@@ -509,11 +640,13 @@ impl GpuiRoot {
             // Attached image thumbnail
             if let Some(thumb_path) = attached_thumb {
                 row = row.child(
-                    gpui::img(std::sync::Arc::<std::path::Path>::from(thumb_path.as_path()))
-                        .w(px(28.0))
-                        .h(px(28.0))
-                        .rounded_sm()
-                        .object_fit(gpui::ObjectFit::Cover),
+                    gpui::img(std::sync::Arc::<std::path::Path>::from(
+                        thumb_path.as_path(),
+                    ))
+                    .w(px(28.0))
+                    .h(px(28.0))
+                    .rounded_sm()
+                    .object_fit(gpui::ObjectFit::Cover),
                 );
             }
 
@@ -522,8 +655,11 @@ impl GpuiRoot {
             // For local v2 facts, show ✎ and ✕ buttons
             let row = if is_local {
                 if let Some(fid) = fact_id_opt {
-                    let confirm_pending = self.explorer.fact_delete_confirm
-                        .as_ref().is_some_and(|(_, id)| *id == fid);
+                    let confirm_pending = self
+                        .explorer
+                        .fact_delete_confirm
+                        .as_ref()
+                        .is_some_and(|(_, id)| *id == fid);
                     if confirm_pending {
                         row.child(
                             div()
@@ -539,7 +675,10 @@ impl GpuiRoot {
                                         .px_1()
                                         .child("✓ Eliminar")
                                         .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.handle_message(AppMessage::DeleteFact(pid_for_del.clone(), fid), cx);
+                                            this.handle_message(
+                                                FactsMsg::DeleteFact(pid_for_del.clone(), fid),
+                                                cx,
+                                            );
                                         })),
                                 )
                                 .child(
@@ -551,7 +690,7 @@ impl GpuiRoot {
                                         .px_1()
                                         .child("✕")
                                         .on_click(cx.listener(|this, _, _, cx| {
-                                            this.handle_message(AppMessage::CancelDeleteFact, cx);
+                                            this.handle_message(FactsMsg::CancelDeleteFact, cx);
                                         })),
                                 ),
                         )
@@ -570,7 +709,10 @@ impl GpuiRoot {
                                         .px_1()
                                         .child("✎")
                                         .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.handle_message(AppMessage::OpenFactEditor(Some(fid)), cx);
+                                            this.handle_message(
+                                                FactsMsg::OpenFactEditor(Some(fid)),
+                                                cx,
+                                            );
                                         })),
                                 )
                                 .child(
@@ -582,7 +724,13 @@ impl GpuiRoot {
                                         .px_1()
                                         .child("✕")
                                         .on_click(cx.listener(move |this, _, _, cx| {
-                                            this.handle_message(AppMessage::ConfirmDeleteFact(pid_for_del.clone(), fid), cx);
+                                            this.handle_message(
+                                                FactsMsg::ConfirmDeleteFact(
+                                                    pid_for_del.clone(),
+                                                    fid,
+                                                ),
+                                                cx,
+                                            );
                                         })),
                                 ),
                         )
@@ -619,7 +767,7 @@ impl GpuiRoot {
                     .cursor_pointer()
                     .child("+ Agregar evento")
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::OpenFactEditor(None), cx);
+                        this.handle_message(FactsMsg::OpenFactEditor(None), cx);
                     })),
             );
         }
@@ -627,14 +775,21 @@ impl GpuiRoot {
         facts_col
     }
 
-    pub(crate) fn render_fact_editor_modal(&self, cx: &mut gpui::Context<Self>) -> gpui::AnyElement {
+    pub(crate) fn render_fact_editor_modal(
+        &self,
+        cx: &mut gpui::Context<Self>,
+    ) -> gpui::AnyElement {
         if !self.explorer.fact_editor.open {
             return div().into_any_element();
         }
 
         let theme = &self.theme;
         let is_edit = self.explorer.fact_editor.editing_id.is_some();
-        let title = if is_edit { "Editar evento" } else { "Nuevo evento" };
+        let title = if is_edit {
+            "Editar evento"
+        } else {
+            "Nuevo evento"
+        };
         let fact_type = self.explorer.fact_editor.fact_type.clone();
         let date_input = self.explorer.fact_editor.date_input.clone();
         let place_input = self.explorer.fact_editor.place_input.clone();
@@ -642,47 +797,51 @@ impl GpuiRoot {
         let error = self.explorer.fact_editor.error.clone();
 
         let fact_types = &[
-            ("baptism",     "Bautismo"),
-            ("burial",      "Entierro"),
-            ("residence",   "Residencia"),
-            ("occupation",  "Ocupación"),
-            ("education",   "Educación"),
-            ("religion",    "Religión"),
-            ("military",    "Servicio militar"),
+            ("baptism", "Bautismo"),
+            ("burial", "Entierro"),
+            ("residence", "Residencia"),
+            ("occupation", "Ocupación"),
+            ("education", "Educación"),
+            ("religion", "Religión"),
+            ("military", "Servicio militar"),
             ("immigration", "Inmigración"),
-            ("emigration",  "Emigración"),
+            ("emigration", "Emigración"),
             ("naturalization", "Naturalización"),
-            ("custom",      "Personalizado"),
+            ("custom", "Personalizado"),
         ];
 
-        let type_pills = div().flex().flex_wrap().gap_1().mb_2().children(
-            fact_types.iter().enumerate().map(|(i, (key, label))| {
-                let key_s: &'static str = key;
-                let active = fact_type == *key;
-                div()
-                    .id(("ft_pill", i))
-                    .px_2()
-                    .py_0p5()
-                    .text_xs()
-                    .rounded_md()
-                    .cursor_pointer()
-                    .border_1()
-                    .border_color(if active {
-                        theme.tokens.colors.accent.default
-                    } else {
-                        theme.tokens.colors.border.default
-                    })
-                    .text_color(if active {
-                        theme.tokens.colors.accent.default
-                    } else {
-                        theme.tokens.colors.text.secondary
-                    })
-                    .child(*label)
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.handle_message(AppMessage::SetFactEditorType(key_s.to_string()), cx);
-                    }))
-            })
-        );
+        let type_pills =
+            div()
+                .flex()
+                .flex_wrap()
+                .gap_1()
+                .mb_2()
+                .children(fact_types.iter().enumerate().map(|(i, (key, label))| {
+                    let key_s: &'static str = key;
+                    let active = fact_type == *key;
+                    div()
+                        .id(("ft_pill", i))
+                        .px_2()
+                        .py_0p5()
+                        .text_xs()
+                        .rounded_md()
+                        .cursor_pointer()
+                        .border_1()
+                        .border_color(if active {
+                            theme.tokens.colors.accent.default
+                        } else {
+                            theme.tokens.colors.border.default
+                        })
+                        .text_color(if active {
+                            theme.tokens.colors.accent.default
+                        } else {
+                            theme.tokens.colors.text.secondary
+                        })
+                        .child(*label)
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.handle_message(FactsMsg::SetFactEditorType(key_s.to_string()), cx);
+                        }))
+                }));
 
         let modal = div()
             .absolute()
@@ -690,7 +849,12 @@ impl GpuiRoot {
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.5 })
+            .bg(gpui::Hsla {
+                h: 0.0,
+                s: 0.0,
+                l: 0.0,
+                a: 0.5,
+            })
             .child(
                 div()
                     .bg(theme.tokens.colors.bg.elevated)
@@ -711,33 +875,64 @@ impl GpuiRoot {
                     )
                     .child(type_pills)
                     .child(
-                        div().flex().flex_col().gap_1()
-                            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Fecha"))
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child("Fecha"),
+                            )
                             .child(date_input.clone()),
                     )
                     .child(
-                        div().flex().flex_col().gap_1()
-                            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Lugar"))
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child("Lugar"),
+                            )
                             .child(place_input.clone()),
                     )
                     .child(
-                        div().flex().flex_col().gap_1()
-                            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Valor / descripción (opcional)"))
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child("Valor / descripción (opcional)"),
+                            )
                             .child(value_input.clone()),
                     )
                     // Media attachment section (only when editing an existing fact)
                     .when_some(self.explorer.fact_editor.editing_id, |d, fact_id| {
-                        let image_blobs: Vec<_> = self.explorer.person_media_blobs.iter()
+                        let image_blobs: Vec<_> = self
+                            .explorer
+                            .person_media_blobs
+                            .iter()
                             .filter(|b| b.is_image())
                             .collect();
-                        if image_blobs.is_empty() { return d; }
+                        if image_blobs.is_empty() {
+                            return d;
+                        }
 
                         let mut media_row = div()
                             .flex()
                             .flex_col()
                             .gap_1()
                             .child(
-                                div().text_xs().text_color(theme.tokens.colors.text.muted)
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
                                     .child("Adjuntar imagen"),
                             )
                             .child(div().flex().flex_row().gap_1().flex_wrap().children(
@@ -747,7 +942,8 @@ impl GpuiRoot {
                                     let path = self.explorer.media_blob_cache.get(&bid).cloned();
                                     let frame = div()
                                         .id(("attach_blob", i))
-                                        .w(px(48.0)).h(px(48.0))
+                                        .w(px(48.0))
+                                        .h(px(48.0))
                                         .rounded_md()
                                         .border_2()
                                         .border_color(if already {
@@ -759,39 +955,64 @@ impl GpuiRoot {
                                         .cursor_pointer();
                                     let frame = if let Some(p) = path {
                                         frame.child(
-                                            gpui::img(std::sync::Arc::<std::path::Path>::from(p.as_path()))
-                                                .w_full().h_full()
-                                                .object_fit(gpui::ObjectFit::Cover),
+                                            gpui::img(std::sync::Arc::<std::path::Path>::from(
+                                                p.as_path(),
+                                            ))
+                                            .w_full()
+                                            .h_full()
+                                            .object_fit(gpui::ObjectFit::Cover),
                                         )
                                     } else {
-                                        frame.child(div().w_full().h_full()
-                                            .flex().items_center().justify_center()
-                                            .text_size(px(8.0))
-                                            .text_color(theme.tokens.colors.text.disabled)
-                                            .child(blob.ext_hint()))
+                                        frame.child(
+                                            div()
+                                                .w_full()
+                                                .h_full()
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .text_size(px(8.0))
+                                                .text_color(theme.tokens.colors.text.disabled)
+                                                .child(blob.ext_hint()),
+                                        )
                                     };
                                     if already {
                                         frame.on_click(cx.listener(move |this, _, _, cx| {
-                                            this.handle_message(AppMessage::DetachBlobFromFact(bid), cx);
+                                            this.handle_message(
+                                                FactsMsg::DetachBlobFromFact(bid),
+                                                cx,
+                                            );
                                         }))
                                     } else {
                                         frame.on_click(cx.listener(move |this, _, _, cx| {
-                                            this.handle_message(AppMessage::AttachBlobToFact(bid, fact_id), cx);
+                                            this.handle_message(
+                                                FactsMsg::AttachBlobToFact(bid, fact_id),
+                                                cx,
+                                            );
                                         }))
                                     }
-                                })
+                                }),
                             ));
                         d.child(media_row)
                     })
                     .when_some(error, |d, err| {
-                        d.child(div().text_xs().text_color(theme.tokens.colors.status.error).child(err))
+                        d.child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.tokens.colors.status.error)
+                                .child(err),
+                        )
                     })
                     .child(
-                        div().flex().gap_2().justify_end().mt_1()
+                        div()
+                            .flex()
+                            .gap_2()
+                            .justify_end()
+                            .mt_1()
                             .child(
                                 div()
                                     .id("fact_editor_cancel")
-                                    .px_3().py_1()
+                                    .px_3()
+                                    .py_1()
                                     .text_xs()
                                     .border_1()
                                     .border_color(theme.tokens.colors.border.default)
@@ -800,13 +1021,14 @@ impl GpuiRoot {
                                     .text_color(theme.tokens.colors.text.secondary)
                                     .child("Cancelar")
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.handle_message(AppMessage::CloseFactEditor, cx);
+                                        this.handle_message(FactsMsg::CloseFactEditor, cx);
                                     })),
                             )
                             .child(
                                 div()
                                     .id("fact_editor_save")
-                                    .px_3().py_1()
+                                    .px_3()
+                                    .py_1()
                                     .text_xs()
                                     .bg(theme.tokens.colors.accent.default)
                                     .rounded_md()
@@ -814,7 +1036,7 @@ impl GpuiRoot {
                                     .text_color(gpui::white())
                                     .child("Guardar")
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.handle_message(AppMessage::SaveFact, cx);
+                                        this.handle_message(FactsMsg::SaveFact, cx);
                                     })),
                             ),
                     ),

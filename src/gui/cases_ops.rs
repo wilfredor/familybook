@@ -3,15 +3,11 @@
 use gpui::Context;
 
 use super::GpuiRoot;
-use super::messages::AppMessage;
+use super::messages::DnaMsg;
 use familybook::db;
 
 impl GpuiRoot {
-    pub(crate) fn load_cases_for_person(
-        &mut self,
-        person_id: String,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn load_cases_for_person(&mut self, person_id: String, cx: &mut Context<Self>) {
         if self.dna.cases_ui.loading {
             return;
         }
@@ -36,7 +32,7 @@ impl GpuiRoot {
                     this.update(&mut cx, |this, cx| match result {
                         Ok(cases) => {
                             this.handle_message(
-                                AppMessage::CasesLoaded {
+                                DnaMsg::CasesLoaded {
                                     person_id: person_id.clone(),
                                     cases,
                                 },
@@ -88,7 +84,7 @@ impl GpuiRoot {
 
                     this.update(&mut cx, |this, cx| match result {
                         Ok(case) => {
-                            this.handle_message(AppMessage::CaseCreated { case }, cx);
+                            this.handle_message(DnaMsg::CaseCreated { case }, cx);
                         }
                         Err(e) => {
                             this.dna.cases_ui.form_error = Some(format!("{e:#}"));
@@ -121,7 +117,10 @@ impl GpuiRoot {
                             db::cases::set_case_status(&conn, case_id, &s)?;
                             let payload = format!(r#"{{"to":"{}"}}"#, s);
                             let _ = db::case_events::append_case_event(
-                                &conn, case_id, "status_changed", &payload,
+                                &conn,
+                                case_id,
+                                "status_changed",
+                                &payload,
                             );
                             anyhow::Ok(())
                         })
@@ -129,8 +128,12 @@ impl GpuiRoot {
 
                     this.update(&mut cx, |this, cx| match result {
                         Ok(()) => {
-                            if let Some(case) =
-                                this.dna.cases_ui.cases.iter_mut().find(|case| case.id == case_id)
+                            if let Some(case) = this
+                                .dna
+                                .cases_ui
+                                .cases
+                                .iter_mut()
+                                .find(|case| case.id == case_id)
                             {
                                 case.status = status.clone();
                             }
@@ -149,11 +152,7 @@ impl GpuiRoot {
         .detach();
     }
 
-    pub(crate) fn load_case_matches(
-        &mut self,
-        case_id: i64,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn load_case_matches(&mut self, case_id: i64, cx: &mut Context<Self>) {
         let db_path = self.db_path.clone();
         cx.spawn(
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
@@ -169,10 +168,7 @@ impl GpuiRoot {
 
                     this.update(&mut cx, |this, cx| match result {
                         Ok(matches) => {
-                            this.handle_message(
-                                AppMessage::CaseMatchesLoaded { case_id, matches },
-                                cx,
-                            );
+                            this.handle_message(DnaMsg::CaseMatchesLoaded { case_id, matches }, cx);
                         }
                         Err(e) => {
                             log::error!("load_case_matches error: {e:?}");
@@ -205,7 +201,10 @@ impl GpuiRoot {
                             db::cases::add_match_to_case(&conn, case_id, &mn, "")?;
                             let payload = format!(r#"{{"match":"{}"}}"#, mn.replace('"', "\\\""));
                             let _ = db::case_events::append_case_event(
-                                &conn, case_id, "match_linked", &payload,
+                                &conn,
+                                case_id,
+                                "match_linked",
+                                &payload,
                             );
                             anyhow::Ok(())
                         })
@@ -240,11 +239,7 @@ impl GpuiRoot {
         .detach();
     }
 
-    pub(crate) fn load_case_history(
-        &mut self,
-        case_id: i64,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn load_case_history(&mut self, case_id: i64, cx: &mut Context<Self>) {
         self.dna.cases_ui.history_loading = true;
         cx.notify();
         let db_path = self.db_path.clone();
@@ -262,10 +257,7 @@ impl GpuiRoot {
 
                     this.update(&mut cx, |this, cx| match result {
                         Ok(events) => {
-                            this.handle_message(
-                                super::messages::AppMessage::CaseHistoryLoaded { case_id, events },
-                                cx,
-                            );
+                            this.handle_message(DnaMsg::CaseHistoryLoaded { case_id, events }, cx);
                         }
                         Err(e) => {
                             log::error!("load_case_history error: {e:?}");
@@ -300,7 +292,10 @@ impl GpuiRoot {
                             let safe = t.replace('\\', "\\\\").replace('"', "\\\"");
                             let payload = format!(r#"{{"text":"{}"}}"#, safe);
                             db::case_events::append_case_event(
-                                &conn, case_id, "note_added", &payload,
+                                &conn,
+                                case_id,
+                                "note_added",
+                                &payload,
                             )
                         })
                         .await;
@@ -311,10 +306,7 @@ impl GpuiRoot {
                             this.dna.cases_ui.note_input.update(cx, |input, _cx| {
                                 input.set_content("");
                             });
-                            this.handle_message(
-                                super::messages::AppMessage::LoadCaseHistory { case_id },
-                                cx,
-                            );
+                            this.handle_message(DnaMsg::LoadCaseHistory { case_id }, cx);
                             this.mark_project_dirty();
                         }
                         Err(e) => {
@@ -347,7 +339,10 @@ impl GpuiRoot {
                             db::cases::remove_match_from_case(&conn, case_id, &mn)?;
                             let payload = format!(r#"{{"match":"{}"}}"#, mn.replace('"', "\\\""));
                             let _ = db::case_events::append_case_event(
-                                &conn, case_id, "match_removed", &payload,
+                                &conn,
+                                case_id,
+                                "match_removed",
+                                &payload,
                             );
                             anyhow::Ok(())
                         })

@@ -8,7 +8,6 @@
 ///               Triangulation groups are highlighted with a background band.
 use gpui::{Context, IntoElement, SharedString, canvas, div, prelude::*, px, rgb};
 
-use crate::gui::messages::AppMessage;
 use crate::gui::{GpuiRoot, i18n};
 
 // ── hg38 reference constants (duplicated from dna_markers for independence) ──
@@ -358,7 +357,10 @@ impl GpuiRoot {
                         } else {
                             Some(chr_name.to_string())
                         };
-                        this.handle_message(AppMessage::SelectBrowserChromosome(new), cx);
+                        this.handle_message(
+                            crate::gui::messages::DnaMsg::SelectBrowserChromosome(new),
+                            cx,
+                        );
                     }))
                     .child(
                         div()
@@ -532,7 +534,10 @@ impl GpuiRoot {
                     .hover(move |h| h.bg(c_panel))
                     .child(t.chr_browser_back)
                     .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(AppMessage::SelectBrowserChromosome(None), cx);
+                        this.handle_message(
+                            crate::gui::messages::DnaMsg::SelectBrowserChromosome(None),
+                            cx,
+                        );
                     })),
             )
             .child(

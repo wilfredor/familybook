@@ -1,6 +1,6 @@
 use gpui::{Context, IntoElement, SharedString, div, prelude::*, px};
 
-use crate::gui::messages::AppMessage;
+use crate::gui::messages::UiMsg;
 use crate::gui::views::tree::find_person_lookup_matches;
 use crate::gui::{GpuiRoot, i18n};
 
@@ -47,7 +47,7 @@ impl GpuiRoot {
             .inset_0()
             .bg(c_overlay)
             .on_click(cx.listener(|this, _, _, cx| {
-                this.handle_message(AppMessage::ToggleGlobalSearch, cx);
+                this.handle_message(UiMsg::ToggleGlobalSearch, cx);
             }));
 
         // ── Palette panel ─────────────────────────────────────────────────────
@@ -145,7 +145,7 @@ impl GpuiRoot {
                             )
                         })
                         .on_click(cx.listener(move |this, _, _, cx| {
-                            this.handle_message(AppMessage::GlobalSearchNavigate(pid.clone()), cx);
+                            this.handle_message(UiMsg::GlobalSearchNavigate(pid.clone()), cx);
                         })),
                 );
             }

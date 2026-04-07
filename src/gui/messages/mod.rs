@@ -7,9 +7,48 @@ use std::path::PathBuf;
 
 use crate::gui::View;
 
+pub(crate) mod book;
+pub(crate) mod dna;
+pub(crate) mod explorer;
+pub(crate) mod facts;
+pub(crate) mod historical;
+pub(crate) mod media;
+pub(crate) mod notes;
+pub(crate) mod project;
+pub(crate) mod sources;
+pub(crate) mod sync;
+pub(crate) mod tree;
+pub(crate) mod ui;
+
+pub(crate) use book::BookMsg;
+pub(crate) use dna::DnaMsg;
+pub(crate) use explorer::ExplorerMsg;
+pub(crate) use facts::FactsMsg;
+pub(crate) use historical::HistoricalMsg;
+pub(crate) use media::MediaMsg;
+pub(crate) use notes::NotesMsg;
+pub(crate) use project::ProjectMsg;
+pub(crate) use sources::SourcesMsg;
+pub(crate) use sync::SyncMsg;
+pub(crate) use tree::TreeMsg;
+pub(crate) use ui::UiMsg;
+
 #[derive(Debug, Clone)]
 #[allow(dead_code)]
 pub(crate) enum AppMessage {
+    // ─── Wrapped domains already migrated ──────────────────────────────────────
+    Ui(UiMsg),
+    Explorer(ExplorerMsg),
+    Project(ProjectMsg),
+    Sync(SyncMsg),
+    Historical(HistoricalMsg),
+    Book(BookMsg),
+    Tree(TreeMsg),
+    Notes(NotesMsg),
+    Sources(SourcesMsg),
+    Media(MediaMsg),
+    Facts(FactsMsg),
+
     // ─── Navigation ────────────────────────────────────────────────────────────
     /// Switch to a different top-level view.
     NavigateTo(View),
@@ -165,19 +204,36 @@ pub(crate) enum AppMessage {
     /// Hover state for media blob tiles.
     HoverMediaBlob(Option<i64>),
     /// Open delete confirmation for a media blob.
-    ConfirmDeleteMediaBlob { person_id: String, blob_id: i64 },
+    ConfirmDeleteMediaBlob {
+        person_id: String,
+        blob_id: i64,
+    },
     /// Dismiss media blob delete confirmation.
     DismissDeleteMediaBlobConfirm,
     /// Execute media blob deletion.
-    ExecuteDeleteMediaBlob { person_id: String, blob_id: i64 },
+    ExecuteDeleteMediaBlob {
+        person_id: String,
+        blob_id: i64,
+    },
     /// Set a media blob as the person's profile portrait.
-    SetProfileMedia { person_id: String, blob_id: i64 },
+    SetProfileMedia {
+        person_id: String,
+        blob_id: i64,
+    },
     /// Clear the person's profile portrait blob.
-    ClearProfileMedia { person_id: String },
+    ClearProfileMedia {
+        person_id: String,
+    },
     /// Promote a media blob to a source library entry.
-    PromoteMediaToSource { person_id: String, blob_id: i64 },
+    PromoteMediaToSource {
+        person_id: String,
+        blob_id: i64,
+    },
     /// Open a media blob (extract to temp and open with system app).
-    OpenMediaBlob { person_id: String, blob_id: i64 },
+    OpenMediaBlob {
+        person_id: String,
+        blob_id: i64,
+    },
 
     // ─── Project management ─────────────────────────────────────────────────
     /// Quick save to current_fbook_path, or picker if none
@@ -251,7 +307,10 @@ pub(crate) enum AppMessage {
     /// A person was selected from the DNA import picker — run the pending import.
     DnaImportPickerSelectPerson(String),
     /// Load the SNP markers list for the Markers tab (filter + page).
-    LoadSnpMarkers { filter: String, page: usize },
+    LoadSnpMarkers {
+        filter: String,
+        page: usize,
+    },
     /// Navigate to a specific SNP page (keeps current filter).
     SetSnpPage(usize),
     /// Select a chromosome for the detail panel (None = back to overview).
@@ -261,7 +320,10 @@ pub(crate) enum AppMessage {
     /// Run ROH detection for the currently loaded DNA person.
     LoadRoh,
     /// Load / refresh the trait database table.
-    LoadTraitDb { filter: String, page: usize },
+    LoadTraitDb {
+        filter: String,
+        page: usize,
+    },
     /// Navigate to a trait-db page.
     SetTraitDbPage(usize),
     /// Select a trait row by index (None = deselect).
@@ -306,7 +368,10 @@ pub(crate) enum AppMessage {
     /// Cancel cluster rename without saving.
     CancelRenameCluster,
     /// Set the user-assigned branch label for a cluster.
-    SetClusterBranch { cluster_id: usize, branch: String },
+    SetClusterBranch {
+        cluster_id: usize,
+        branch: String,
+    },
     /// Toggle excluded status of a match (outlier hidden from its cluster).
     ToggleMatchExcluded(String),
     /// Select a chromosome in the chromosome browser (None = back to overview).
@@ -353,7 +418,9 @@ pub(crate) enum AppMessage {
 
     // ─── Tree-link (match → tree person) ─────────────────────────────────────
     /// Load (or compute + save) tree-link candidates for the selected match.
-    SuggestMatchLinks { match_name: String },
+    SuggestMatchLinks {
+        match_name: String,
+    },
     /// Accept a tree-link candidate (persists as `accepted`).
     AcceptMatchLink {
         match_name: String,
@@ -365,7 +432,9 @@ pub(crate) enum AppMessage {
         candidate_person_id: String,
     },
     /// Defer all pending candidates for the selected match.
-    DeferMatchLink { match_name: String },
+    DeferMatchLink {
+        match_name: String,
+    },
     /// Async result: loaded candidates + refreshed status map.
     MatchLinksLoaded {
         match_name: String,
@@ -379,7 +448,10 @@ pub(crate) enum AppMessage {
 
     // ─── Kit Comparator (Fase 13) ────────────────────────────────────────────
     /// Add a person's kit to the comparator (up to 6).
-    AddCompareKit { person_id: String, name: String },
+    AddCompareKit {
+        person_id: String,
+        name: String,
+    },
     /// Remove a kit at `index` from the comparator.
     RemoveCompareKit(usize),
     /// Filter the comparator table to a specific chromosome (None = all).
@@ -391,7 +463,9 @@ pub(crate) enum AppMessage {
     /// Toggle between "Lista" (false) and "Cola de trabajo" (true) in Tab 2.
     ToggleMatchWorkQueue,
     /// (Re)compute priority scores for all matches of `person_id`.
-    RecalculateMatchPriorities { person_id: String },
+    RecalculateMatchPriorities {
+        person_id: String,
+    },
     /// Async result: scores keyed by match_name.
     MatchPrioritiesLoaded {
         person_id: String,
@@ -407,7 +481,9 @@ pub(crate) enum AppMessage {
 
     // ─── Research cases (Fase 4) ────────────────────────────────────────────
     /// Load all cases for `person_id` from DB.
-    LoadCases { person_id: String },
+    LoadCases {
+        person_id: String,
+    },
     /// Async result: list of cases loaded from DB.
     CasesLoaded {
         person_id: String,
@@ -420,15 +496,28 @@ pub(crate) enum AppMessage {
         objective: String,
     },
     /// Async: a case was just created; update state with new case.
-    CaseCreated { case: familybook::db::cases::ResearchCase },
+    CaseCreated {
+        case: familybook::db::cases::ResearchCase,
+    },
     /// Change the status of a case ("active" / "paused" / "closed").
-    SetCaseStatus { case_id: i64, status: String },
+    SetCaseStatus {
+        case_id: i64,
+        status: String,
+    },
     /// Select a case by index in the cases list (or deselect with None).
-    SelectCase { index: Option<usize> },
+    SelectCase {
+        index: Option<usize>,
+    },
     /// Add the currently selected DNA match to the given case.
-    AddMatchToCase { case_id: i64, match_name: String },
+    AddMatchToCase {
+        case_id: i64,
+        match_name: String,
+    },
     /// Remove a match from a case.
-    RemoveMatchFromCase { case_id: i64, match_name: String },
+    RemoveMatchFromCase {
+        case_id: i64,
+        match_name: String,
+    },
     /// Async result: matches linked to a case.
     CaseMatchesLoaded {
         case_id: i64,
@@ -439,42 +528,64 @@ pub(crate) enum AppMessage {
 
     // ─── Case History (Fase 14) ──────────────────────────────────────────────
     /// Load the event history for a case.
-    LoadCaseHistory { case_id: i64 },
+    LoadCaseHistory {
+        case_id: i64,
+    },
     /// Async result: events loaded for `case_id`.
     CaseHistoryLoaded {
         case_id: i64,
         events: Vec<familybook::db::case_events::CaseEvent>,
     },
     /// Append a free-text note to the case timeline.
-    AddCaseNote { case_id: i64, text: String },
+    AddCaseNote {
+        case_id: i64,
+        text: String,
+    },
 
     // ─── Conflict detector (Fase 5) ─────────────────────────────────────────
     /// Detect + persist DNA-tree conflicts for `person_id`.
-    RunConflictDetection { person_id: String },
+    RunConflictDetection {
+        person_id: String,
+    },
     /// Async result: conflicts loaded / detected for `person_id`.
     ConflictsLoaded {
         person_id: String,
         conflicts: Vec<familybook::dna::conflict_detector::DnaConflict>,
     },
     /// Set the status of a conflict (acknowledged / deferred / active).
-    SetConflictStatus { conflict_id: i64, status: String },
+    SetConflictStatus {
+        conflict_id: i64,
+        status: String,
+    },
 
     // ─── MRCA Hypotheses (Fase 6) ────────────────────────────────────────────
     /// Generate + persist MRCA hypotheses for the active case of `person_id`.
-    GenerateMrcaHypotheses { case_id: i64, person_id: String },
+    GenerateMrcaHypotheses {
+        case_id: i64,
+        person_id: String,
+    },
     /// Async result: hypotheses loaded / generated for `case_id`.
     MrcaHypothesesLoaded {
         case_id: i64,
         hypotheses: Vec<familybook::dna::mrca::MrcaHypothesis>,
     },
     /// Update status of a hypothesis ("active" | "validated" | "discarded").
-    SetHypothesisStatus { hypothesis_id: i64, status: String },
+    SetHypothesisStatus {
+        hypothesis_id: i64,
+        status: String,
+    },
     /// Select hypothesis at `index` as primary; None deselects.
-    SelectHypothesis { index: Option<usize> },
+    SelectHypothesis {
+        index: Option<usize>,
+    },
     /// Set the secondary hypothesis for side-by-side compare.
-    SetCompareHypothesis { index: Option<usize> },
+    SetCompareHypothesis {
+        index: Option<usize>,
+    },
     /// Change filter shown in hypotheses tab.
-    SetHypothesesFilter { filter: String },
+    SetHypothesesFilter {
+        filter: String,
+    },
 
     // ─── Haplogroup determination (snipsa engine) ────────────────────────────
     /// Import a Y-DNA or mtDNA mutation database JSON file (snipsa format).
@@ -491,9 +602,15 @@ pub(crate) enum AppMessage {
 
     // ─── Dedupe ─────────────────────────────────────────────────────────────────
     /// Merge two duplicate person records.
-    MergeDuplicates { keep_id: String, drop_id: String },
+    MergeDuplicates {
+        keep_id: String,
+        drop_id: String,
+    },
     /// Dismiss a duplicate candidate without merging.
-    SkipDuplicate { keep_id: String, drop_id: String },
+    SkipDuplicate {
+        keep_id: String,
+        drop_id: String,
+    },
     /// Go to a dedupe page.
     SetDedupePage(usize),
     /// Reload the dedupe candidates list.
@@ -513,8 +630,13 @@ pub(crate) enum AppMessage {
     /// Go to a historical events page.
     SetHistoricalPage(usize),
     /// Year range slider events.
-    YearSliderMouseDown { thumb: u8, screen_x: f32 },
-    YearSliderMouseMove { screen_x: f32 },
+    YearSliderMouseDown {
+        thumb: u8,
+        screen_x: f32,
+    },
+    YearSliderMouseMove {
+        screen_x: f32,
+    },
     YearSliderMouseUp,
 
     // ─── Book ───────────────────────────────────────────────────────────────────
@@ -567,14 +689,23 @@ pub(crate) enum AppMessage {
 
     // ─── Sources CRUD (Fase 17) ─────────────────────────────────────────────────
     AddPersonSource(String),
-    EditPersonSource { person_id: String, source_key: String },
+    EditPersonSource {
+        person_id: String,
+        source_key: String,
+    },
     SavePersonSource {
         person_id: String,
         source_key: String,
         form: familybook::db::sources::SourceFormData,
     },
-    ConfirmDeletePersonSource { person_id: String, source_key: String },
-    DeletePersonSource { person_id: String, source_key: String },
+    ConfirmDeletePersonSource {
+        person_id: String,
+        source_key: String,
+    },
+    DeletePersonSource {
+        person_id: String,
+        source_key: String,
+    },
     CancelPersonSource,
     SetSourceType(String),
     SetSourceConfidence(String),
@@ -585,13 +716,18 @@ pub(crate) enum AppMessage {
     ImportFromLibrary(String), // library_key → prefill editor
     SaveSourceToLibrary,
     // Fact links
-    ToggleFactLink { fact_type: String },
+    ToggleFactLink {
+        fact_type: String,
+    },
 
     // ─── Notes CRUD (Fase 16) ───────────────────────────────────────────────────
     /// Open the note editor for a new note on a person.
     AddPersonNote(String),
     /// Open the note editor to edit an existing note.
-    EditPersonNote { person_id: String, note_key: String },
+    EditPersonNote {
+        person_id: String,
+        note_key: String,
+    },
     /// Save (upsert) a note — called by the editor's Save button.
     SavePersonNote {
         person_id: String,
@@ -601,9 +737,15 @@ pub(crate) enum AppMessage {
         note_type: String,
     },
     /// Delete a note (after confirmation).
-    DeletePersonNote { person_id: String, note_key: String },
+    DeletePersonNote {
+        person_id: String,
+        note_key: String,
+    },
     /// Confirm dialog before deletion.
-    ConfirmDeletePersonNote { person_id: String, note_key: String },
+    ConfirmDeletePersonNote {
+        person_id: String,
+        note_key: String,
+    },
     /// Cancel the note editor without saving.
     CancelPersonNote,
     /// Set the note_type selector in the editor.
@@ -731,4 +873,287 @@ pub(crate) enum AppMessage {
     AnniversariesLoaded(Vec<familybook::db::anniversaries::AnniversaryEntry>),
     /// Change the look-ahead window (days).
     AnniversariesSetWindow(u32),
+}
+
+impl From<UiMsg> for AppMessage {
+    fn from(value: UiMsg) -> Self {
+        Self::Ui(value)
+    }
+}
+
+impl From<ExplorerMsg> for AppMessage {
+    fn from(value: ExplorerMsg) -> Self {
+        Self::Explorer(value)
+    }
+}
+
+impl From<TreeMsg> for AppMessage {
+    fn from(value: TreeMsg) -> Self {
+        Self::Tree(value)
+    }
+}
+
+impl From<NotesMsg> for AppMessage {
+    fn from(value: NotesMsg) -> Self {
+        Self::Notes(value)
+    }
+}
+
+impl From<SourcesMsg> for AppMessage {
+    fn from(value: SourcesMsg) -> Self {
+        Self::Sources(value)
+    }
+}
+
+impl From<ProjectMsg> for AppMessage {
+    fn from(value: ProjectMsg) -> Self {
+        Self::Project(value)
+    }
+}
+
+impl From<DnaMsg> for AppMessage {
+    fn from(value: DnaMsg) -> Self {
+        match value {
+            DnaMsg::ToggleDnaPersonPicker => Self::ToggleDnaPersonPicker,
+            DnaMsg::ToggleDnaImportMenu => Self::ToggleDnaImportMenu,
+            DnaMsg::ToggleDnaExportMenu => Self::ToggleDnaExportMenu,
+            DnaMsg::DnaImportPickerSelectPerson(person_id) => {
+                Self::DnaImportPickerSelectPerson(person_id)
+            }
+            DnaMsg::OpenDnaImportPicker(tab) => Self::OpenDnaImportPicker(tab),
+            DnaMsg::ImportDnaMatchesFromFs => Self::ImportDnaMatchesFromFs,
+            DnaMsg::ImportTraitsCsv => Self::ImportTraitsCsv,
+            DnaMsg::SetDnaTab(tab) => Self::SetDnaTab(tab),
+            DnaMsg::ToggleDnaTabOverflow => Self::ToggleDnaTabOverflow,
+            DnaMsg::LoadTraitDb { filter, page } => Self::LoadTraitDb { filter, page },
+            DnaMsg::OpenTraitForm(index) => Self::OpenTraitForm(index),
+            DnaMsg::SetTraitDbPage(page) => Self::SetTraitDbPage(page),
+            DnaMsg::DismissTraitImportResult => Self::DismissTraitImportResult,
+            DnaMsg::SelectTraitRow(row) => Self::SelectTraitRow(row),
+            DnaMsg::DeleteTrait {
+                rsid,
+                category,
+                trait_name,
+                allele,
+            } => Self::DeleteTrait {
+                rsid,
+                category,
+                trait_name,
+                allele,
+            },
+            DnaMsg::CloseTraitForm => Self::CloseTraitForm,
+            DnaMsg::SetTraitFormCategory(category) => Self::SetTraitFormCategory(category),
+            DnaMsg::SaveTraitForm => Self::SaveTraitForm,
+            DnaMsg::SelectKinshipMatch(index) => Self::SelectKinshipMatch(index),
+            DnaMsg::ToggleKinshipPanel => Self::ToggleKinshipPanel,
+            DnaMsg::LoadSnpMarkers { filter, page } => Self::LoadSnpMarkers { filter, page },
+            DnaMsg::LoadRoh => Self::LoadRoh,
+            DnaMsg::LoadSnpGenomeStats => Self::LoadSnpGenomeStats,
+            DnaMsg::DownloadSnpAnnotations => Self::DownloadSnpAnnotations,
+            DnaMsg::SetChromosomesViewMode(mode) => Self::SetChromosomesViewMode(mode),
+            DnaMsg::SelectChromosome(chromosome) => Self::SelectChromosome(chromosome),
+            DnaMsg::SetSnpPage(page) => Self::SetSnpPage(page),
+            DnaMsg::DismissSnpAnnotResult => Self::DismissSnpAnnotResult,
+            DnaMsg::SelectSnpRow(index) => Self::SelectSnpRow(index),
+            DnaMsg::LoadSnpLibrary {
+                filter,
+                category,
+                page,
+            } => Self::LoadSnpLibrary {
+                filter,
+                category,
+                page,
+            },
+            DnaMsg::SetSnpLibCategory(category) => Self::SetSnpLibCategory(category),
+            DnaMsg::SetSnpLibPage(page) => Self::SetSnpLibPage(page),
+            DnaMsg::SelectSnpLibEntry(index) => Self::SelectSnpLibEntry(index),
+            DnaMsg::FetchSnpediaPage(rsid) => Self::FetchSnpediaPage(rsid),
+            DnaMsg::SnpediaPageResult { rsid, summary } => {
+                Self::SnpediaPageResult { rsid, summary }
+            }
+            DnaMsg::SelectBrowserChromosome(chromosome) => {
+                Self::SelectBrowserChromosome(chromosome)
+            }
+            DnaMsg::ComputeClusters => Self::ComputeClusters,
+            DnaMsg::ToggleClusterSingletons => Self::ToggleClusterSingletons,
+            DnaMsg::ConfirmRenameCluster(cluster_id) => Self::ConfirmRenameCluster(cluster_id),
+            DnaMsg::CancelRenameCluster => Self::CancelRenameCluster,
+            DnaMsg::SelectCluster(index) => Self::SelectCluster(index),
+            DnaMsg::BeginRenameCluster(cluster_id) => Self::BeginRenameCluster(cluster_id),
+            DnaMsg::SetClusterBranch { cluster_id, branch } => {
+                Self::SetClusterBranch { cluster_id, branch }
+            }
+            DnaMsg::ToggleMatchExcluded(match_name) => Self::ToggleMatchExcluded(match_name),
+            DnaMsg::GenerateMrcaHypotheses { case_id, person_id } => {
+                Self::GenerateMrcaHypotheses { case_id, person_id }
+            }
+            DnaMsg::SetHypothesesFilter { filter } => Self::SetHypothesesFilter { filter },
+            DnaMsg::SelectHypothesis { index } => Self::SelectHypothesis { index },
+            DnaMsg::SetCompareHypothesis { index } => Self::SetCompareHypothesis { index },
+            DnaMsg::SetHypothesisStatus {
+                hypothesis_id,
+                status,
+            } => Self::SetHypothesisStatus {
+                hypothesis_id,
+                status,
+            },
+            DnaMsg::ToggleCaseForm => Self::ToggleCaseForm,
+            DnaMsg::NewCase {
+                person_id,
+                title,
+                objective,
+            } => Self::NewCase {
+                person_id,
+                title,
+                objective,
+            },
+            DnaMsg::CaseCreated { case } => Self::CaseCreated { case },
+            DnaMsg::SelectCase { index } => Self::SelectCase { index },
+            DnaMsg::CasesLoaded { person_id, cases } => Self::CasesLoaded { person_id, cases },
+            DnaMsg::SetCaseStatus { case_id, status } => Self::SetCaseStatus { case_id, status },
+            DnaMsg::AddMatchToCase {
+                case_id,
+                match_name,
+            } => Self::AddMatchToCase {
+                case_id,
+                match_name,
+            },
+            DnaMsg::RemoveMatchFromCase {
+                case_id,
+                match_name,
+            } => Self::RemoveMatchFromCase {
+                case_id,
+                match_name,
+            },
+            DnaMsg::AddCaseNote { case_id, text } => Self::AddCaseNote { case_id, text },
+            DnaMsg::CaseMatchesLoaded { case_id, matches } => {
+                Self::CaseMatchesLoaded { case_id, matches }
+            }
+            DnaMsg::LoadCaseHistory { case_id } => Self::LoadCaseHistory { case_id },
+            DnaMsg::CaseHistoryLoaded { case_id, events } => {
+                Self::CaseHistoryLoaded { case_id, events }
+            }
+            DnaMsg::RunConflictDetection { person_id } => Self::RunConflictDetection { person_id },
+            DnaMsg::ConflictsLoaded {
+                person_id,
+                conflicts,
+            } => Self::ConflictsLoaded {
+                person_id,
+                conflicts,
+            },
+            DnaMsg::SetConflictStatus {
+                conflict_id,
+                status,
+            } => Self::SetConflictStatus {
+                conflict_id,
+                status,
+            },
+            DnaMsg::ImportHaplogroupDb(kind) => Self::ImportHaplogroupDb(kind),
+            DnaMsg::HaplogroupDbImported(msg) => Self::HaplogroupDbImported(msg),
+            DnaMsg::ComputeHaplogroups => Self::ComputeHaplogroups,
+            DnaMsg::HaplogroupsComputed(result) => Self::HaplogroupsComputed(result),
+            DnaMsg::DismissHaplogroupResult => Self::DismissHaplogroupResult,
+            DnaMsg::ExportDnaCsv => Self::ExportDnaCsv,
+            DnaMsg::ExportDnaMatchesCsv => Self::ExportDnaMatchesCsv,
+            DnaMsg::ExportDnaSegmentsCsv => Self::ExportDnaSegmentsCsv,
+            DnaMsg::ExportDnaTraitsCsv => Self::ExportDnaTraitsCsv,
+            DnaMsg::ExportDnaEthnicityCsv => Self::ExportDnaEthnicityCsv,
+            DnaMsg::DnaExportDone(msg) => Self::DnaExportDone(msg),
+            DnaMsg::SetMatchesSort(column) => Self::SetMatchesSort(column),
+            DnaMsg::SetMatchesViewMode(mode) => Self::SetMatchesViewMode(mode),
+            DnaMsg::ToggleMatchWorkQueue => Self::ToggleMatchWorkQueue,
+            DnaMsg::ToggleXDnaFilter => Self::ToggleXDnaFilter,
+            DnaMsg::SetMatchesFilter(query) => Self::SetMatchesFilter(query),
+            DnaMsg::SelectMatch(match_name) => Self::SelectMatch(match_name),
+            DnaMsg::SetMatchesPage(page) => Self::SetMatchesPage(page),
+            DnaMsg::SetAnalysisSubTab(tab) => Self::SetAnalysisSubTab(tab),
+            DnaMsg::SuggestMatchLinks { match_name } => Self::SuggestMatchLinks { match_name },
+            DnaMsg::AcceptMatchLink {
+                match_name,
+                candidate_person_id,
+            } => Self::AcceptMatchLink {
+                match_name,
+                candidate_person_id,
+            },
+            DnaMsg::RejectMatchLink {
+                match_name,
+                candidate_person_id,
+            } => Self::RejectMatchLink {
+                match_name,
+                candidate_person_id,
+            },
+            DnaMsg::DeferMatchLink { match_name } => Self::DeferMatchLink { match_name },
+            DnaMsg::MatchLinksLoaded {
+                match_name,
+                candidates,
+                status_map,
+            } => Self::MatchLinksLoaded {
+                match_name,
+                candidates,
+                status_map,
+            },
+            DnaMsg::RecalculateMatchPriorities { person_id } => {
+                Self::RecalculateMatchPriorities { person_id }
+            }
+            DnaMsg::MatchPrioritiesLoaded {
+                person_id,
+                scores,
+                reasons,
+                analyzed,
+            } => Self::MatchPrioritiesLoaded {
+                person_id,
+                scores,
+                reasons,
+                analyzed,
+            },
+            DnaMsg::ToggleMatchAnalyzed {
+                person_id,
+                match_name,
+            } => Self::ToggleMatchAnalyzed {
+                person_id,
+                match_name,
+            },
+            DnaMsg::AddCompareKit { person_id, name } => Self::AddCompareKit { person_id, name },
+            DnaMsg::RemoveCompareKit(index) => Self::RemoveCompareKit(index),
+            DnaMsg::SetCompareChrFilter(chromosome) => Self::SetCompareChrFilter(chromosome),
+            DnaMsg::CompareKitsLoaded(segs) => Self::CompareKitsLoaded(segs),
+            DnaMsg::MrcaHypothesesLoaded {
+                case_id,
+                hypotheses,
+            } => Self::MrcaHypothesesLoaded {
+                case_id,
+                hypotheses,
+            },
+        }
+    }
+}
+
+impl From<MediaMsg> for AppMessage {
+    fn from(value: MediaMsg) -> Self {
+        Self::Media(value)
+    }
+}
+
+impl From<SyncMsg> for AppMessage {
+    fn from(value: SyncMsg) -> Self {
+        Self::Sync(value)
+    }
+}
+
+impl From<FactsMsg> for AppMessage {
+    fn from(value: FactsMsg) -> Self {
+        Self::Facts(value)
+    }
+}
+
+impl From<HistoricalMsg> for AppMessage {
+    fn from(value: HistoricalMsg) -> Self {
+        Self::Historical(value)
+    }
+}
+
+impl From<BookMsg> for AppMessage {
+    fn from(value: BookMsg) -> Self {
+        Self::Book(value)
+    }
 }

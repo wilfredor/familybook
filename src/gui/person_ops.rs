@@ -88,7 +88,7 @@ impl GpuiRoot {
         self.explorer.descendants_expanded = false;
         self.explorer.person_siblings = snapshot.siblings;
         // Load marriage facts for the newly loaded person.
-        self.handle_message(crate::gui::messages::AppMessage::LoadMarriageFacts, cx);
+        self.handle_message(crate::gui::messages::FactsMsg::LoadMarriageFacts, cx);
     }
 
     pub(crate) fn load_person_detail_for_id(&mut self, person_id: String, cx: &mut Context<Self>) {
