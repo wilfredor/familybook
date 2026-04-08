@@ -46,7 +46,7 @@ trait SyncRepository: Send + Sync {
         run_id: i64,
         person_id: &str,
         bundle: SyncFetchBundle,
-    ) -> Result<crate::sync::tree_import::PersistCounts>;
+    ) -> Result<crate::db::import::PersistCounts>;
     fn finalize_sync_run(&self, run_id: i64, status: &str, synced_count: u32) -> Result<()>;
 }
 
@@ -93,18 +93,55 @@ impl SyncRepository for SqliteSyncRepository {
         run_id: i64,
         person_id: &str,
         bundle: SyncFetchBundle,
-    ) -> Result<crate::sync::tree_import::PersistCounts> {
-        let stats = crate::sync::tree_import::persist_person_bundle_for_incremental_sync(
-            &self.db_path,
+    ) -> Result<crate::db::import::PersistCounts> {
+        let normalized_person_id = person_id.trim().to_uppercase();
+        if normalized_person_id.is_empty() {
+            anyhow::bail!("empty person_id in persist_bundle_and_snapshot");
+        }
+
+        use crate::sync::tree_import_helpers::parse_relation_index;
+        let relations = crate::sync::tree_import::CachedRelations {
+            payload: bundle.relationships_payload.clone(),
+            index: parse_relation_index(&bundle.relationships_payload, &normalized_person_id),
+        };
+
+        let mut conn = db::open_connection(&self.db_path)?;
+        // A single IMMEDIATE transaction covers person data + snapshot + queue status,
+        // so the DB is never left in a half-persisted state if any step fails.
+        let tx = conn
+            .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+            .context("open atomic sync transaction")?;
+
+        let stats = crate::db::import::persist_person_bundle_in_tx(
+            &tx,
             run_id,
-            person_id,
+            &normalized_person_id,
             &bundle.person,
-            &bundle.relationships_payload,
+            &relations,
             &bundle.notes,
             &bundle.sources,
             &bundle.memories,
         )?;
-        persist_sync_snapshot(&self.db_path, run_id, person_id, &bundle.snapshot)?;
+
+        // Store snapshot payload and mark queue entry done inside the same transaction.
+        let payload_json =
+            serde_json::to_string(&bundle.snapshot).context("serialize sync snapshot")?;
+        tx.execute(
+            "UPDATE sync_queue SET payload_json = ?1, last_error = NULL
+             WHERE run_id = ?2 AND person_id = ?3",
+            rusqlite::params![payload_json, run_id, person_id],
+        )
+        .with_context(|| format!("update queue payload for person {person_id}"))?;
+
+        let now = db::events::utc_now();
+        tx.execute(
+            "UPDATE sync_queue SET status = 'done', completed_at = ?1, last_error = NULL
+             WHERE person_id = ?2 AND status IN ('pending', 'in_progress')",
+            rusqlite::params![now, person_id],
+        )
+        .with_context(|| format!("mark sync_queue done for person {person_id}"))?;
+
+        tx.commit().context("commit atomic sync transaction")?;
         Ok(stats)
     }
 
@@ -328,7 +365,7 @@ pub async fn run_sync_worker(
 
 enum PersonSyncOutcome {
     Cancelled,
-    Synced(crate::sync::tree_import::PersistCounts),
+    Synced(crate::db::import::PersistCounts),
     Failed(String),
 }
 
@@ -465,27 +502,3 @@ fn mark_queue_failed(db_path: &Path, run_id: i64, person_id: &str, error: &str) 
     Ok(())
 }
 
-fn persist_sync_snapshot(
-    db_path: &Path,
-    run_id: i64,
-    person_id: &str,
-    snapshot: &serde_json::Value,
-) -> Result<()> {
-    let conn = db::open_connection(db_path)?;
-
-    let payload_json = serde_json::to_string(snapshot).context("serialize sync snapshot")?;
-    conn.execute(
-        "
-        UPDATE sync_queue
-        SET payload_json = ?1,
-            last_error = NULL
-        WHERE run_id = ?2
-          AND person_id = ?3
-        ",
-        rusqlite::params![payload_json, run_id, person_id],
-    )
-    .with_context(|| format!("update queue payload for person {person_id}"))?;
-
-    db::sync::mark_sync_done(&conn, person_id)?;
-    Ok(())
-}

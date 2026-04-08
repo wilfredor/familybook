@@ -34,50 +34,57 @@ pub fn list_dna_traits(
 ) -> Result<(Vec<DnaTraitEntry>, usize)> {
     let offset = page * page_size;
 
-    let (count_sql, rows_sql) = if filter.is_empty() {
-        (
-            "SELECT COUNT(*) FROM dna_traits".to_string(),
-            format!(
-                "SELECT rsid, category, trait_name, allele, effect, confidence, source_url
-                 FROM dna_traits
-                 ORDER BY category, trait_name, rsid
-                 LIMIT {page_size} OFFSET {offset}"
-            ),
-        )
+    let pat = format!("%{filter}%");
+
+    let total: usize = if filter.is_empty() {
+        conn.query_row("SELECT COUNT(*) FROM dna_traits", [], |r| r.get::<_, i64>(0))
+            .context("count dna_traits")? as usize
     } else {
-        let pat = format!("%{filter}%");
-        let where_clause =
-            format!("WHERE rsid LIKE '{pat}' OR trait_name LIKE '{pat}' OR effect LIKE '{pat}'");
-        (
-            format!("SELECT COUNT(*) FROM dna_traits {where_clause}"),
-            format!(
-                "SELECT rsid, category, trait_name, allele, effect, confidence, source_url
-                 FROM dna_traits {where_clause}
-                 ORDER BY category, trait_name, rsid
-                 LIMIT {page_size} OFFSET {offset}"
-            ),
+        conn.query_row(
+            "SELECT COUNT(*) FROM dna_traits \
+             WHERE rsid LIKE ?1 OR trait_name LIKE ?1 OR effect LIKE ?1",
+            [&pat],
+            |r| r.get::<_, i64>(0),
         )
+        .context("count dna_traits")? as usize
     };
 
-    let total: usize = conn
-        .query_row(&count_sql, [], |r| r.get::<_, i64>(0))
-        .context("count dna_traits")? as usize;
-
-    let mut stmt = conn.prepare(&rows_sql).context("prepare list_dna_traits")?;
-    let rows = stmt
-        .query_map([], |row| {
-            Ok(DnaTraitEntry {
-                rsid: row.get(0)?,
-                category: row.get(1)?,
-                trait_name: row.get(2)?,
-                allele: row.get(3)?,
-                effect: row.get(4)?,
-                confidence: row.get(5)?,
-                source_url: row.get(6)?,
-            })
+    let map_row = |row: &rusqlite::Row<'_>| {
+        Ok(DnaTraitEntry {
+            rsid: row.get(0)?,
+            category: row.get(1)?,
+            trait_name: row.get(2)?,
+            allele: row.get(3)?,
+            effect: row.get(4)?,
+            confidence: row.get(5)?,
+            source_url: row.get(6)?,
         })
-        .context("query list_dna_traits")?
-        .collect::<rusqlite::Result<Vec<_>>>()
+    };
+
+    let rows = if filter.is_empty() {
+        let sql = format!(
+            "SELECT rsid, category, trait_name, allele, effect, confidence, source_url
+             FROM dna_traits
+             ORDER BY category, trait_name, rsid
+             LIMIT {page_size} OFFSET {offset}"
+        );
+        let mut stmt = conn.prepare(&sql).context("prepare list_dna_traits")?;
+        stmt.query_map([], map_row)
+            .context("query list_dna_traits")?
+            .collect::<rusqlite::Result<Vec<_>>>()
+    } else {
+        let sql = format!(
+            "SELECT rsid, category, trait_name, allele, effect, confidence, source_url
+             FROM dna_traits
+             WHERE rsid LIKE ?1 OR trait_name LIKE ?1 OR effect LIKE ?1
+             ORDER BY category, trait_name, rsid
+             LIMIT {page_size} OFFSET {offset}"
+        );
+        let mut stmt = conn.prepare(&sql).context("prepare list_dna_traits")?;
+        stmt.query_map([&pat], map_row)
+            .context("query list_dna_traits")?
+            .collect::<rusqlite::Result<Vec<_>>>()
+    }
         .context("collect list_dna_traits")?;
 
     Ok((rows, total))

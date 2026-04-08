@@ -8,7 +8,8 @@ use crate::db;
 use crate::db::{external_ids, person_facts_v2, person_names};
 use crate::sync::familysearch::{MemoryData, NoteData, PersonData, SourceData};
 use crate::sync::fs_mapper;
-use crate::sync::tree_import::{CachedRelations, ImportSummary, PersistCounts, TreeImportRequest};
+use crate::sync::tree_import::{CachedRelations, ImportSummary, TreeImportRequest};
+pub use crate::sync::tree_import::PersistCounts;
 use crate::sync::tree_import_helpers::parse_relation_index;
 use crate::sync::tree_import_persist::{
     persist_media_items, persist_memories, persist_notes, persist_relationships, persist_sources,
@@ -145,9 +146,14 @@ pub fn persist_person_bundle_for_incremental_sync(
     )
 }
 
+/// Core bundle persistence logic operating on an already-open connection.
+///
+/// This does NOT open a transaction — the caller is responsible for wrapping
+/// the call in a transaction or savepoint so it can be composed atomically
+/// with other operations (e.g. snapshot persistence and queue status update).
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn persist_person_bundle(
-    db_path: &Path,
+pub(crate) fn persist_person_bundle_in_tx(
+    conn: &rusqlite::Connection,
     run_id: i64,
     person_id: &str,
     person: &PersonData,
@@ -156,8 +162,6 @@ pub(crate) fn persist_person_bundle(
     sources: &[SourceData],
     memories: &[MemoryData],
 ) -> Result<PersistCounts> {
-    let mut conn = db::open_connection(db_path)?;
-    let tx = conn.transaction().context("open import transaction")?;
     let now = db::events::utc_now();
     let mut counts = PersistCounts::default();
 
@@ -178,7 +182,7 @@ pub(crate) fn persist_person_bundle(
     let death_date = read_string(&person.raw, "/display/deathDate");
     let death_place = read_string(&person.raw, "/display/deathPlace");
 
-    tx.execute(
+    conn.execute(
         "
         INSERT INTO persons(
             person_id, name, gender, lifespan, birth_date, birth_place,
@@ -211,7 +215,7 @@ pub(crate) fn persist_person_bundle(
     )
     .with_context(|| format!("upsert person {person_id}"))?;
 
-    tx.execute(
+    conn.execute(
         "DELETE FROM person_facts WHERE person_id = ?1",
         params![&persisted_person_id],
     )
@@ -221,19 +225,19 @@ pub(crate) fn persist_person_bundle(
     // Structured tables: person_names, person_facts_v2, person_external_ids
     // This is the canonical path for FamilySearch.
     // -----------------------------------------------------------------------
-    persist_domain_tables(&*tx, &persisted_person_id, &person.raw)?;
+    persist_domain_tables(conn, &persisted_person_id, &person.raw)?;
 
     counts.relationships =
-        persist_relationships(&*tx, person_id, &persisted_person_id, relations, &now)?;
+        persist_relationships(conn, person_id, &persisted_person_id, relations, &now)?;
 
-    counts.notes = persist_notes(&*tx, person_id, &persisted_person_id, notes, &now)?;
+    counts.notes = persist_notes(conn, person_id, &persisted_person_id, notes, &now)?;
 
-    counts.sources = persist_sources(&*tx, person_id, &persisted_person_id, sources, &now)?;
+    counts.sources = persist_sources(conn, person_id, &persisted_person_id, sources, &now)?;
 
-    counts.memories = persist_memories(&*tx, person_id, &persisted_person_id, memories, &now)?;
+    counts.memories = persist_memories(conn, person_id, &persisted_person_id, memories, &now)?;
 
     let (media_count, has_portrait) = persist_media_items(
-        &*tx,
+        conn,
         person_id,
         &persisted_person_id,
         &person.raw,
@@ -243,7 +247,7 @@ pub(crate) fn persist_person_bundle(
     )?;
     counts.media = media_count;
 
-    tx.execute(
+    conn.execute(
         "
         INSERT INTO person_sync_state(
             person_id,
@@ -274,7 +278,7 @@ pub(crate) fn persist_person_bundle(
     )
     .with_context(|| format!("upsert person_sync_state for {person_id}"))?;
 
-    tx.execute(
+    conn.execute(
         "
         INSERT INTO metadata(key, value)
         VALUES('last_sync_at', ?1)
@@ -284,6 +288,27 @@ pub(crate) fn persist_person_bundle(
     )
     .context("upsert metadata.last_sync_at")?;
 
+    Ok(counts)
+}
+
+/// Convenience wrapper that opens its own connection, wraps in a transaction,
+/// and commits. Use [`persist_person_bundle_in_tx`] when composing multiple
+/// operations atomically.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn persist_person_bundle(
+    db_path: &Path,
+    run_id: i64,
+    person_id: &str,
+    person: &PersonData,
+    relations: &CachedRelations,
+    notes: &[NoteData],
+    sources: &[SourceData],
+    memories: &[MemoryData],
+) -> Result<PersistCounts> {
+    let mut conn = db::open_connection(db_path)?;
+    let tx = conn.transaction().context("open import transaction")?;
+    let counts =
+        persist_person_bundle_in_tx(&tx, run_id, person_id, person, relations, notes, sources, memories)?;
     tx.commit().context("commit import transaction")?;
     Ok(counts)
 }

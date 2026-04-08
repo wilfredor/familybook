@@ -71,9 +71,13 @@ pub fn mark_sync_done(conn: &Connection, person_id: &str) -> Result<()> {
     Ok(())
 }
 
-/// Reset all previously-failed queue entries back to 'pending' so they are retried.
+/// Reset failed and stale in-progress queue entries back to 'pending' so they are retried.
 /// Called at the start of each sync run so that transient failures (network errors,
 /// malformed API responses, etc.) are automatically retried on the next sync.
+///
+/// Entries left as 'in_progress' from a previous interrupted run are also reset,
+/// since the atomic transaction guarantee means a partial in_progress entry indicates
+/// an unexpected process termination rather than an ongoing sync.
 pub fn reset_failed_queue_entries(conn: &Connection) -> Result<usize> {
     let now = crate::db::events::utc_now();
     let changed = conn
@@ -85,11 +89,11 @@ pub fn reset_failed_queue_entries(conn: &Connection) -> Result<usize> {
                 completed_at = NULL,
                 last_error = NULL,
                 available_at = ?1
-            WHERE status = 'failed'
+            WHERE status IN ('failed', 'in_progress')
             ",
             params![now],
         )
-        .context("reset failed sync_queue entries")?;
+        .context("reset failed/stale sync_queue entries")?;
     Ok(changed)
 }
 

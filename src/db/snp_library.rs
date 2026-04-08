@@ -44,19 +44,24 @@ pub fn query_snp_library(
 ) -> Result<(Vec<SnpLibraryEntry>, usize)> {
     let offset = page * page_size;
 
-    // Build WHERE conditions
+    // Build WHERE conditions with parameterized placeholders
     let mut conditions: Vec<String> = Vec::new();
+    let mut bind_params: Vec<String> = Vec::new();
+    let mut arg_idx = 1usize;
 
     if !filter.is_empty() {
-        let pat = filter.replace('\'', "''"); // basic SQL escape
+        let pat = format!("%{filter}%");
         conditions.push(format!(
-            "(dt.rsid LIKE '%{pat}%' OR COALESCE(a.gene,'') LIKE '%{pat}%'
-              OR dt.trait_name LIKE '%{pat}%' OR dt.effect LIKE '%{pat}%')"
+            "(dt.rsid LIKE ?{arg_idx} OR COALESCE(a.gene,'') LIKE ?{arg_idx} \
+              OR dt.trait_name LIKE ?{arg_idx} OR dt.effect LIKE ?{arg_idx})"
         ));
+        bind_params.push(pat);
+        arg_idx += 1;
     }
     if !category.is_empty() {
-        let cat = category.replace('\'', "''");
-        conditions.push(format!("dt.category = '{cat}'"));
+        conditions.push(format!("dt.category = ?{arg_idx}"));
+        bind_params.push(category.to_string());
+        // arg_idx += 1;  // would be needed if more params were added below
     }
 
     let where_clause = if conditions.is_empty() {
@@ -77,7 +82,11 @@ pub fn query_snp_library(
     );
 
     let total: usize = conn
-        .query_row(&count_sql, [], |r| r.get::<_, i64>(0))
+        .query_row(
+            &count_sql,
+            rusqlite::params_from_iter(bind_params.iter()),
+            |r| r.get::<_, i64>(0),
+        )
         .context("count snp_library")?
         .try_into()
         .unwrap_or(0);
@@ -115,7 +124,7 @@ pub fn query_snp_library(
         .prepare(&rows_sql)
         .context("prepare snp_library query")?;
     let rows = stmt
-        .query_map([], |r| {
+        .query_map(rusqlite::params_from_iter(bind_params.iter()), |r| {
             Ok(SnpLibraryEntry {
                 rsid: r.get(0)?,
                 gene: r.get(1)?,
