@@ -69,7 +69,7 @@ fn generate_book_markdown_spanish_contains_expected_sections() -> Result<()> {
         [],
     )?;
 
-    let md = generate_book_markdown(&conn, Some("ROOT"), "es")?;
+    let md = generate_book_markdown(&conn, Some("ROOT"), "es", None)?;
 
     assert!(md.contains("# Libro Genealógico"));
     assert!(md.contains("## Tabla de Contenidos"));
@@ -88,7 +88,7 @@ fn generate_book_markdown_english_uses_english_title() -> Result<()> {
     let (_tmp, conn) = setup_db()?;
     insert_person(&conn, "ROOT", "Root Person")?;
 
-    let md = generate_book_markdown(&conn, Some("ROOT"), "en")?;
+    let md = generate_book_markdown(&conn, Some("ROOT"), "en", None)?;
 
     assert!(md.contains("# Genealogical Book of Root Person"));
     assert!(md.contains("## Table of Contents"));
@@ -99,7 +99,7 @@ fn generate_book_markdown_english_uses_english_title() -> Result<()> {
 fn generate_book_markdown_empty_db_still_returns_title() -> Result<()> {
     let (_tmp, conn) = setup_db()?;
 
-    let md = generate_book_markdown(&conn, None, "es")?;
+    let md = generate_book_markdown(&conn, None, "es", None)?;
 
     assert!(!md.trim().is_empty());
     assert!(md.contains("# Libro Genealógico de Desconocido"));
@@ -114,7 +114,7 @@ fn generate_book_markdown_missing_root_falls_back_to_alphabetical_first_person()
     insert_person(&conn, "P-002", "Zulu Person")?;
     insert_person(&conn, "P-001", "Alpha Person")?;
 
-    let md = generate_book_markdown(&conn, Some("MISSING"), "es")?;
+    let md = generate_book_markdown(&conn, Some("MISSING"), "es", None)?;
 
     assert!(md.contains("# Libro Genealógico de Alpha Person"));
     Ok(())
@@ -132,7 +132,7 @@ fn generate_book_markdown_reads_structured_facts_when_available() -> Result<()> 
         [],
     )?;
 
-    let md = generate_book_markdown(&conn, Some("ROOT"), "es")?;
+    let md = generate_book_markdown(&conn, Some("ROOT"), "es", None)?;
 
     assert!(md.contains("- **Ocupación:** 1930 · Caracas · Carpintero"));
     Ok(())

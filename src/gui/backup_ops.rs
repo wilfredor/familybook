@@ -396,6 +396,107 @@ impl GpuiRoot {
         Ok(())
     }
 
+    /// Exporta el libro en el formato seleccionado en BookConfig (F8).
+    pub(crate) fn export_book_with_format(&mut self) -> Result<()> {
+        use crate::gui::state::book_state::{BookExportMode, BookOutputFormat};
+
+        let Some(md) = self.book_markdown.clone() else {
+            anyhow::bail!("book not yet generated");
+        };
+
+        let pandoc = "/opt/homebrew/bin/pandoc";
+        if !std::path::Path::new(pandoc).exists() {
+            anyhow::bail!("pandoc not available at {pandoc}");
+        }
+
+        let output_format = self.book_config.output_format;
+        let export_mode = self.book_config.export_mode;
+
+        let (default_name, pandoc_format) = match output_format {
+            BookOutputFormat::Pdf  => ("familybook.pdf",  "pdf"),
+            BookOutputFormat::Word => ("familybook.docx", "docx"),
+            BookOutputFormat::Epub => ("familybook.epub", "epub"),
+        };
+
+        // Use pre-chosen path (set before async generation) or show file picker.
+        let path = if let Some(p) = self.book_export_path.take() {
+            p
+        } else {
+            let Some(p) = pick_save_path(default_name) else {
+                return Ok(());
+            };
+            p
+        };
+
+        let path_str = path.to_str().unwrap_or(default_name).to_string();
+
+        let mut args: Vec<String> = vec![
+            "--standalone".into(),
+            "-f".into(), "markdown".into(),
+            "-t".into(), pandoc_format.into(),
+            "-o".into(), path_str.clone(),
+        ];
+
+        // PDF engine — tectonic available locally, no pdflatex needed
+        if output_format == BookOutputFormat::Pdf {
+            args.push("--pdf-engine=tectonic".into());
+        }
+
+        // Mode-specific options
+        match export_mode {
+            BookExportMode::Print => {
+                args.extend([
+                    "--variable=geometry:margin=2.5cm".into(),
+                    "--variable=fontsize:12pt".into(),
+                    "--variable=linestretch:1.5".into(),
+                ]);
+            }
+            BookExportMode::Editable => {
+                if output_format == BookOutputFormat::Pdf {
+                    args.extend([
+                        "--variable=colorlinks:true".into(),
+                        "--variable=linkcolor:blue".into(),
+                    ]);
+                }
+            }
+            BookExportMode::TechnicalWithAppendix => {
+                args.extend([
+                    "--toc".into(),
+                    "--toc-depth=2".into(),
+                    "--number-sections".into(),
+                ]);
+            }
+            BookExportMode::SummaryToShare => {
+                args.extend([
+                    "--variable=fontsize:10pt".into(),
+                    "--variable=geometry:margin=1.5cm".into(),
+                ]);
+            }
+            BookExportMode::Reading | BookExportMode::Epub => {}
+        }
+
+        use std::io::Write;
+        let mut child = std::process::Command::new(pandoc)
+            .args(&args)
+            .stdin(std::process::Stdio::piped())
+            .spawn()
+            .context("start pandoc")?;
+
+        if let Some(stdin) = child.stdin.as_mut() {
+            stdin.write_all(md.as_bytes()).context("write markdown to pandoc")?;
+        }
+
+        let status = child.wait().context("wait for pandoc")?;
+        if !status.success() {
+            anyhow::bail!("pandoc exited with status: {status}");
+        }
+
+        let _ = open::that_detached(&path);
+        let t = i18n::t(self.lang);
+        self.set_info(format!("{}: {}", t.book_pdf_saved, path.display()));
+        Ok(())
+    }
+
     pub(crate) fn export_fbook(&mut self, cx: &mut Context<GpuiRoot>) {
         let default_name = {
             use std::time::{SystemTime, UNIX_EPOCH};

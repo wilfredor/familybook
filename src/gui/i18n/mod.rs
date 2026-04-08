@@ -110,6 +110,93 @@ pub struct Translations {
     pub book_regen: &'static str,
     pub book_regenerating: &'static str,
     pub book_save_pdf: &'static str,
+    // F1: form labels
+    pub book_form_type: &'static str,
+    pub book_form_base: &'static str,
+    pub book_form_scope: &'static str,
+    pub book_form_detail: &'static str,
+    pub book_form_photos: &'static str,
+    pub book_form_docs: &'static str,
+    pub book_form_tree: &'static str,
+    pub book_form_dna: &'static str,
+    pub book_form_format: &'static str,
+    pub book_form_advanced: &'static str,
+    pub book_form_generate: &'static str,
+    // F1: BookType options
+    pub book_type_family_general: &'static str,
+    pub book_type_ancestors: &'static str,
+    pub book_type_descendants: &'static str,
+    pub book_type_by_surname: &'static str,
+    pub book_type_chronological: &'static str,
+    pub book_type_with_dna: &'static str,
+    // F1: BookBase options
+    pub book_base_main_person: &'static str,
+    pub book_base_couple: &'static str,
+    pub book_base_family: &'static str,
+    pub book_base_branch: &'static str,
+    pub book_base_surname: &'static str,
+    // F1: BookScope options
+    pub book_scope_short: &'static str,
+    pub book_scope_medium: &'static str,
+    pub book_scope_complete: &'static str,
+    // F1: BookDetailLevel options
+    pub book_detail_summary: &'static str,
+    pub book_detail_standard: &'static str,
+    pub book_detail_detailed: &'static str,
+    pub book_detail_documentary: &'static str,
+    // F1: BookDnaLevel options
+    pub book_dna_none: &'static str,
+    pub book_dna_summary: &'static str,
+    pub book_dna_extended: &'static str,
+    // F1: BookOutputFormat options
+    pub book_format_pdf: &'static str,
+    pub book_format_word: &'static str,
+    pub book_format_epub: &'static str,
+    // F2: advanced panel
+    pub book_adv_organization: &'static str,
+    pub book_adv_coverage: &'static str,
+    pub book_adv_uncertain: &'static str,
+    pub book_adv_doc_evidence: &'static str,
+    pub book_adv_visual: &'static str,
+    pub book_adv_dna: &'static str,
+    pub book_adv_export_mode: &'static str,
+    // F2: BookOrganization
+    pub book_org_by_generation: &'static str,
+    pub book_org_by_family: &'static str,
+    pub book_org_by_lineage: &'static str,
+    pub book_org_chronological: &'static str,
+    pub book_org_by_surname: &'static str,
+    // F2: BookCoverage
+    pub book_cov_direct_only: &'static str,
+    pub book_cov_near_collateral: &'static str,
+    pub book_cov_all_branches: &'static str,
+    // F2: BookUncertainData
+    pub book_unc_hide: &'static str,
+    pub book_unc_show_with_mark: &'static str,
+    pub book_unc_move_to_appendix: &'static str,
+    // F2: BookDocEvidence
+    pub book_doc_no_notes: &'static str,
+    pub book_doc_simple_refs: &'static str,
+    pub book_doc_full_refs: &'static str,
+    pub book_doc_attach: &'static str,
+    // F2: BookVisualMaterial
+    pub book_vis_few: &'static str,
+    pub book_vis_balanced: &'static str,
+    pub book_vis_prioritize_tree: &'static str,
+    pub book_vis_maps: &'static str,
+    pub book_vis_doc_gallery: &'static str,
+    // F2: BookAdvancedDna
+    pub book_adna_disabled: &'static str,
+    pub book_adna_summary: &'static str,
+    pub book_adna_detailed: &'static str,
+    pub book_adna_technical: &'static str,
+    // F2: BookExportMode
+    pub book_exp_reading: &'static str,
+    pub book_exp_editable: &'static str,
+    pub book_exp_epub: &'static str,
+    pub book_exp_print: &'static str,
+    pub book_exp_technical: &'static str,
+    pub book_exp_summary_share: &'static str,
 
     // ── Settings view ─────────────────────────────────────────────────────────
     pub settings_title: &'static str,
@@ -720,6 +807,8 @@ pub struct Translations {
     // ── Book ──────────────────────────────────────────────────────────────────
     pub book_pandoc_missing: &'static str,
     pub book_pdf_saved: &'static str,
+    pub book_save_format: &'static str,
+    pub book_export_saved: &'static str,
 
     // ── Explorer header ───────────────────────────────────────────────────────
     pub col_fs_label: &'static str,

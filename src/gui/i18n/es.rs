@@ -75,13 +75,100 @@ pub(super) static ES: Translations = Translations {
     database_label: "Base de datos",
 
     // Book
-    book_title: "Book de familia",
-    book_loading: "Cargando libro...",
-    book_empty: "No hay libro generado.",
-    book_ready: "Libro listo. Haz clic en \"Guardar PDF\" para exportar.",
+    book_title: "Generar libro",
+    book_loading: "Generando libro...",
+    book_empty: "Configura el libro y haz clic en \"Generar\".",
+    book_ready: "Libro listo.",
     book_regen: "↺ Regenerar",
-    book_regenerating: "↺ Regenerando...",
+    book_regenerating: "↺ Generando...",
     book_save_pdf: "Guardar PDF",
+    // F1: form labels
+    book_form_type: "Tipo de libro",
+    book_form_base: "Persona o rama base",
+    book_form_scope: "Alcance",
+    book_form_detail: "Nivel de detalle",
+    book_form_photos: "Incluir fotos",
+    book_form_docs: "Incluir documentos",
+    book_form_tree: "Incluir árbol gráfico",
+    book_form_dna: "Incluir ADN",
+    book_form_format: "Formato de salida",
+    book_form_advanced: "Opciones avanzadas",
+    book_form_generate: "Generar libro",
+    // F1: BookType options
+    book_type_family_general: "Familiar general",
+    book_type_ancestors: "Antepasados",
+    book_type_descendants: "Descendientes",
+    book_type_by_surname: "Por apellido",
+    book_type_chronological: "Cronológico",
+    book_type_with_dna: "Con ADN",
+    // F1: BookBase options
+    book_base_main_person: "Persona principal",
+    book_base_couple: "Pareja",
+    book_base_family: "Familia",
+    book_base_branch: "Rama",
+    book_base_surname: "Apellido",
+    // F1: BookScope options
+    book_scope_short: "Corto",
+    book_scope_medium: "Medio",
+    book_scope_complete: "Completo",
+    // F1: BookDetailLevel options
+    book_detail_summary: "Resumen",
+    book_detail_standard: "Estándar",
+    book_detail_detailed: "Detallado",
+    book_detail_documentary: "Documental",
+    // F1: BookDnaLevel options
+    book_dna_none: "Sin ADN",
+    book_dna_summary: "Resumen",
+    book_dna_extended: "Análisis ampliado",
+    // F1: BookOutputFormat options
+    book_format_pdf: "PDF",
+    book_format_word: "Word (.docx)",
+    book_format_epub: "ePub",
+    // F2: advanced panel
+    book_adv_organization: "Organización",
+    book_adv_coverage: "Cobertura",
+    book_adv_uncertain: "Datos inciertos",
+    book_adv_doc_evidence: "Evidencia documental",
+    book_adv_visual: "Material visual",
+    book_adv_dna: "ADN avanzado",
+    book_adv_export_mode: "Exportación ampliada",
+    // F2: BookOrganization
+    book_org_by_generation: "Por generaciones",
+    book_org_by_family: "Por familias",
+    book_org_by_lineage: "Por linajes",
+    book_org_chronological: "Cronológico",
+    book_org_by_surname: "Por apellido",
+    // F2: BookCoverage
+    book_cov_direct_only: "Solo línea directa",
+    book_cov_near_collateral: "Colaterales cercanos",
+    book_cov_all_branches: "Todas las ramas",
+    // F2: BookUncertainData
+    book_unc_hide: "Ocultar",
+    book_unc_show_with_mark: "Mostrar con indicador",
+    book_unc_move_to_appendix: "Mover a apéndice",
+    // F2: BookDocEvidence
+    book_doc_no_notes: "Sin notas",
+    book_doc_simple_refs: "Referencias simples",
+    book_doc_full_refs: "Referencias completas",
+    book_doc_attach: "Anexar documentos",
+    // F2: BookVisualMaterial
+    book_vis_few: "Pocas imágenes",
+    book_vis_balanced: "Balanceado",
+    book_vis_prioritize_tree: "Priorizar árbol",
+    book_vis_maps: "Mapas",
+    book_vis_doc_gallery: "Galería documental",
+    // F2: BookAdvancedDna
+    book_adna_disabled: "Desactivado",
+    book_adna_summary: "Resumen",
+    book_adna_detailed: "Detallado",
+    book_adna_technical: "Técnico",
+    // F2: BookExportMode
+    book_exp_reading: "Lectura",
+    book_exp_editable: "Editable",
+    book_exp_epub: "ePub",
+    book_exp_print: "Imprenta",
+    book_exp_technical: "Técnico con anexos",
+    book_exp_summary_share: "Resumido para compartir",
 
     // Settings
     settings_title: "Configuración",
@@ -977,6 +1064,8 @@ pub(super) static ES: Translations = Translations {
     // Book
     book_pandoc_missing: "pandoc no disponible",
     book_pdf_saved: "PDF guardado",
+    book_save_format: "Exportar",
+    book_export_saved: "Archivo guardado",
     // Explorer header
     col_fs_label: "FamilySearch",
     // Trait DB guide

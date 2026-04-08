@@ -75,13 +75,100 @@ pub(super) static EN: Translations = Translations {
     database_label: "Database",
 
     // Book
-    book_title: "Family book",
-    book_loading: "Loading book...",
-    book_empty: "No generated book.",
-    book_ready: "Book ready. Click \"Save PDF\" to export.",
+    book_title: "Generate book",
+    book_loading: "Generating book...",
+    book_empty: "Configure the book and click \"Generate\".",
+    book_ready: "Book ready.",
     book_regen: "↺ Regenerate",
-    book_regenerating: "↺ Regenerating...",
+    book_regenerating: "↺ Generating...",
     book_save_pdf: "Save PDF",
+    // F1: form labels
+    book_form_type: "Book type",
+    book_form_base: "Base person or branch",
+    book_form_scope: "Scope",
+    book_form_detail: "Detail level",
+    book_form_photos: "Include photos",
+    book_form_docs: "Include documents",
+    book_form_tree: "Include graphic tree",
+    book_form_dna: "Include DNA",
+    book_form_format: "Output format",
+    book_form_advanced: "Advanced options",
+    book_form_generate: "Generate book",
+    // F1: BookType options
+    book_type_family_general: "General family",
+    book_type_ancestors: "Ancestors",
+    book_type_descendants: "Descendants",
+    book_type_by_surname: "By surname",
+    book_type_chronological: "Chronological",
+    book_type_with_dna: "With DNA",
+    // F1: BookBase options
+    book_base_main_person: "Main person",
+    book_base_couple: "Couple",
+    book_base_family: "Family",
+    book_base_branch: "Branch",
+    book_base_surname: "Surname",
+    // F1: BookScope options
+    book_scope_short: "Short",
+    book_scope_medium: "Medium",
+    book_scope_complete: "Complete",
+    // F1: BookDetailLevel options
+    book_detail_summary: "Summary",
+    book_detail_standard: "Standard",
+    book_detail_detailed: "Detailed",
+    book_detail_documentary: "Documentary",
+    // F1: BookDnaLevel options
+    book_dna_none: "No DNA",
+    book_dna_summary: "Summary",
+    book_dna_extended: "Extended analysis",
+    // F1: BookOutputFormat options
+    book_format_pdf: "PDF",
+    book_format_word: "Word (.docx)",
+    book_format_epub: "ePub",
+    // F2: advanced panel
+    book_adv_organization: "Organization",
+    book_adv_coverage: "Coverage",
+    book_adv_uncertain: "Uncertain data",
+    book_adv_doc_evidence: "Documentary evidence",
+    book_adv_visual: "Visual material",
+    book_adv_dna: "Advanced DNA",
+    book_adv_export_mode: "Extended export",
+    // F2: BookOrganization
+    book_org_by_generation: "By generation",
+    book_org_by_family: "By family",
+    book_org_by_lineage: "By lineage",
+    book_org_chronological: "Chronological",
+    book_org_by_surname: "By surname",
+    // F2: BookCoverage
+    book_cov_direct_only: "Direct line only",
+    book_cov_near_collateral: "Near collateral",
+    book_cov_all_branches: "All branches",
+    // F2: BookUncertainData
+    book_unc_hide: "Hide",
+    book_unc_show_with_mark: "Show with mark",
+    book_unc_move_to_appendix: "Move to appendix",
+    // F2: BookDocEvidence
+    book_doc_no_notes: "No notes",
+    book_doc_simple_refs: "Simple references",
+    book_doc_full_refs: "Full references",
+    book_doc_attach: "Attach documents",
+    // F2: BookVisualMaterial
+    book_vis_few: "Few images",
+    book_vis_balanced: "Balanced",
+    book_vis_prioritize_tree: "Prioritize tree",
+    book_vis_maps: "Maps",
+    book_vis_doc_gallery: "Document gallery",
+    // F2: BookAdvancedDna
+    book_adna_disabled: "Disabled",
+    book_adna_summary: "Summary",
+    book_adna_detailed: "Detailed",
+    book_adna_technical: "Technical",
+    // F2: BookExportMode
+    book_exp_reading: "Reading",
+    book_exp_editable: "Editable",
+    book_exp_epub: "ePub",
+    book_exp_print: "Print",
+    book_exp_technical: "Technical with appendix",
+    book_exp_summary_share: "Summary to share",
 
     // Settings
     settings_title: "Settings",
@@ -977,6 +1064,8 @@ pub(super) static EN: Translations = Translations {
     // Book
     book_pandoc_missing: "pandoc not available",
     book_pdf_saved: "PDF saved",
+    book_save_format: "Export",
+    book_export_saved: "File saved",
     // Explorer header
     col_fs_label: "FamilySearch",
     // Trait DB guide

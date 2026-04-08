@@ -201,6 +201,12 @@ impl GpuiRoot {
             }
         };
 
+        if (year_from.max(year_to) - year_from.min(year_to)) > 80 {
+            self.set_error("Year range cannot exceed 80 years.");
+            cx.notify();
+            return;
+        }
+
         let country = if country_raw.is_empty() {
             "Venezuela".to_string()
         } else {

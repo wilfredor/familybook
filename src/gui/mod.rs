@@ -469,10 +469,16 @@ pub(crate) struct GpuiRoot {
     pub(crate) stats_longevity_expanded: bool,
     pub(crate) stats_surnames_expanded: bool,
 
-    // ─── Book (Fase 25) ──────────────────────────────────────────────────────
+    // ─── Book (Fase 25 + F1 config + F7 progress) ───────────────────────────
     pub(crate) book_markdown: Option<String>,
     pub(crate) book_loaded: bool,
     pub(crate) book_loading: bool,
+    pub(crate) book_config: state::book_state::BookConfig,
+    pub(crate) book_progress: state::book_state::BookGenerationProgress,
+    pub(crate) book_result: Option<state::book_state::BookGenerationResult>,
+    pub(crate) book_open_combo: state::book_state::BookCombo,
+    /// Path elegido antes de iniciar la generación — exportación automática al terminar.
+    pub(crate) book_export_path: Option<std::path::PathBuf>,
 
     // ─── FBook I/O ───────────────────────────────────────────────────────────
     pub(crate) fbook_busy: bool,
@@ -600,6 +606,11 @@ impl GpuiRoot {
             book_markdown: None,
             book_loaded: false,
             book_loading: false,
+            book_config: state::book_state::BookConfig::default(),
+            book_progress: state::book_state::BookGenerationProgress::default(),
+            book_result: None,
+            book_open_combo: state::book_state::BookCombo::None,
+            book_export_path: None,
             fbook_busy: false,
             current_fbook_path: None,
             project_dirty: false,

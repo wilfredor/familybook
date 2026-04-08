@@ -644,6 +644,8 @@ pub(crate) enum AppMessage {
     ReloadBook,
     /// Export book as PDF.
     ExportBookPdf,
+    /// F8: export book in the format selected in BookConfig.
+    ExportBookFormatted,
     /// Export a family group sheet for the given person as an HTML file.
     ExportFamilyGroupSheet(String),
 

@@ -6,6 +6,12 @@ use super::tree_helpers::{edge_points, gender_tone, wrap_name_lines};
 use super::tree_types::{EdgeRole, GraphLayout, NodePoint, NodeRole, VisualNode};
 use crate::gui::GpuiRoot;
 
+struct LegendEntry {
+    symbol: &'static str,
+    label_es: &'static str,
+    label_en: &'static str,
+}
+
 const SYMBOL_RADIUS_WORLD: f32 = 22.0;
 
 #[derive(Clone, Copy)]
@@ -221,6 +227,8 @@ impl GpuiRoot {
 
             scene = scene.child(hit);
         }
+
+        scene = scene.child(render_pedigree_legend(&self.lang, &palette, tree_h));
 
         scene.into_any_element()
     }
@@ -529,13 +537,18 @@ fn symbol_family_bracket_geometry(
     let left_x = child_xs.iter().copied().fold(f32::INFINITY, f32::min);
     let right_x = child_xs.iter().copied().fold(f32::NEG_INFINITY, f32::max);
 
+    // Bus must always span from min(children, mid_x) to max(children, mid_x)
+    // so the vertical drop always lands on the horizontal bus.
+    let bus_left_x = left_x.min(mid_x);
+    let bus_right_x = right_x.max(mid_x);
+
     SymbolFamilyBracketGeometry {
         couple_left,
         couple_right,
         child_drop_start: NodePoint::new(mid_x, couple_y),
         child_drop_end: NodePoint::new(mid_x, child_bus_y),
-        bus_left: NodePoint::new(left_x, child_bus_y),
-        bus_right: NodePoint::new(right_x, child_bus_y),
+        bus_left: NodePoint::new(bus_left_x, child_bus_y),
+        bus_right: NodePoint::new(bus_right_x, child_bus_y),
         child_bus_y,
         child_top_y,
     }
@@ -653,6 +666,82 @@ fn paint_polygon_points(
             window.paint_path(path, stroke_color);
         }
     }
+}
+
+fn render_pedigree_legend(
+    lang: &crate::gui::i18n::Lang,
+    palette: &SymbolPalette,
+    tree_h: f32,
+) -> gpui::AnyElement {
+    use gpui::FontWeight;
+
+    const ENTRIES: &[LegendEntry] = &[
+        LegendEntry { symbol: "□", label_es: "Hombre",         label_en: "Male" },
+        LegendEntry { symbol: "○", label_es: "Mujer",          label_en: "Female" },
+        LegendEntry { symbol: "◇", label_es: "Género desconocido", label_en: "Unknown gender" },
+        LegendEntry { symbol: "∕", label_es: "Fallecido/a",    label_en: "Deceased" },
+        LegendEntry { symbol: "→", label_es: "Caso índice",    label_en: "Proband" },
+    ];
+
+    let is_es = *lang == crate::gui::i18n::Lang::Es;
+    let title = if is_es { "Leyenda" } else { "Legend" };
+    let bg: gpui::Hsla = palette.background.opacity(0.88);
+    let border: gpui::Rgba = palette.stroke.into();
+    let text: gpui::Hsla = palette.text;
+    let muted: gpui::Hsla = palette.muted_text;
+    let sym_color: gpui::Hsla = palette.stroke;
+
+    let mut rows = div()
+        .flex()
+        .flex_col()
+        .gap_1();
+
+    for entry in ENTRIES {
+        let label = if is_es { entry.label_es } else { entry.label_en };
+        rows = rows.child(
+            div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_1p5()
+                .child(
+                    div()
+                        .w(px(16.0))
+                        .text_size(px(13.0))
+                        .text_color(sym_color)
+                        .font_weight(FontWeight::BOLD)
+                        .child(entry.symbol),
+                )
+                .child(
+                    div()
+                        .text_size(px(11.0))
+                        .text_color(muted)
+                        .child(label),
+                ),
+        );
+    }
+
+    div()
+        .absolute()
+        .right(px(16.0))
+        .bottom(px(40.0))
+        .px_3()
+        .py_2()
+        .rounded(px(7.0))
+        .bg(bg)
+        .border_1()
+        .border_color(border)
+        .shadow_sm()
+        .child(
+            div()
+                .text_size(px(11.0))
+                .text_color(text)
+                .font_weight(FontWeight::SEMIBOLD)
+                .mb_1()
+                .child(title),
+        )
+        .child(rows)
+        .into_any_element()
 }
 
 fn paint_polyline_points(window: &mut Window, points: &[NodePoint], color: gpui::Rgba, width: f32) {

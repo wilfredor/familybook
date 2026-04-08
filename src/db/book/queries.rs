@@ -215,6 +215,130 @@ pub(super) fn load_book_indexes(conn: &Connection) -> Result<BookIndexes> {
     })
 }
 
+/// Recopila datos DNA para la sección genética del libro (F6).
+pub(super) fn query_book_dna_data(
+    conn: &Connection,
+    person_id: &str,
+    person_name: &str,
+    level: crate::db::book::page_model::DnaBookLevel,
+) -> Result<crate::db::book::page_model::BookDnaData> {
+    use crate::db::book::page_model::{BookDnaData, BookDnaMatch, BookMrcaHypothesis, DnaBookLevel};
+
+    // Haplogrupos
+    let (y_hap, mt_hap) = conn
+        .query_row(
+            "SELECT y_haplogroup, mt_haplogroup FROM dna_haplogroups WHERE person_id = ?1",
+            [person_id],
+            |row| Ok((row.get::<_, Option<String>>(0)?, row.get::<_, Option<String>>(1)?)),
+        )
+        .unwrap_or((None, None));
+
+    // Estadísticas de matches
+    let (total_matches, min_cm, max_cm) = conn
+        .query_row(
+            "SELECT COUNT(*), MIN(total_cm), MAX(total_cm) FROM dna_matches WHERE person_id = ?1",
+            [person_id],
+            |row| {
+                Ok((
+                    row.get::<_, i64>(0)? as usize,
+                    row.get::<_, Option<f64>>(1)?,
+                    row.get::<_, Option<f64>>(2)?,
+                ))
+            },
+        )
+        .unwrap_or((0, None, None));
+
+    // Coincidencias confirmadas en árbol
+    let tree_confirmed_count = conn
+        .query_row(
+            "SELECT COUNT(*) FROM dna_match_links WHERE person_id = ?1 AND status = 'accepted'",
+            [person_id],
+            |row| row.get::<_, i64>(0),
+        )
+        .unwrap_or(0) as usize;
+
+    // Conflictos ADN (Extended+)
+    let conflict_count = if matches!(level, DnaBookLevel::Extended | DnaBookLevel::Technical) {
+        conn.query_row(
+            "SELECT COUNT(*) FROM dna_conflicts WHERE person_id = ?1",
+            [person_id],
+            |row| row.get::<_, i64>(0),
+        )
+        .unwrap_or(0) as usize
+    } else {
+        0
+    };
+
+    // Top matches
+    let match_limit: i64 = match level {
+        DnaBookLevel::None | DnaBookLevel::Summary => 10,
+        DnaBookLevel::Extended => 25,
+        DnaBookLevel::Technical => 100,
+    };
+
+    let mut match_stmt = conn.prepare(
+        "SELECT m.match_name, m.total_cm, m.segments_count, m.predicted_relationship, m.side,
+                l.candidate_person_id
+         FROM dna_matches m
+         LEFT JOIN dna_match_links l ON l.person_id = m.person_id
+             AND l.match_name = m.match_name AND l.status = 'accepted'
+         WHERE m.person_id = ?1
+         ORDER BY m.total_cm DESC NULLS LAST
+         LIMIT ?2",
+    )?;
+
+    let top_matches: Vec<BookDnaMatch> = match_stmt
+        .query_map([person_id, &match_limit.to_string()], |row| {
+            Ok(BookDnaMatch {
+                name: row.get::<_, String>(0)?,
+                total_cm: row.get::<_, Option<f64>>(1)?,
+                segments_count: row.get::<_, Option<i64>>(2)?,
+                relationship: row.get::<_, Option<String>>(3)?,
+                side: row.get::<_, Option<String>>(4)?,
+                tree_person: row.get::<_, Option<String>>(5)?,
+            })
+        })?
+        .filter_map(|r| r.ok())
+        .collect();
+
+    // Hipótesis MRCA (solo Technical)
+    let mrca_hypotheses = if level == DnaBookLevel::Technical {
+        let mut hyp_stmt = conn.prepare(
+            "SELECT h.candidate_person_id, h.rank_score, h.converging_matches
+             FROM mrca_hypotheses h
+             WHERE h.status = 'active'
+             ORDER BY h.rank_score DESC
+             LIMIT 10",
+        )?;
+        hyp_stmt
+            .query_map([], |row| {
+                Ok(BookMrcaHypothesis {
+                    candidate_name: row.get::<_, String>(0)?,
+                    rank_score: row.get::<_, f64>(1)?,
+                    converging_matches: row.get::<_, i64>(2)?,
+                })
+            })?
+            .filter_map(|r| r.ok())
+            .collect()
+    } else {
+        Vec::new()
+    };
+
+    Ok(BookDnaData {
+        person_name: person_name.to_string(),
+        y_haplogroup: y_hap,
+        mt_haplogroup: mt_hap,
+        total_matches,
+        min_cm,
+        max_cm,
+        tree_confirmed_count,
+        top_matches,
+        mrca_hypotheses,
+        conflict_count,
+        level,
+    })
+}
+
 pub(super) fn today_string(conn: &Connection) -> Result<String> {
     let today = conn
         .query_row(
@@ -269,6 +393,102 @@ fn is_safe_identifier(value: &str) -> bool {
         && value
             .bytes()
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+}
+
+/// Clasifica la calidad de los datos de cada persona.
+///
+/// Reglas:
+/// - Si tiene ≥1 fuente con título → Confirmed
+/// - Si tiene fecha de nacimiento Y muerte pero sin fuente → Estimated
+/// - Si tiene datos vitales pero sin fuente → Uncertain
+/// - Sin datos vitales → Inferred
+pub(super) fn classify_person_data_quality(
+    indexes: &BookIndexes,
+) -> std::collections::HashMap<String, crate::db::book::page_model::DataQuality> {
+    use crate::db::book::page_model::DataQuality;
+    let mut map = std::collections::HashMap::new();
+
+    for (pid, person) in &indexes.persons {
+        let has_source = indexes
+            .sources_index
+            .get(pid)
+            .is_some_and(|srcs| srcs.iter().any(|s| s.title.is_some()));
+
+        let has_birth = person.birth_date.is_some() || person.birth_place.is_some();
+        let has_death = person.death_date.is_some() || person.death_place.is_some();
+        let has_name = person.name.is_some();
+
+        let quality = if has_source {
+            DataQuality::Confirmed
+        } else if has_birth && has_death {
+            DataQuality::Estimated
+        } else if has_birth || has_name {
+            DataQuality::Uncertain
+        } else {
+            DataQuality::Inferred
+        };
+
+        map.insert(pid.clone(), quality);
+    }
+
+    map
+}
+
+/// Calcula la puntuación de riqueza informativa de cada persona.
+/// Cuanta más información registrada, mayor puntuación.
+///
+/// Pesos:
+///  - Nombre completo: +2
+///  - Fecha nacimiento o muerte: +3 cada una
+///  - Lugar nacimiento o muerte: +2 cada uno
+///  - Foto/lifespan: +1
+///  - Cada nota: +4
+///  - Cada fuente: +3
+///  - Cada hecho adicional: +2
+///  - Padre o madre conocido: +1 cada uno
+///  - Cónyuge: +2
+///  - Hijo: +1
+pub(super) fn score_persons(
+    indexes: &BookIndexes,
+) -> std::collections::HashMap<String, u32> {
+    let mut scores = std::collections::HashMap::new();
+
+    for (pid, person) in &indexes.persons {
+        let mut score: u32 = 0;
+
+        if person.name.as_deref().is_some_and(|n| n.contains(' ')) {
+            score += 2; // nombre con apellido
+        } else if person.name.is_some() {
+            score += 1;
+        }
+
+        if person.birth_date.is_some() { score += 3; }
+        if person.death_date.is_some() { score += 3; }
+        if person.birth_place.is_some() { score += 2; }
+        if person.death_place.is_some() { score += 2; }
+        if person.lifespan.is_some() { score += 1; }
+
+        if let Some(notes) = indexes.notes_index.get(pid) {
+            score += (notes.len() as u32) * 4;
+        }
+        if let Some(sources) = indexes.sources_index.get(pid) {
+            score += (sources.len() as u32) * 3;
+        }
+        if let Some(facts) = indexes.facts_index.get(pid) {
+            score += (facts.len() as u32) * 2;
+        }
+
+        if let Some(rels) = indexes.rel_index.get(pid) {
+            if !rels.father.is_empty() { score += 1; }
+            if !rels.mother.is_empty() { score += 1; }
+            score += (rels.spouses.len() as u32) * 2;
+            score += rels.children.len() as u32;
+        }
+
+        scores.insert(pid.clone(), score);
+    }
+
+    scores
 }
 
 pub(super) fn trim_non_empty(value: &str) -> Option<String> {

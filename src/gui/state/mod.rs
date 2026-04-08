@@ -1,3 +1,4 @@
+pub(crate) mod book_state;
 pub(crate) mod connection_state;
 pub(crate) mod dna_state;
 pub(crate) mod explorer_state;
