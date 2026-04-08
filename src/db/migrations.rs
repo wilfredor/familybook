@@ -668,7 +668,6 @@ CREATE TABLE IF NOT EXISTS historical_events (
 );
 CREATE INDEX IF NOT EXISTS idx_historical_events_scope ON historical_events(scope);
 CREATE INDEX IF NOT EXISTS idx_historical_events_years ON historical_events(start_year, end_year);
-CREATE INDEX IF NOT EXISTS idx_historical_events_lang ON historical_events(lang, start_year, end_year);
 
 CREATE TABLE IF NOT EXISTS person_names (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,
