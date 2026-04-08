@@ -138,6 +138,7 @@ pub(crate) fn initials_from_name(name: &str) -> String {
 }
 
 /// Cached result of a tree layout computation. Invalidated when `tree_version` changes.
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub(crate) struct TreeLayoutCache {
     /// The `tree_version` value this cache was built from.

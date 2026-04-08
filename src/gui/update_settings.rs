@@ -1,10 +1,9 @@
 use gpui::Context;
 
 use super::messages::{
-    AppMessage, BookMsg, DnaMsg, ExplorerMsg, FactsMsg, HistoricalMsg, MediaMsg, NotesMsg,
-    ProjectMsg, SourcesMsg, SyncMsg, TreeMsg, UiMsg,
+    AppMessage, UiMsg,
 };
-use super::{GpuiRoot, PendingProjectAction, View, i18n};
+use super::GpuiRoot;
 
 impl GpuiRoot {
     pub(crate) fn handle_settings_msg(&mut self, msg: AppMessage, cx: &mut Context<Self>) {

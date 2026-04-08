@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub(crate) enum FactsMsg {
     OpenFactEditor(Option<i64>),

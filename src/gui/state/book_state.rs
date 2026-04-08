@@ -11,6 +11,7 @@ pub(crate) enum BookType {
 }
 
 /// Persona o rama base del libro.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum BookBase {
     #[default]
@@ -157,6 +158,7 @@ pub(crate) enum BookCombo {
 // ── F7: progreso de generación ────────────────────────────────────────────────
 
 /// Etapa de generación del libro.
+#[allow(dead_code)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum BookGenStage {
     #[default]
@@ -182,6 +184,7 @@ impl BookGenStage {
         }
     }
 
+    #[allow(dead_code)]
     pub(crate) fn label_en(self) -> &'static str {
         match self {
             Self::Idle => "",
@@ -225,6 +228,7 @@ impl BookGenerationProgress {
 
 /// Resultado resumido tras generar el libro (F7).
 #[derive(Debug, Clone, Default)]
+#[allow(dead_code)]
 pub(crate) struct BookGenerationResult {
     pub(crate) persons_included: usize,
     pub(crate) persons_appendix: usize,

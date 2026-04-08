@@ -125,6 +125,7 @@ impl GpuiRoot {
             .into_any_element()
     }
 
+    #[allow(dead_code)]
     pub(crate) fn render_settings_input_control(
         &self,
         input: Entity<crate::gui::GpuiTextInput>,

@@ -1,4 +1,3 @@
-use super::*;
 use gpui::{canvas, div, px, rgb, prelude::*};
 
 // Chromosome coverage map rendering constants

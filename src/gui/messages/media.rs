@@ -1,3 +1,4 @@
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub(crate) enum MediaMsg {
     ImportLocalMediaFile(String),

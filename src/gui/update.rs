@@ -1,8 +1,8 @@
 use gpui::Context;
 
 use super::messages::{
-    AppMessage, BookMsg, DnaMsg, ExplorerMsg, FactsMsg, HistoricalMsg, MediaMsg, NotesMsg,
-    ProjectMsg, SourcesMsg, SyncMsg, TreeMsg, UiMsg,
+    AppMessage, ExplorerMsg, FactsMsg, HistoricalMsg, NotesMsg,
+    ProjectMsg, SourcesMsg, UiMsg,
 };
 use super::{GpuiRoot, PendingProjectAction, View, i18n};
 

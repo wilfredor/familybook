@@ -9,6 +9,3 @@ mod facts;
 mod relationships;
 mod layout;
 
-use facts::*;
-use relationships::*;
-use layout::*;

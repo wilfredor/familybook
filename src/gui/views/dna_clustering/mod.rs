@@ -18,7 +18,6 @@ use familybook::dna::clustering::{ClusterStats, MatchCluster, compute_clusters};
 use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
 
-use algorithm::chr_idx;
 use matrix_renderer::render_chromosome_coverage;
 
 impl GpuiRoot {

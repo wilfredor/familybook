@@ -14,7 +14,7 @@ impl GpuiRoot {
         let t = i18n::t(self.lang);
         let cfg = self.book_config.clone();
         let book_loading = self.book_loading;
-        let has_content = self.book_markdown.is_some();
+        let _has_content = self.book_markdown.is_some();
         let progress = self.book_progress.clone();
         let result = self.book_result.clone();
         let open_combo = self.book_open_combo;

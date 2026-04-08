@@ -13,7 +13,7 @@ use familybook::dna::scoring::cm_tier_color;
 
 mod helpers;
 mod work_queue;
-pub(super) use helpers::*;
+use helpers::*;
 
 impl GpuiRoot {
     pub(crate) fn render_dna_matches_view(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {

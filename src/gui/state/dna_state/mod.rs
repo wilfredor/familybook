@@ -61,6 +61,7 @@ impl TraitDbUiState {
 
 // ── Kit Compare UI state ──────────────────────────────────────────────────────
 
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub(crate) struct CompareSegmentRow {
     pub(crate) person_id: String,

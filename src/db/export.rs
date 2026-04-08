@@ -27,6 +27,7 @@ pub(super) struct RelRec {
     pub(super) related_person_id: String,
 }
 
+#[allow(dead_code)]
 #[derive(Debug)]
 pub(super) struct NoteRec {
     pub(super) subject: Option<String>,

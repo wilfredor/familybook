@@ -1,7 +1,7 @@
 use gpui::{Context, IntoElement, MouseButton, div, prelude::*, px};
 
 use crate::gui::{
-    GpuiRoot, i18n,
+    GpuiRoot,
     messages::{ExplorerMsg, TreeMsg},
 };
 
@@ -15,7 +15,7 @@ impl GpuiRoot {
         let c_primary = theme.tokens.colors.text.primary;
         let c_secondary = theme.tokens.colors.text.secondary;
         let c_accent = theme.tokens.colors.accent.default;
-        let c_success = theme.tokens.colors.status.success;
+        let _c_success = theme.tokens.colors.status.success;
         let c_warn = theme.tokens.colors.status.warning;
 
         // Only show if the current person has children

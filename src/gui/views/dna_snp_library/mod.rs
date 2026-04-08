@@ -75,9 +75,9 @@ impl GpuiRoot {
         let loading = self.dna.snp_lib_ui.loading;
 
         let c_border = theme.tokens.colors.border.default;
-        let c_bg_panel = theme.tokens.colors.bg.panel;
+        let _c_bg_panel = theme.tokens.colors.bg.panel;
         let c_bg_hover = theme.tokens.colors.bg.hover;
-        let c_accent = theme.tokens.colors.accent.default;
+        let _c_accent = theme.tokens.colors.accent.default;
         let c_muted = theme.tokens.colors.text.muted;
         let c_disabled = theme.tokens.colors.text.disabled;
         let c_primary = theme.tokens.colors.text.primary;

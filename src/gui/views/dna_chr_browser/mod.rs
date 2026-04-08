@@ -16,9 +16,7 @@ mod chromosome_view;
 mod rendering;
 mod segments;
 
-use chromosome_view::*;
 use rendering::*;
-use segments::*;
 
 /// Chromosome index (0-based) in CHROMS.
 fn chr_idx(chr: &str) -> Option<usize> {

@@ -8,7 +8,7 @@ pub(super) mod renderer;
 mod structured;
 
 pub use builder::{
-    generate_book_markdown, generate_book_markdown_with_progress, select_persons_for_book,
+    generate_book_markdown, generate_book_markdown_with_progress,
     GenerationSummary, ProgressStage,
 };
 pub use page_model::{

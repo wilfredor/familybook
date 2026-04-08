@@ -3,6 +3,7 @@ use super::*;
 // ── SHA-256 sidecar helpers ───────────────────────────────────────────────────
 
 /// Outcome of checking a `.fbook.sha256` sidecar file.
+#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Sha256Verify {
     /// Sidecar exists and hash matches the file on disk.
@@ -47,6 +48,7 @@ fn sidecar_path_for(path: &std::path::Path) -> std::path::PathBuf {
 }
 
 /// Verify the SHA-256 sidecar file for `path`, if it exists.
+#[allow(dead_code)]
 pub(crate) fn verify_sha256_sidecar(path: &std::path::Path) -> Sha256Verify {
     use sha2::{Digest, Sha256};
     use std::io::Read;

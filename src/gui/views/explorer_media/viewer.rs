@@ -1,5 +1,3 @@
-use super::*;
-
 pub(super) fn is_image_blob(path: &str) -> bool {
     let lp = path.to_ascii_lowercase();
     lp.ends_with(".jpg")
@@ -27,6 +25,7 @@ pub(super) fn is_video_blob(path: &str) -> bool {
         || lp.ends_with(".mkv")
 }
 
+#[allow(dead_code)]
 pub(super) fn get_blob_name(path: &str) -> String {
     std::path::Path::new(path)
         .file_name()

@@ -343,6 +343,7 @@ impl GpuiRoot {
         );
     }
 
+    #[allow(dead_code)]
     fn begin_open_fbook_flow(&mut self, project_path: PathBuf, cx: &mut Context<GpuiRoot>) {
         self.run_or_queue_project_action(PendingProjectAction::OpenProject { project_path }, cx);
     }

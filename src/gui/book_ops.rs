@@ -1,5 +1,4 @@
 use super::*;
-use rusqlite::{OptionalExtension, params};
 
 impl GpuiRoot {
     pub(crate) fn load_book_if_needed(&mut self, cx: &mut Context<Self>) {

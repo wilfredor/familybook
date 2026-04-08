@@ -1,5 +1,6 @@
 use crate::gui::views::tree::{FanChartStyle, TreeLayoutMode};
 
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub(crate) enum TreeMsg {
     // navigation / loading

@@ -671,7 +671,7 @@ fn paint_polygon_points(
 fn render_pedigree_legend(
     lang: &crate::gui::i18n::Lang,
     palette: &SymbolPalette,
-    tree_h: f32,
+    _tree_h: f32,
 ) -> gpui::AnyElement {
     use gpui::FontWeight;
 

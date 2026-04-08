@@ -8,7 +8,6 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use deadpool_sqlite::{Config, Pool, Runtime};
 
-use crate::db::migrations;
 
 /// Create a deadpool-sqlite connection pool for the given database file.
 ///

@@ -240,7 +240,7 @@ fn generate_book_markdown_inner(
 // ---------------------------------------------------------------------------
 
 /// Selecciona y prioriza personas según la configuración del libro.
-pub fn select_persons_for_book(
+pub(super) fn select_persons_for_book(
     config: &BookSelectionConfig,
     root_pid: &Option<String>,
     indexes: &super::queries::BookIndexes,

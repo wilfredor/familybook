@@ -4,6 +4,7 @@ use crate::gui::state::book_state::{
     BookOutputFormat, BookScope, BookType, BookUncertainData, BookVisualMaterial,
 };
 
+#[allow(dead_code)]
 #[derive(Debug, Clone)]
 pub(crate) enum BookMsg {
     ExportFamilyGroupSheet(String),

@@ -15,7 +15,7 @@ impl GpuiRoot {
         let death_place = detail.person.death_place.clone().unwrap_or_default();
         let person_id = detail.person.person_id.clone();
         let person_id2 = person_id.clone();
-        let person_id_for_facts = person_id.clone();
+        let _person_id_for_facts = person_id.clone();
 
         let quick_birth_input = self.explorer.quick_birth_place_input.clone();
         let quick_death_input = self.explorer.quick_death_place_input.clone();

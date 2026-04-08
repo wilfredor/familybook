@@ -6,6 +6,7 @@ use crate::gui::views::tree_types::{GraphLayout, NodePoint};
 impl GpuiRoot {
     /// Convert a scene-space point (local to the canvas widget) back to
     /// world coordinates using the current pan/zoom state.
+    #[allow(dead_code)]
     pub(crate) fn scene_to_world(&self, scene: NodePoint) -> NodePoint {
         let zoom = self.tree.zoom.max(0.01);
         NodePoint::new(
@@ -22,6 +23,7 @@ impl GpuiRoot {
     ///   - width:  CARD_W
     ///   - top:    center.y - CARD_TOP_OFFSET
     ///   - bottom: center.y + CARD_BOT_OFFSET
+    #[allow(dead_code)]
     pub(crate) fn hit_test_node<'a>(
         &self,
         layout: &'a GraphLayout,

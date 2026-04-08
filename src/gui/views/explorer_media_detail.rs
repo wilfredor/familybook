@@ -14,6 +14,7 @@ use crate::gui::theme::AppTheme;
 /// Applies heuristics to strip boilerplate prefixes like
 /// `"PersonName in RecordTitle"` and returns a compact, human-readable
 /// label. Falls back to a type-derived label when the title is absent.
+#[allow(dead_code)]
 pub(crate) fn clean_media_title(
     title: Option<&str>,
     role: Option<&str>,
@@ -54,6 +55,7 @@ pub(crate) fn clean_media_title(
 }
 
 /// Shorten a path-like title to at most the last two segments.
+#[allow(dead_code)]
 pub(crate) fn compact_path_like_title(raw: &str) -> String {
     let t = raw.trim();
     if t.is_empty() {

@@ -10,7 +10,7 @@ impl GpuiRoot {
         let t = i18n::t(self.lang);
         let fs_person_id = detail.person.person_id.clone();
         let is_local_person = crate::gui::is_local_person(&fs_person_id);
-        let fs_connected = self.fs.fs_connected;
+        let _fs_connected = self.fs.fs_connected;
         let syncing_ids = &self.sync.syncing_person_ids;
         {
             fn is_img(m: &familybook::db::media::MediaItemRow) -> bool {
@@ -47,9 +47,12 @@ impl GpuiRoot {
                 role.contains("video") || mime.starts_with("video/")
             }
 
+            #[allow(dead_code)]
             const IMG_COLS: usize = 3;
             const IMG_TILE: f32 = 130.0;
+            #[allow(dead_code)]
             const TILE_GAP: f32 = 6.0;
+            #[allow(dead_code)]
             const IMG_PAGE: usize = IMG_COLS * 4; // 12 per page
 
             // Deduplication: build ALL possible identity keys for each item and
@@ -170,11 +173,11 @@ impl GpuiRoot {
 
             // Process gallery items
             for (idx, item) in gallery_items.iter().enumerate() {
-                let syncing = syncing_ids.contains(&fs_person_id);
+                let _syncing = syncing_ids.contains(&fs_person_id);
                 let mid = item.media_key.clone();
                 let mid_select = mid.clone();
-                let mid_detail = mid.clone();
-                let pid = fs_person_id.clone();
+                let _mid_detail = mid.clone();
+                let _pid = fs_person_id.clone();
 
                 let mut card = div()
                     .id(gpui::ElementId::Name(format!("gallery_item_{idx}").into()))
