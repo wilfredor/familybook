@@ -43,11 +43,13 @@ impl HistoricalViewState {
         let input_desc = cx.new(|cx| GpuiTextInput::new(cx, "Description..."));
         let input_source_url = cx.new(|cx| GpuiTextInput::new(cx, "Source URL..."));
         let input_match_terms = cx.new(|cx| GpuiTextInput::new(cx, "Terms (comma-separated)..."));
-        let sync_input_year_from = cx.new(|cx| GpuiTextInput::new(cx, "1900"));
-        let sync_input_year_to = cx.new(|cx| GpuiTextInput::new(cx, &db::events::utc_now()[0..4]));
+        let current_year: i32 = db::events::utc_now()[0..4].parse().unwrap_or(2024);
+        let default_from = current_year - 50;
+        let sync_input_year_from =
+            cx.new(|cx| GpuiTextInput::new(cx, &default_from.to_string()));
+        let sync_input_year_to = cx.new(|cx| GpuiTextInput::new(cx, &current_year.to_string()));
         let sync_input_country = cx.new(|cx| GpuiTextInput::new(cx, "Venezuela"));
 
-        let current_year: i32 = db::events::utc_now()[0..4].parse().unwrap_or(2024);
         Self {
             events: Vec::new(),
             page: 0,
@@ -66,7 +68,7 @@ impl HistoricalViewState {
             sync_input_year_from,
             sync_input_year_to,
             sync_input_country,
-            year_from: 1900,
+            year_from: default_from,
             year_to: current_year,
             year_slider_dragging: None,
             year_slider_bar_left_x: 0.0,
