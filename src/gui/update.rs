@@ -310,8 +310,7 @@ impl GpuiRoot {
             }
 
             // ─── DNA ─────────────────────────────────────────────────────────────
-            AppMessage::Dna(_)
-            | AppMessage::SetMatchesFilter(_)
+            AppMessage::SetMatchesFilter(_)
             | AppMessage::SetMatchesSort(_)
             | AppMessage::SetMatchesPage(_)
             | AppMessage::SelectMatch(_)
@@ -351,6 +350,31 @@ impl GpuiRoot {
             | AppMessage::ToggleClusterSingletons
             | AppMessage::BeginRenameCluster(_)
             | AppMessage::ConfirmRenameCluster(_)
+            | AppMessage::CancelRenameCluster
+            | AppMessage::SetClusterBranch { .. }
+            | AppMessage::ToggleMatchExcluded(_)
+            | AppMessage::SuggestMatchLinks { .. }
+            | AppMessage::AcceptMatchLink { .. }
+            | AppMessage::RejectMatchLink { .. }
+            | AppMessage::DeferMatchLink { .. }
+            | AppMessage::MatchLinksLoaded { .. }
+            | AppMessage::ToggleXDnaFilter
+            | AppMessage::AddCompareKit { .. }
+            | AppMessage::RemoveCompareKit(_)
+            | AppMessage::SetCompareChrFilter(_)
+            | AppMessage::CompareKitsLoaded(_)
+            | AppMessage::ToggleMatchWorkQueue
+            | AppMessage::RecalculateMatchPriorities { .. }
+            | AppMessage::MatchPrioritiesLoaded { .. }
+            | AppMessage::ToggleMatchAnalyzed { .. }
+            | AppMessage::SelectBrowserChromosome(_)
+            | AppMessage::DownloadSnpAnnotations
+            | AppMessage::SnpAnnotationProgress(_, _)
+            | AppMessage::DismissSnpAnnotResult
+            | AppMessage::LoadSnpLibrary { .. }
+            | AppMessage::SetSnpLibPage(_)
+            | AppMessage::SetSnpLibCategory(_)
+            | AppMessage::SelectSnpLibEntry(_)
             | AppMessage::FetchSnpediaPage(_)
             | AppMessage::SnpediaPageResult { .. }
             | AppMessage::ExportDnaCsv

@@ -9,23 +9,8 @@
 use gpui::{Context, IntoElement, SharedString, canvas, div, prelude::*, px, rgb};
 
 use familybook::dna::reference_data::{CENTROMERES_HG38 as CEN, CHROMS, chrom_index};
+use familybook::dna::scoring::cm_tier_color;
 use crate::gui::{GpuiRoot, i18n};
-
-// ── Colour helpers ─────────────────────────────────────────────────────────────
-
-/// Segment bar colour based on total cM of the match (Shared cM Project v4 tiers).
-fn cm_color(cm: f64) -> u32 {
-    match cm as u64 {
-        c if c >= 2300 => 0xEF4444, // full sibling / parent-child  – deep red
-        c if c >= 1750 => 0xF97316, // half sibling / grandparent   – orange
-        c if c >= 553 => 0xF59E0B,  // 1C / grandparent half        – amber
-        c if c >= 215 => 0x84CC16,  // 1C1R / 2C                    – lime
-        c if c >= 90 => 0x22C55E,   // 2C1R / 3C                    – green
-        c if c >= 20 => 0x14B8A6,   // 3C / distant                 – teal
-        c if c >= 7 => 0x3B82F6,    // very distant                 – blue
-        _ => 0x9CA3AF,              // < 7 cM — noise / speculative – grey
-    }
-}
 
 /// Chromosome index (0-based) in CHROMS.
 fn chr_idx(chr: &str) -> Option<usize> {
@@ -272,7 +257,7 @@ impl GpuiRoot {
                     for &(match_cm, start_bp, end_bp, _seg_cm) in &segs_c {
                         let x0 = (start_bp as f32 / 1_000_000.0 / chr_len) * (chr_len * scale_c);
                         let x1 = (end_bp as f32 / 1_000_000.0 / chr_len) * (chr_len * scale_c);
-                        let color = cm_color(match_cm);
+                        let color = cm_tier_color(match_cm);
                         window.paint_quad(gpui::fill(
                             gpui::Bounds::new(
                                 gpui::point(px(x0), px(0.0)),
@@ -819,7 +804,7 @@ impl GpuiRoot {
 
         for (row_idx, row) in rows.iter().enumerate() {
             let match_cm = row.total_cm;
-            let match_color = cm_color(match_cm);
+            let match_color = cm_tier_color(match_cm);
             let x_insight = x_insight_map.get(row.match_name.as_str());
             let row_has_x_conflict = x_insight
                 .map(|insight| insight.incompatible_path)

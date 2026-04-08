@@ -10,6 +10,7 @@ use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
 use familybook::dna::analysis::DnaMatchItem;
 use familybook::dna::relationship_calc::calc_probabilities;
+use familybook::dna::scoring::cm_tier_color;
 
 const PAGE_SIZE: usize = 50;
 
@@ -72,36 +73,6 @@ fn side_label(side: Option<&str>) -> &'static str {
         Some("maternal") => "Mat",
         _ => "?",
     }
-}
-
-fn cm_tier_color(cm: f64) -> u32 {
-    if cm >= 1800.0 {
-        0xEF4444
-    }
-    // parent/child
-    else if cm >= 850.0 {
-        0xF97316
-    }
-    // sibling / grandparent
-    else if cm >= 450.0 {
-        0xF59E0B
-    }
-    // 1st cousin range
-    else if cm >= 200.0 {
-        0x22C55E
-    }
-    // 2nd cousin
-    else if cm >= 90.0 {
-        0x3B82F6
-    }
-    // 2nd-3rd cousin
-    else if cm >= 35.0 {
-        0x6366F1
-    }
-    // 3rd-4th cousin
-    else {
-        0x9CA3AF
-    } // distant
 }
 
 // ── Sorting ───────────────────────────────────────────────────────────────────
