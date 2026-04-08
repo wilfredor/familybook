@@ -17,9 +17,9 @@ impl GpuiRoot {
         c_accent: gpui::Hsla,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
-        let geo_expanded = self.stats_geo_expanded;
-        let lon_expanded = self.stats_longevity_expanded;
-        let sur_expanded = self.stats_surnames_expanded;
+        let geo_expanded = self.layout.stats_geo_expanded;
+        let lon_expanded = self.layout.stats_longevity_expanded;
+        let sur_expanded = self.layout.stats_surnames_expanded;
 
         // ── Geography ─────────────────────────────────────────────────────────
         let geo_section: gpui::AnyElement = {

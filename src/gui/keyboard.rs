@@ -15,7 +15,7 @@ impl GpuiRoot {
         }
         // Settings opens as a popover overlay — it does not change active_view.
         if view == View::Settings {
-            self.settings_open = true;
+            self.layout.settings_open = true;
             self.load_fs_settings_if_needed(cx);
             cx.notify();
             return;
@@ -61,8 +61,8 @@ impl GpuiRoot {
 
         if key == "escape" || key == "esc" {
             let mut handled = false;
-            if self.global_search_open {
-                self.global_search_open = false;
+            if self.layout.global_search_open {
+                self.layout.global_search_open = false;
                 self.global_search_input
                     .update(cx, |i, _| i.set_content(""));
                 handled = true;
@@ -84,24 +84,24 @@ impl GpuiRoot {
                 self.explorer.person_delete_confirm = None;
                 handled = true;
             }
-            if self.person_id_tooltip.take().is_some() {
-                self.person_id_tooltip_copied = None;
+            if self.layout.person_id_tooltip.take().is_some() {
+                self.layout.person_id_tooltip_copied = None;
                 handled = true;
             }
-            if self.person_id_overlay_pid.take().is_some()
-                || self.person_id_overlay_anchor.take().is_some()
-                || self.person_id_overlay_copied_pid.take().is_some()
+            if self.layout.person_id_overlay_pid.take().is_some()
+                || self.layout.person_id_overlay_anchor.take().is_some()
+                || self.layout.person_id_overlay_copied_pid.take().is_some()
             {
-                self.person_id_overlay_hovered = false;
-                self.person_id_overlay_trigger_hovered = false;
+                self.layout.person_id_overlay_hovered = false;
+                self.layout.person_id_overlay_trigger_hovered = false;
                 handled = true;
             }
-            if self.wizard_import_menu_open {
-                self.wizard_import_menu_open = false;
+            if self.layout.wizard_import_menu_open {
+                self.layout.wizard_import_menu_open = false;
                 handled = true;
             }
-            if self.theme_combo_open {
-                self.theme_combo_open = false;
+            if self.layout.theme_combo_open {
+                self.layout.theme_combo_open = false;
                 handled = true;
             }
             if self.auto_backup_restore_confirm.is_some() {
@@ -116,8 +116,8 @@ impl GpuiRoot {
                 self.historical.form_show = false;
                 handled = true;
             }
-            if self.shortcuts_overlay_open {
-                self.shortcuts_overlay_open = false;
+            if self.layout.shortcuts_overlay_open {
+                self.layout.shortcuts_overlay_open = false;
                 handled = true;
             }
             if handled {
@@ -171,8 +171,8 @@ impl GpuiRoot {
                 if !self.workspace_active {
                     return;
                 }
-                self.global_search_open = !self.global_search_open;
-                if !self.global_search_open {
+                self.layout.global_search_open = !self.layout.global_search_open;
+                if !self.layout.global_search_open {
                     self.global_search_input
                         .update(cx, |i, _| i.set_content(""));
                 } else {

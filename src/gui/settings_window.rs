@@ -4,9 +4,9 @@ use crate::gui::GpuiRoot;
 
 impl GpuiRoot {
     pub(crate) fn dismiss_settings_popovers(&mut self, cx: &mut Context<Self>) -> bool {
-        let had_open = self.theme_combo_open || self.lang_combo_open;
-        self.theme_combo_open = false;
-        self.lang_combo_open = false;
+        let had_open = self.layout.theme_combo_open || self.layout.lang_combo_open;
+        self.layout.theme_combo_open = false;
+        self.layout.lang_combo_open = false;
         if had_open {
             cx.notify();
         }
@@ -47,7 +47,7 @@ impl GpuiRoot {
             }
 
             // Nothing left to dismiss — close the overlay itself
-            self.settings_open = false;
+            self.layout.settings_open = false;
             cx.notify();
             cx.stop_propagation();
             return;

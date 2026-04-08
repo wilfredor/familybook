@@ -122,29 +122,29 @@ impl GpuiRoot {
                             let pid_for_hover = pid_for_hover.clone();
                             move |this, hovered, _, cx| {
                                 if *hovered {
-                                    if this.person_id_overlay_pid.is_some()
-                                        && this.person_id_overlay_pid.as_deref()
+                                    if this.layout.person_id_overlay_pid.is_some()
+                                        && this.layout.person_id_overlay_pid.as_deref()
                                             != Some(pid_for_hover.as_str())
                                     {
                                         return;
                                     }
-                                    let entering = this.person_id_overlay_pid.as_deref()
+                                    let entering = this.layout.person_id_overlay_pid.as_deref()
                                         != Some(pid_for_hover.as_str());
-                                    this.person_id_overlay_trigger_hovered = true;
-                                    this.person_id_overlay_hovered = false;
+                                    this.layout.person_id_overlay_trigger_hovered = true;
+                                    this.layout.person_id_overlay_hovered = false;
                                     if entering {
-                                        this.person_id_overlay_anchor = None;
-                                        if this.person_id_overlay_pid.as_deref()
+                                        this.layout.person_id_overlay_anchor = None;
+                                        if this.layout.person_id_overlay_pid.as_deref()
                                             != Some(pid_for_hover.as_str())
                                         {
-                                            this.person_id_overlay_copied_pid = None;
+                                            this.layout.person_id_overlay_copied_pid = None;
                                         }
                                     }
-                                    this.person_id_overlay_pid = Some(pid_for_hover.clone());
+                                    this.layout.person_id_overlay_pid = Some(pid_for_hover.clone());
                                     cx.notify();
                                 } else {
-                                    this.person_id_overlay_trigger_hovered = false;
-                                    if this.person_id_overlay_pid.as_deref()
+                                    this.layout.person_id_overlay_trigger_hovered = false;
+                                    if this.layout.person_id_overlay_pid.as_deref()
                                         == Some(pid_for_hover.as_str())
                                     {
                                         this.schedule_person_id_overlay_hide(
@@ -159,11 +159,11 @@ impl GpuiRoot {
                         .on_mouse_move(cx.listener({
                             let pid_for_hover = pid_for_hover.clone();
                             move |this, ev: &MouseMoveEvent, _, cx| {
-                                if this.person_id_overlay_pid.as_deref()
+                                if this.layout.person_id_overlay_pid.as_deref()
                                     == Some(pid_for_hover.as_str())
-                                    && this.person_id_overlay_anchor.is_none()
+                                    && this.layout.person_id_overlay_anchor.is_none()
                                 {
-                                    this.person_id_overlay_anchor =
+                                    this.layout.person_id_overlay_anchor =
                                         Some((f32::from(ev.position.x), f32::from(ev.position.y)));
                                     cx.notify();
                                 }

@@ -33,7 +33,7 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) {
         self.theme.set_mode(mode);
-        self.theme_combo_open = false;
+        self.layout.theme_combo_open = false;
         cx.set_global(self.theme.mode);
         cx.update_global::<crate::gui::theme::AppTheme, _>(|theme, _| {
             theme.set_mode(mode);
@@ -47,7 +47,7 @@ impl GpuiRoot {
 
     pub(crate) fn set_lang(&mut self, lang: i18n::Lang, cx: &mut Context<Self>) {
         self.lang = lang;
-        self.lang_combo_open = false;
+        self.layout.lang_combo_open = false;
         self.sync_settings_input_placeholders(cx);
         // Rebuild the native menu bar in the new language.
         cx.set_menus(super::app_wiring::build_menus(lang));

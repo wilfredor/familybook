@@ -185,7 +185,7 @@ impl GpuiRoot {
                 }
             }
             AppMessage::Project(ProjectMsg::ShowRecentFbooks) | AppMessage::ShowRecentFbooks => {
-                self.showing_recent_fbooks = true;
+                self.layout.showing_recent_fbooks = true;
                 cx.notify();
             }
             AppMessage::Project(ProjectMsg::OpenRecentFbook(path))
@@ -193,7 +193,7 @@ impl GpuiRoot {
                 if self.startup_recovery_blocks_project_replacement(cx) {
                     return;
                 }
-                self.showing_recent_fbooks = false;
+                self.layout.showing_recent_fbooks = false;
                 if let Err(e) = self.open_recent_fbook(path, cx) {
                     self.set_error(format!("open recent: {e:#}"));
                     cx.notify();
@@ -224,7 +224,7 @@ impl GpuiRoot {
                         // Unsaved changes — ask the user what to do
                         self.pending_project_action = Some(PendingProjectAction::CloseProject);
                         self.continue_pending_project_action_after_save = false;
-                        self.confirm_close_project = true;
+                        self.layout.confirm_close_project = true;
                         cx.notify();
                     } else {
                         // Nothing unsaved — close silently
@@ -240,7 +240,7 @@ impl GpuiRoot {
                 if let Some(action) = self.pending_project_action.take() {
                     self.execute_project_action(action, cx);
                 } else {
-                    self.confirm_close_project = false;
+                    self.layout.confirm_close_project = false;
                     if let Err(e) = self.close_and_new_project(cx) {
                         self.set_error(format!("nuevo proyecto: {e:#}"));
                         cx.notify();
@@ -249,7 +249,7 @@ impl GpuiRoot {
             }
             AppMessage::Project(ProjectMsg::DismissCloseProjectConfirm)
             | AppMessage::DismissCloseProjectConfirm => {
-                self.confirm_close_project = false;
+                self.layout.confirm_close_project = false;
                 self.clear_pending_project_action();
                 cx.notify();
             }
@@ -948,9 +948,9 @@ impl GpuiRoot {
             AppMessage::Ui(UiMsg::ToggleStatsSection(idx))
             | AppMessage::ToggleStatsSection(idx) => {
                 match idx {
-                    0 => self.stats_geo_expanded = !self.stats_geo_expanded,
-                    1 => self.stats_longevity_expanded = !self.stats_longevity_expanded,
-                    _ => self.stats_surnames_expanded = !self.stats_surnames_expanded,
+                    0 => self.layout.stats_geo_expanded = !self.layout.stats_geo_expanded,
+                    1 => self.layout.stats_longevity_expanded = !self.layout.stats_longevity_expanded,
+                    _ => self.layout.stats_surnames_expanded = !self.layout.stats_surnames_expanded,
                 }
                 cx.notify();
             }
@@ -963,14 +963,14 @@ impl GpuiRoot {
                 self.set_theme_mode(mode, cx);
             }
             AppMessage::ToggleThemeCombo => {
-                self.theme_combo_open = !self.theme_combo_open;
+                self.layout.theme_combo_open = !self.layout.theme_combo_open;
                 cx.notify();
             }
             AppMessage::SetLanguage(lang) => {
                 self.set_lang(lang, cx);
             }
             AppMessage::ToggleLangCombo => {
-                self.lang_combo_open = !self.lang_combo_open;
+                self.layout.lang_combo_open = !self.layout.lang_combo_open;
                 cx.notify();
             }
             AppMessage::Ui(UiMsg::DismissNotice) | AppMessage::DismissNotice => {
@@ -993,15 +993,15 @@ impl GpuiRoot {
                 cx.notify();
             }
             AppMessage::Ui(UiMsg::ToggleGlobalSearch) | AppMessage::ToggleGlobalSearch => {
-                self.global_search_open = !self.global_search_open;
-                if !self.global_search_open {
+                self.layout.global_search_open = !self.layout.global_search_open;
+                if !self.layout.global_search_open {
                     self.global_search_input
                         .update(cx, |i, _| i.set_content(""));
                 }
                 cx.notify();
             }
             AppMessage::Ui(UiMsg::ToggleShortcutsOverlay) | AppMessage::ToggleShortcutsOverlay => {
-                self.shortcuts_overlay_open = !self.shortcuts_overlay_open;
+                self.layout.shortcuts_overlay_open = !self.layout.shortcuts_overlay_open;
                 cx.notify();
             }
             AppMessage::UndoPersonEdit => {
@@ -1012,7 +1012,7 @@ impl GpuiRoot {
             }
             AppMessage::Ui(UiMsg::GlobalSearchNavigate(pid))
             | AppMessage::GlobalSearchNavigate(pid) => {
-                self.global_search_open = false;
+                self.layout.global_search_open = false;
                 self.global_search_input
                     .update(cx, |i, _| i.set_content(""));
                 // If the node is visible in the current tree layout, navigate to Tree

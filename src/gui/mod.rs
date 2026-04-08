@@ -430,9 +430,7 @@ pub(crate) struct GpuiRoot {
     pub(crate) active_view: View,
     pub(crate) search_input: Entity<GpuiTextInput>,
     pub(crate) tree_search_input: Entity<GpuiTextInput>,
-    pub(crate) global_search_open: bool,
     pub(crate) global_search_input: Entity<GpuiTextInput>,
-    pub(crate) shortcuts_overlay_open: bool,
     /// Map view filter: 0 = both birth+death, 1 = birth only, 2 = death only.
     pub(crate) map_filter: u8,
     /// Cached place data for the map view. Loaded lazily on first visit.
@@ -443,6 +441,9 @@ pub(crate) struct GpuiRoot {
     pub(crate) person_edit_redo_stack: Vec<PersonEditUndoEntry>,
     pub(crate) auto_backup_restore_confirm: Option<PathBuf>,
     pub(crate) startup_recovery_offer: Option<StartupRecoveryOffer>,
+
+    // ─── UI layout / overlay state ─────────────────────────────────────────────
+    pub(crate) layout: state::layout_state::LayoutState,
 
     // ─── Feature-area sub-structs ────────────────────────────────────────────
     pub(crate) tree: state::tree_state::TreeState,
@@ -469,9 +470,6 @@ pub(crate) struct GpuiRoot {
     pub(crate) db_status_loading: bool,
     pub(crate) extended_stats: Option<familybook::db::status::ExtendedDbStats>,
     pub(crate) extended_stats_loading: bool,
-    pub(crate) stats_geo_expanded: bool,
-    pub(crate) stats_longevity_expanded: bool,
-    pub(crate) stats_surnames_expanded: bool,
 
     // ─── Book (Fase 25 + F1 config + F7 progress) ───────────────────────────
     pub(crate) book_markdown: Option<String>,
@@ -501,28 +499,13 @@ pub(crate) struct GpuiRoot {
 
     // ─── Theme ───────────────────────────────────────────────────────────────
     pub(crate) theme: crate::gui::theme::AppTheme,
-    pub(crate) theme_combo_open: bool,
 
     // ─── Language ────────────────────────────────────────────────────────────
     pub(crate) lang: i18n::Lang,
-    pub(crate) lang_combo_open: bool,
-    pub(crate) settings_section: SettingsSection,
-    /// True when the settings overlay/popover is visible.
-    pub(crate) settings_open: bool,
 
     // ─── Person ID tooltip ───────────────────────────────────────────────────
-    pub(crate) person_id_tooltip: Option<String>,
-    pub(crate) person_id_tooltip_copied: Option<String>,
-    pub(crate) person_id_overlay_pid: Option<String>,
-    pub(crate) person_id_overlay_anchor: Option<(f32, f32)>,
-    pub(crate) person_id_overlay_copied_pid: Option<String>,
-    pub(crate) person_id_overlay_hovered: bool,
-    pub(crate) person_id_overlay_trigger_hovered: bool,
 
     // ─── Recent projects modal ───────────────────────────────────────────────
-    pub(crate) wizard_import_menu_open: bool,
-    pub(crate) showing_recent_fbooks: bool,
-    pub(crate) confirm_close_project: bool,
     pub(crate) pending_project_action: Option<PendingProjectAction>,
     pub(crate) continue_pending_project_action_after_save: bool,
 
@@ -574,9 +557,7 @@ impl GpuiRoot {
             active_view: View::Explorer,
             search_input,
             tree_search_input,
-            global_search_open: false,
             global_search_input,
-            shortcuts_overlay_open: false,
             map_filter: 0,
             map_people: Vec::new(),
             map_people_loaded: false,
@@ -585,6 +566,7 @@ impl GpuiRoot {
             person_edit_redo_stack: Vec::new(),
             auto_backup_restore_confirm: None,
             startup_recovery_offer: None,
+            layout: state::layout_state::LayoutState::default(),
             tree: state::tree_state::TreeState::new(),
             explorer,
             fs,
@@ -604,9 +586,6 @@ impl GpuiRoot {
             db_status_loading: false,
             extended_stats: None,
             extended_stats_loading: false,
-            stats_geo_expanded: true,
-            stats_longevity_expanded: true,
-            stats_surnames_expanded: true,
             book_markdown: None,
             book_loaded: false,
             book_loading: false,
@@ -626,21 +605,7 @@ impl GpuiRoot {
             workspace_recovery_mode: false,
             reopen_last_project: false,
             theme: crate::gui::theme::AppTheme::new(crate::gui::theme::ThemeMode::Dark),
-            theme_combo_open: false,
             lang: initial_lang,
-            lang_combo_open: false,
-            settings_section: SettingsSection::General,
-            settings_open: false,
-            person_id_tooltip: None,
-            person_id_tooltip_copied: None,
-            person_id_overlay_pid: None,
-            person_id_overlay_anchor: None,
-            person_id_overlay_copied_pid: None,
-            person_id_overlay_hovered: false,
-            person_id_overlay_trigger_hovered: false,
-            wizard_import_menu_open: false,
-            showing_recent_fbooks: false,
-            confirm_close_project: false,
             pending_project_action: None,
             continue_pending_project_action_after_save: false,
             gedcom_pending_import: None,

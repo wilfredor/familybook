@@ -264,7 +264,7 @@ impl GpuiRoot {
     ) -> gpui::AnyElement {
         let theme = &self.theme;
         let label = section.label(i18n::t(self.lang));
-        let is_selected = !search_active && self.settings_section == section;
+        let is_selected = !search_active && self.layout.settings_section == section;
         let selected_bg = theme.tokens.colors.bg.selected.opacity(0.44);
         let selected_border = theme.tokens.colors.border.selected.opacity(0.55);
         let accent = if is_selected {
@@ -307,7 +307,7 @@ impl GpuiRoot {
             .child(div().w(px(2.0)).h(px(14.0)).rounded_full().bg(accent))
             .child(div().min_w_0().child(label))
             .on_click(window.listener_for(root, move |this, _, _, cx| {
-                this.settings_section = section;
+                this.layout.settings_section = section;
                 this.dismiss_settings_popovers(cx);
                 cx.notify();
             }))
@@ -399,7 +399,7 @@ impl GpuiRoot {
                 }
             }
         } else {
-            content_inner = content_inner.child(match self.settings_section {
+            content_inner = content_inner.child(match self.layout.settings_section {
                 SettingsSection::General => div()
                     .flex()
                     .flex_col()
@@ -456,7 +456,7 @@ impl GpuiRoot {
             .inset_0()
             .bg(c_overlay)
             .on_click(window.listener_for(root, |this, _, _, cx| {
-                this.settings_open = false;
+                this.layout.settings_open = false;
                 cx.notify();
             }))
             .on_scroll_wheel(|_, _, cx| {
@@ -561,7 +561,7 @@ impl GpuiRoot {
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child("✕")
                             .on_click(window.listener_for(root, |this, _, _, cx| {
-                                this.settings_open = false;
+                                this.layout.settings_open = false;
                                 cx.notify();
                             })),
                     ),
@@ -658,7 +658,7 @@ impl GpuiRoot {
                                             .child(if search_active {
                                                 format!("\"{}\"", search_query)
                                             } else {
-                                                self.settings_section.label(t).to_string()
+                                                self.layout.settings_section.label(t).to_string()
                                             }),
                                     ),
                             )

@@ -7,3 +7,4 @@ pub(crate) mod historical_state;
 pub(crate) mod snapshots;
 pub(crate) mod sync_state;
 pub(crate) mod tree_state;
+pub mod layout_state;

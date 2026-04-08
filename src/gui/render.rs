@@ -65,16 +65,16 @@ impl Render for GpuiRoot {
             .relative()
             .bg(t.tokens.colors.bg.app)
             .on_any_mouse_down(cx.listener(|this, _, _, cx| {
-                let had_tooltip = this.person_id_tooltip.take().is_some();
-                let had_copied = this.person_id_tooltip_copied.take().is_some();
-                let had_overlay_pid = this.person_id_overlay_pid.take().is_some();
-                let had_overlay_anchor = this.person_id_overlay_anchor.take().is_some();
-                let had_overlay_copied = this.person_id_overlay_copied_pid.take().is_some();
-                let had_overlay_hovered = this.person_id_overlay_hovered;
-                let had_overlay_trigger_hovered = this.person_id_overlay_trigger_hovered;
-                this.person_id_overlay_hovered = false;
-                this.person_id_overlay_trigger_hovered = false;
-                let had_wizard_menu = std::mem::take(&mut this.wizard_import_menu_open);
+                let had_tooltip = this.layout.person_id_tooltip.take().is_some();
+                let had_copied = this.layout.person_id_tooltip_copied.take().is_some();
+                let had_overlay_pid = this.layout.person_id_overlay_pid.take().is_some();
+                let had_overlay_anchor = this.layout.person_id_overlay_anchor.take().is_some();
+                let had_overlay_copied = this.layout.person_id_overlay_copied_pid.take().is_some();
+                let had_overlay_hovered = this.layout.person_id_overlay_hovered;
+                let had_overlay_trigger_hovered = this.layout.person_id_overlay_trigger_hovered;
+                this.layout.person_id_overlay_hovered = false;
+                this.layout.person_id_overlay_trigger_hovered = false;
+                let had_wizard_menu = std::mem::take(&mut this.layout.wizard_import_menu_open);
                 if had_tooltip
                     || had_copied
                     || had_overlay_pid
@@ -103,25 +103,25 @@ impl Render for GpuiRoot {
             root = root.child(modal);
         }
 
-        if self.showing_recent_fbooks {
+        if self.layout.showing_recent_fbooks {
             root = root.child(self.render_recent_fbooks_modal(cx));
         }
 
-        if self.confirm_close_project {
+        if self.layout.confirm_close_project {
             root = root.child(self.render_confirm_close_modal(cx));
         }
 
         // Global search palette (Cmd+K)
-        if self.global_search_open {
+        if self.layout.global_search_open {
             root = root.child(self.render_global_search_palette(cx));
         }
 
         // Keyboard shortcuts overlay (?)
-        if self.shortcuts_overlay_open {
+        if self.layout.shortcuts_overlay_open {
             root = root.child(self.render_shortcuts_overlay(cx));
         }
 
-        if self.settings_open {
+        if self.layout.settings_open {
             root = root.child(self.render_settings_overlay(&cx.entity(), window, cx));
         }
 
@@ -171,8 +171,8 @@ impl Render for GpuiRoot {
         }
 
         if let (Some(pid), Some((anchor_x, anchor_y))) = (
-            self.person_id_overlay_pid.clone(),
-            self.person_id_overlay_anchor,
+            self.layout.person_id_overlay_pid.clone(),
+            self.layout.person_id_overlay_anchor,
         ) {
             let vp = window.viewport_size();
             let mut left = anchor_x + 10.0;
@@ -189,8 +189,8 @@ impl Render for GpuiRoot {
                     .left(px(left))
                     .top(px(top))
                     .on_hover(cx.listener(|this, hovered, _, cx| {
-                        this.person_id_overlay_hovered = *hovered;
-                        if !*hovered && !this.person_id_overlay_trigger_hovered {
+                        this.layout.person_id_overlay_hovered = *hovered;
+                        if !*hovered && !this.layout.person_id_overlay_trigger_hovered {
                             this.clear_person_id_overlay();
                         }
                         cx.notify();
@@ -668,7 +668,7 @@ impl GpuiRoot {
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child("✕")
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.showing_recent_fbooks = false;
+                                this.layout.showing_recent_fbooks = false;
                                 cx.notify();
                             })),
                     ),
@@ -693,7 +693,7 @@ impl GpuiRoot {
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child(tr.open_other_fbook)
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.showing_recent_fbooks = false;
+                                this.layout.showing_recent_fbooks = false;
                                 this.handle_message(ProjectMsg::OpenFbook, cx);
                             })),
                     ),
@@ -708,7 +708,7 @@ impl GpuiRoot {
             .on_mouse_down(
                 gpui::MouseButton::Left,
                 cx.listener(|this, _, _, cx| {
-                    this.showing_recent_fbooks = false;
+                    this.layout.showing_recent_fbooks = false;
                     cx.notify();
                 }),
             )
@@ -817,7 +817,7 @@ impl GpuiRoot {
                                     .hover(|h| h.opacity(0.85))
                                     .child(tr.save_first)
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        this.confirm_close_project = false;
+                                        this.layout.confirm_close_project = false;
                                         this.continue_pending_project_action_after_save =
                                             this.pending_project_action.is_some();
                                         cx.notify();

@@ -242,15 +242,15 @@ impl GpuiRoot {
                         let hover_key = root_hover_key.clone();
                         move |this, hovered, _, cx| {
                             if *hovered {
-                                if this.person_id_tooltip.as_deref() != Some(hover_key.as_str()) {
-                                    this.person_id_tooltip = Some(hover_key.clone());
-                                    this.person_id_tooltip_copied = None;
+                                if this.layout.person_id_tooltip.as_deref() != Some(hover_key.as_str()) {
+                                    this.layout.person_id_tooltip = Some(hover_key.clone());
+                                    this.layout.person_id_tooltip_copied = None;
                                     cx.notify();
                                 }
-                            } else if this.person_id_tooltip.as_deref() == Some(hover_key.as_str())
+                            } else if this.layout.person_id_tooltip.as_deref() == Some(hover_key.as_str())
                             {
-                                this.person_id_tooltip = None;
-                                this.person_id_tooltip_copied = None;
+                                this.layout.person_id_tooltip = None;
+                                this.layout.person_id_tooltip_copied = None;
                                 cx.notify();
                             }
                         }
@@ -303,15 +303,15 @@ impl GpuiRoot {
                         let hover_key = hover_key.clone();
                         move |this, hovered, _, cx| {
                             if *hovered {
-                                if this.person_id_tooltip.as_deref() != Some(hover_key.as_str()) {
-                                    this.person_id_tooltip = Some(hover_key.clone());
-                                    this.person_id_tooltip_copied = None;
+                                if this.layout.person_id_tooltip.as_deref() != Some(hover_key.as_str()) {
+                                    this.layout.person_id_tooltip = Some(hover_key.clone());
+                                    this.layout.person_id_tooltip_copied = None;
                                     cx.notify();
                                 }
-                            } else if this.person_id_tooltip.as_deref() == Some(hover_key.as_str())
+                            } else if this.layout.person_id_tooltip.as_deref() == Some(hover_key.as_str())
                             {
-                                this.person_id_tooltip = None;
-                                this.person_id_tooltip_copied = None;
+                                this.layout.person_id_tooltip = None;
+                                this.layout.person_id_tooltip_copied = None;
                                 cx.notify();
                             }
                         }
@@ -355,7 +355,7 @@ impl GpuiRoot {
         years: Option<&str>,
         person_id: &str,
     ) -> gpui::Div {
-        if self.person_id_tooltip.as_deref() != Some(tooltip_key) {
+        if self.layout.person_id_tooltip.as_deref() != Some(tooltip_key) {
             return div();
         }
 

@@ -66,15 +66,15 @@ impl GpuiRoot {
                             crate::gui::theme::ThemeMode::Light => t.theme_light,
                             crate::gui::theme::ThemeMode::Win95 => t.theme_win95,
                         },
-                        self.theme_combo_open,
+                        self.layout.theme_combo_open,
                     )
                     .on_click(window.listener_for(root, |this, _, _, cx| {
-                        this.lang_combo_open = false;
-                        this.theme_combo_open = !this.theme_combo_open;
+                        this.layout.lang_combo_open = false;
+                        this.layout.theme_combo_open = !this.layout.theme_combo_open;
                         cx.notify();
                     })),
                 )
-                .when(self.theme_combo_open, |d| {
+                .when(self.layout.theme_combo_open, |d| {
                     d.child(
                         div()
                             .absolute()
@@ -260,15 +260,15 @@ impl GpuiRoot {
                             i18n::Lang::Es => t.language_es,
                             i18n::Lang::En => t.language_en,
                         },
-                        self.lang_combo_open,
+                        self.layout.lang_combo_open,
                     )
                     .on_click(window.listener_for(root, |this, _, _, cx| {
-                        this.theme_combo_open = false;
-                        this.lang_combo_open = !this.lang_combo_open;
+                        this.layout.theme_combo_open = false;
+                        this.layout.lang_combo_open = !this.layout.lang_combo_open;
                         cx.notify();
                     })),
                 )
-                .when(self.lang_combo_open, |d| {
+                .when(self.layout.lang_combo_open, |d| {
                     d.child(
                         div()
                             .absolute()

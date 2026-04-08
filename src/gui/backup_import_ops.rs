@@ -124,7 +124,7 @@ impl GpuiRoot {
     }
 
     pub(crate) fn request_app_quit(&mut self, cx: &mut Context<GpuiRoot>) {
-        if self.confirm_close_project {
+        if self.layout.confirm_close_project {
             cx.notify();
             return;
         }
@@ -139,7 +139,7 @@ impl GpuiRoot {
     }
 
     pub(crate) fn should_allow_window_close(&mut self, cx: &mut Context<GpuiRoot>) -> bool {
-        if self.confirm_close_project {
+        if self.layout.confirm_close_project {
             cx.notify();
             return false;
         }
@@ -153,7 +153,7 @@ impl GpuiRoot {
         if self.workspace_active && self.project_dirty {
             self.pending_project_action = Some(PendingProjectAction::QuitApp);
             self.continue_pending_project_action_after_save = false;
-            self.confirm_close_project = true;
+            self.layout.confirm_close_project = true;
             cx.notify();
             return false;
         }
@@ -222,7 +222,7 @@ impl GpuiRoot {
             // Unsaved changes — ask the user whether to save first or discard
             self.pending_project_action = Some(action);
             self.continue_pending_project_action_after_save = false;
-            self.confirm_close_project = true;
+            self.layout.confirm_close_project = true;
             cx.notify();
             return;
         }
@@ -246,7 +246,7 @@ impl GpuiRoot {
         action: PendingProjectAction,
         cx: &mut Context<GpuiRoot>,
     ) {
-        self.confirm_close_project = false;
+        self.layout.confirm_close_project = false;
         self.clear_pending_project_action();
 
         match action {
@@ -877,10 +877,10 @@ impl GpuiRoot {
         self.dna.painter = None;
         self.dna.haplogroups = None;
         self.dna.traits = None;
-        self.global_search_open = false;
-        self.wizard_import_menu_open = false;
-        self.showing_recent_fbooks = false;
-        self.confirm_close_project = false;
+        self.layout.global_search_open = false;
+        self.layout.wizard_import_menu_open = false;
+        self.layout.showing_recent_fbooks = false;
+        self.layout.confirm_close_project = false;
         self.pending_project_action = None;
         self.continue_pending_project_action_after_save = false;
         self.workspace_recovery_mode = false;

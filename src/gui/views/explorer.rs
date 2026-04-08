@@ -24,11 +24,11 @@ impl GpuiRoot {
     }
 
     pub(crate) fn clear_person_id_overlay(&mut self) {
-        self.person_id_overlay_pid = None;
-        self.person_id_overlay_anchor = None;
-        self.person_id_overlay_copied_pid = None;
-        self.person_id_overlay_hovered = false;
-        self.person_id_overlay_trigger_hovered = false;
+        self.layout.person_id_overlay_pid = None;
+        self.layout.person_id_overlay_anchor = None;
+        self.layout.person_id_overlay_copied_pid = None;
+        self.layout.person_id_overlay_hovered = false;
+        self.layout.person_id_overlay_trigger_hovered = false;
     }
 
     pub(crate) fn schedule_person_id_overlay_hide(
@@ -45,10 +45,10 @@ impl GpuiRoot {
                         .await;
                     this.update(&mut cx, |this, cx| {
                         let same_pid =
-                            this.person_id_overlay_pid.as_deref() == Some(expected_pid.as_str());
+                            this.layout.person_id_overlay_pid.as_deref() == Some(expected_pid.as_str());
                         if same_pid
-                            && !this.person_id_overlay_trigger_hovered
-                            && !this.person_id_overlay_hovered
+                            && !this.layout.person_id_overlay_trigger_hovered
+                            && !this.layout.person_id_overlay_hovered
                         {
                             this.clear_person_id_overlay();
                             cx.notify();
@@ -124,7 +124,7 @@ impl GpuiRoot {
         let t = crate::gui::i18n::t(self.lang);
         let pid = person_id.into();
         let key = tooltip_key.into();
-        if self.person_id_tooltip.as_deref() != Some(key.as_str()) {
+        if self.layout.person_id_tooltip.as_deref() != Some(key.as_str()) {
             return div();
         }
 
@@ -140,7 +140,7 @@ impl GpuiRoot {
         // from FamilySearch — no need to show it twice.
         let fs_id_differs = fs_id.as_deref().is_some_and(|f| f != pid.as_str());
 
-        let copied = self.person_id_tooltip_copied.as_deref() == Some(key.as_str());
+        let copied = self.layout.person_id_tooltip_copied.as_deref() == Some(key.as_str());
         let copy_symbol = if copied { "✓" } else { "⧉" };
         let copy_color = if copied {
             theme.tokens.colors.status.success
@@ -205,7 +205,7 @@ impl GpuiRoot {
                                     cx.write_to_clipboard(ClipboardItem::new_string(
                                         fs_val.clone(),
                                     ));
-                                    this.person_id_tooltip_copied = Some(key_fs.clone());
+                                    this.layout.person_id_tooltip_copied = Some(key_fs.clone());
                                     cx.notify();
                                 }),
                             ),
@@ -246,7 +246,7 @@ impl GpuiRoot {
                                     cx.write_to_clipboard(ClipboardItem::new_string(
                                         pid_row.clone(),
                                     ));
-                                    this.person_id_tooltip_copied = Some(key_id.clone());
+                                    this.layout.person_id_tooltip_copied = Some(key_id.clone());
                                     cx.notify();
                                 }),
                             ),
@@ -275,7 +275,7 @@ impl GpuiRoot {
             .and_then(|p| p.fs_id.clone());
 
         let fs_id_differs = fs_id.as_deref().is_some_and(|f| f != pid.as_str());
-        let copied = self.person_id_overlay_copied_pid.as_deref() == Some(pid.as_str());
+        let copied = self.layout.person_id_overlay_copied_pid.as_deref() == Some(pid.as_str());
         let copy_symbol = if copied { "✓" } else { "⧉" };
         let copy_color = if copied {
             theme.tokens.colors.status.success
@@ -334,7 +334,7 @@ impl GpuiRoot {
                                     cx.write_to_clipboard(ClipboardItem::new_string(
                                         fs_val.clone(),
                                     ));
-                                    this.person_id_overlay_copied_pid = Some(pid_for_copy.clone());
+                                    this.layout.person_id_overlay_copied_pid = Some(pid_for_copy.clone());
                                     cx.notify();
                                 }),
                             ),
@@ -372,7 +372,7 @@ impl GpuiRoot {
                                     cx.write_to_clipboard(ClipboardItem::new_string(
                                         pid_row.clone(),
                                     ));
-                                    this.person_id_overlay_copied_pid = Some(pid_for_copy.clone());
+                                    this.layout.person_id_overlay_copied_pid = Some(pid_for_copy.clone());
                                     cx.notify();
                                 }),
                             ),
@@ -633,18 +633,18 @@ impl GpuiRoot {
                                     let hover_key = hover_key.clone();
                                     move |this, hovered, _, cx| {
                                         if *hovered {
-                                            if this.person_id_tooltip.as_deref()
+                                            if this.layout.person_id_tooltip.as_deref()
                                                 != Some(hover_key.as_str())
                                             {
-                                                this.person_id_tooltip = Some(hover_key.clone());
-                                                this.person_id_tooltip_copied = None;
+                                                this.layout.person_id_tooltip = Some(hover_key.clone());
+                                                this.layout.person_id_tooltip_copied = None;
                                                 cx.notify();
                                             }
-                                        } else if this.person_id_tooltip.as_deref()
+                                        } else if this.layout.person_id_tooltip.as_deref()
                                             == Some(hover_key.as_str())
                                         {
-                                            this.person_id_tooltip = None;
-                                            this.person_id_tooltip_copied = None;
+                                            this.layout.person_id_tooltip = None;
+                                            this.layout.person_id_tooltip_copied = None;
                                             cx.notify();
                                         }
                                     }
