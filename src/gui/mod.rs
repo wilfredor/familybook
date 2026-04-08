@@ -73,6 +73,10 @@ pub(crate) mod tree_loading_ops;
 pub(crate) mod tree_viewport;
 pub(crate) mod ui;
 pub(crate) mod update;
+pub(crate) mod update_dna;
+pub(crate) mod update_explorer;
+pub(crate) mod update_sync;
+pub(crate) mod update_tree;
 pub(crate) mod views;
 
 pub(crate) use input::{GpuiTextInput, GpuiTextInputStyle};
