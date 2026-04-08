@@ -95,7 +95,7 @@ fn get_person_timeline_filters_historical_events_by_lifespan_window() -> Result<
     insert_historical_event(&conn, "ev-1955", "Upper Bound", 1955, "global")?;
     insert_historical_event(&conn, "ev-1956", "Too Late", 1956, "global")?;
 
-    let historical = get_person_historical_events(&conn, "P-001")?;
+    let historical = get_person_historical_events(&conn, "P-001", "en")?;
 
     let historical_titles: Vec<_> = historical
         .iter()

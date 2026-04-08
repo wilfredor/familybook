@@ -33,6 +33,7 @@ fn make_event(
         end_year,
         source_url: None,
         match_terms,
+        lang: "en".to_string(),
     };
     upsert_historical_event(conn, &p)
 }
@@ -52,10 +53,11 @@ fn list_with_total(
         end_year,
         scope,
         place_query,
+        None,
         offset,
         limit,
     )?;
-    let total = count_historical_events(conn, start_year, end_year, scope, place_query)?;
+    let total = count_historical_events(conn, start_year, end_year, scope, place_query, None)?;
     Ok((items, total))
 }
 
@@ -107,6 +109,7 @@ fn upsert_updates_existing_event() -> Result<()> {
         end_year: 1945,
         source_url: None,
         match_terms: vec!["term1".to_string()],
+        lang: "en".to_string(),
     };
     let updated = upsert_historical_event(&conn, &p)?;
 
@@ -226,6 +229,7 @@ fn list_filters_by_place_query() -> Result<()> {
         end_year: 1871,
         source_url: None,
         match_terms: vec!["france".to_string(), "commune".to_string()],
+        lang: "en".to_string(),
     };
     upsert_historical_event(&conn, &p)?;
     make_event(&conn, "e2", "global", "Berlin Congress", 1878, 1878, vec![])?;
@@ -249,6 +253,7 @@ fn list_place_query_searches_match_terms() -> Result<()> {
         end_year: 1905,
         source_url: None,
         match_terms: vec!["valparaiso".to_string()],
+        lang: "en".to_string(),
     };
     upsert_historical_event(&conn, &p)?;
 
