@@ -1,14 +1,12 @@
 use std::{
     collections::{HashMap, HashSet},
     f32::consts::PI,
-    hash::{Hash, Hasher},
     sync::{Arc, LazyLock, Mutex},
     time::Instant,
 };
 
-use familybook::db::tree::PedigreeTree;
 use gpui::{
-    Context, SharedString, Transformation, Window, canvas, div, point, prelude::*, px,
+    Context, SharedString, Transformation, canvas, div, prelude::*, px,
     radians, svg,
 };
 
@@ -21,7 +19,7 @@ mod svg_builder;
 mod painter;
 mod perf;
 
-use geometry::{fan_label_metrics, fan_label_rotation_deg};
+use geometry::fan_label_metrics;
 use perf::{fan_perf_enabled, fan_perf_with_stats, fan_perf_log_if_needed};
 use svg_builder::{fan_label_cache_key, build_sector_label_svg, fan_palette};
 use painter::{fan_cached_geometry, paint_fan_canvas_scene};
@@ -541,6 +539,8 @@ mod tests {
     use gpui::rgb;
 
     use super::*;
+    use super::geometry::{build_fan_chart_geometry, fan_world_bounds, fan_label_metrics, fan_label_rotation_deg};
+    use super::svg_builder::{build_fan_chart_svg, fan_label_cache_key, build_sector_label_svg, split_name_for_label};
 
     fn summary(person_id: &str, name: &str, gender: Option<&str>) -> PersonSummary {
         PersonSummary {

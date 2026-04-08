@@ -5,7 +5,7 @@ use std::hash::{Hash, Hasher};
 
 use super::{
     FanChartGeometry, FanSectorGeometry, FanWorldBounds, FanPalette,
-    FanLabelDensity, FanLabelMetrics, NodePoint, FanChartStyle,
+    FanLabelDensity, FanLabelMetrics, FanChartStyle,
     FAN_SVG_OVERSAMPLE, FAN_FONT_FAMILY, FAN_RING_GAP,
     wrap_name_lines,
 };
