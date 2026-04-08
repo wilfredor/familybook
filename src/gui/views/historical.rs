@@ -30,6 +30,14 @@ impl GpuiRoot {
         let c_range = theme.tokens.colors.accent.default;
         let c_thumb = theme.tokens.colors.text.primary;
         let c_label = theme.tokens.colors.text.secondary;
+        let span_years = (year_to - year_from).abs();
+        let c_span = if span_years > 80 {
+            theme.tokens.colors.status.error
+        } else if span_years > 60 {
+            theme.tokens.colors.status.warning
+        } else {
+            theme.tokens.colors.status.success
+        };
 
         let mut col = div()
             .id("historical-scroll")
@@ -293,6 +301,25 @@ impl GpuiRoot {
                                                         );
                                                     }),
                                                 ),
+                                        ),
+                                )
+                                .child(
+                                    // Span indicator
+                                    div()
+                                        .w(px(YEAR_SLIDER_WIDTH + 12.0))
+                                        .flex()
+                                        .justify_between()
+                                        .child(
+                                            div()
+                                                .text_size(px(9.0))
+                                                .text_color(c_span)
+                                                .child(format!("{span_years} años")),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_size(px(9.0))
+                                                .text_color(theme.tokens.colors.text.disabled)
+                                                .child("máx. 80"),
                                         ),
                                 ),
                         )

@@ -158,20 +158,10 @@ impl GpuiRoot {
             return;
         }
 
-        let year_from_raw = self
-            .historical
-            .sync_input_year_from
-            .read(cx)
-            .content()
-            .trim()
-            .to_string();
-        let year_to_raw = self
-            .historical
-            .sync_input_year_to
-            .read(cx)
-            .content()
-            .trim()
-            .to_string();
+        // Read years from the slider (year_from/year_to), not the hidden text inputs.
+        let year_from = self.historical.year_from as i64;
+        let year_to = self.historical.year_to as i64;
+
         let country_raw = self
             .historical
             .sync_input_country
@@ -180,30 +170,8 @@ impl GpuiRoot {
             .trim()
             .to_string();
 
-        let year_from = match year_from_raw.parse::<i64>() {
-            Ok(value) => value,
-            Err(_) => {
-                self.set_error("Invalid start year for historical sync.");
-                cx.notify();
-                return;
-            }
-        };
-
-        let year_to = if year_to_raw.trim().is_empty() {
-            year_from
-        } else {
-            match year_to_raw.parse::<i64>() {
-                Ok(value) => value,
-                Err(_) => {
-                    self.set_error("Invalid end year for historical sync.");
-                    cx.notify();
-                    return;
-                }
-            }
-        };
-
         if (year_from.max(year_to) - year_from.min(year_to)) > 80 {
-            self.set_error("Year range cannot exceed 80 years.");
+            self.set_error("Year range cannot exceed 80 years. Adjust the slider.");
             cx.notify();
             return;
         }
