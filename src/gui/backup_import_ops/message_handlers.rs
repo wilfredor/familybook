@@ -396,11 +396,10 @@ impl GpuiRoot {
                 let fbook_for_import = fbook_path.clone();
                 let result = cx.background_executor()
                     .spawn(async move {
+                        // Clear old data and recreate fresh schema
                         prepare_empty_project_storage(&db_path, &assets_path)
                             .context("reset project storage")?;
-                        let mut conn = db::open_connection(&db_path)?;
-                        db::ensure_schema(&mut conn)?;
-                        drop(conn);
+                        // Import ZIP contents into the fresh SQLite
                         import_fbook_file(&fbook_for_import, &db_path, &assets_path)
                             .context("import .fbook")
                     })
