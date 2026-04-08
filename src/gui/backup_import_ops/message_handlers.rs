@@ -353,33 +353,33 @@ impl GpuiRoot {
         use_recovery_path: bool,
         cx: &mut Context<GpuiRoot>,
     ) -> Result<()> {
-        let path_for_db = if use_recovery_path {
+        // Resolve the .fbook file path (canonicalize unless recovery mode)
+        let fbook_path = if use_recovery_path {
             project_path.clone()
         } else {
             project_path.canonicalize()?
         };
-        self.db_path = path_for_db.clone();
-        self.current_fbook_path = Some(project_path.clone());
+
+        // NOTE: self.db_path stays pointing to the internal SQLite — never overwrite it
+        self.current_fbook_path = Some(fbook_path.clone());
         self.fbook_busy = true;
         self.project_save_state = ProjectSaveState::Idle;
 
-        self.persist_last_open_project_path(Some(&path_for_db));
+        self.persist_last_open_project_path(Some(&fbook_path));
 
         let db_path = self.db_path.clone();
         let assets_path = self.assets_path.clone();
-
-        let pending = self.pending_project_action.clone();
 
         cx.spawn(move |root: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
             let mut cx = cx.clone();
             async move {
                 std::thread::sleep(std::time::Duration::from_millis(100));
 
-                if let Err(err) = std::fs::metadata(&db_path) {
+                if let Err(err) = std::fs::metadata(&fbook_path) {
                     if err.kind() == std::io::ErrorKind::NotFound {
                         root.update(&mut cx, |root, cx: &mut gpui::Context<GpuiRoot>| {
                             root.fbook_busy = false;
-                            root.set_error(format!("Proyecto no encontrado"));
+                            root.set_error("Proyecto no encontrado".to_string());
                             cx.notify();
                         }).ok();
                         return;
@@ -392,9 +392,20 @@ impl GpuiRoot {
                     return;
                 }
 
-                let result = db::open_connection(&db_path)
-                    .and_then(|mut conn| db::ensure_schema(&mut conn))
-                    .map_err(|e| format!("DB schema check: {e}"));
+                // Extract the .fbook ZIP into the internal SQLite database
+                let fbook_for_import = fbook_path.clone();
+                let result = cx.background_executor()
+                    .spawn(async move {
+                        prepare_empty_project_storage(&db_path, &assets_path)
+                            .context("reset project storage")?;
+                        let mut conn = db::open_connection(&db_path)?;
+                        db::ensure_schema(&mut conn)?;
+                        drop(conn);
+                        import_fbook_file(&fbook_for_import, &db_path, &assets_path)
+                            .context("import .fbook")
+                    })
+                    .await
+                    .map_err(|e| format!("abrir proyecto: {e:#}"));
 
                 root.update(&mut cx, |root, cx: &mut gpui::Context<GpuiRoot>| {
                     root.fbook_busy = false;
@@ -407,7 +418,7 @@ impl GpuiRoot {
                             } else {
                                 root.activate_workspace(View::Explorer);
                                 root.mark_project_clean();
-                                root.set_info(format!("Proyecto: {}", db_path.display()));
+                                root.set_info(format!("Proyecto: {}", fbook_path.display()));
                             }
                         }
                         Err(err) => {
