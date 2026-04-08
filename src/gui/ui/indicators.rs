@@ -148,3 +148,75 @@ pub fn section(
         )
         .child(body)
 }
+
+/// A section heading with a horizontal divider beneath.
+/// Replaces the `render_settings_section_header` pattern used across views.
+pub fn section_header(theme: &AppTheme, label: impl Into<SharedString>) -> impl IntoElement {
+    use crate::gui::ui::primitives::divider;
+    div()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .child(
+            div()
+                .text_size(theme.text_xs())
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(theme.tokens.colors.text.muted)
+                .child(label.into()),
+        )
+        .child(divider(theme))
+}
+
+/// A count badge — small pill showing a numeric count.
+pub fn count_badge(theme: &AppTheme, count: usize) -> impl IntoElement {
+    div()
+        .flex()
+        .items_center()
+        .justify_center()
+        .min_w(px(18.0))
+        .h(px(18.0))
+        .px_1()
+        .rounded_full()
+        .bg(theme.tokens.colors.bg.panel_muted)
+        .text_size(theme.text_xs())
+        .text_color(theme.tokens.colors.text.secondary)
+        .child(SharedString::from(count.to_string()))
+}
+
+/// A collapsible panel: header row (clickable to toggle) + optional body.
+pub fn collapsible_panel<H, B>(
+    theme: &AppTheme,
+    header: H,
+    body: B,
+    expanded: bool,
+) -> impl IntoElement
+where
+    H: IntoElement,
+    B: IntoElement,
+{
+    let body_el = if expanded {
+        div().child(body).into_any_element()
+    } else {
+        div().into_any_element()
+    };
+
+    div()
+        .flex()
+        .flex_col()
+        .w_full()
+        .rounded(px(theme.tokens.density.radius.md))
+        .border_1()
+        .border_color(theme.tokens.colors.border.default)
+        .overflow_hidden()
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .px_3()
+                .py(px(theme.tokens.density.space.s2))
+                .bg(theme.tokens.colors.bg.panel)
+                .child(header),
+        )
+        .child(body_el)
+}

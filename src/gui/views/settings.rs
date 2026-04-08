@@ -1,5 +1,6 @@
 use gpui::{App, Entity, FontWeight, IntoElement, SharedString, Window, div, prelude::*, px};
 
+use crate::gui::ui::indicators::section_header;
 use crate::gui::ui::primitives::divider;
 use crate::gui::{GpuiRoot, SettingsSection, i18n};
 
@@ -102,22 +103,8 @@ impl GpuiRoot {
     pub(crate) fn render_settings_section_header(
         &self,
         label: impl Into<SharedString>,
-    ) -> gpui::AnyElement {
-        let theme = &self.theme;
-
-        div()
-            .flex()
-            .flex_col()
-            .gap_1()
-            .child(
-                div()
-                    .text_xs()
-                    .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(theme.tokens.colors.text.muted)
-                    .child(label.into()),
-            )
-            .child(divider(theme))
-            .into_any_element()
+    ) -> impl gpui::IntoElement {
+        section_header(&self.theme, label)
     }
 
     pub(crate) fn render_settings_value(&self, value: impl Into<SharedString>) -> gpui::AnyElement {
