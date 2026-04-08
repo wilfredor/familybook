@@ -453,6 +453,10 @@ impl GpuiRoot {
                 self.historical.year_slider_dragging = None;
                 cx.notify();
             }
+            AppMessage::Historical(HistoricalMsg::SetWikiLang(lang)) => {
+                self.historical.wiki_lang = lang;
+                cx.notify();
+            }
 
             // ─── Book ─────────────────────────────────────────────────────────────
             AppMessage::ReloadBook

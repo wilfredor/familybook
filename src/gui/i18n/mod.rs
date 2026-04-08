@@ -328,6 +328,7 @@ pub struct Translations {
     pub year_from: &'static str,
     pub year_to: &'static str,
     pub local_country: &'static str,
+    pub wiki_lang_label: &'static str,
     pub syncing_label: &'static str,
     pub sync_service: &'static str,
 

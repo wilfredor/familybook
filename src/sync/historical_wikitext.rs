@@ -27,7 +27,18 @@ pub(super) fn extract_events_from_year_wikitext(wikitext: &str) -> Vec<String> {
             // Count leading '=' to determine heading level.
             let level = lower.chars().take_while(|ch| *ch == '=').count();
 
-            if lower.contains("events") {
+            // Recognize "Events" section in multiple Wikipedia languages:
+            // en: events | es: acontecimentos, eventos, sucesos | fr: événements, evenements
+            // pt: acontecimentos, eventos | de: ereignisse
+            let is_events_heading = lower.contains("events")
+                || lower.contains("acontecimentos")
+                || lower.contains("eventos")
+                || lower.contains("sucesos")
+                || lower.contains("événements")
+                || lower.contains("evenements")
+                || lower.contains("ereignisse");
+
+            if is_events_heading {
                 in_events = true;
                 continue;
             }

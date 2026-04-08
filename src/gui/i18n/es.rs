@@ -317,6 +317,7 @@ pub(super) static ES: Translations = Translations {
     year_from: "Año desde",
     year_to: "Año hasta",
     local_country: "País local",
+    wiki_lang_label: "Idioma Wikipedia",
     syncing_label: "↻ Sincronizando...",
     sync_service: "↻ Sincronizar servicio",
 

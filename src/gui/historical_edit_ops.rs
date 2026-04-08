@@ -222,9 +222,8 @@ impl GpuiRoot {
         cx.notify();
 
         let db_path = self.db_path.clone();
-        // Always use English Wikipedia — it has the most comprehensive year articles
-        // and the wikitext parser is built for English section headings ("Events").
-        let wiki_lang = "en".to_string();
+        // Use the Wikipedia language chosen by the user (default "en").
+        let wiki_lang = self.historical.wiki_lang.clone();
         let runtime = match shared_worker_runtime() {
             Ok(rt) => rt,
             Err(err) => {

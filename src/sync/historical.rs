@@ -128,8 +128,14 @@ async fn fetch_year_event(
     country: Option<&str>,
     wiki_lang: &str,
 ) -> Result<Option<ServiceEvent>> {
+    // The preposition between year and country name varies by Wikipedia language.
+    let prep = match wiki_lang {
+        "es" | "fr" | "ca" => "en",
+        "pt" => "em",
+        _ => "in", // en, de, nl, etc.
+    };
     let mut page = country
-        .map(|country| format!("{year} in {country}"))
+        .map(|country| format!("{year} {prep} {country}"))
         .unwrap_or_else(|| year.to_string());
 
     let mut best_line: Option<String> = None;

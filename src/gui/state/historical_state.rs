@@ -28,6 +28,7 @@ pub(crate) struct HistoricalViewState {
     pub(crate) sync_input_year_from: Entity<GpuiTextInput>,
     pub(crate) sync_input_year_to: Entity<GpuiTextInput>,
     pub(crate) sync_input_country: Entity<GpuiTextInput>,
+    pub(crate) wiki_lang: String,
     // Range slider state
     pub(crate) year_from: i32,
     pub(crate) year_to: i32,
@@ -68,6 +69,7 @@ impl HistoricalViewState {
             sync_input_year_from,
             sync_input_year_to,
             sync_input_country,
+            wiki_lang: "en".to_string(),
             year_from: default_from,
             year_to: current_year,
             year_slider_dragging: None,

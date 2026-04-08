@@ -1,4 +1,4 @@
-use gpui::{Context, IntoElement, MouseButton, MouseMoveEvent, div, prelude::*, px};
+use gpui::{Context, IntoElement, MouseButton, MouseMoveEvent, SharedString, div, prelude::*, px};
 
 use crate::gui::messages::HistoricalMsg;
 use crate::gui::state::historical_state::{YEAR_SLIDER_MAX, YEAR_SLIDER_MIN, YEAR_SLIDER_WIDTH};
@@ -19,6 +19,7 @@ impl GpuiRoot {
         let sync_loading = self.historical.sync_loading;
         let sync_progress = self.historical.sync_progress;
         let sync_country_input = self.historical.sync_input_country.clone();
+        let current_wiki_lang = self.historical.wiki_lang.clone();
         let year_from = self.historical.year_from;
         let year_to = self.historical.year_to;
         let year_range = (YEAR_SLIDER_MAX - YEAR_SLIDER_MIN) as f32;
@@ -309,6 +310,60 @@ impl GpuiRoot {
                                         .child(t.local_country),
                                 )
                                 .child(sync_country_input.clone()),
+                        )
+                        .child(
+                            // Wikipedia language picker
+                            div()
+                                .flex()
+                                .flex_col()
+                                .gap_1()
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.text.muted)
+                                        .child(t.wiki_lang_label),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .gap_1()
+                                        .children(
+                                            ["en", "es", "fr", "pt", "de"].map(|lang| {
+                                                let is_active = current_wiki_lang == lang;
+                                                let lang_str = lang.to_string();
+                                                div()
+                                                    .id(SharedString::from(format!("wiki_lang_{lang}")))
+                                                    .px_2()
+                                                    .py_1()
+                                                    .text_size(px(10.0))
+                                                    .border_1()
+                                                    .border_color(if is_active {
+                                                        theme.tokens.colors.accent.default
+                                                    } else {
+                                                        theme.tokens.colors.border.default
+                                                    })
+                                                    .bg(if is_active {
+                                                        theme.tokens.colors.accent.default.opacity(0.15)
+                                                    } else {
+                                                        theme.tokens.colors.bg.panel
+                                                    })
+                                                    .text_color(if is_active {
+                                                        theme.tokens.colors.accent.default
+                                                    } else {
+                                                        theme.tokens.colors.text.secondary
+                                                    })
+                                                    .cursor_pointer()
+                                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                                    .child(lang)
+                                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                                        this.handle_message(
+                                                            HistoricalMsg::SetWikiLang(lang_str.clone()),
+                                                            cx,
+                                                        );
+                                                    }))
+                                            }),
+                                        ),
+                                ),
                         )
                         .child(
                             div()
