@@ -219,14 +219,28 @@ impl GpuiRoot {
                                                 .bg(c_track),
                                         )
                                         .child(
-                                            // Highlighted range
+                                            // Highlighted range (drag to pan whole range)
                                             div()
+                                                .id("year_slider_range")
                                                 .absolute()
                                                 .left(px(6.0 + thumb_from_x))
                                                 .w(px((thumb_to_x - thumb_from_x).max(0.0)))
                                                 .h(px(3.0))
                                                 .rounded_full()
-                                                .bg(c_range),
+                                                .bg(c_range)
+                                                .cursor_pointer()
+                                                .on_mouse_down(
+                                                    MouseButton::Left,
+                                                    cx.listener(|this, event: &gpui::MouseDownEvent, _, cx| {
+                                                        this.handle_message(
+                                                            HistoricalMsg::YearSliderMouseDown {
+                                                                thumb: 2,
+                                                                screen_x: f32::from(event.position.x),
+                                                            },
+                                                            cx,
+                                                        );
+                                                    }),
+                                                ),
                                         )
                                         .child(
                                             // "From" thumb

@@ -392,7 +392,8 @@ impl GpuiRoot {
                     YEAR_SLIDER_MAX, YEAR_SLIDER_MIN, YEAR_SLIDER_WIDTH,
                 };
                 let year_range = (YEAR_SLIDER_MAX - YEAR_SLIDER_MIN) as f32;
-                let frac = if thumb == 0 {
+                // thumb 0 = from, 1 = to, 2 = pan whole range (anchor on year_from)
+                let frac = if thumb == 0 || thumb == 2 {
                     (self.historical.year_from - YEAR_SLIDER_MIN) as f32 / year_range
                 } else {
                     (self.historical.year_to - YEAR_SLIDER_MIN) as f32 / year_range
@@ -415,7 +416,20 @@ impl GpuiRoot {
                     .clamp(0.0, 1.0);
                 const MAX_YEAR_SPAN: i32 = 80;
                 let year = YEAR_SLIDER_MIN + (frac * year_range).round() as i32;
-                if thumb == 0 {
+                if thumb == 2 {
+                    // Pan — translate both endpoints, keeping span constant.
+                    let span = self.historical.year_to - self.historical.year_from;
+                    let new_from = year.clamp(YEAR_SLIDER_MIN, YEAR_SLIDER_MAX - span);
+                    let new_to = new_from + span;
+                    self.historical.year_from = new_from;
+                    self.historical.year_to = new_to;
+                    self.historical.sync_input_year_from.update(cx, |i, _| {
+                        i.set_content(new_from.to_string());
+                    });
+                    self.historical.sync_input_year_to.update(cx, |i, _| {
+                        i.set_content(new_to.to_string());
+                    });
+                } else if thumb == 0 {
                     let clamped = year
                         .min(self.historical.year_to)
                         .max(self.historical.year_to - MAX_YEAR_SPAN);
