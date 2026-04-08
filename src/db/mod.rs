@@ -1,4 +1,5 @@
 pub mod anniversaries;
+pub mod mappers;
 pub mod book;
 pub mod case_events;
 pub mod cases;
@@ -16,7 +17,6 @@ pub mod external_ids;
 pub mod external_payloads;
 pub mod haplogroup_db;
 pub mod import;
-pub mod mappers;
 pub mod media;
 pub mod media_blobs;
 pub mod metadata;

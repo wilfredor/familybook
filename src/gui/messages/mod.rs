@@ -156,39 +156,7 @@ pub(crate) enum AppMessage {
     /// Switch the Análisis tab sub-nav: 0=Parentesco, 1=Clusters, 2=ROH.
     SetAnalysisSubTab(u8),
 
-    // ─── Tree ───────────────────────────────────────────────────────────────────
-    /// Load tree for a new root person ID.
-    LoadTreeForRoot(String),
-    /// Reload the current tree.
-    ReloadTree,
-    /// Expand siblings of a tree node.
-    ExpandSiblings(String),
-    /// Collapse siblings of a tree node.
-    CollapseSiblings(String),
-    /// Toggle ancestor expansion for a node.
-    ToggleAncestors(String),
-    /// Toggle children expansion for a node.
-    ToggleChildren(String),
-    /// Set the active spouse shown in the family tree.
-    SetActiveSpouse(Option<String>),
-    /// Toggle the spouse picker context menu.
-    ToggleSpouseMenu,
-    /// Open the inline node-add menu for a tree node.
-    OpenNodeAddMenu(String),
-    /// Close the inline node-add menu.
-    CloseNodeAddMenu,
-    /// Change the pedigree depth (number of ancestor generations).
-    SetPedigreeDepth(usize),
-    /// Switch the tree layout presentation.
-    SetTreeLayoutMode(crate::gui::views::tree::TreeLayoutMode),
-    /// Switch the fan-chart presentation variant.
-    SetTreeFanChartStyle(crate::gui::views::tree::FanChartStyle),
-    /// Export the tree as SVG.
-    ExportTreeSvg,
-    /// Export the tree as PDF.
-    ExportTreePdf,
-    /// Print the tree.
-    PrintTree,
+    // ─── Tree ─────────────────────────────────────────────────── (see TreeMsg) ──
 
     // ─── Media ─────────────────────────────────────────────────────────────────
     /// Set media filter (0=all, 1=image, 2=document, 3=audio, 4=video).
@@ -857,8 +825,6 @@ pub(crate) enum AppMessage {
     MarriageFactSaved,
 
     // ─── Descendants tree on-demand (F33) ────────────────────────────────────
-    /// Toggle the descendants section — loads on first expand.
-    ToggleDescendantsSection,
     /// Descendants tree loaded.
     DescendantsLoaded(std::sync::Arc<familybook::db::tree::DescendantsTree>),
 

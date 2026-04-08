@@ -10,47 +10,46 @@ impl GpuiRoot {
     pub(crate) fn handle_tree_msg(&mut self, msg: AppMessage, cx: &mut Context<Self>) {
         match msg {
             // ─── Tree ────────────────────────────────────────────────────────────
-            AppMessage::LoadTreeForRoot(root_id) => {
+            AppMessage::Tree(TreeMsg::LoadTreeForRoot(root_id)) => {
                 self.load_tree_for_root_async(root_id, false, cx);
             }
-            AppMessage::ReloadTree => {
+            AppMessage::Tree(TreeMsg::ReloadTree) => {
                 let root = self.explorer.root_person_id.clone();
                 self.load_tree_for_root_async(root, false, cx);
             }
-            AppMessage::ExpandSiblings(pid) => {
+            AppMessage::Tree(TreeMsg::ExpandSiblings(pid)) => {
                 self.toggle_siblings_for_node(pid, cx);
             }
-            AppMessage::CollapseSiblings(pid) => {
+            AppMessage::Tree(TreeMsg::CollapseSiblings(pid)) => {
                 self.tree.expanded_siblings.remove(&pid);
                 cx.notify();
             }
-            AppMessage::ToggleAncestors(pid) => {
+            AppMessage::Tree(TreeMsg::ToggleAncestors(pid)) => {
                 self.expand_parents_from(pid, cx);
             }
-            AppMessage::ToggleChildren(pid) => {
+            AppMessage::Tree(TreeMsg::ToggleChildren(pid)) => {
                 self.expand_children_from(pid, cx);
             }
-            AppMessage::SetActiveSpouse(spouse_id) => {
+            AppMessage::Tree(TreeMsg::SetActiveSpouse(spouse_id)) => {
                 self.set_active_spouse(spouse_id, cx);
             }
-            AppMessage::ToggleSpouseMenu => {
+            AppMessage::Tree(TreeMsg::ToggleSpouseMenu) => {
                 self.tree.spouse_menu_open = !self.tree.spouse_menu_open;
                 cx.notify();
             }
-            AppMessage::OpenNodeAddMenu(pid) => {
+            AppMessage::Tree(TreeMsg::OpenNodeAddMenu(pid)) => {
                 self.tree.node_add_menu_open = Some(pid);
                 cx.notify();
             }
-            AppMessage::CloseNodeAddMenu => {
+            AppMessage::Tree(TreeMsg::CloseNodeAddMenu) => {
                 self.tree.node_add_menu_open = None;
                 cx.notify();
             }
-            AppMessage::SetPedigreeDepth(depth) => {
+            AppMessage::Tree(TreeMsg::SetPedigreeDepth(depth)) => {
                 self.tree.pedigree_depth = depth;
                 cx.notify();
             }
-            AppMessage::Tree(TreeMsg::SetTreeLayoutMode(mode))
-            | AppMessage::SetTreeLayoutMode(mode) => {
+            AppMessage::Tree(TreeMsg::SetTreeLayoutMode(mode)) => {
                 use crate::gui::views::tree::TreeLayoutMode;
                 self.tree.layout_mode = mode;
                 if mode == TreeLayoutMode::Descendants {
@@ -60,32 +59,30 @@ impl GpuiRoot {
                 }
                 cx.notify();
             }
-            AppMessage::Tree(TreeMsg::SetTreeFanChartStyle(style))
-            | AppMessage::SetTreeFanChartStyle(style) => {
+            AppMessage::Tree(TreeMsg::SetTreeFanChartStyle(style)) => {
                 self.tree.fan_chart_style = style;
                 cx.notify();
             }
-            AppMessage::Tree(TreeMsg::ExportTreeSvg) | AppMessage::ExportTreeSvg => {
+            AppMessage::Tree(TreeMsg::ExportTreeSvg) => {
                 if let Err(e) = self.export_svg() {
                     self.set_error(format!("export SVG: {e:#}"));
                     cx.notify();
                 }
             }
-            AppMessage::Tree(TreeMsg::ExportTreePdf) | AppMessage::ExportTreePdf => {
+            AppMessage::Tree(TreeMsg::ExportTreePdf) => {
                 if let Err(e) = self.export_pdf() {
                     self.set_error(format!("export PDF: {e:#}"));
                     cx.notify();
                 }
             }
-            AppMessage::PrintTree => {
+            AppMessage::Tree(TreeMsg::PrintTree) => {
                 if let Err(e) = self.print_tree() {
                     self.set_error(format!("print tree: {e:#}"));
                     cx.notify();
                 }
             }
 
-            AppMessage::Tree(TreeMsg::ToggleDescendantsSection)
-            | AppMessage::ToggleDescendantsSection => {
+            AppMessage::Tree(TreeMsg::ToggleDescendantsSection) => {
                 if self.explorer.descendants_loading {
                     return;
                 }

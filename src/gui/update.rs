@@ -56,24 +56,7 @@ impl GpuiRoot {
             | AppMessage::ToggleHistoricalGroup => self.handle_explorer_msg(msg, cx),
 
             // ─── Tree ────────────────────────────────────────────────────────────
-            AppMessage::Tree(_)
-            | AppMessage::LoadTreeForRoot(_)
-            | AppMessage::ReloadTree
-            | AppMessage::ExpandSiblings(_)
-            | AppMessage::CollapseSiblings(_)
-            | AppMessage::ToggleAncestors(_)
-            | AppMessage::ToggleChildren(_)
-            | AppMessage::SetActiveSpouse(_)
-            | AppMessage::ToggleSpouseMenu
-            | AppMessage::OpenNodeAddMenu(_)
-            | AppMessage::CloseNodeAddMenu
-            | AppMessage::SetPedigreeDepth(_)
-            | AppMessage::SetTreeLayoutMode(_)
-            | AppMessage::SetTreeFanChartStyle(_)
-            | AppMessage::ExportTreeSvg
-            | AppMessage::ExportTreePdf
-            | AppMessage::PrintTree
-            | AppMessage::ToggleDescendantsSection => self.handle_tree_msg(msg, cx),
+            AppMessage::Tree(_) => self.handle_tree_msg(msg, cx),
 
             // ─── Media ───────────────────────────────────────────────────────────
             AppMessage::SetMediaFilter(filter) => {

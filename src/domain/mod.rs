@@ -1,5 +1,6 @@
 pub mod domain_methods;
 pub mod dto;
+pub mod model;
 pub mod person;
 pub mod relationship;
 pub mod repositories;
