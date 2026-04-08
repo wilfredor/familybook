@@ -108,6 +108,7 @@ impl GpuiRoot {
             end_year,
             source_url: source_url_opt,
             match_terms,
+            lang: self.historical.wiki_lang.clone(),
         };
 
         match db::open_connection(&self.db_path)

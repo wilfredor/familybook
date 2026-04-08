@@ -437,6 +437,7 @@ impl GpuiRoot {
                 self.explorer.hist_events_expanded = true; // optimistic
                 cx.notify();
                 let db_path = self.db_path.clone();
+                let wiki_lang = self.historical.wiki_lang.clone();
                 cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
                     let mut cx = cx.clone();
                     async move {
@@ -445,7 +446,7 @@ impl GpuiRoot {
                             .background_executor()
                             .spawn(async move {
                                 let conn = familybook::db::open_connection(&db_path)?;
-                                familybook::db::timeline::get_person_historical_events(&conn, &pid)
+                                familybook::db::timeline::get_person_historical_events(&conn, &pid, &wiki_lang)
                             })
                             .await;
                         this.update(&mut cx, |this, cx| {

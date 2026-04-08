@@ -16,6 +16,7 @@ pub struct HistoricalEvent {
     pub end_year: i64,
     pub source_url: Option<String>,
     pub match_terms: Vec<String>,
+    pub lang: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -43,6 +44,7 @@ fn build_historical_events_filter(
     end_year: Option<i64>,
     scope: Option<&str>,
     place_query: Option<&str>,
+    lang: Option<&str>,
 ) -> (String, Vec<SqlArg>) {
     let mut conditions: Vec<String> = Vec::new();
     let mut args: Vec<SqlArg> = Vec::new();
@@ -61,6 +63,11 @@ fn build_historical_events_filter(
     if let Some(scope_value) = scope {
         conditions.push(format!("scope = ?{arg_idx}"));
         args.push(Box::new(scope_value.to_string()));
+        arg_idx += 1;
+    }
+    if let Some(lang_code) = lang {
+        conditions.push(format!("lang = ?{arg_idx}"));
+        args.push(Box::new(lang_code.to_string()));
         arg_idx += 1;
     }
     if let Some(place) = place_query
@@ -92,6 +99,7 @@ pub fn list_historical_events(
     end_year: Option<i64>,
     scope: Option<&str>,
     place_query: Option<&str>,
+    lang: Option<&str>,
     offset: usize,
     limit: usize,
 ) -> Result<Vec<HistoricalEvent>> {
@@ -100,12 +108,12 @@ pub fn list_historical_events(
     }
 
     let (where_clause, mut args) =
-        build_historical_events_filter(start_year, end_year, scope, place_query);
+        build_historical_events_filter(start_year, end_year, scope, place_query, lang);
 
     let limit_index = args.len() + 1;
     let offset_index = args.len() + 2;
     let select_sql = format!(
-        "SELECT event_key, scope, title, description, start_year, end_year, source_url, match_terms_json
+        "SELECT event_key, scope, title, description, start_year, end_year, source_url, match_terms_json, lang
          FROM historical_events
          {where_clause}
          ORDER BY start_year, end_year, title
@@ -132,6 +140,7 @@ pub fn list_historical_events(
                 row.get::<_, i64>(5)?,
                 row.get::<_, Option<String>>(6)?,
                 row.get::<_, Option<String>>(7)?,
+                row.get::<_, String>(8)?,
             ))
         })
         .context("query historical_events")?;
@@ -147,6 +156,7 @@ pub fn list_historical_events(
             end_year,
             source_url,
             match_terms_json,
+            lang,
         ) = row.context("decode historical_event row")?;
 
         let match_terms = parse_match_terms(match_terms_json.as_deref());
@@ -160,6 +170,7 @@ pub fn list_historical_events(
             end_year,
             source_url,
             match_terms,
+            lang,
         });
     }
 
@@ -172,13 +183,14 @@ pub fn count_historical_events(
     end_year: Option<i64>,
     scope: Option<&str>,
     place_query: Option<&str>,
+    lang: Option<&str>,
 ) -> Result<usize> {
     if !is_valid_scope(scope) {
         return Ok(0);
     }
 
     let (where_clause, args) =
-        build_historical_events_filter(start_year, end_year, scope, place_query);
+        build_historical_events_filter(start_year, end_year, scope, place_query, lang);
     let count_sql = format!("SELECT COUNT(*) FROM historical_events {where_clause}");
     let params_refs: Vec<&dyn rusqlite::ToSql> = args.iter().map(AsRef::as_ref).collect();
 
@@ -214,6 +226,7 @@ pub struct UpsertEventParams {
     pub end_year: i64,
     pub source_url: Option<String>,
     pub match_terms: Vec<String>,
+    pub lang: String,
 }
 
 pub fn upsert_historical_event(
@@ -227,8 +240,8 @@ pub fn upsert_historical_event(
 
     conn.execute(
         "INSERT INTO historical_events
-             (event_key, scope, title, description, start_year, end_year, source_url, match_terms_json, updated_at)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)
+             (event_key, scope, title, description, start_year, end_year, source_url, match_terms_json, lang, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)
          ON CONFLICT(event_key) DO UPDATE SET
              scope = excluded.scope,
              title = excluded.title,
@@ -237,6 +250,7 @@ pub fn upsert_historical_event(
              end_year = excluded.end_year,
              source_url = excluded.source_url,
              match_terms_json = excluded.match_terms_json,
+             lang = excluded.lang,
              updated_at = excluded.updated_at",
         params![
             p.event_key,
@@ -247,6 +261,7 @@ pub fn upsert_historical_event(
             p.end_year,
             p.source_url,
             match_terms_json,
+            p.lang,
             now,
         ],
     )
@@ -261,6 +276,7 @@ pub fn upsert_historical_event(
         end_year: p.end_year,
         source_url: p.source_url.clone(),
         match_terms: p.match_terms.clone(),
+        lang: p.lang.clone(),
     })
 }
 
@@ -317,6 +333,7 @@ pub fn insert_event(
         end_year,
         source_url: source_url.map(|s| s.to_string()),
         match_terms: Vec::new(),
+        lang: "en".to_string(),
     };
     upsert_historical_event(conn, &params)?;
     Ok(())
@@ -341,5 +358,17 @@ pub fn delete_service_events(conn: &Connection) -> Result<usize> {
             [],
         )
         .context("delete service historical events")?;
+    Ok(n)
+}
+
+/// Delete service-downloaded events for a specific language only.
+/// Use this when re-syncing in a new language to avoid removing events in other languages.
+pub fn delete_service_events_by_lang(conn: &Connection, lang: &str) -> Result<usize> {
+    let n = conn
+        .execute(
+            "DELETE FROM historical_events WHERE event_key LIKE 'svc:%' AND lang = ?1",
+            params![lang],
+        )
+        .context("delete service historical events by lang")?;
     Ok(n)
 }

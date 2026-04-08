@@ -41,6 +41,7 @@ impl GpuiRoot {
         self.historical.loading = true;
         cx.notify();
         let db_path = self.db_path.clone();
+        let wiki_lang = self.historical.wiki_lang.clone();
         cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
             let mut cx = cx.clone();
             async move {
@@ -49,7 +50,7 @@ impl GpuiRoot {
                     .spawn(async move {
                         let conn = db::open_connection(&db_path)?;
                         let events = db::events::list_historical_events(
-                            &conn, None, None, None, None, 0, 500,
+                            &conn, None, None, None, None, Some(&wiki_lang), 0, 500,
                         )
                         .context("list historical events")?;
                         Ok::<_, anyhow::Error>(events)

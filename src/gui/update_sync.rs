@@ -75,6 +75,8 @@ impl GpuiRoot {
             }
             AppMessage::SetEventsWikiLangPersist(lang) => {
                 self.historical.wiki_lang = lang;
+                self.historical.loaded = false;
+                self.explorer.hist_events_loaded = false;
                 if let Err(e) = self.save_events_settings(cx) {
                     self.set_error(format!("save events lang: {e:#}"));
                 }

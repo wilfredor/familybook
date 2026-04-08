@@ -5,5 +5,6 @@ pub(crate) enum HistoricalMsg {
     YearSliderMouseDown { thumb: u8, screen_x: f32 },
     YearSliderMouseMove { screen_x: f32 },
     YearSliderMouseUp,
+    #[allow(dead_code)]
     SetWikiLang(String),
 }

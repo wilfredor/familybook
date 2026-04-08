@@ -12,7 +12,7 @@ use rusqlite::Connection;
 /// NOTE: This is a linear version counter.  All migration steps in
 /// `run_migrations` are idempotent, so re-running them on an older database
 /// is always safe — only the fast-path skip depends on this value.
-const SCHEMA_VERSION: i64 = 22;
+const SCHEMA_VERSION: i64 = 23;
 
 const DEFAULT_SYNC_CONFIG: [(&str, &str); 7] = [
     ("sync_stale_person_hours", "24"),
@@ -66,6 +66,17 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
     // Idempotent column additions for databases that already have dna_matches
     // but were created before schema v15.  SQLite has no ADD COLUMN IF NOT EXISTS,
     // so we attempt the ALTER and silently ignore only "duplicate column" errors.
+    // Schema v23: add lang column to historical_events for multi-language coexistence.
+    add_column_if_missing(
+        &tx,
+        "ALTER TABLE historical_events ADD COLUMN lang TEXT NOT NULL DEFAULT 'en'",
+    )?;
+    tx.execute_batch(
+        "CREATE INDEX IF NOT EXISTS idx_historical_events_lang \
+         ON historical_events(lang, start_year, end_year)",
+    )
+    .context("create idx_historical_events_lang")?;
+
     add_column_if_missing(&tx, "ALTER TABLE dna_matches ADD COLUMN priority_score REAL")?;
     add_column_if_missing(
         &tx,
@@ -652,10 +663,12 @@ CREATE TABLE IF NOT EXISTS historical_events (
     end_year           INTEGER NOT NULL,
     source_url         TEXT,
     match_terms_json   TEXT NOT NULL DEFAULT '[]',
+    lang               TEXT NOT NULL DEFAULT 'en',
     updated_at         TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_historical_events_scope ON historical_events(scope);
 CREATE INDEX IF NOT EXISTS idx_historical_events_years ON historical_events(start_year, end_year);
+CREATE INDEX IF NOT EXISTS idx_historical_events_lang ON historical_events(lang, start_year, end_year);
 
 CREATE TABLE IF NOT EXISTS person_names (
     id         INTEGER PRIMARY KEY AUTOINCREMENT,

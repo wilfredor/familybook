@@ -265,7 +265,7 @@ fn add_family_timeline_events(
 }
 
 /// Count how many historical events exist for a person's lifetime (cheap, for showing/hiding the toggle).
-pub fn count_person_historical_events(conn: &Connection, person_id: &str) -> usize {
+pub fn count_person_historical_events(conn: &Connection, person_id: &str, lang: &str) -> usize {
     let row: Option<(Option<String>, Option<String>)> = conn
         .query_row(
             "SELECT birth_date, death_date FROM persons WHERE person_id = ?1",
@@ -292,8 +292,8 @@ pub fn count_person_historical_events(conn: &Connection, person_id: &str) -> usi
     let end_year = death_year.unwrap_or(current_year);
 
     conn.query_row(
-        "SELECT COUNT(*) FROM historical_events WHERE start_year >= ?1 AND start_year <= ?2",
-        params![birth_year.saturating_sub(5), end_year.saturating_add(5)],
+        "SELECT COUNT(*) FROM historical_events WHERE start_year >= ?1 AND start_year <= ?2 AND lang = ?3",
+        params![birth_year.saturating_sub(5), end_year.saturating_add(5), lang],
         |row| row.get::<_, i64>(0),
     )
     .unwrap_or(0) as usize
@@ -303,6 +303,7 @@ pub fn count_person_historical_events(conn: &Connection, person_id: &str) -> usi
 pub fn get_person_historical_events(
     conn: &Connection,
     person_id: &str,
+    lang: &str,
 ) -> Result<Vec<TimelineEntry>> {
     let row = conn
         .query_row(
@@ -336,7 +337,7 @@ pub fn get_person_historical_events(
     let end_year = death_year.unwrap_or(current_year);
 
     let mut entries = Vec::new();
-    add_historical_timeline_events(conn, birth_year, end_year, &mut entries)?;
+    add_historical_timeline_events(conn, birth_year, end_year, lang, &mut entries)?;
     entries.sort_by_key(|e| e.year);
     Ok(entries)
 }
@@ -345,6 +346,7 @@ fn add_historical_timeline_events(
     conn: &Connection,
     birth_year: i64,
     end_year: i64,
+    lang: &str,
     timeline: &mut Vec<TimelineEntry>,
 ) -> Result<()> {
     let mut historical_stmt = conn
@@ -352,7 +354,7 @@ fn add_historical_timeline_events(
             "
             SELECT title, description, start_year, source_url, scope
             FROM historical_events
-            WHERE start_year >= ?1 AND start_year <= ?2
+            WHERE start_year >= ?1 AND start_year <= ?2 AND lang = ?3
             ORDER BY start_year
             LIMIT 100
             ",
@@ -361,7 +363,7 @@ fn add_historical_timeline_events(
 
     let historical_rows = historical_stmt
         .query_map(
-            params![birth_year.saturating_sub(5), end_year.saturating_add(5)],
+            params![birth_year.saturating_sub(5), end_year.saturating_add(5), lang],
             |row| {
                 Ok((
                     row.get::<_, String>(0)?,

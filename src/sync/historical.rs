@@ -92,7 +92,7 @@ pub async fn sync_historical_events_from_service(
 
         if let Some(global_event) = fetch_year_event(&client, year, None, wiki_lang, wiki_domain).await? {
             let params = UpsertEventParams {
-                event_key: format!("svc:global:{year}"),
+                event_key: format!("svc:global:{wiki_lang}:{year}"),
                 scope: "global".to_string(),
                 title: global_event.title,
                 description: Some(global_event.description),
@@ -100,6 +100,7 @@ pub async fn sync_historical_events_from_service(
                 end_year: year,
                 source_url: global_event.source_url,
                 match_terms: vec![],
+                lang: wiki_lang.to_string(),
             };
             db::events::upsert_historical_event(&conn, &params)
                 .with_context(|| format!("upsert global historical event for {year}"))?;
@@ -110,7 +111,7 @@ pub async fn sync_historical_events_from_service(
             fetch_year_event(&client, year, Some(&country), wiki_lang, wiki_domain).await?
         {
             let params = UpsertEventParams {
-                event_key: format!("svc:local:{country_slug}:{year}"),
+                event_key: format!("svc:local:{wiki_lang}:{country_slug}:{year}"),
                 scope: "local".to_string(),
                 title: local_event.title,
                 description: Some(local_event.description),
@@ -118,6 +119,7 @@ pub async fn sync_historical_events_from_service(
                 end_year: year,
                 source_url: local_event.source_url,
                 match_terms: vec![country_term.clone()],
+                lang: wiki_lang.to_string(),
             };
             db::events::upsert_historical_event(&conn, &params)
                 .with_context(|| format!("upsert local historical event for {year}"))?;

@@ -175,6 +175,7 @@ impl<'conn> EventQueries for SqliteEventRepository<'conn> {
         end_year: Option<i64>,
         scope: Option<&str>,
         place_query: Option<&str>,
+        lang: Option<&str>,
         limit: usize,
         offset: usize,
     ) -> Result<Vec<HistoricalEvent>> {
@@ -184,6 +185,7 @@ impl<'conn> EventQueries for SqliteEventRepository<'conn> {
             end_year,
             scope,
             place_query,
+            lang,
             offset,
             limit,
         )
@@ -195,6 +197,7 @@ impl<'conn> EventQueries for SqliteEventRepository<'conn> {
         end_year: Option<i64>,
         scope: Option<&str>,
         place_query: Option<&str>,
+        lang: Option<&str>,
     ) -> Result<usize> {
         crate::db::events::count_historical_events(
             self.conn,
@@ -202,6 +205,7 @@ impl<'conn> EventQueries for SqliteEventRepository<'conn> {
             end_year,
             scope,
             place_query,
+            lang,
         )
     }
 }

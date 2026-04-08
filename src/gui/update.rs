@@ -455,6 +455,9 @@ impl GpuiRoot {
             }
             AppMessage::Historical(HistoricalMsg::SetWikiLang(lang)) => {
                 self.historical.wiki_lang = lang;
+                // Reset so events reload with the new language filter.
+                self.historical.loaded = false;
+                self.explorer.hist_events_loaded = false;
                 cx.notify();
             }
 

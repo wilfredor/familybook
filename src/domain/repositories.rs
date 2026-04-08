@@ -152,6 +152,7 @@ pub trait EventQueries {
         end_year: Option<i64>,
         scope: Option<&str>,
         place_query: Option<&str>,
+        lang: Option<&str>,
         limit: usize,
         offset: usize,
     ) -> Result<Vec<HistoricalEvent>>;
@@ -163,6 +164,7 @@ pub trait EventQueries {
         end_year: Option<i64>,
         scope: Option<&str>,
         place_query: Option<&str>,
+        lang: Option<&str>,
     ) -> Result<usize>;
 }
 
