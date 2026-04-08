@@ -178,5 +178,5 @@ impl GpuiRoot {
         }
 
         col.into_any_element()
-}
+    }
 }
