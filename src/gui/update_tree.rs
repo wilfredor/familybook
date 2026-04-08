@@ -55,6 +55,7 @@ impl GpuiRoot {
                 if mode == TreeLayoutMode::Descendants {
                     self.load_descendants_async(cx);
                 } else {
+                    self.invalidate_tree_layout();
                     self.set_layout_animated(self.compose_tree_graph_layout(), cx);
                 }
                 cx.notify();

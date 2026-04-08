@@ -46,10 +46,10 @@ impl GpuiRoot {
             AppMessage::SetChromosomesViewMode(mode) => {
                 self.dna.chr_ui.view_mode = mode;
                 // Auto-load SNP markers when switching to table mode for the first time.
-                if mode == 1 && self.dna.chr_ui.rows.is_empty() && !self.dna.chr_ui.loading {
-                    if self.dna.person_id.is_some() {
-                        self.load_snp_markers(String::new(), 0, cx);
-                    }
+                if mode == 1 && self.dna.chr_ui.rows.is_empty() && !self.dna.chr_ui.loading
+                    && self.dna.person_id.is_some()
+                {
+                    self.load_snp_markers(String::new(), 0, cx);
                 }
                 cx.notify();
             }
@@ -57,10 +57,9 @@ impl GpuiRoot {
                 self.dna.analysis_ui.sub_tab = sub;
                 // Auto-load ROH on first visit if DNA is loaded.
                 if sub == 2 && !self.dna.analysis_ui.roh_loaded && !self.dna.analysis_ui.roh_loading
+                    && self.dna.person_id.is_some()
                 {
-                    if self.dna.person_id.is_some() {
-                        self.load_roh(cx);
-                    }
+                    self.load_roh(cx);
                 }
                 cx.notify();
             }

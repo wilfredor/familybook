@@ -411,9 +411,13 @@ mod tests {
         fn drop(&mut self) {
             if self.backed_up && self.backup_path.exists() {
                 // Remove any file at original path
-                let _ = std::fs::remove_file(&self.original_path);
+                if let Err(e) = std::fs::remove_file(&self.original_path) {
+                    log::warn!("failed to remove file during restore: {e:#}");
+                }
                 // Restore backup
-                let _ = std::fs::rename(&self.backup_path, &self.original_path);
+                if let Err(e) = std::fs::rename(&self.backup_path, &self.original_path) {
+                    log::warn!("failed to restore backup file: {e:#}");
+                }
             }
         }
     }

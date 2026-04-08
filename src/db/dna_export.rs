@@ -81,7 +81,7 @@ pub fn export_matches_csv(
             opt_csv(&side),
             csv_field(&upd),
         )
-        .unwrap();
+        .expect("write to String is infallible");
         count += 1;
     }
 
@@ -143,7 +143,7 @@ pub fn export_segments_csv(
             opt_csv(&label),
             opt_csv(&kind),
         )
-        .unwrap();
+        .expect("write to String is infallible");
         count += 1;
     }
 
@@ -177,7 +177,7 @@ pub fn export_clusters_csv(
                 csv_field(&chrs),
                 csv_field(match_name),
             )
-            .unwrap();
+            .expect("write to String is infallible");
             count += 1;
         }
     }

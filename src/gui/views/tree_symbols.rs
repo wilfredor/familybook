@@ -397,7 +397,7 @@ fn paint_symbol_chart_canvas(
             .unwrap_or(0.0);
         let bus_y = sibling_y - symbol_radius * 1.2;
         let left_x = xs[0];
-        let right_x = *xs.last().unwrap();
+        let right_x = *xs.last().expect("xs is non-empty: populated from group_nodes in the same iteration");
         let mid_x = (left_x + right_x) * 0.5;
         let stem_len = symbol_radius * 0.9;
 

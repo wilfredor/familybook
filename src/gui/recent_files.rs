@@ -99,7 +99,9 @@ pub(crate) fn add_recent(fbook_path: &Path) {
         .map(|p| p.to_string_lossy().into_owned())
         .collect::<Vec<_>>()
         .join("\n");
-    let _ = std::fs::write(recent_file_path(), content);
+    if let Err(e) = std::fs::write(recent_file_path(), content) {
+        log::warn!("failed to write recent files list: {e:#}");
+    }
 }
 
 fn peek_fbook_preview(path: &Path) -> Option<RecentProjectPreview> {

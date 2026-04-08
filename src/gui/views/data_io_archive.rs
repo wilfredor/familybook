@@ -112,11 +112,15 @@ pub(crate) fn restore_full_7z_archive(
         if assets_path.is_dir() {
             let tmp_assets = assets_dest.with_extension("restore.tmp.assets");
             if tmp_assets.exists() {
-                let _ = std::fs::remove_dir_all(&tmp_assets);
+                if let Err(e) = std::fs::remove_dir_all(&tmp_assets) {
+                    log::warn!("failed to clean up tmp assets dir: {e:#}");
+                }
             }
             copy_dir_recursive(&assets_path, &tmp_assets)?;
             if assets_dest.exists() {
-                let _ = std::fs::remove_dir_all(assets_dest);
+                if let Err(e) = std::fs::remove_dir_all(assets_dest) {
+                    log::warn!("failed to remove old assets dir before replace: {e:#}");
+                }
             }
             std::fs::rename(&tmp_assets, assets_dest)
                 .with_context(|| format!("replace assets {}", assets_dest.display()))?;

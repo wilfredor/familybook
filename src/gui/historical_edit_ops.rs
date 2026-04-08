@@ -311,11 +311,13 @@ impl GpuiRoot {
                                 cx.background_executor()
                                     .spawn(async move {
                                         if let Ok(conn) = db::open_connection(&db) {
-                                            let _ = familybook::db::metadata::set(
+                                            if let Err(e) = familybook::db::metadata::set(
                                                 &conn,
                                                 "historical_events_lang",
                                                 &lang_to_save,
-                                            );
+                                            ) {
+                                                log::warn!("failed to persist historical_events_lang: {e:#}");
+                                            }
                                         }
                                     })
                                     .detach();

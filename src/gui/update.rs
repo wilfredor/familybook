@@ -59,61 +59,20 @@ impl GpuiRoot {
             AppMessage::Tree(_) => self.handle_tree_msg(msg, cx),
 
             // ─── Media ───────────────────────────────────────────────────────────
-            AppMessage::SetMediaFilter(filter) => {
-                self.explorer.person_media_filter = filter;
-                self.explorer.person_media_page = 0;
-                cx.notify();
-            }
-            AppMessage::SetMediaPage(page) => {
-                self.explorer.person_media_page = page;
-                cx.notify();
-            }
-            AppMessage::SelectMedia(key) => {
-                self.explorer.person_media_selected_key = key;
-                cx.notify();
-            }
-            AppMessage::Media(MediaMsg::ImportLocalMediaFile(person_id))
-            | AppMessage::ImportLocalMediaFile(person_id) => {
-                self.import_local_media_file(person_id, cx);
-            }
-            AppMessage::Media(MediaMsg::DeleteLocalMediaItem(person_id, media_key))
-            | AppMessage::DeleteLocalMediaItem(person_id, media_key) => {
-                self.delete_local_media_item(person_id, media_key, cx);
-            }
-            AppMessage::HoverMediaBlob(id) => {
-                self.explorer.hovered_media_blob = id;
-                cx.notify();
-            }
-            AppMessage::Media(MediaMsg::ConfirmDeleteMediaBlob { person_id, blob_id })
-            | AppMessage::ConfirmDeleteMediaBlob { person_id, blob_id } => {
-                self.explorer.confirm_delete_media_blob = Some((person_id, blob_id));
-                cx.notify();
-            }
-            AppMessage::Media(MediaMsg::DismissDeleteMediaBlobConfirm)
-            | AppMessage::DismissDeleteMediaBlobConfirm => {
-                self.explorer.confirm_delete_media_blob = None;
-                cx.notify();
-            }
-            AppMessage::Media(MediaMsg::ExecuteDeleteMediaBlob { person_id, blob_id })
-            | AppMessage::ExecuteDeleteMediaBlob { person_id, blob_id } => {
-                self.execute_delete_media_blob(person_id, blob_id, cx);
-            }
-            AppMessage::Media(MediaMsg::SetProfileMedia { person_id, blob_id })
-            | AppMessage::SetProfileMedia { person_id, blob_id } => {
-                self.set_profile_media(person_id, blob_id, cx);
-            }
-            AppMessage::Media(MediaMsg::ClearProfileMedia { person_id })
-            | AppMessage::ClearProfileMedia { person_id } => {
-                self.clear_profile_media(person_id, cx);
-            }
-            AppMessage::Media(MediaMsg::PromoteMediaToSource { person_id, blob_id })
-            | AppMessage::PromoteMediaToSource { person_id, blob_id } => {
-                self.promote_media_to_source(person_id, blob_id, cx);
-            }
-            AppMessage::Media(MediaMsg::OpenMediaBlob { person_id, blob_id })
-            | AppMessage::OpenMediaBlob { person_id, blob_id } => {
-                self.open_media_blob(person_id, blob_id, cx);
-            }
+            AppMessage::SetMediaFilter(_)
+            | AppMessage::SetMediaPage(_)
+            | AppMessage::SelectMedia(_)
+            | AppMessage::Media(_)
+            | AppMessage::ImportLocalMediaFile(_)
+            | AppMessage::DeleteLocalMediaItem(_, _)
+            | AppMessage::HoverMediaBlob(_)
+            | AppMessage::ConfirmDeleteMediaBlob { .. }
+            | AppMessage::DismissDeleteMediaBlobConfirm
+            | AppMessage::ExecuteDeleteMediaBlob { .. }
+            | AppMessage::SetProfileMedia { .. }
+            | AppMessage::ClearProfileMedia { .. }
+            | AppMessage::PromoteMediaToSource { .. }
+            | AppMessage::OpenMediaBlob { .. } => self.handle_media_msg(msg, cx),
 
             // ─── Backup / Data ───────────────────────────────────────────────────
             AppMessage::Project(ProjectMsg::BackupSqlite) | AppMessage::BackupSqlite => {
@@ -482,125 +441,11 @@ impl GpuiRoot {
             }
 
             // ─── Book ─────────────────────────────────────────────────────────────
-            AppMessage::ReloadBook => {
-                self.book_loaded = false;
-                self.load_book_if_needed(cx);
-            }
-            AppMessage::ExportBookPdf => {
-                if let Err(e) = self.export_book_pdf() {
-                    self.set_error(format!("export book PDF: {e:#}"));
-                    cx.notify();
-                }
-            }
-            AppMessage::ExportBookFormatted => {
-                if let Err(e) = self.export_book_with_format() {
-                    self.set_error(format!("export book: {e:#}"));
-                    cx.notify();
-                }
-            }
-            AppMessage::Book(BookMsg::ExportFamilyGroupSheet(pid))
-            | AppMessage::ExportFamilyGroupSheet(pid) => {
-                self.export_family_group_sheet_async(pid, cx);
-            }
-            AppMessage::Book(BookMsg::SetBookType(v)) => {
-                self.book_config.book_type = v;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::SetBookBase(v)) => {
-                self.book_config.base = v;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::SetBookScope(v)) => {
-                self.book_config.scope = v;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::SetBookDetail(v)) => {
-                self.book_config.detail = v;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::TogglePhotos) => {
-                self.book_config.include_photos = !self.book_config.include_photos;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::ToggleDocs) => {
-                self.book_config.include_docs = !self.book_config.include_docs;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::ToggleTree) => {
-                self.book_config.include_tree = !self.book_config.include_tree;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::SetDnaLevel(v)) => {
-                self.book_config.dna_level = v;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::SetOutputFormat(v)) => {
-                self.book_config.output_format = v;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::ToggleAdvanced) => {
-                self.book_config.advanced_open = !self.book_config.advanced_open;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::SetCombo(combo)) => {
-                use crate::gui::state::book_state::BookCombo;
-                self.book_open_combo = if self.book_open_combo == combo {
-                    BookCombo::None
-                } else {
-                    combo
-                };
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::Generate) => {
-                self.book_loaded = false;
-                self.load_book_if_needed(cx);
-            }
-            AppMessage::Book(BookMsg::SetOrganization(v)) => {
-                self.book_config.organization = v;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::SetCoverage(v)) => {
-                self.book_config.coverage = v;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::SetUncertainData(v)) => {
-                self.book_config.uncertain_data = v;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::SetDocEvidence(v)) => {
-                self.book_config.doc_evidence = v;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::SetVisualMaterial(v)) => {
-                self.book_config.visual_material = v;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::SetAdvancedDna(v)) => {
-                self.book_config.advanced_dna = v;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::SetExportMode(v)) => {
-                self.book_config.export_mode = v;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::ProgressUpdate { stage, current, total }) => {
-                self.book_progress.stage = stage;
-                self.book_progress.current = current;
-                self.book_progress.total = total;
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::GenerationDone(result)) => {
-                use crate::gui::state::book_state::BookGenStage;
-                self.book_progress.stage = BookGenStage::Done;
-                self.book_progress.current = result.persons_included;
-                self.book_progress.total = result.persons_included;
-                self.book_result = Some(result);
-                cx.notify();
-            }
-            AppMessage::Book(BookMsg::CancelGeneration) => {
-                self.book_progress.cancelled = true;
-                cx.notify();
-            }
+            AppMessage::ReloadBook
+            | AppMessage::ExportBookPdf
+            | AppMessage::ExportBookFormatted
+            | AppMessage::Book(_)
+            | AppMessage::ExportFamilyGroupSheet(_) => self.handle_book_msg(msg, cx),
             // ─── Sync / FamilySearch ──────────────────────────────────────────────
             AppMessage::Sync(_)
             | AppMessage::StartSync
@@ -955,41 +800,17 @@ impl GpuiRoot {
                 cx.notify();
             }
 
-            // ─── UI / Theme / Language ──────────────────────────────────────────────
-            AppMessage::ToggleTheme => {
-                self.cycle_theme_mode(cx);
-            }
-            AppMessage::SetTheme(mode) => {
-                self.set_theme_mode(mode, cx);
-            }
-            AppMessage::ToggleThemeCombo => {
-                self.layout.theme_combo_open = !self.layout.theme_combo_open;
-                cx.notify();
-            }
-            AppMessage::SetLanguage(lang) => {
-                self.set_lang(lang, cx);
-            }
-            AppMessage::ToggleLangCombo => {
-                self.layout.lang_combo_open = !self.layout.lang_combo_open;
-                cx.notify();
-            }
+            // ─── UI / Theme / Language / Settings ──────────────────────────────────
+            AppMessage::ToggleTheme
+            | AppMessage::SetTheme(_)
+            | AppMessage::ToggleThemeCombo
+            | AppMessage::SetLanguage(_)
+            | AppMessage::ToggleLangCombo
+            | AppMessage::Ui(UiMsg::SetReopenLastProject(_))
+            | AppMessage::SetReopenLastProject(_) => self.handle_settings_msg(msg, cx),
+            
             AppMessage::Ui(UiMsg::DismissNotice) | AppMessage::DismissNotice => {
                 self.notice = None;
-                cx.notify();
-            }
-            AppMessage::Ui(UiMsg::SetReopenLastProject(enabled))
-            | AppMessage::SetReopenLastProject(enabled) => {
-                self.reopen_last_project = enabled;
-                let db_path = self.db_path.clone();
-                let val = if enabled { "1" } else { "0" };
-                cx.background_executor()
-                    .spawn(async move {
-                        if let Ok(conn) = familybook::db::open_connection(&db_path) {
-                            let _ =
-                                familybook::db::metadata::set(&conn, "reopen_last_project", val);
-                        }
-                    })
-                    .detach();
                 cx.notify();
             }
             AppMessage::Ui(UiMsg::ToggleGlobalSearch) | AppMessage::ToggleGlobalSearch => {
@@ -1048,9 +869,9 @@ impl GpuiRoot {
             AppMessage::ImportDnaMatchesFromFs => {
                 let pid = self.dna.person_id.clone().unwrap_or_default();
                 if pid.is_empty() {
-                    self.set_error(i18n::t(self.lang).status_no_dna_person.to_string());
+                    self.set_error(i18n::t(self.lang).status_no_dna_person);
                 } else if !self.fs.fs_connected {
-                    self.set_error(i18n::t(self.lang).status_connect_fs_first.to_string());
+                    self.set_error(i18n::t(self.lang).status_connect_fs_first);
                 } else {
                     self.import_dna_matches_from_fs(pid, cx);
                 }

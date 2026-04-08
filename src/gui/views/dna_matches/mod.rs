@@ -698,13 +698,13 @@ impl GpuiRoot {
                             div()
                                 .text_xs()
                                 .text_color(c_muted)
-                                .child(format!("· {} segs.", m.segments_count.unwrap())),
+                                .child(format!("· {} segs.", m.segments_count.expect("segments_count is Some: guarded by .when(is_some())"  ))),
                         )
                     })
                     .when(m.predicted_relationship.is_some(), |d| {
                         d.child(div().text_xs().text_color(c_muted).child(format!(
                             "· {}",
-                            m.predicted_relationship.as_deref().unwrap()
+                            m.predicted_relationship.as_deref().expect("predicted_relationship is Some: guarded by .when(is_some())")
                         )))
                     })
                     .when(m.side.is_some(), |d| {
@@ -715,7 +715,7 @@ impl GpuiRoot {
                                 .bg(gpui::Rgba::from(rgb(s_color)))
                                 .text_xs()
                                 .text_color(gpui::Hsla::from(rgb(0xFFFFFFu32)))
-                                .child(m.side.as_deref().unwrap().to_string()),
+                                .child(m.side.as_deref().expect("side is Some: guarded by .when(is_some())").to_string()),
                         )
                     }),
             )

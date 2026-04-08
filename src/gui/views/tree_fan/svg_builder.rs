@@ -706,7 +706,7 @@ pub(super) fn split_name_for_label(name: &str) -> (Option<String>, String) {
     if words.is_empty() {
         return (None, String::new());
     }
-    let surname = words.pop().unwrap().to_uppercase();
+    let surname = words.pop().expect("words is non-empty: empty case returned early above").to_uppercase();
     if words.is_empty() {
         (None, surname)
     } else {

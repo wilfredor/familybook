@@ -348,7 +348,9 @@ impl GpuiRoot {
                                 this.push_sync_log(format!(
                                     "Auto-enrich: {enqueued}/{stub_count} tree profiles queued."
                                 ));
-                                let _ = this.start_sync_worker(FsWorkerMode::Sync, cx);
+                                if let Err(e) = this.start_sync_worker(FsWorkerMode::Sync, cx) {
+                                    log::warn!("failed to start sync worker after auto-enrich: {e:#}");
+                                }
                             }
                             _ => {}
                         });
@@ -362,6 +364,7 @@ impl GpuiRoot {
         if self.tree.expanded_siblings.contains(&person_id) {
             self.tree.expanded_siblings.remove(&person_id);
             self.tree.siblings_cache.remove(&person_id);
+            self.invalidate_tree_layout();
             self.set_layout_animated(self.compose_tree_graph_layout(), cx);
             self.debug_tree_action(format!(
                 "toggle_siblings_for_node collapse person={person_id}"
@@ -393,6 +396,7 @@ impl GpuiRoot {
                                     let n = list.len();
                                     this.tree.expanded_siblings.insert(person_id.clone());
                                     this.tree.siblings_cache.insert(person_id.clone(), list);
+                                    this.invalidate_tree_layout();
                                     this.set_layout_animated(this.compose_tree_graph_layout(), cx);
                                     this.debug_tree_action(format!(
                                         "toggle_siblings_for_node expanded person={} count={n}",
@@ -440,6 +444,7 @@ impl GpuiRoot {
         if self.tree.expanded_ancestors.contains(&person_id) {
             self.tree.expanded_ancestors.remove(&person_id);
             self.tree.ancestors_cache.remove(&person_id);
+            self.invalidate_tree_layout();
             self.set_layout_animated(self.compose_tree_graph_layout(), cx);
             self.debug_tree_action(format!("expand_parents_from collapse person={person_id}"));
             cx.notify();
@@ -480,6 +485,7 @@ impl GpuiRoot {
                                 this.tree.expanded_ancestors.insert(person_id.clone());
                                 this.tree.collapsed_ancestors_nodes.remove(&person_id);
                                 this.tree.ancestors_cache.insert(person_id.clone(), list);
+                                this.invalidate_tree_layout();
                                 this.set_layout_animated(this.compose_tree_graph_layout(), cx);
                                 this.debug_tree_action(format!(
                                     "expand_parents_from expanded person={} count={count}",
@@ -535,6 +541,7 @@ impl GpuiRoot {
                 let layout_changed = self.prepare_exclusive_spouse_branch(&person_id);
                 self.tree.node_spouse_menu_open = Some(person_id);
                 if layout_changed {
+                    self.invalidate_tree_layout();
                     self.set_layout_animated(self.compose_tree_graph_layout(), cx);
                 }
                 self.debug_tree_action(format!(
@@ -547,6 +554,7 @@ impl GpuiRoot {
                     self.tree.expanded_spouses.remove(&person_id);
                     self.tree.spouses_cache.remove(&person_id);
                     self.tree.node_spouse_menu_open = None;
+                    self.invalidate_tree_layout();
                     self.set_layout_animated(self.compose_tree_graph_layout(), cx);
                     self.debug_tree_action(format!(
                         "toggle_spouse_for_node collapse_single_cached person={person_id}"
@@ -556,6 +564,7 @@ impl GpuiRoot {
                     self.prepare_exclusive_spouse_branch(&person_id);
                     self.tree.expanded_spouses.insert(person_id.clone());
                     self.tree.spouses_cache.insert(person_id, list);
+                    self.invalidate_tree_layout();
                     self.set_layout_animated(self.compose_tree_graph_layout(), cx);
                     self.debug_tree_action(format!(
                         "toggle_spouse_for_node expand_single_cached person={expanded_person_id} options=1"
@@ -652,6 +661,7 @@ impl GpuiRoot {
                                     this.prepare_exclusive_spouse_branch(&person_id);
                                     this.tree.expanded_spouses.insert(person_id.clone());
                                     this.tree.spouses_cache.insert(person_id.clone(), spouses);
+                                    this.invalidate_tree_layout();
                                     this.set_layout_animated(this.compose_tree_graph_layout(), cx);
                                     this.debug_tree_action(format!(
                                         "toggle_spouse_for_node fetched_expand_single person={} spouses=[{}]",
@@ -662,6 +672,7 @@ impl GpuiRoot {
                                         this.prepare_exclusive_spouse_branch(&person_id);
                                     this.tree.node_spouse_menu_open = Some(person_id.clone());
                                     if layout_changed {
+                                        this.invalidate_tree_layout();
                                         this.set_layout_animated(
                                             this.compose_tree_graph_layout(),
                                             cx,
@@ -718,6 +729,7 @@ impl GpuiRoot {
                 self.tree.spouses_cache.insert(person_id, list);
             }
         }
+        self.invalidate_tree_layout();
         self.set_layout_animated(self.compose_tree_graph_layout(), cx);
         self.debug_tree_action(format!(
             "set_node_active_spouse person={action_person_id} spouse={selected_spouse}"
@@ -738,6 +750,7 @@ impl GpuiRoot {
             // Toggle off — collapse children of this node.
             self.tree.expanded_children_nodes.remove(&person_id);
             self.tree.children_cache.remove(&person_id);
+            self.invalidate_tree_layout();
             self.set_layout_animated(self.compose_tree_graph_layout(), cx);
             self.debug_tree_action(format!("expand_children_from collapse person={person_id}"));
             cx.notify();
@@ -778,6 +791,7 @@ impl GpuiRoot {
                                 this.tree.expanded_children_nodes.insert(person_id.clone());
                                 this.tree.collapsed_children_nodes.remove(&person_id);
                                 this.tree.children_cache.insert(person_id.clone(), list);
+                                this.invalidate_tree_layout();
                                 this.set_layout_animated(this.compose_tree_graph_layout(), cx);
                                 this.debug_tree_action(format!(
                                     "expand_children_from expanded person={} count={count}",

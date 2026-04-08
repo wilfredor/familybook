@@ -312,7 +312,7 @@ impl GpuiRoot {
             return;
         }
 
-        let mut target = new_layout.unwrap();
+        let mut target = new_layout.expect("new_layout is Some: None case returned early above");
         // Reflow target layout to avoid card overlaps based on current zoom/tree size.
         crate::gui::views::tree::reflow_graph_layout(&mut target, self.tree.zoom, self.tree.tree_w);
         // Strict invariant mode:

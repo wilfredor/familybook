@@ -9,51 +9,17 @@
 ///   Top bar   — stats + "Calcular clusters" button + threshold display.
 ///   Left 40%  — Cluster list sorted by total cM; click to select.
 ///   Right 60% — Cluster detail: match list + mini chromosome coverage map.
-use gpui::{Context, IntoElement, SharedString, canvas, div, prelude::*, px, rgb};
 
+mod algorithm;
+mod matrix_renderer;
+
+use gpui::{Context, IntoElement, SharedString, div, prelude::*, px, rgb};
 use familybook::dna::clustering::{ClusterStats, MatchCluster, compute_clusters};
-
 use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
 
-// ── Chromosome ordering (used by coverage map) ────────────────────────────────
-
-const CHROMS: [&str; 23] = [
-    "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17",
-    "18", "19", "20", "21", "22", "X",
-];
-/// (cen_start_mbp, cen_end_mbp, chr_total_mbp) — hg38
-const CEN: [(f32, f32, f32); 23] = [
-    (120.7, 128.2, 248.9),
-    (91.8, 96.0, 242.2),
-    (87.9, 93.9, 198.3),
-    (48.1, 51.1, 190.2),
-    (46.5, 49.5, 181.5),
-    (58.5, 61.0, 170.8),
-    (58.0, 61.5, 159.3),
-    (43.1, 46.8, 145.1),
-    (43.0, 50.3, 138.4),
-    (38.0, 41.6, 133.8),
-    (51.0, 56.0, 135.1),
-    (34.0, 37.8, 133.3),
-    (16.0, 17.9, 114.4),
-    (16.0, 18.0, 107.0),
-    (17.0, 20.0, 102.0),
-    (35.3, 46.7, 90.3),
-    (22.2, 26.2, 83.3),
-    (15.4, 21.0, 80.4),
-    (24.5, 27.7, 58.6),
-    (26.4, 30.0, 64.4),
-    (10.9, 13.0, 46.7),
-    (13.7, 16.0, 50.8),
-    (60.6, 65.4, 154.3),
-];
-
-fn chr_idx(c: &str) -> Option<usize> {
-    CHROMS.iter().position(|&x| x == c)
-}
-
-// ── Main render ───────────────────────────────────────────────────────────────
+use algorithm::chr_idx;
+use matrix_renderer::render_chromosome_coverage;
 
 impl GpuiRoot {
     pub(crate) fn render_dna_clustering(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
@@ -699,100 +665,16 @@ impl GpuiRoot {
             )));
 
         // ── Chromosome coverage map ───────────────────────────────────────────
-        // Show all 23 chromosomes with segment coverage colored by this cluster.
-        const SCALE: f32 = 0.55;
-        const CHR_H: f32 = 6.0;
-        const MAX_W: f32 = 137.0;
-
-        let mut seg_map: [Vec<(i64, i64)>; 23] = std::array::from_fn(|_| Vec::new());
-        for m in &members {
-            for seg in &m.segments {
-                if let Some(ci) = chr_idx(&seg.chromosome) {
-                    seg_map[ci].push((seg.start_pos, seg.end_pos));
-                }
-            }
-        }
-
-        let mut cov_grid = div()
-            .px_3()
-            .py_2()
-            .bg(bg_app)
-            .border_b_1()
-            .border_color(c_border)
-            .flex()
-            .flex_col()
-            .gap_0p5();
-
-        cov_grid = cov_grid.child(
-            div()
-                .text_xs()
-                .text_color(c_muted)
-                .mb_1()
-                .child(t.dna_cluster_coverage),
+        let cov_grid = render_chromosome_coverage(
+            &members,
+            color,
+            bg_app,
+            c_border,
+            c_muted,
+            c_accent,
+            c_dis,
+            t.dna_cluster_coverage,
         );
-
-        let mut chr_row = div().flex().flex_row().flex_wrap().gap_1();
-        for (ci, &chr_name) in CHROMS.iter().enumerate() {
-            let (cen_start, cen_end, total_mbp) = CEN[ci];
-            let segs = seg_map[ci].clone();
-            let has_segs = !segs.is_empty();
-            let cen_x0 = cen_start * SCALE;
-            let cen_x1 = cen_end * SCALE;
-            let color_c = color;
-
-            let bar = canvas(
-                move |_, _, _| {},
-                move |_b, _, window: &mut gpui::Window, _| {
-                    // Background
-                    window.paint_quad(gpui::fill(
-                        gpui::Bounds::new(
-                            gpui::point(px(0.0), px(0.0)),
-                            gpui::size(px(total_mbp * SCALE), px(CHR_H)),
-                        ),
-                        rgb(0xE5E7EB),
-                    ));
-                    // Centromere
-                    window.paint_quad(gpui::fill(
-                        gpui::Bounds::new(
-                            gpui::point(px(cen_x0), px(0.0)),
-                            gpui::size(px((cen_x1 - cen_x0).max(2.0)), px(CHR_H)),
-                        ),
-                        rgb(0xEF4444u32),
-                    ));
-                    // Cluster segments
-                    for &(start_bp, end_bp) in &segs {
-                        let chr_len = total_mbp;
-                        let x0 = (start_bp as f32 / 1_000_000.0 / chr_len) * (chr_len * SCALE);
-                        let x1 = (end_bp as f32 / 1_000_000.0 / chr_len) * (chr_len * SCALE);
-                        window.paint_quad(gpui::fill(
-                            gpui::Bounds::new(
-                                gpui::point(px(x0), px(0.0)),
-                                gpui::size(px((x1 - x0).max(2.0)), px(CHR_H)),
-                            ),
-                            gpui::Rgba::from(rgb(color_c)),
-                        ));
-                    }
-                },
-            )
-            .w(px(MAX_W))
-            .h(px(CHR_H));
-
-            chr_row = chr_row.child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .gap_0p5()
-                    .child(bar)
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(if has_segs { c_accent } else { c_dis })
-                            .child(chr_name.to_string()),
-                    ),
-            );
-        }
-        cov_grid = cov_grid.child(chr_row);
 
         // ── Match list ────────────────────────────────────────────────────────
         let mut match_col = div().flex().flex_col().bg(bg_app);
@@ -951,7 +833,6 @@ impl GpuiRoot {
     }
 }
 
-// ── Helpers ────────────────────────────────────────────────────────────────────
 
 fn cluster_chip(
     value: &str,

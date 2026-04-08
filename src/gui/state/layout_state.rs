@@ -5,6 +5,7 @@
 //! rather than individual overlay / tooltip / panel toggle booleans.
 
 use crate::gui::SettingsSection;
+use crate::gui::views::tree_types::TreeLayoutCache;
 
 /// Holds UI-only overlay, tooltip, and panel-toggle state.
 ///
@@ -41,6 +42,12 @@ pub(crate) struct LayoutState {
     pub(crate) wizard_import_menu_open: bool,
     pub(crate) showing_recent_fbooks: bool,
     pub(crate) confirm_close_project: bool,
+
+    // ─── Tree layout cache ────────────────────────────────────────────────────
+    /// Monotonically-increasing version counter. Bump with `invalidate_tree_layout()`.
+    pub(crate) tree_version: u64,
+    /// Cached graph layout; valid when `tree_layout_cache.version == tree_version`.
+    pub(crate) tree_layout_cache: Option<TreeLayoutCache>,
 }
 
 impl Default for LayoutState {
@@ -65,6 +72,8 @@ impl Default for LayoutState {
             wizard_import_menu_open: false,
             showing_recent_fbooks: false,
             confirm_close_project: false,
+            tree_version: 0,
+            tree_layout_cache: None,
         }
     }
 }

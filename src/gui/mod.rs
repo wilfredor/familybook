@@ -66,15 +66,20 @@ pub(crate) mod state;
 pub(crate) mod status_connection_ops;
 pub(crate) mod sync_snapshot_ops;
 pub(crate) mod sync_worker;
+pub(crate) mod services;
 pub(crate) mod theme_settings_ops;
 pub(crate) mod tree_expansion;
 pub(crate) mod tree_interaction;
+pub(crate) mod tree_layout_cache;
 pub(crate) mod tree_loading_ops;
 pub(crate) mod tree_viewport;
 pub(crate) mod ui;
 pub(crate) mod update;
+pub(crate) mod update_book;
 pub(crate) mod update_dna;
 pub(crate) mod update_explorer;
+pub(crate) mod update_media;
+pub(crate) mod update_settings;
 pub(crate) mod update_sync;
 pub(crate) mod update_tree;
 pub(crate) mod views;
@@ -689,7 +694,9 @@ impl GpuiRoot {
             return;
         };
         let value = if dirty { "1" } else { "0" };
-        let _ = familybook::db::metadata::set(&conn, "workspace_project_dirty", value);
+        if let Err(e) = familybook::db::metadata::set(&conn, "workspace_project_dirty", value) {
+            log::warn!("failed to persist project dirty flag: {e:#}");
+        }
     }
 
     pub(crate) fn mark_project_dirty(&mut self) {
@@ -752,7 +759,9 @@ impl GpuiRoot {
             .and_then(|path| path.to_str())
             .map(str::trim)
             .unwrap_or("");
-        let _ = familybook::db::metadata::set(&conn, "last_open_project_path", value);
+        if let Err(e) = familybook::db::metadata::set(&conn, "last_open_project_path", value) {
+            log::warn!("failed to persist last open project path: {e:#}");
+        }
     }
 
     pub(crate) fn activate_workspace(&mut self, active_view: View) {

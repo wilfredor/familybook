@@ -110,7 +110,9 @@ impl GpuiRoot {
                                      WHERE person_id = ?2 AND match_name = ?3",
                                 )?;
                                 for (mn, sc) in &scored {
-                                    let _ = upd.execute(rusqlite::params![sc.score, pid, mn]);
+                                    if let Err(e) = upd.execute(rusqlite::params![sc.score, pid, mn]) {
+                                        log::warn!("failed to update priority_score for {mn}: {e:#}");
+                                    }
                                 }
                             }
 

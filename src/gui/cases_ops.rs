@@ -116,12 +116,14 @@ impl GpuiRoot {
                             let conn = db::open_connection(&db_path)?;
                             db::cases::set_case_status(&conn, case_id, &s)?;
                             let payload = format!(r#"{{"to":"{}"}}"#, s);
-                            let _ = db::case_events::append_case_event(
+                            if let Err(e) = db::case_events::append_case_event(
                                 &conn,
                                 case_id,
                                 "status_changed",
                                 &payload,
-                            );
+                            ) {
+                                log::warn!("failed to append status_changed case event: {e:#}");
+                            }
                             anyhow::Ok(())
                         })
                         .await;
@@ -200,12 +202,14 @@ impl GpuiRoot {
                             let conn = db::open_connection(&db_path)?;
                             db::cases::add_match_to_case(&conn, case_id, &mn, "")?;
                             let payload = format!(r#"{{"match":"{}"}}"#, mn.replace('"', "\\\""));
-                            let _ = db::case_events::append_case_event(
+                            if let Err(e) = db::case_events::append_case_event(
                                 &conn,
                                 case_id,
                                 "match_linked",
                                 &payload,
-                            );
+                            ) {
+                                log::warn!("failed to append match_linked case event: {e:#}");
+                            }
                             anyhow::Ok(())
                         })
                         .await;
@@ -338,12 +342,14 @@ impl GpuiRoot {
                             let conn = db::open_connection(&db_path)?;
                             db::cases::remove_match_from_case(&conn, case_id, &mn)?;
                             let payload = format!(r#"{{"match":"{}"}}"#, mn.replace('"', "\\\""));
-                            let _ = db::case_events::append_case_event(
+                            if let Err(e) = db::case_events::append_case_event(
                                 &conn,
                                 case_id,
                                 "match_removed",
                                 &payload,
-                            );
+                            ) {
+                                log::warn!("failed to append match_removed case event: {e:#}");
+                            }
                             anyhow::Ok(())
                         })
                         .await;

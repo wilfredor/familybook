@@ -120,7 +120,9 @@ impl GpuiRoot {
             // was already running (the running sync's batch would have been fetched before the
             // new item was inserted, so it wouldn't have been included in that run).
             // If nothing is pending this returns Done(0) immediately and has no visible effect.
-            let _ = self.start_sync_worker(FsWorkerMode::Sync, cx);
+            if let Err(e) = self.start_sync_worker(FsWorkerMode::Sync, cx) {
+                log::warn!("failed to start follow-up sync worker: {e:#}");
+            }
         }
 
         if matches!(mode, Some(FsWorkerMode::ImportTree)) {

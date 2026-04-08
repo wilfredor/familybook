@@ -56,7 +56,9 @@ impl GpuiRoot {
         cx.background_executor()
             .spawn(async move {
                 if let Ok(conn) = db::open_connection(&db_path) {
-                    let _ = familybook::db::metadata::set(&conn, "ui_lang", &new_lang_code);
+                    if let Err(e) = familybook::db::metadata::set(&conn, "ui_lang", &new_lang_code) {
+                        log::warn!("failed to persist ui_lang: {e:#}");
+                    }
                     // If stored historical events are in a different language, purge them
                     // so the next sync re-downloads in the new language.
                     let stored_lang =
@@ -68,8 +70,9 @@ impl GpuiRoot {
                         if let Err(e) = familybook::db::events::delete_service_events(&conn) {
                             log::warn!("purge historical service events on lang change: {e:#}");
                         } else {
-                            let _ =
-                                familybook::db::metadata::set(&conn, "historical_events_lang", "");
+                            if let Err(e) = familybook::db::metadata::set(&conn, "historical_events_lang", "") {
+                                log::warn!("failed to clear historical_events_lang: {e:#}");
+                            }
                         }
                     }
                 }

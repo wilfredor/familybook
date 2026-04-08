@@ -26,7 +26,7 @@ impl GpuiRoot {
                     self.fs.fs_connected = true;
                     self.fs.fs_username = username.clone();
                     self.push_sync_log(i18n::t(self.lang).status_fs_auth_completed.to_string());
-                    self.set_info(i18n::t(self.lang).status_fs_auth_completed.to_string());
+                    self.set_info(i18n::t(self.lang).status_fs_auth_completed);
                     self.sync.loading = false;
                     self.sync.loaded = false;
                     self.load_sync_snapshot_async(cx);
@@ -155,7 +155,7 @@ impl GpuiRoot {
 
                     // Validate state
                     if callback.state != pending.pkce.state {
-                        self.set_error(i18n::t(self.lang).status_fs_oauth_mismatch.to_string());
+                        self.set_error(i18n::t(self.lang).status_fs_oauth_mismatch);
                         return;
                     }
 

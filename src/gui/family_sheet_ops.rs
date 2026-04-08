@@ -38,7 +38,9 @@ impl GpuiRoot {
                             } else {
                                 this.set_info(format!("Family sheet saved to {}", path.display()));
                                 // Open in default browser
-                                let _ = open::that_detached(&path);
+                                if let Err(e) = open::that_detached(&path) {
+                                    log::warn!("failed to open family sheet in OS: {e:#}");
+                                }
                             }
                             cx.notify();
                         }

@@ -2,7 +2,7 @@ use anyhow::Result;
 use tempfile::tempdir;
 
 use familybook::db;
-use familybook::db::timeline::get_person_timeline;
+use familybook::db::timeline::{get_person_timeline, get_person_historical_events};
 
 fn setup_db() -> Result<(tempfile::TempDir, rusqlite::Connection)> {
     let temp = tempdir()?;
@@ -95,21 +95,25 @@ fn get_person_timeline_filters_historical_events_by_lifespan_window() -> Result<
     insert_historical_event(&conn, "ev-1955", "Upper Bound", 1955, "global")?;
     insert_historical_event(&conn, "ev-1956", "Too Late", 1956, "global")?;
 
-    let timeline = get_person_timeline(&conn, "P-001")?.expect("person should exist");
+    let historical = get_person_historical_events(&conn, "P-001")?;
 
-    let historical_titles: Vec<_> = timeline
+    let historical_titles: Vec<_> = historical
         .iter()
-        .filter(|entry| entry.entry_type == "historical_event")
         .map(|entry| entry.title.as_str())
         .collect();
 
     assert_eq!(historical_titles, vec!["Lower Bound", "Upper Bound"]);
-    assert_eq!(timeline.len(), 4, "birth + death + 2 historical events");
-    assert_eq!(timeline[0].title, "Lower Bound");
-    assert_eq!(timeline[0].year_label, "1895");
-    assert_eq!(timeline[1].title, "Nacimiento");
-    assert_eq!(timeline[2].title, "Fallecimiento");
-    assert_eq!(timeline[3].title, "Upper Bound");
+
+    let base_timeline = get_person_timeline(&conn, "P-001")?.expect("person should exist");
+    let mut combined: Vec<_> = base_timeline.iter().chain(historical.iter()).collect();
+    combined.sort_by(|a, b| a.year.cmp(&b.year).then_with(|| a.entry_type.cmp(&b.entry_type)));
+
+    assert_eq!(combined.len(), 4, "birth + death + 2 historical events");
+    assert_eq!(combined[0].title, "Lower Bound");
+    assert_eq!(combined[0].year_label, "1895");
+    assert_eq!(combined[1].title, "Nacimiento");
+    assert_eq!(combined[2].title, "Fallecimiento");
+    assert_eq!(combined[3].title, "Upper Bound");
     Ok(())
 }
 

@@ -325,7 +325,7 @@ fn person_rec_to_summary(p: &PersonRec) -> DupePersonSummary {
 // Step 5: Sort candidates
 // ---------------------------------------------------------------------------
 
-fn sort_candidates(candidates: &mut Vec<DupeCandidate>) {
+fn sort_candidates(candidates: &mut [DupeCandidate]) {
     candidates.sort_by(|a, b| {
         b.score
             .cmp(&a.score)

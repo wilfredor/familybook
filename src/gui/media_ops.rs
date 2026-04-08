@@ -109,9 +109,11 @@ impl GpuiRoot {
     ) {
         // If this blob was the portrait, clear it first.
         if self.explorer.profile_blob_id == Some(blob_id) {
-            let _ = familybook::db::open_connection(&self.db_path).and_then(|conn| {
+            if let Err(e) = familybook::db::open_connection(&self.db_path).and_then(|conn| {
                 familybook::db::media_blobs::set_portrait_blob(&conn, &person_id, None)
-            });
+            }) {
+                log::warn!("failed to clear portrait blob before delete: {e:#}");
+            }
         }
         self.explorer.confirm_delete_media_blob = None;
         match familybook::db::open_connection(&self.db_path)
@@ -225,7 +227,9 @@ impl GpuiRoot {
     ) {
         // Check if already in cache
         if let Some(path) = self.explorer.media_blob_cache.get(&blob_id) {
-            let _ = open::that_detached(path);
+            if let Err(e) = open::that_detached(path) {
+                log::warn!("failed to open media blob in OS: {e:#}");
+            }
             return;
         }
         // Need to extract
@@ -247,7 +251,9 @@ impl GpuiRoot {
             Ok(path) => {
                 self.explorer.media_blob_cache.insert(blob_id, path.clone());
                 cx.notify();
-                let _ = open::that_detached(&path);
+                if let Err(e) = open::that_detached(&path) {
+                    log::warn!("failed to open extracted media blob in OS: {e:#}");
+                }
             }
             Err(e) => {
                 self.set_error(format!("open media blob: {e:#}"));

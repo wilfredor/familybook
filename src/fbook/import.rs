@@ -6,32 +6,13 @@ use std::path::Path;
 use anyhow::{Context, Result};
 use base64::Engine;
 use rusqlite::Connection;
-use serde::Deserialize;
 use serde_json::Value;
+
+use super::manifest::FbookManifest;
 
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
-
-#[derive(Debug, Deserialize)]
-pub struct FbookManifest {
-    pub format: String,
-    pub format_version: u32,
-    pub app_version: String,
-    pub created_at: String,
-    pub last_saved_at: Option<String>,
-    pub project_uuid: Option<String>,
-    pub project_title: Option<String>,
-    pub source_kind: Option<String>,
-    pub source_label: Option<String>,
-    pub sync_base_url: Option<String>,
-    pub root_person_id: Option<String>,
-    pub root_person_name: Option<String>,
-    pub persons_count: usize,
-    pub media_count: usize,
-    pub includes_dna: bool,
-    pub includes_media: bool,
-}
 
 #[derive(Debug, Default)]
 pub struct ImportReport {

@@ -1,171 +1,15 @@
-/// Chromosome Browser tab (tab index 9).
-///
-/// Shows all DNA match segments across the genome in an interactive two-panel layout:
-///   Left  35% — Overview grid: 23 chromosome mini-cards with segment coverage heat.
-///   Right 65% — Detail view for the selected chromosome:
-///               Full-size chromosome ideogram (hg38 Giemsa bands) with centromere,
-///               Mbp ruler, and stacked match-segment rows below.
-///               Triangulation groups are highlighted with a background band.
-use gpui::{Context, IntoElement, SharedString, canvas, div, prelude::*, px, rgb};
+use super::*;
 
-use familybook::dna::reference_data::{CENTROMERES_HG38 as CEN, CHROMS, chrom_index};
-use familybook::dna::scoring::cm_tier_color;
-use crate::gui::{GpuiRoot, i18n};
-
-/// Chromosome index (0-based) in CHROMS.
-fn chr_idx(chr: &str) -> Option<usize> {
-    chrom_index(chr)
+struct MatchRow {
+    match_name: String,
+    total_cm: f64,
+    segs: Vec<(i64, i64, f64)>, // start_bp, end_bp, seg_cm
 }
 
-// ── Main render ───────────────────────────────────────────────────────────────
-
 impl GpuiRoot {
-    pub(crate) fn render_dna_chr_browser(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
-        let theme = &self.theme;
-        let t = i18n::t(self.lang);
-        let bg_app = theme.tokens.colors.bg.app;
-        let c_border = theme.tokens.colors.border.default;
-        let c_panel = theme.tokens.colors.bg.panel;
-        let c_muted = theme.tokens.colors.text.muted;
-        let c_dis = theme.tokens.colors.text.disabled;
-
-        // Guard — matches must be loaded.
-        let Some(ref matches_resp) = self.dna.matches else {
-            return div()
-                .size_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .bg(bg_app)
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(c_dis)
-                        .child(t.chr_browser_load_hint),
-                )
-                .into_any_element();
-        };
-
-        let items = &matches_resp.items;
-        if items.is_empty() {
-            return div()
-                .size_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .bg(bg_app)
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(c_dis)
-                        .child(t.chr_browser_no_matches),
-                )
-                .into_any_element();
-        }
-
-        let selected_chr = self.dna.chr_ui.browser_chr.clone();
-
-        // ── Summary bar ───────────────────────────────────────────────────────
-        let n_matches = items.len();
-        let n_with_segs = items.iter().filter(|m| !m.segments.is_empty()).count();
-        let total_segs: usize = items.iter().map(|m| m.segments.len()).sum();
-        let total_cm: f64 = items
-            .iter()
-            .flat_map(|m| m.segments.iter())
-            .filter_map(|s| s.centimorgans)
-            .sum();
-
-        let summary = div()
-            .px_3()
-            .py_2()
-            .bg(c_panel)
-            .border_b_1()
-            .border_color(c_border)
-            .flex()
-            .flex_row()
-            .flex_wrap()
-            .gap_3()
-            .items_center()
-            .child(browser_chip(
-                &n_matches.to_string(),
-                t.chr_browser_total_matches,
-                c_muted,
-                theme,
-            ))
-            .child(browser_chip(
-                &n_with_segs.to_string(),
-                t.chr_browser_with_segments,
-                c_muted,
-                theme,
-            ))
-            .child(browser_chip(
-                &total_segs.to_string(),
-                t.chr_browser_total_segments,
-                c_muted,
-                theme,
-            ))
-            .child(browser_chip(
-                &format!("{total_cm:.0}"),
-                t.chr_browser_total_cm,
-                c_muted,
-                theme,
-            ))
-            .child(
-                div()
-                    .ml_auto()
-                    .text_xs()
-                    .text_color(c_muted)
-                    .child(t.chr_browser_select_hint),
-            );
-
-        // ── Panels ────────────────────────────────────────────────────────────
-        let left = self.render_chr_overview(cx);
-        let right = if let Some(ref chr) = selected_chr {
-            self.render_chr_detail(chr.clone(), cx)
-        } else {
-            div()
-                .size_full()
-                .flex()
-                .items_center()
-                .justify_center()
-                .bg(bg_app)
-                .child(
-                    div()
-                        .text_sm()
-                        .text_color(c_dis)
-                        .child(t.chr_browser_select_chr),
-                )
-                .into_any_element()
-        };
-
-        div()
-            .size_full()
-            .flex()
-            .flex_col()
-            .bg(bg_app)
-            .child(summary)
-            .child(
-                div()
-                    .flex_grow()
-                    .overflow_hidden()
-                    .flex()
-                    .flex_row()
-                    .child(
-                        div()
-                            .w(gpui::relative(0.35))
-                            .h_full()
-                            .border_r_1()
-                            .border_color(c_border)
-                            .child(left),
-                    )
-                    .child(div().flex_1().h_full().child(right)),
-            )
-            .into_any_element()
-    }
-
     // ── Overview grid ─────────────────────────────────────────────────────────
 
-    fn render_chr_overview(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
+    pub(super) fn render_chr_overview(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
         let bg_app = theme.tokens.colors.bg.app;
         let c_border = theme.tokens.colors.border.default;
@@ -337,7 +181,7 @@ impl GpuiRoot {
 
     // ── Chromosome detail panel ────────────────────────────────────────────────
 
-    fn render_chr_detail(&self, chr: String, cx: &mut Context<Self>) -> gpui::AnyElement {
+    pub(super) fn render_chr_detail(&self, chr: String, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let bg_app = theme.tokens.colors.bg.app;
@@ -365,12 +209,6 @@ impl GpuiRoot {
         let (cen_start, cen_end, total_mbp) = CEN[ci];
 
         // Gather all match segments for this chromosome, sorted by start_pos.
-        struct MatchRow {
-            match_name: String,
-            total_cm: f64,
-            segs: Vec<(i64, i64, f64)>, // start_bp, end_bp, seg_cm
-        }
-
         let mut rows: Vec<MatchRow> = Vec::new();
         let mut tri_intervals: Vec<(f64, f64)> = Vec::new(); // Mbp
 
@@ -939,162 +777,5 @@ impl GpuiRoot {
                     .child(match_col),
             )
             .into_any_element()
-    }
-}
-
-// ── Helpers ────────────────────────────────────────────────────────────────────
-
-fn browser_chip(
-    value: &str,
-    label: &str,
-    label_color: gpui::Hsla,
-    theme: &crate::gui::theme::AppTheme,
-) -> impl IntoElement {
-    div()
-        .flex()
-        .flex_col()
-        .items_center()
-        .gap_0p5()
-        .px_2()
-        .py_1()
-        .child(
-            div()
-                .text_sm()
-                .text_color(theme.tokens.colors.accent.default)
-                .child(value.to_string()),
-        )
-        .child(
-            div()
-                .text_xs()
-                .text_color(label_color)
-                .child(label.to_string()),
-        )
-}
-
-fn legend_swatch(hex: u32, label: &str, theme: &crate::gui::theme::AppTheme) -> impl IntoElement {
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap_1()
-        .child(div().w(px(10.0)).h(px(10.0)).bg(gpui::Rgba::from(rgb(hex))))
-        .child(
-            div()
-                .text_xs()
-                .text_color(theme.tokens.colors.text.disabled)
-                .child(label.to_string()),
-        )
-}
-
-fn legend_swatch_rgba(
-    r: f32,
-    g: f32,
-    b: f32,
-    a: f32,
-    label: &str,
-    theme: &crate::gui::theme::AppTheme,
-) -> impl IntoElement {
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap_1()
-        .child(div().w(px(10.0)).h(px(10.0)).bg(gpui::Rgba { r, g, b, a }))
-        .child(
-            div()
-                .text_xs()
-                .text_color(theme.tokens.colors.text.disabled)
-                .child(label.to_string()),
-        )
-}
-
-fn x_path_color(path: familybook::dna::kinship::XDnaMatchPath, incompatible: bool) -> u32 {
-    if incompatible {
-        return 0xEF4444;
-    }
-
-    match path {
-        familybook::dna::kinship::XDnaMatchPath::Maternal => 0x14B8A6,
-        familybook::dna::kinship::XDnaMatchPath::Paternal => 0xF59E0B,
-        familybook::dna::kinship::XDnaMatchPath::Mixed => 0x3B82F6,
-        familybook::dna::kinship::XDnaMatchPath::Unknown => 0x9CA3AF,
-    }
-}
-
-fn x_mode_label(
-    mode: familybook::dna::kinship::XDnaTesterMode,
-    lang: crate::gui::i18n::Lang,
-) -> &'static str {
-    match (mode, lang) {
-        (familybook::dna::kinship::XDnaTesterMode::MaternalOnly, crate::gui::i18n::Lang::Es) => {
-            "solo materna"
-        }
-        (familybook::dna::kinship::XDnaTesterMode::Biparental, crate::gui::i18n::Lang::Es) => {
-            "ambas líneas"
-        }
-        (familybook::dna::kinship::XDnaTesterMode::Unknown, crate::gui::i18n::Lang::Es) => {
-            "sin contexto"
-        }
-        (familybook::dna::kinship::XDnaTesterMode::MaternalOnly, crate::gui::i18n::Lang::En) => {
-            "maternal only"
-        }
-        (familybook::dna::kinship::XDnaTesterMode::Biparental, crate::gui::i18n::Lang::En) => {
-            "both lines"
-        }
-        (familybook::dna::kinship::XDnaTesterMode::Unknown, crate::gui::i18n::Lang::En) => {
-            "no context"
-        }
-    }
-}
-
-fn x_path_label(
-    path: familybook::dna::kinship::XDnaMatchPath,
-    lang: crate::gui::i18n::Lang,
-) -> &'static str {
-    match (path, lang) {
-        (familybook::dna::kinship::XDnaMatchPath::Maternal, crate::gui::i18n::Lang::Es) => {
-            "materna"
-        }
-        (familybook::dna::kinship::XDnaMatchPath::Paternal, crate::gui::i18n::Lang::Es) => {
-            "paterna"
-        }
-        (familybook::dna::kinship::XDnaMatchPath::Mixed, crate::gui::i18n::Lang::Es) => "mixta",
-        (familybook::dna::kinship::XDnaMatchPath::Unknown, crate::gui::i18n::Lang::Es) => {
-            "desconocida"
-        }
-        (familybook::dna::kinship::XDnaMatchPath::Maternal, crate::gui::i18n::Lang::En) => {
-            "maternal"
-        }
-        (familybook::dna::kinship::XDnaMatchPath::Paternal, crate::gui::i18n::Lang::En) => {
-            "paternal"
-        }
-        (familybook::dna::kinship::XDnaMatchPath::Mixed, crate::gui::i18n::Lang::En) => "mixed",
-        (familybook::dna::kinship::XDnaMatchPath::Unknown, crate::gui::i18n::Lang::En) => "unknown",
-    }
-}
-
-fn x_gender_label(gender: Option<&str>, t: &crate::gui::i18n::Translations) -> &'static str {
-    match gender
-        .map(str::trim)
-        .map(str::to_ascii_lowercase)
-        .as_deref()
-    {
-        Some("m") | Some("male") | Some("masculino") | Some("hombre") => t.male,
-        Some("f") | Some("female") | Some("femenino") | Some("mujer") => t.female,
-        _ => t.gender_unknown,
-    }
-}
-
-fn x_conflict_label(lang: crate::gui::i18n::Lang) -> &'static str {
-    match lang {
-        crate::gui::i18n::Lang::Es => "incompatible",
-        crate::gui::i18n::Lang::En => "incompatible",
-    }
-}
-
-fn x_incompatible_label(count: usize, lang: crate::gui::i18n::Lang) -> String {
-    match lang {
-        crate::gui::i18n::Lang::Es => format!("{count} matches X incompatibles"),
-        crate::gui::i18n::Lang::En => format!("{count} incompatible X matches"),
     }
 }

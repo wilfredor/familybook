@@ -817,7 +817,7 @@ impl GpuiRoot {
                         .unwrap_or(0.0);
                     let bus_y = sibling_y - anchor_r;
                     let left_x = xs[0];
-                    let right_x = *xs.last().unwrap();
+                    let right_x = *xs.last().expect("xs is non-empty: populated from group_nodes in the same iteration");
                     let mid_x = (left_x + right_x) * 0.5;
 
                     let sib_color =

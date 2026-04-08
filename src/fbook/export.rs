@@ -16,36 +16,7 @@ use zip::write::FileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
 use crate::db;
-
-// ---------------------------------------------------------------------------
-// Manifest
-// ---------------------------------------------------------------------------
-
-#[derive(Debug, Clone, Serialize)]
-pub struct FbookManifest {
-    pub format: &'static str,
-    pub format_version: u32,
-    pub app_version: &'static str,
-    pub created_at: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub last_saved_at: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub project_uuid: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub project_title: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub source_kind: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub source_label: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sync_base_url: Option<String>,
-    pub root_person_id: Option<String>,
-    pub root_person_name: Option<String>,
-    pub persons_count: usize,
-    pub media_count: usize,
-    pub includes_dna: bool,
-    pub includes_media: bool,
-}
+use super::manifest::FbookManifest;
 
 // ---------------------------------------------------------------------------
 // Public entry point
@@ -157,9 +128,9 @@ fn write_fbook_archive(
     });
 
     let manifest = FbookManifest {
-        format: "fbook",
+        format: "fbook".to_string(),
         format_version: 1,
-        app_version: env!("CARGO_PKG_VERSION"),
+        app_version: env!("CARGO_PKG_VERSION").to_string(),
         created_at: metadata.created_at.clone(),
         last_saved_at: Some(last_saved_at.to_string()),
         project_uuid: Some(metadata.project_uuid.clone()),

@@ -66,6 +66,7 @@ impl GpuiRoot {
         self.tree.spouses_cache.clear();
         self.tree.node_spouse_menu_open = None;
         self.tree.node_spouses_available.clear();
+        self.invalidate_tree_layout();
         self.tree.layout = self.compose_tree_graph_layout();
         self.explorer.root_person_id = snapshot.root_person_id.clone();
         self.explorer.selected_person_id = Some(snapshot.root_person_id);
@@ -85,6 +86,7 @@ impl GpuiRoot {
         self.clear_non_root_spouse_views(None);
         self.tree.active_spouse_id = spouse_id.clone();
         self.tree.spouse_menu_open = false;
+        self.invalidate_tree_layout();
         self.set_layout_animated(self.compose_tree_graph_layout(), cx);
         let msg = match &spouse_id {
             None => "Mostrando todas las parejas".to_string(),
@@ -244,6 +246,7 @@ impl GpuiRoot {
                                 this.tree.node_spouse_menu_open = None;
                                 this.tree.node_spouses_available.clear();
                                 this.tree.couple_children_cache.clear();
+                                this.invalidate_tree_layout();
                                 this.set_layout_animated(this.compose_tree_graph_layout(), cx);
                                 if this.tree.layout_mode
                                     == crate::gui::views::tree::TreeLayoutMode::Descendants

@@ -209,11 +209,11 @@ pub fn import_traits_from_csv(
     }
 
     let (i_rsid, i_cat, i_tn, i_al, i_eff) = (
-        idx_rsid.unwrap(),
-        idx_category.unwrap(),
-        idx_trait_name.unwrap(),
-        idx_allele.unwrap(),
-        idx_effect.unwrap(),
+        idx_rsid.expect("idx_rsid is Some: None case bailed above"),
+        idx_category.expect("idx_category is Some: None case bailed above"),
+        idx_trait_name.expect("idx_trait_name is Some: None case bailed above"),
+        idx_allele.expect("idx_allele is Some: None case bailed above"),
+        idx_effect.expect("idx_effect is Some: None case bailed above"),
     );
 
     let tx = conn.transaction().context("begin trait CSV transaction")?;

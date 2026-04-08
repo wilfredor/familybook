@@ -104,10 +104,10 @@ impl GpuiRoot {
         self.fbook_busy = true;
         match kind {
             ProjectSaveRequestKind::Export => {
-                self.set_info(i18n::t(self.lang).status_exporting_fbook.to_string());
+                self.set_info(i18n::t(self.lang).status_exporting_fbook);
             }
             ProjectSaveRequestKind::Save => {
-                self.set_info(i18n::t(self.lang).status_saving_project.to_string());
+                self.set_info(i18n::t(self.lang).status_saving_project);
             }
         }
         cx.notify();
@@ -118,20 +118,18 @@ impl GpuiRoot {
                 async move {
                     let save_path = path.clone();
                     let result: anyhow::Result<(
-                        familybook::fbook::export::FbookManifest,
+                        familybook::fbook::FbookManifest,
                         PathBuf,
                         ProjectSaveRequestKind,
                         u64,
                     )> = cx
                         .background_executor()
                         .spawn(async move {
-                            let mut conn = db::open_connection(&db_path)
-                                .with_context(|| format!("open db {}", db_path.display()))?;
-                            let manifest = familybook::fbook::export::export_fbook(
-                                &mut conn,
+                            let manifest = familybook::application::ProjectService::new(
+                                &db_path,
                                 &assets_path,
-                                &path,
-                            )?;
+                            )
+                            .export(&path)?;
                             // Write SHA-256 sidecar — non-fatal if it fails.
                             if let Err(e) = write_sha256_sidecar(&path) {
                                 log::warn!("sha256 sidecar write failed: {e:#}");
@@ -154,7 +152,9 @@ impl GpuiRoot {
 
                                     let is_clean = this.finish_project_save_seq(saved_seq);
                                     if matches!(saved_kind, ProjectSaveRequestKind::Export) {
-                                        let _ = open::that_detached(&saved_path);
+                                        if let Err(e) = open::that_detached(&saved_path) {
+                                            log::warn!("failed to open exported file in OS: {e:#}");
+                                        }
                                     }
 
                                     let t = i18n::t(this.lang);
@@ -229,7 +229,9 @@ impl GpuiRoot {
         )
         .with_context(|| format!("exportar svg {}", path.display()))?;
 
-        let _ = open::that_detached(path);
+        if let Err(e) = open::that_detached(path) {
+            log::warn!("failed to open svg in OS: {e:#}");
+        }
         let t = i18n::t(self.lang);
         self.set_info(format!("{}: {}", t.status_svg_exported, path.display()));
         Ok(())
@@ -243,7 +245,9 @@ impl GpuiRoot {
         )
         .with_context(|| format!("exportar pdf {}", path.display()))?;
 
-        let _ = open::that_detached(path);
+        if let Err(e) = open::that_detached(path) {
+            log::warn!("failed to open pdf in OS: {e:#}");
+        }
         let t = i18n::t(self.lang);
         self.set_info(format!("{}: {}", t.status_pdf_exported, path.display()));
         Ok(())
@@ -272,7 +276,9 @@ impl GpuiRoot {
             &path,
         )
         .with_context(|| format!("generar pdf para imprimir {}", path.display()))?;
-        let _ = open::that_detached(&path);
+        if let Err(e) = open::that_detached(&path) {
+            log::warn!("failed to open path in OS: {e:#}");
+        }
         let t = i18n::t(self.lang);
         self.set_info(t.status_pdf_opened.to_string());
         Ok(())
@@ -291,7 +297,9 @@ impl GpuiRoot {
             .with_context(|| format!("open db {}", self.db_path.display()))?;
         let bytes = familybook::gedcom::exporter::export_gedcom(&conn).context("export gedcom")?;
         std::fs::write(&path, bytes).with_context(|| format!("write {}", path.display()))?;
-        let _ = open::that_detached(&path);
+        if let Err(e) = open::that_detached(&path) {
+            log::warn!("failed to open path in OS: {e:#}");
+        }
         let t = i18n::t(self.lang);
         self.set_info(format!("{}: {}", t.status_gedcom_exported, path.display()));
         Ok(())
@@ -314,7 +322,9 @@ impl GpuiRoot {
 
         std::fs::copy(&self.db_path, &path)
             .with_context(|| format!("copy {} -> {}", self.db_path.display(), path.display()))?;
-        let _ = open::that_detached(&path);
+        if let Err(e) = open::that_detached(&path) {
+            log::warn!("failed to open path in OS: {e:#}");
+        }
         let t = i18n::t(self.lang);
         self.set_info(format!("{}: {}", t.status_backup_sqlite, path.display()));
         Ok(())
@@ -330,7 +340,9 @@ impl GpuiRoot {
         };
 
         backup_full_zip_archive(&self.db_path, &self.assets_path, &path)?;
-        let _ = open::that_detached(&path);
+        if let Err(e) = open::that_detached(&path) {
+            log::warn!("failed to open path in OS: {e:#}");
+        }
         let t = i18n::t(self.lang);
         self.set_info(format!("{}: {}", t.status_backup_zip, path.display()));
         Ok(())
@@ -346,7 +358,9 @@ impl GpuiRoot {
         };
 
         backup_full_7z_archive(&self.db_path, &self.assets_path, &path)?;
-        let _ = open::that_detached(&path);
+        if let Err(e) = open::that_detached(&path) {
+            log::warn!("failed to open path in OS: {e:#}");
+        }
         let t = i18n::t(self.lang);
         self.set_info(format!("{}: {}", t.status_backup_7z, path.display()));
         Ok(())
@@ -390,7 +404,9 @@ impl GpuiRoot {
             anyhow::bail!("pandoc exited with status: {status}");
         }
 
-        let _ = open::that_detached(&path);
+        if let Err(e) = open::that_detached(&path) {
+            log::warn!("failed to open path in OS: {e:#}");
+        }
         let t = i18n::t(self.lang);
         self.set_info(format!("{}: {}", t.book_pdf_saved, path.display()));
         Ok(())
@@ -491,7 +507,9 @@ impl GpuiRoot {
             anyhow::bail!("pandoc exited with status: {status}");
         }
 
-        let _ = open::that_detached(&path);
+        if let Err(e) = open::that_detached(&path) {
+            log::warn!("failed to open path in OS: {e:#}");
+        }
         let t = i18n::t(self.lang);
         self.set_info(format!("{}: {}", t.book_pdf_saved, path.display()));
         Ok(())

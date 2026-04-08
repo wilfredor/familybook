@@ -38,12 +38,14 @@ impl GpuiRoot {
                             let count = fresh.len();
                             mrca::save_hypotheses(case_id, &fresh, &conn)?;
                             let payload = format!(r#"{{"count":{}}}"#, count);
-                            let _ = db::case_events::append_case_event(
+                            if let Err(e) = db::case_events::append_case_event(
                                 &conn,
                                 case_id,
                                 "hypothesis_added",
                                 &payload,
-                            );
+                            ) {
+                                log::warn!("failed to append hypothesis_added case event: {e:#}");
+                            }
                             mrca::load_hypotheses(case_id, &conn)
                         })
                         .await;
@@ -104,9 +106,11 @@ impl GpuiRoot {
                                 "rejected" => "hypothesis_rejected",
                                 _ => "hypothesis_added",
                             };
-                            let _ = db::case_events::append_case_event(
+                            if let Err(e) = db::case_events::append_case_event(
                                 &conn, case_id, event_type, "{}",
-                            );
+                            ) {
+                                log::warn!("failed to append {event_type} case event: {e:#}");
+                            }
                             mrca::load_hypotheses(case_id, &conn)
                         })
                         .await;

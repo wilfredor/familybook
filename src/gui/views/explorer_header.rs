@@ -244,7 +244,9 @@ impl GpuiRoot {
                                         .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                         .child(t.open_in_fs)
                                         .on_click(cx.listener(move |_, _, _, _| {
-                                            let _ = open::that_detached(&fs_url);
+                                            if let Err(e) = open::that_detached(&fs_url) {
+                                                log::warn!("failed to open FS URL in OS: {e:#}");
+                                            }
                                         })),
                                 )
                             })

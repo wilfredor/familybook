@@ -1,31 +1,13 @@
 #![allow(dead_code)]
 
+pub mod loader;
+pub mod formatter;
+
 mod en;
 mod es;
 
-/// Supported UI languages.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum Lang {
-    #[default]
-    Es,
-    En,
-}
-
-impl Lang {
-    pub fn code(self) -> &'static str {
-        match self {
-            Lang::Es => "es",
-            Lang::En => "en",
-        }
-    }
-
-    pub fn from_code(code: &str) -> Self {
-        match code {
-            "en" => Lang::En,
-            _ => Lang::Es,
-        }
-    }
-}
+// Re-export common items for convenience
+pub use loader::{Lang, t};
 
 /// All translatable UI strings.
 pub struct Translations {
@@ -1245,12 +1227,4 @@ pub struct Translations {
     pub anniversaries_years_ago: &'static str,
     pub anniversaries_age_would_be: &'static str,
     pub menu_anniversaries: &'static str,
-}
-
-/// Returns the translations for the given language.
-pub fn t(lang: Lang) -> &'static Translations {
-    match lang {
-        Lang::Es => &es::ES,
-        Lang::En => &en::EN,
-    }
 }

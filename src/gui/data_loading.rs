@@ -208,6 +208,7 @@ impl GpuiRoot {
                                 this.tree.siblings_cache.clear();
                                 this.tree.expanded_spouses.clear();
                                 this.tree.spouses_cache.clear();
+                                this.invalidate_tree_layout();
                                 this.set_layout_animated(layout_from_sources(
                                     this.tree.pedigree.as_ref(),
                                     this.tree.family_tree.as_ref(),

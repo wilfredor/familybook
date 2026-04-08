@@ -152,10 +152,12 @@ pub(super) fn load_book_indexes(conn: &Connection) -> Result<BookIndexes> {
 
     let source_has_url_column = table_has_column(conn, "person_sources", "url")
         .context("inspect person_sources columns for book")?;
+    // Always select both url (or NULL placeholder) and raw_json so we can fall
+    // back to raw_json extraction when the url column is present but NULL.
     let source_sql = if source_has_url_column {
-        "SELECT person_id, title, url FROM person_sources".to_string()
+        "SELECT person_id, title, url, raw_json FROM person_sources".to_string()
     } else {
-        "SELECT person_id, title, raw_json FROM person_sources".to_string()
+        "SELECT person_id, title, NULL, raw_json FROM person_sources".to_string()
     };
     let mut sources_stmt = conn.prepare(&source_sql).context("prepare book sources")?;
 
@@ -165,18 +167,18 @@ pub(super) fn load_book_indexes(conn: &Connection) -> Result<BookIndexes> {
                 row.get::<_, String>(0)?,
                 row.get::<_, Option<String>>(1)?,
                 row.get::<_, Option<String>>(2)?,
+                row.get::<_, Option<String>>(3)?,
             ))
         })
         .context("query book sources")?;
 
     let mut sources_index: HashMap<String, Vec<SourceRow>> = HashMap::new();
     for row in source_rows {
-        let (person_id, title, value) = row.context("decode book source row")?;
-        let url = if source_has_url_column {
-            value.as_deref().and_then(trim_non_empty)
-        } else {
-            external_payloads::extract_source_url(value.as_deref())
-        };
+        let (person_id, title, direct_url, raw_json) = row.context("decode book source row")?;
+        let url = direct_url
+            .as_deref()
+            .and_then(trim_non_empty)
+            .or_else(|| external_payloads::extract_source_url(raw_json.as_deref()));
         sources_index
             .entry(person_id)
             .or_default()

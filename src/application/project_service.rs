@@ -26,7 +26,7 @@ impl<'a> ProjectService<'a> {
     }
 
     /// Peek at the manifest of a `.fbook` file without fully importing it.
-    pub fn peek_manifest(&self, path: &Path) -> Result<fbook::import::FbookManifest> {
+    pub fn peek_manifest(&self, path: &Path) -> Result<fbook::FbookManifest> {
         fbook::import::peek_fbook_manifest(path)
     }
 
@@ -37,7 +37,7 @@ impl<'a> ProjectService<'a> {
     }
 
     /// Export the current database to a `.fbook` archive at `dest_path`.
-    pub fn export(&self, dest_path: &Path) -> Result<fbook::export::FbookManifest> {
+    pub fn export(&self, dest_path: &Path) -> Result<fbook::FbookManifest> {
         let mut conn = self.conn()?;
         fbook::export::export_fbook(&mut conn, self.assets_path, dest_path)
     }

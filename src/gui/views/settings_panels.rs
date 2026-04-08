@@ -270,7 +270,9 @@ impl GpuiRoot {
             .id("open_db_finder_btn")
             .on_click(window.listener_for(root, |this, _, _, cx| {
                 if let Some(parent) = this.db_path.parent() {
-                    let _ = open::that_detached(parent);
+                    if let Err(e) = open::that_detached(parent) {
+                        log::warn!("failed to open db folder in OS: {e:#}");
+                    }
                 }
                 cx.notify();
             })),
