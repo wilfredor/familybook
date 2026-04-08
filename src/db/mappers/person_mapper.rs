@@ -135,3 +135,41 @@ mod tests {
         assert!(PersonMapper::validate_draft(&draft).is_none());
     }
 }
+
+// ── From<PersonRow> for PersonData ────────────────────────────────────────────
+
+impl From<PersonRow> for crate::domain::model::PersonData {
+    fn from(row: PersonRow) -> Self {
+        crate::domain::model::PersonData {
+            id: row.person_id,
+            name: row.name,
+            gender: row.gender,
+            lifespan: row.lifespan,
+            birth_date: row.birth_date,
+            birth_place: row.birth_place,
+            death_date: row.death_date,
+            death_place: row.death_place,
+            portrait_path: row.portrait_local_path,
+            portrait_url: row.portrait_url,
+            is_stub: row.is_stub != 0,
+        }
+    }
+}
+
+impl From<&PersonRow> for crate::domain::model::PersonData {
+    fn from(row: &PersonRow) -> Self {
+        crate::domain::model::PersonData {
+            id: row.person_id.clone(),
+            name: row.name.clone(),
+            gender: row.gender.clone(),
+            lifespan: row.lifespan.clone(),
+            birth_date: row.birth_date.clone(),
+            birth_place: row.birth_place.clone(),
+            death_date: row.death_date.clone(),
+            death_place: row.death_place.clone(),
+            portrait_path: row.portrait_local_path.clone(),
+            portrait_url: row.portrait_url.clone(),
+            is_stub: row.is_stub != 0,
+        }
+    }
+}
