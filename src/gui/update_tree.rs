@@ -84,6 +84,61 @@ impl GpuiRoot {
                 }
             }
 
+            AppMessage::Tree(TreeMsg::ToggleDescendantsSection)
+            | AppMessage::ToggleDescendantsSection => {
+                if self.explorer.descendants_loading {
+                    return;
+                }
+                if self.explorer.person_descendants.is_some() {
+                    self.explorer.descendants_expanded = !self.explorer.descendants_expanded;
+                    cx.notify();
+                    return;
+                }
+                let person_id = self
+                    .explorer
+                    .person_detail
+                    .as_ref()
+                    .map(|d| d.person.person_id.clone());
+                let Some(person_id) = person_id else {
+                    return;
+                };
+                self.explorer.descendants_loading = true;
+                self.explorer.descendants_expanded = true;
+                cx.notify();
+                let db_path = self.db_path.clone();
+                cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                    let mut cx = cx.clone();
+                    async move {
+                        let pid = person_id.clone();
+                        let result = cx
+                            .background_executor()
+                            .spawn(async move {
+                                let conn = familybook::db::open_connection(&db_path)?;
+                                familybook::db::tree::load_descendants_tree(&conn, &pid, 6)
+                            })
+                            .await;
+                        this.update(&mut cx, |this, cx| {
+                            this.explorer.descendants_loading = false;
+                            match result {
+                                Ok(tree) => {
+                                    this.handle_message(
+                                        AppMessage::DescendantsLoaded(std::sync::Arc::new(tree)),
+                                        cx,
+                                    );
+                                }
+                                Err(err) => {
+                                    this.explorer.descendants_expanded = false;
+                                    this.set_error(format!("load descendants: {err:#}"));
+                                    cx.notify();
+                                }
+                            }
+                        })
+                        .ok();
+                    }
+                })
+                .detach();
+            }
+
             _ => {}
         }
     }

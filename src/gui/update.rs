@@ -48,7 +48,12 @@ impl GpuiRoot {
             | AppMessage::PlacesSearchDeath(_)
             | AppMessage::PlacesSelectBirth(_)
             | AppMessage::PlacesSelectDeath(_)
-            | AppMessage::PlacesDismiss => self.handle_explorer_msg(msg, cx),
+            | AppMessage::PlacesDismiss
+            | AppMessage::ToggleExplorerFilterPanel
+            | AppMessage::SetFilterDeceased(_)
+            | AppMessage::SetFilterGender(_)
+            | AppMessage::ClearExplorerFilters
+            | AppMessage::ToggleHistoricalGroup => self.handle_explorer_msg(msg, cx),
 
             // ─── Tree ────────────────────────────────────────────────────────────
             AppMessage::Tree(_)
@@ -67,7 +72,8 @@ impl GpuiRoot {
             | AppMessage::SetTreeFanChartStyle(_)
             | AppMessage::ExportTreeSvg
             | AppMessage::ExportTreePdf
-            | AppMessage::PrintTree => self.handle_tree_msg(msg, cx),
+            | AppMessage::PrintTree
+            | AppMessage::ToggleDescendantsSection => self.handle_tree_msg(msg, cx),
 
             // ─── Media ───────────────────────────────────────────────────────────
             AppMessage::SetMediaFilter(filter) => {
@@ -1094,32 +1100,6 @@ impl GpuiRoot {
                 cx.notify();
             }
 
-            // ── Explorer Advanced Filters (F29) ───────────────────────────
-            AppMessage::Explorer(ExplorerMsg::ToggleExplorerFilterPanel)
-            | AppMessage::ToggleExplorerFilterPanel => {
-                self.explorer.filter_panel_open = !self.explorer.filter_panel_open;
-                cx.notify();
-            }
-            AppMessage::Explorer(ExplorerMsg::SetFilterDeceased(val))
-            | AppMessage::SetFilterDeceased(val) => {
-                self.explorer.filter_deceased = val;
-                self.explorer.people_page = 0;
-                cx.notify();
-            }
-            AppMessage::Explorer(ExplorerMsg::SetFilterGender(val))
-            | AppMessage::SetFilterGender(val) => {
-                self.explorer.filter_gender = val;
-                self.explorer.people_page = 0;
-                cx.notify();
-            }
-            AppMessage::Explorer(ExplorerMsg::ClearExplorerFilters)
-            | AppMessage::ClearExplorerFilters => {
-                self.explorer.filter_deceased = 0;
-                self.explorer.filter_gender = None;
-                self.explorer.people_page = 0;
-                cx.notify();
-            }
-
             // ── Fact Editor (F30) ─────────────────────────────────────────
             AppMessage::Facts(FactsMsg::OpenFactEditor(fact_id_opt))
             | AppMessage::OpenFactEditor(fact_id_opt) => {
@@ -1422,8 +1402,7 @@ impl GpuiRoot {
                 self.explorer.marriage_facts = facts;
                 cx.notify();
             }
-            AppMessage::Tree(TreeMsg::ToggleDescendantsSection)
-            | AppMessage::ToggleDescendantsSection => {
+            AppMessage::ToggleDescendantsSection => {
                 if self.explorer.descendants_loading {
                     return;
                 }
@@ -1481,8 +1460,7 @@ impl GpuiRoot {
                 self.explorer.descendants_loading = false;
                 cx.notify();
             }
-            AppMessage::Explorer(ExplorerMsg::ToggleHistoricalGroup)
-            | AppMessage::ToggleHistoricalGroup => {
+            AppMessage::ToggleHistoricalGroup => {
                 if self.explorer.hist_events_loading {
                     return; // already in-flight
                 }

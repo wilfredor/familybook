@@ -387,6 +387,90 @@ impl GpuiRoot {
                 cx.notify();
             }
 
+            // ── Explorer Advanced Filters (F29) ───────────────────────────
+            AppMessage::Explorer(ExplorerMsg::ToggleExplorerFilterPanel)
+            | AppMessage::ToggleExplorerFilterPanel => {
+                self.explorer.filter_panel_open = !self.explorer.filter_panel_open;
+                cx.notify();
+            }
+            AppMessage::Explorer(ExplorerMsg::SetFilterDeceased(val))
+            | AppMessage::SetFilterDeceased(val) => {
+                self.explorer.filter_deceased = val;
+                self.explorer.people_page = 0;
+                cx.notify();
+            }
+            AppMessage::Explorer(ExplorerMsg::SetFilterGender(val))
+            | AppMessage::SetFilterGender(val) => {
+                self.explorer.filter_gender = val;
+                self.explorer.people_page = 0;
+                cx.notify();
+            }
+            AppMessage::Explorer(ExplorerMsg::ClearExplorerFilters)
+            | AppMessage::ClearExplorerFilters => {
+                self.explorer.filter_deceased = 0;
+                self.explorer.filter_gender = None;
+                self.explorer.people_page = 0;
+                cx.notify();
+            }
+
+            AppMessage::Explorer(ExplorerMsg::ToggleHistoricalGroup)
+            | AppMessage::ToggleHistoricalGroup => {
+                if self.explorer.hist_events_loading {
+                    return; // already in-flight
+                }
+                if self.explorer.hist_events_loaded {
+                    // Just toggle expand/collapse
+                    self.explorer.hist_events_expanded = !self.explorer.hist_events_expanded;
+                    cx.notify();
+                    return;
+                }
+                // First expand: load historical events then expand
+                let person_id = self
+                    .explorer
+                    .person_detail
+                    .as_ref()
+                    .map(|d| d.person.person_id.clone())
+                    .or_else(|| self.explorer.selected_person_id.clone());
+                let Some(person_id) = person_id else {
+                    return;
+                };
+                self.explorer.hist_events_loading = true;
+                self.explorer.hist_events_expanded = true; // optimistic
+                cx.notify();
+                let db_path = self.db_path.clone();
+                cx.spawn(|this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+                    let mut cx = cx.clone();
+                    async move {
+                        let pid = person_id.clone();
+                        let result = cx
+                            .background_executor()
+                            .spawn(async move {
+                                let conn = familybook::db::open_connection(&db_path)?;
+                                familybook::db::timeline::get_person_historical_events(&conn, &pid)
+                            })
+                            .await;
+                        this.update(&mut cx, |this, cx| {
+                            this.explorer.hist_events_loading = false;
+                            match result {
+                                Ok(entries) => {
+                                    this.handle_message(
+                                        AppMessage::HistoricalEventsLoaded(entries),
+                                        cx,
+                                    );
+                                }
+                                Err(err) => {
+                                    this.explorer.hist_events_expanded = false;
+                                    this.set_error(format!("load historical events: {err:#}"));
+                                    cx.notify();
+                                }
+                            }
+                        })
+                        .ok();
+                    }
+                })
+                .detach();
+            }
+
             _ => {}
         }
     }

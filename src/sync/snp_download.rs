@@ -13,6 +13,7 @@ use std::path::PathBuf;
 
 use anyhow::{Context, Result};
 use reqwest::Client;
+use crate::db::pool::create_pool;
 use serde::Deserialize;
 use tokio::sync::mpsc;
 
@@ -136,21 +137,30 @@ pub async fn download_snp_annotations(
     person_id: String,
     progress_tx: ProgressSender,
 ) -> Result<(usize, usize)> {
+    let pool = create_pool(&db_path)?;
+
     // ── 1. Load all distinct RSIDs for this person ────────────────────────────
-    let rsids: Vec<String> = {
-        let conn = rusqlite::Connection::open(&db_path).context("open DB to read RSIDs")?;
-        let mut stmt = conn.prepare(
-            "SELECT DISTINCT rsid FROM dna_raw_snps
-             WHERE person_id = ?1
-               AND rsid IS NOT NULL
-               AND rsid != ''
-               AND rsid LIKE 'rs%'
-             ORDER BY rsid",
-        )?;
-        stmt.query_map([&person_id], |r| r.get::<_, String>(0))?
-            .filter_map(|r| r.ok())
-            .collect()
-    };
+    let person_id_clone = person_id.clone();
+    let rsids: Vec<String> = pool
+        .get()
+        .await
+        .context("pool: acquire connection for RSIDs")?
+        .interact(move |conn| {
+            let mut stmt = conn.prepare(
+                "SELECT DISTINCT rsid FROM dna_raw_snps
+                 WHERE person_id = ?1
+                   AND rsid IS NOT NULL
+                   AND rsid != ''
+                   AND rsid LIKE 'rs%'
+                 ORDER BY rsid",
+            )?;
+            let rows: Result<Vec<String>, _> = stmt
+                .query_map([&person_id_clone], |r| r.get::<_, String>(0))?
+                .collect();
+            rows.map_err(anyhow::Error::from)
+        })
+        .await
+        .map_err(|e| anyhow::anyhow!("pool interact error: {e}"))??;
 
     let total = rsids.len();
     if total == 0 {
@@ -173,12 +183,18 @@ pub async fn download_snp_annotations(
 
         match fetch_ensembl_batch(&client, &chunk_vec).await {
             Ok(annotations) => {
-                if !annotations.is_empty() {
-                    let mut conn = rusqlite::Connection::open(&db_path)
-                        .context("open DB to write annotations")?;
-                    crate::db::dna_snp_annotations::upsert_batch(&mut conn, &annotations)
-                        .context("upsert SNP annotations")?;
-                    annotated += annotations.len();
+                let count = annotations.len();
+                if count > 0 {
+                    pool.get()
+                        .await
+                        .context("pool: acquire connection for annotations")?
+                        .interact(move |conn| {
+                            crate::db::dna_snp_annotations::upsert_batch(conn, &annotations)
+                                .context("upsert SNP annotations")
+                        })
+                        .await
+                        .map_err(|e| anyhow::anyhow!("pool interact: {e}"))??;
+                    annotated += count;
                 }
             }
             Err(e) => {

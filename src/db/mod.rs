@@ -28,6 +28,7 @@ pub mod person_facts_v2;
 pub mod person_names;
 pub mod places;
 pub mod places_seed;
+pub mod pool;
 pub mod relationship_facts;
 pub mod relationships;
 pub mod repository;
