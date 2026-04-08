@@ -908,6 +908,20 @@ pub(super) static EN: Translations = Translations {
     info_dna_matches: "DNA Matches",
     info_snps_loaded: "SNPs loaded",
     info_database_label: "Database:",
+    table_persons: "Persons",
+    table_relationships: "Relationships",
+    table_person_notes: "Notes",
+    table_person_sources: "Sources",
+    table_person_memories: "Memories",
+    table_media_items: "Media",
+    table_sync_runs: "Sync runs",
+    table_sync_queue: "Sync queue",
+    table_dna_segments: "DNA segments",
+    table_dna_raw_snps: "Raw SNPs",
+    table_dna_matches: "DNA matches",
+    table_dna_snp_annotations: "SNP annotations",
+    table_other: "Other",
+
 
     // Explorer panels
     timeline_event_label: "(events)",

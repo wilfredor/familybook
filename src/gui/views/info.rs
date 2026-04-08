@@ -37,26 +37,6 @@ fn birth_decades(lookup: &[familybook::db::people::PersonLookupRow]) -> Vec<(i32
     map.into_iter().collect()
 }
 
-// ── Table label helper ────────────────────────────────────────────────────────
-
-fn table_label(table: &str) -> &'static str {
-    match table {
-        "persons" => "Personas",
-        "relationships" => "Relaciones",
-        "person_notes" => "Notas",
-        "person_sources" => "Fuentes",
-        "person_memories" => "Memorias",
-        "media_items" => "Multimedia",
-        "sync_runs" => "Sincronizaciones",
-        "sync_queue" => "Cola sync",
-        "dna_segments" => "Seg. ADN",
-        "dna_raw_snps" => "SNPs raw",
-        "dna_matches" => "Matches ADN",
-        "dna_snp_annotations" => "Anotaciones SNP",
-        _ => "Otro",
-    }
-}
-
 // ── Stat card ────────────────────────────────────────────────────────────────
 
 fn stat_card(
@@ -280,10 +260,24 @@ impl GpuiRoot {
             let mut sorted: Vec<_> = status.counts.iter().collect();
             sorted.sort_by_key(|(k, _)| k.as_str());
             for (table, count) in &sorted {
-                let label = table_label(table.as_str());
-                if label == "Otro" {
+                let label = match table.as_str() {
+                    "persons" => t.table_persons,
+                    "relationships" => t.table_relationships,
+                    "person_notes" => t.table_person_notes,
+                    "person_sources" => t.table_person_sources,
+                    "person_memories" => t.table_person_memories,
+                    "media_items" => t.table_media_items,
+                    "sync_runs" => t.table_sync_runs,
+                    "sync_queue" => t.table_sync_queue,
+                    "dna_segments" => t.table_dna_segments,
+                    "dna_raw_snps" => t.table_dna_raw_snps,
+                    "dna_matches" => t.table_dna_matches,
+                    "dna_snp_annotations" => t.table_dna_snp_annotations,
+                    _ => t.table_other,
+                };
+                if label == t.table_other {
                     continue;
-                } // skip unknown tables
+                }
                 col = col.child(
                     div()
                         .flex()

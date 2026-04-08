@@ -1138,6 +1138,21 @@ pub struct Translations {
     pub info_snps_loaded: &'static str,
     pub info_database_label: &'static str,
 
+    // ── Info view — DB table name labels ──────────────────────────────────────
+    pub table_persons: &'static str,
+    pub table_relationships: &'static str,
+    pub table_person_notes: &'static str,
+    pub table_person_sources: &'static str,
+    pub table_person_memories: &'static str,
+    pub table_media_items: &'static str,
+    pub table_sync_runs: &'static str,
+    pub table_sync_queue: &'static str,
+    pub table_dna_segments: &'static str,
+    pub table_dna_raw_snps: &'static str,
+    pub table_dna_matches: &'static str,
+    pub table_dna_snp_annotations: &'static str,
+    pub table_other: &'static str,
+
     // ── Explorer panels (extended) ────────────────────────────────────────────
     pub timeline_event_label: &'static str,
     pub event_type_life: &'static str,
