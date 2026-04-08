@@ -8,7 +8,11 @@ use rusqlite::Connection;
 
 /// Bump this whenever SCHEMA_SQL changes so existing databases skip the
 /// expensive `execute_batch` on normal (already-migrated) startups.
-const SCHEMA_VERSION: i64 = 21;
+///
+/// NOTE: This is a linear version counter.  All migration steps in
+/// `run_migrations` are idempotent, so re-running them on an older database
+/// is always safe — only the fast-path skip depends on this value.
+const SCHEMA_VERSION: i64 = 22;
 
 const DEFAULT_SYNC_CONFIG: [(&str, &str); 7] = [
     ("sync_stale_person_hours", "24"),
@@ -19,6 +23,17 @@ const DEFAULT_SYNC_CONFIG: [(&str, &str); 7] = [
     ("sync_max_retries", "3"),
     ("sync_retry_delay_minutes", "10"),
 ];
+
+/// Attempt an `ALTER TABLE … ADD COLUMN …` statement.
+/// Silently ignores "duplicate column name" errors (expected for idempotent
+/// migrations); propagates all other errors.
+fn add_column_if_missing(conn: &Connection, sql: &str) -> Result<()> {
+    match conn.execute(sql, []) {
+        Ok(_) => Ok(()),
+        Err(e) if e.to_string().contains("duplicate column name") => Ok(()),
+        Err(e) => Err(e).with_context(|| format!("migration: {sql}")),
+    }
+}
 
 pub(super) fn configure_connection(conn: &Connection) -> Result<()> {
     conn.pragma_update(None, "foreign_keys", "ON")
@@ -50,15 +65,15 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
 
     // Idempotent column additions for databases that already have dna_matches
     // but were created before schema v15.  SQLite has no ADD COLUMN IF NOT EXISTS,
-    // so we attempt the ALTER and ignore "duplicate column name" errors.
-    let _ = tx.execute("ALTER TABLE dna_matches ADD COLUMN priority_score REAL", []);
-    let _ = tx.execute(
+    // so we attempt the ALTER and silently ignore only "duplicate column" errors.
+    add_column_if_missing(&tx, "ALTER TABLE dna_matches ADD COLUMN priority_score REAL")?;
+    add_column_if_missing(
+        &tx,
         "ALTER TABLE dna_matches ADD COLUMN analyzed INTEGER NOT NULL DEFAULT 0",
-        [],
-    );
+    )?;
 
     // Idempotent table creation for mrca_hypotheses (schema v18).
-    let _ = tx.execute_batch(
+    tx.execute_batch(
         "CREATE TABLE IF NOT EXISTS mrca_hypotheses (
             id                   INTEGER PRIMARY KEY AUTOINCREMENT,
             case_id              INTEGER NOT NULL,
@@ -74,10 +89,11 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
             FOREIGN KEY (case_id) REFERENCES research_cases(id) ON DELETE CASCADE
         );
         CREATE INDEX IF NOT EXISTS idx_mrca_hypotheses_case ON mrca_hypotheses(case_id, status);",
-    );
+    )
+    .context("create mrca_hypotheses table")?;
 
     // Idempotent table creation for dna_conflicts (schema v17).
-    let _ = tx.execute_batch(
+    tx.execute_batch(
         "CREATE TABLE IF NOT EXISTS dna_conflicts (
             id            INTEGER PRIMARY KEY AUTOINCREMENT,
             person_id     TEXT NOT NULL,
@@ -90,11 +106,11 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
             FOREIGN KEY (person_id) REFERENCES persons(person_id) ON DELETE CASCADE
         );
         CREATE INDEX IF NOT EXISTS idx_dna_conflicts_person ON dna_conflicts(person_id, status);",
-    );
+    )
+    .context("create dna_conflicts table")?;
 
     // Idempotent table creation for research_cases / case_matches (schema v16).
-    // execute_batch already uses CREATE TABLE IF NOT EXISTS, so this is safe.
-    let _ = tx.execute_batch(
+    tx.execute_batch(
         "CREATE TABLE IF NOT EXISTS research_cases (
             id         INTEGER PRIMARY KEY AUTOINCREMENT,
             person_id  TEXT NOT NULL,
@@ -115,35 +131,36 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
             PRIMARY KEY (case_id, match_name),
             FOREIGN KEY (case_id) REFERENCES research_cases(id) ON DELETE CASCADE
         );",
-    );
+    )
+    .context("create research_cases / case_matches tables")?;
 
-    // Idempotent column additions for person_sources + new tables (schema v20 — Fase 17).
-    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN url TEXT", []);
-    let _ = tx.execute(
+    // Idempotent column additions for person_sources + new tables (schema v20).
+    add_column_if_missing(&tx, "ALTER TABLE person_sources ADD COLUMN url TEXT")?;
+    add_column_if_missing(
+        &tx,
         "ALTER TABLE person_sources ADD COLUMN source_type TEXT DEFAULT 'unknown'",
-        [],
-    );
-    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN author TEXT", []);
-    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN publisher TEXT", []);
-    let _ = tx.execute(
+    )?;
+    add_column_if_missing(&tx, "ALTER TABLE person_sources ADD COLUMN author TEXT")?;
+    add_column_if_missing(&tx, "ALTER TABLE person_sources ADD COLUMN publisher TEXT")?;
+    add_column_if_missing(
+        &tx,
         "ALTER TABLE person_sources ADD COLUMN year_published INTEGER",
-        [],
-    );
-    let _ = tx.execute(
+    )?;
+    add_column_if_missing(
+        &tx,
         "ALTER TABLE person_sources ADD COLUMN page_reference TEXT",
-        [],
-    );
-    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN repository TEXT", []);
-    let _ = tx.execute(
+    )?;
+    add_column_if_missing(&tx, "ALTER TABLE person_sources ADD COLUMN repository TEXT")?;
+    add_column_if_missing(
+        &tx,
         "ALTER TABLE person_sources ADD COLUMN date_accessed TEXT",
-        [],
-    );
-    let _ = tx.execute(
+    )?;
+    add_column_if_missing(
+        &tx,
         "ALTER TABLE person_sources ADD COLUMN confidence TEXT DEFAULT 'medium'",
-        [],
-    );
-    let _ = tx.execute("ALTER TABLE person_sources ADD COLUMN notes TEXT", []);
-    let _ = tx.execute_batch(
+    )?;
+    add_column_if_missing(&tx, "ALTER TABLE person_sources ADD COLUMN notes TEXT")?;
+    tx.execute_batch(
         "CREATE TABLE IF NOT EXISTS source_fact_links (
             id          INTEGER PRIMARY KEY AUTOINCREMENT,
             person_id   TEXT NOT NULL,
@@ -167,14 +184,15 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
             created_at      TEXT NOT NULL,
             updated_at      TEXT NOT NULL
         );",
-    );
+    )
+    .context("create source_fact_links / source_library tables")?;
 
-    // Idempotent additions for media blobs + portrait (schema — Fase 22).
-    let _ = tx.execute(
+    // Idempotent additions for media blobs + portrait (schema v21).
+    add_column_if_missing(
+        &tx,
         "ALTER TABLE persons ADD COLUMN portrait_blob_id INTEGER",
-        [],
-    );
-    let _ = tx.execute_batch(
+    )?;
+    tx.execute_batch(
         "CREATE TABLE IF NOT EXISTS media_blobs (
             id          INTEGER PRIMARY KEY AUTOINCREMENT,
             person_id   TEXT NOT NULL,
@@ -185,12 +203,13 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
             created_at  TEXT NOT NULL DEFAULT (datetime('now'))
         );
         CREATE INDEX IF NOT EXISTS idx_media_blobs_person ON media_blobs(person_id);",
-    );
+    )
+    .context("create media_blobs table")?;
 
-    // Idempotent places table + persons place-id columns (Fase 24).
-    let _ = tx.execute("ALTER TABLE persons ADD COLUMN birth_place_id INTEGER", []);
-    let _ = tx.execute("ALTER TABLE persons ADD COLUMN death_place_id INTEGER", []);
-    let _ = tx.execute_batch(
+    // Idempotent places table + persons place-id columns (schema v22).
+    add_column_if_missing(&tx, "ALTER TABLE persons ADD COLUMN birth_place_id INTEGER")?;
+    add_column_if_missing(&tx, "ALTER TABLE persons ADD COLUMN death_place_id INTEGER")?;
+    tx.execute_batch(
         "CREATE TABLE IF NOT EXISTS places (
             id           INTEGER PRIMARY KEY AUTOINCREMENT,
             slug         TEXT UNIQUE NOT NULL,
@@ -203,27 +222,28 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
             valid_to     INTEGER
         );
         CREATE INDEX IF NOT EXISTS idx_places_name ON places(name);",
-    );
+    )
+    .context("create places table")?;
 
-    // Idempotent column additions for person_notes (schema v19 — Fase 16).
-    let _ = tx.execute(
+    // Idempotent column additions for person_notes (schema v19).
+    add_column_if_missing(
+        &tx,
         "ALTER TABLE person_notes ADD COLUMN note_type TEXT DEFAULT 'general'",
-        [],
-    );
-    let _ = tx.execute(
+    )?;
+    add_column_if_missing(
+        &tx,
         "ALTER TABLE person_notes ADD COLUMN is_private INTEGER DEFAULT 0",
-        [],
-    );
-    let _ = tx.execute(
+    )?;
+    add_column_if_missing(
+        &tx,
         "ALTER TABLE person_notes ADD COLUMN sort_order INTEGER DEFAULT 0",
-        [],
-    );
+    )?;
 
-    // Idempotent: fact_id column on media_blobs (schema v21 — Fase 31).
-    let _ = tx.execute(
+    // Idempotent: fact_id column on media_blobs (schema v21).
+    add_column_if_missing(
+        &tx,
         "ALTER TABLE media_blobs ADD COLUMN fact_id INTEGER REFERENCES person_facts_v2(id) ON DELETE SET NULL",
-        [],
-    );
+    )?;
 
     // Seed default sync config keys (idempotent).
     for (key, value) in DEFAULT_SYNC_CONFIG {
