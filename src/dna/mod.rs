@@ -1,4 +1,5 @@
 pub mod analysis;
+pub mod reference_data;
 pub mod clustering;
 pub mod conflict_detector;
 pub mod haplogroup;

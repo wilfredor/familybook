@@ -2,11 +2,12 @@ use anyhow::{Context, Result, anyhow};
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use tokio::time::{Duration, sleep};
+use tokio::time::sleep;
+
+use crate::sync::retry::backoff_delay;
 
 const DEFAULT_API_BASE_URL: &str = "https://api.familysearch.org";
 const RETRY_ATTEMPTS: usize = 3;
-const RETRY_DELAY: Duration = Duration::from_secs(1);
 
 #[derive(Debug, Clone)]
 pub struct FamilySearchClient {
@@ -306,7 +307,7 @@ impl FamilySearchClient {
                     if !is_retryable_status(status) || attempt == RETRY_ATTEMPTS {
                         break;
                     }
-                    sleep(RETRY_DELAY).await;
+                    sleep(backoff_delay(attempt as u32)).await;
                 }
                 Err(err) => {
                     last_error = Some(anyhow!(
@@ -315,7 +316,7 @@ impl FamilySearchClient {
                     if attempt == RETRY_ATTEMPTS {
                         break;
                     }
-                    sleep(RETRY_DELAY).await;
+                    sleep(backoff_delay(attempt as u32)).await;
                 }
             }
         }
@@ -357,7 +358,7 @@ impl FamilySearchClient {
                     if !is_retryable_status(status) || attempt == RETRY_ATTEMPTS {
                         break;
                     }
-                    sleep(RETRY_DELAY).await;
+                    sleep(backoff_delay(attempt as u32)).await;
                 }
                 Err(err) => {
                     last_error = Some(anyhow!(
@@ -367,7 +368,7 @@ impl FamilySearchClient {
                     if attempt == RETRY_ATTEMPTS {
                         break;
                     }
-                    sleep(RETRY_DELAY).await;
+                    sleep(backoff_delay(attempt as u32)).await;
                 }
             }
         }

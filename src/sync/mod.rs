@@ -5,6 +5,7 @@ pub mod oauth;
 pub mod oauth_server;
 pub mod provider;
 pub mod queue;
+pub mod retry;
 pub mod snp_download;
 pub mod snpedia_download;
 pub mod tree_import;

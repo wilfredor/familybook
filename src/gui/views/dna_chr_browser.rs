@@ -8,41 +8,8 @@
 ///               Triangulation groups are highlighted with a background band.
 use gpui::{Context, IntoElement, SharedString, canvas, div, prelude::*, px, rgb};
 
+use familybook::dna::reference_data::{CENTROMERES_HG38 as CEN, CHROMS, chrom_index};
 use crate::gui::{GpuiRoot, i18n};
-
-// ── hg38 reference constants (duplicated from dna_markers for independence) ──
-
-const CHROMS: [&str; 23] = [
-    "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "17",
-    "18", "19", "20", "21", "22", "X",
-];
-
-/// (cen_start_mbp, cen_end_mbp, chr_total_mbp)
-const CEN: [(f32, f32, f32); 23] = [
-    (120.7, 128.2, 248.9), // 1
-    (91.8, 96.0, 242.2),   // 2
-    (87.9, 93.9, 198.3),   // 3
-    (48.1, 51.1, 190.2),   // 4
-    (46.5, 49.5, 181.5),   // 5
-    (58.5, 61.0, 170.8),   // 6
-    (58.0, 61.5, 159.3),   // 7
-    (43.1, 46.8, 145.1),   // 8
-    (43.0, 50.3, 138.4),   // 9
-    (38.0, 41.6, 133.8),   // 10
-    (51.0, 56.0, 135.1),   // 11
-    (34.0, 37.8, 133.3),   // 12
-    (16.0, 17.9, 114.4),   // 13 acrocentric
-    (16.0, 18.0, 107.0),   // 14 acrocentric
-    (17.0, 20.0, 102.0),   // 15 acrocentric
-    (35.3, 46.7, 90.3),    // 16
-    (22.2, 26.2, 83.3),    // 17
-    (15.4, 21.0, 80.4),    // 18
-    (24.5, 27.7, 58.6),    // 19
-    (26.4, 30.0, 64.4),    // 20
-    (10.9, 13.0, 46.7),    // 21 acrocentric
-    (13.7, 16.0, 50.8),    // 22 acrocentric
-    (60.6, 65.4, 154.3),   // X
-];
 
 // ── Colour helpers ─────────────────────────────────────────────────────────────
 
@@ -62,7 +29,7 @@ fn cm_color(cm: f64) -> u32 {
 
 /// Chromosome index (0-based) in CHROMS.
 fn chr_idx(chr: &str) -> Option<usize> {
-    CHROMS.iter().position(|&c| c == chr)
+    chrom_index(chr)
 }
 
 // ── Main render ───────────────────────────────────────────────────────────────
