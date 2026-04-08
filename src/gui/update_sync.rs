@@ -67,6 +67,19 @@ impl GpuiRoot {
                     cx.notify();
                 }
             }
+            AppMessage::SaveEventsSettings => {
+                if let Err(e) = self.save_events_settings(cx) {
+                    self.set_error(format!("save events config: {e:#}"));
+                }
+                cx.notify();
+            }
+            AppMessage::SetEventsWikiLangPersist(lang) => {
+                self.historical.wiki_lang = lang;
+                if let Err(e) = self.save_events_settings(cx) {
+                    self.set_error(format!("save events lang: {e:#}"));
+                }
+                cx.notify();
+            }
             AppMessage::SaveSettingsRootPerson => {
                 self.apply_root_from_settings(cx);
             }

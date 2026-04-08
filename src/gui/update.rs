@@ -478,6 +478,8 @@ impl GpuiRoot {
             | AppMessage::FsLogout
             | AppMessage::FsSaveConfig
             | AppMessage::SaveSettingsRootPerson
+            | AppMessage::SaveEventsSettings
+            | AppMessage::SetEventsWikiLangPersist(_)
             | AppMessage::FindConnection
             | AppMessage::SetConnectionHubMode(_)
             | AppMessage::FindHubConnections

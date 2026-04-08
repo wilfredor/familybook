@@ -644,6 +644,10 @@ pub(crate) enum AppMessage {
     FsSaveConfig,
     /// Save the root person ID from the settings panel.
     SaveSettingsRootPerson,
+    /// Save events settings (wiki domain + language) from the settings panel.
+    SaveEventsSettings,
+    /// Persist a wiki language choice for events (from the settings panel).
+    SetEventsWikiLangPersist(String),
 
     // ─── Connections view ───────────────────────────────────────────────────────
     /// Find the relationship path between two people.

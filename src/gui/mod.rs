@@ -37,6 +37,7 @@ pub(crate) mod conflict_ops;
 pub(crate) mod dedupe_ops;
 pub(crate) mod dna_ops;
 pub(crate) mod family_sheet_ops;
+pub(crate) mod events_settings;
 pub(crate) mod fs_auth;
 pub(crate) mod fs_auth_events;
 pub(crate) mod fs_config;
@@ -268,6 +269,7 @@ pub(crate) enum SettingsSection {
     Appearance,
     FamilySearch,
     Actions,
+    Events,
 }
 
 impl SettingsSection {
@@ -278,6 +280,7 @@ impl SettingsSection {
             SettingsSection::Appearance => 2,
             SettingsSection::FamilySearch => 3,
             SettingsSection::Actions => 4,
+            SettingsSection::Events => 5,
         }
     }
 
@@ -288,6 +291,7 @@ impl SettingsSection {
             SettingsSection::Appearance => t.appearance,
             SettingsSection::FamilySearch => t.fs_integration,
             SettingsSection::Actions => t.section_actions,
+            SettingsSection::Events => t.section_events,
         }
     }
 }
@@ -502,6 +506,12 @@ pub(crate) struct GpuiRoot {
     /// When true, automatically reopen the last used .fbook project on app launch.
     pub(crate) reopen_last_project: bool,
 
+    // ─── Events settings ─────────────────────────────────────────────────────
+    /// Wikipedia domain used for historical events API (default: "wikipedia.org").
+    pub(crate) events_wiki_domain: String,
+    /// Text input bound to events_wiki_domain in the settings panel.
+    pub(crate) settings_events_domain_input: Entity<GpuiTextInput>,
+
     // ─── Theme ───────────────────────────────────────────────────────────────
     pub(crate) theme: crate::gui::theme::AppTheme,
 
@@ -545,11 +555,14 @@ impl GpuiRoot {
                 .with_max_width(None)
         });
 
+        let settings_events_domain_input =
+            cx.new(|cx| GpuiTextInput::new(cx, "wikipedia.org"));
+
         let explorer = state::explorer_state::ExplorerState::new(cx);
         let fs = state::fs_state::FsState::new(cx);
         let sync = SyncViewState::new(cx);
         let dna = DnaViewState::new(cx);
-        let historical = HistoricalViewState::new(cx);
+        let historical = HistoricalViewState::new(cx, initial_lang.code());
         let conn = ConnectionViewState::new(cx);
 
         let mut this = Self {
@@ -609,6 +622,8 @@ impl GpuiRoot {
             pending_project_save: None,
             workspace_recovery_mode: false,
             reopen_last_project: false,
+            events_wiki_domain: "wikipedia.org".to_string(),
+            settings_events_domain_input,
             theme: crate::gui::theme::AppTheme::new(crate::gui::theme::ThemeMode::Dark),
             lang: initial_lang,
             pending_project_action: None,
@@ -641,6 +656,20 @@ impl GpuiRoot {
         if let Ok(conn) = db::open_connection(&this.db_path) {
             if let Ok(Some(val)) = familybook::db::metadata::get(&conn, "reopen_last_project") {
                 this.reopen_last_project = val == "1";
+            }
+            // Load events settings (wiki domain + preferred language).
+            if let Ok(Some(domain)) = familybook::db::metadata::get(&conn, "events_wiki_domain") {
+                if !domain.trim().is_empty() {
+                    this.events_wiki_domain = domain.clone();
+                    this.settings_events_domain_input.update(cx, |input, _| {
+                        input.set_content(domain);
+                    });
+                }
+            }
+            if let Ok(Some(wiki_lang)) = familybook::db::metadata::get(&conn, "events_wiki_lang") {
+                if !wiki_lang.trim().is_empty() {
+                    this.historical.wiki_lang = wiki_lang;
+                }
             }
         }
 

@@ -222,8 +222,9 @@ impl GpuiRoot {
         cx.notify();
 
         let db_path = self.db_path.clone();
-        // Use the Wikipedia language chosen by the user (default "en").
+        // Use the Wikipedia language chosen by the user (default from app lang).
         let wiki_lang = self.historical.wiki_lang.clone();
+        let wiki_domain = self.events_wiki_domain.clone();
         let runtime = match shared_worker_runtime() {
             Ok(rt) => rt,
             Err(err) => {
@@ -250,6 +251,7 @@ impl GpuiRoot {
                 year_to,
                 &country,
                 &wiki_lang,
+                &wiki_domain,
                 progress_for_task,
             )
             .await;

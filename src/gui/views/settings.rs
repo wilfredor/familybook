@@ -97,6 +97,16 @@ impl GpuiRoot {
                     t.settings_go_to_tree_desc,
                 ],
             ),
+            SettingsSection::Events => self.settings_matches_query(
+                query,
+                &[
+                    t.section_events,
+                    t.wiki_lang_label,
+                    t.events_wiki_lang_desc,
+                    t.events_wiki_domain_label,
+                    t.events_wiki_domain_desc,
+                ],
+            ),
         }
     }
 
@@ -341,6 +351,7 @@ impl GpuiRoot {
                 SettingsSection::Appearance,
                 SettingsSection::FamilySearch,
                 SettingsSection::Actions,
+                SettingsSection::Events,
             ]
             .into_iter()
             .filter(|section| self.settings_section_has_results(*section, &query))
@@ -395,6 +406,9 @@ impl GpuiRoot {
                         SettingsSection::Actions => self
                             .render_settings_actions_panel(root, window, &query)
                             .unwrap_or_else(|| div().into_any_element()),
+                        SettingsSection::Events => self
+                            .render_settings_events_panel(root, window, &query)
+                            .unwrap_or_else(|| div().into_any_element()),
                     };
                     content_inner = content_inner.child(panel);
                 }
@@ -423,6 +437,9 @@ impl GpuiRoot {
                     .unwrap_or_else(|| div().into_any_element()),
                 SettingsSection::Actions => self
                     .render_settings_actions_panel(root, window, "")
+                    .unwrap_or_else(|| div().into_any_element()),
+                SettingsSection::Events => self
+                    .render_settings_events_panel(root, window, "")
                     .unwrap_or_else(|| div().into_any_element()),
             });
         }
@@ -510,6 +527,7 @@ impl GpuiRoot {
             SettingsSection::Appearance,
             SettingsSection::FamilySearch,
             SettingsSection::Actions,
+            SettingsSection::Events,
         ]
         .into_iter()
         .filter(|section| self.settings_section_has_results(*section, &search_query))

@@ -1228,4 +1228,11 @@ pub struct Translations {
     pub anniversaries_years_ago: &'static str,
     pub anniversaries_age_would_be: &'static str,
     pub menu_anniversaries: &'static str,
+
+    // Events settings
+    pub section_events: &'static str,
+    pub events_wiki_lang_desc: &'static str,
+    pub events_wiki_domain_label: &'static str,
+    pub events_wiki_domain_desc: &'static str,
+    pub events_save_btn: &'static str,
 }

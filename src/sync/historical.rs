@@ -16,11 +16,11 @@ use crate::db::events::UpsertEventParams;
 
 const WIKIPEDIA_UA: &str = "familybook-local-app/0.1 (historical-events-sync)";
 
-fn wiki_api_base(lang: &str) -> String {
-    format!("https://{lang}.wikipedia.org/w/api.php")
+fn wiki_api_base(lang: &str, domain: &str) -> String {
+    format!("https://{lang}.{domain}/w/api.php")
 }
-fn wiki_page_base(lang: &str) -> String {
-    format!("https://{lang}.wikipedia.org/wiki/")
+fn wiki_page_base(lang: &str, domain: &str) -> String {
+    format!("https://{lang}.{domain}/wiki/")
 }
 
 #[derive(Debug, Clone)]
@@ -46,6 +46,7 @@ pub async fn sync_historical_events_from_service(
     year_to: i64,
     local_country: &str,
     wiki_lang: &str,
+    wiki_domain: &str,
     progress: Arc<AtomicUsize>,
 ) -> Result<HistoricalSyncReport> {
     let (safe_from, safe_to) = sanitize_year_range(year_from, year_to);
@@ -60,6 +61,11 @@ pub async fn sync_historical_events_from_service(
         "en"
     } else {
         wiki_lang.trim()
+    };
+    let wiki_domain = if wiki_domain.trim().is_empty() {
+        "wikipedia.org"
+    } else {
+        wiki_domain.trim()
     };
 
     let client = Client::builder()
@@ -84,7 +90,7 @@ pub async fn sync_historical_events_from_service(
         report.years_processed = report.years_processed.saturating_add(1);
         progress.fetch_add(1, AtomicOrdering::Relaxed);
 
-        if let Some(global_event) = fetch_year_event(&client, year, None, wiki_lang).await? {
+        if let Some(global_event) = fetch_year_event(&client, year, None, wiki_lang, wiki_domain).await? {
             let params = UpsertEventParams {
                 event_key: format!("svc:global:{year}"),
                 scope: "global".to_string(),
@@ -101,7 +107,7 @@ pub async fn sync_historical_events_from_service(
         }
 
         if let Some(local_event) =
-            fetch_year_event(&client, year, Some(&country), wiki_lang).await?
+            fetch_year_event(&client, year, Some(&country), wiki_lang, wiki_domain).await?
         {
             let params = UpsertEventParams {
                 event_key: format!("svc:local:{country_slug}:{year}"),
@@ -127,6 +133,7 @@ async fn fetch_year_event(
     year: i64,
     country: Option<&str>,
     wiki_lang: &str,
+    wiki_domain: &str,
 ) -> Result<Option<ServiceEvent>> {
     // The preposition between year and country name varies by Wikipedia language.
     let prep = match wiki_lang {
@@ -140,14 +147,14 @@ async fn fetch_year_event(
 
     let mut best_line: Option<String> = None;
 
-    if let Some(wikitext) = wiki_get_year_wikitext(client, &page, wiki_lang).await? {
+    if let Some(wikitext) = wiki_get_year_wikitext(client, &page, wiki_lang, wiki_domain).await? {
         let events = extract_events_from_year_wikitext(&wikitext);
         best_line = pick_best_event_line(&events, country, false);
     }
 
     if country.is_some() && best_line.is_none() {
         let fallback_page = year.to_string();
-        if let Some(wikitext) = wiki_get_year_wikitext(client, &fallback_page, wiki_lang).await? {
+        if let Some(wikitext) = wiki_get_year_wikitext(client, &fallback_page, wiki_lang, wiki_domain).await? {
             let events = extract_events_from_year_wikitext(&wikitext);
             if let Some(line) = pick_best_event_line(&events, country, true) {
                 best_line = Some(line);
@@ -160,7 +167,7 @@ async fn fetch_year_event(
         return Ok(None);
     };
 
-    let page_base = wiki_page_base(wiki_lang);
+    let page_base = wiki_page_base(wiki_lang, wiki_domain);
     let fallback_title = year.to_string();
     let title = event_title_from_line(&line, &fallback_title);
     let description = truncate_chars(&line, 800);
@@ -177,8 +184,9 @@ async fn wiki_get_year_wikitext(
     client: &Client,
     page: &str,
     wiki_lang: &str,
+    wiki_domain: &str,
 ) -> Result<Option<String>> {
-    let api_base = wiki_api_base(wiki_lang);
+    let api_base = wiki_api_base(wiki_lang, wiki_domain);
     let response = match client
         .get(&api_base)
         .query(&[

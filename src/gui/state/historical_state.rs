@@ -37,7 +37,7 @@ pub(crate) struct HistoricalViewState {
 }
 
 impl HistoricalViewState {
-    pub(crate) fn new(cx: &mut Context<GpuiRoot>) -> Self {
+    pub(crate) fn new(cx: &mut Context<GpuiRoot>, init_wiki_lang: &str) -> Self {
         let input_title = cx.new(|cx| GpuiTextInput::new(cx, "Event title..."));
         let input_start_year = cx.new(|cx| GpuiTextInput::new(cx, "Start year..."));
         let input_end_year = cx.new(|cx| GpuiTextInput::new(cx, "End year..."));
@@ -69,7 +69,7 @@ impl HistoricalViewState {
             sync_input_year_from,
             sync_input_year_to,
             sync_input_country,
-            wiki_lang: "en".to_string(),
+            wiki_lang: if init_wiki_lang.trim().is_empty() { "en".to_string() } else { init_wiki_lang.to_string() },
             year_from: default_from,
             year_to: current_year,
             year_slider_dragging: None,

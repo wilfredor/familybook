@@ -1174,4 +1174,11 @@ pub(super) static EN: Translations = Translations {
     anniversaries_years_ago: "{n} years ago",
     anniversaries_age_would_be: "would be {n}",
     menu_anniversaries: "Anniversaries",
+
+    // Events settings
+    section_events: "Events",
+    events_wiki_lang_desc: "Language used when querying Wikipedia for historical events.",
+    events_wiki_domain_label: "Wikipedia API domain",
+    events_wiki_domain_desc: "Domain for the Wikipedia API (default: wikipedia.org). Change only if using a mirror.",
+    events_save_btn: "Save events settings",
 };
