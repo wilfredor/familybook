@@ -30,7 +30,7 @@ pub(crate) use app_wiring::shared_worker_runtime;
 pub use app_wiring::{run, run_with_error};
 pub(crate) mod backup_import_ops;
 pub(crate) mod backup_ops;
-pub(crate) mod book_dna_ops;
+pub(crate) mod book_ops;
 pub(crate) mod cases_ops;
 pub(crate) mod compare_ops;
 pub(crate) mod conflict_ops;
