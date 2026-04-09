@@ -944,24 +944,27 @@ impl GpuiRoot {
         };
         let save_btn = {
             if is_win95 {
-                use crate::gui::theme::w95_raised_shadows;
-                div()
-                    .id("close-proj-save")
-                    .px_3().py_1().min_w(px(70.0))
-                    .flex().items_center().justify_center()
-                    .text_xs().bg(theme.tokens.colors.bevel.face)
-                    .border_1().border_color(theme.tokens.colors.bevel.face)
-                    .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
-                    .text_color(theme.tokens.colors.text.primary)
-                    .cursor_pointer().hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    .child(tr.save_first)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.layout.confirm_close_project = false;
-                        this.continue_pending_project_action_after_save =
-                            this.pending_project_action.is_some();
-                        cx.notify();
-                        this.handle_message(ProjectMsg::SaveProject, cx);
-                    }))
+                use crate::gui::theme::w95_raised_bevel_wrap;
+                let bevel = &theme.tokens.colors.bevel;
+                w95_raised_bevel_wrap(
+                    div()
+                        .flex().flex_grow().items_center().justify_center()
+                        .px_3().py_1()
+                        .text_xs()
+                        .text_color(theme.tokens.colors.text.primary)
+                        .child(tr.save_first),
+                    bevel,
+                )
+                .id("close-proj-save")
+                .min_w(px(70.0))
+                .cursor_pointer()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.layout.confirm_close_project = false;
+                    this.continue_pending_project_action_after_save =
+                        this.pending_project_action.is_some();
+                    cx.notify();
+                    this.handle_message(ProjectMsg::SaveProject, cx);
+                }))
             } else {
                 div()
                     .id("close-proj-save")
@@ -981,20 +984,23 @@ impl GpuiRoot {
         };
         let confirm_btn = {
             if is_win95 {
-                use crate::gui::theme::w95_raised_shadows;
-                div()
-                    .id("close-proj-confirm")
-                    .px_3().py_1().min_w(px(70.0))
-                    .flex().items_center().justify_center()
-                    .text_xs().bg(theme.tokens.colors.bevel.face)
-                    .border_1().border_color(theme.tokens.colors.bevel.face)
-                    .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
-                    .text_color(theme.tokens.colors.status.error)
-                    .cursor_pointer().hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    .child(confirm_label)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(ProjectMsg::ConfirmCloseProject, cx);
-                    }))
+                use crate::gui::theme::w95_raised_bevel_wrap;
+                let bevel = &theme.tokens.colors.bevel;
+                w95_raised_bevel_wrap(
+                    div()
+                        .flex().flex_grow().items_center().justify_center()
+                        .px_3().py_1()
+                        .text_xs()
+                        .text_color(theme.tokens.colors.status.error)
+                        .child(confirm_label),
+                    bevel,
+                )
+                .id("close-proj-confirm")
+                .min_w(px(70.0))
+                .cursor_pointer()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.handle_message(ProjectMsg::ConfirmCloseProject, cx);
+                }))
             } else {
                 div()
                     .id("close-proj-confirm")
@@ -1010,50 +1016,52 @@ impl GpuiRoot {
         };
 
         let dialog_panel = if is_win95 {
-            use crate::gui::theme::w95_raised_shadows;
+            use crate::gui::theme::w95_raised_bevel_wrap;
             use crate::gui::views::explorer_dialogs::w95_titlebar_close_btn;
-            div()
-                .w(px(380.0))
-                .flex().flex_col()
-                .bg(theme.tokens.colors.bevel.face)
-                .border_1().border_color(theme.tokens.colors.bevel.dark_shadow)
-                .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
-                .overflow_hidden()
-                .child(
-                    div()
-                        .w_full().h(px(20.0)).px_1()
-                        .bg(theme.tokens.colors.accent.default)
-                        .flex().items_center().justify_between()
-                        .child(
-                            div()
-                                .text_xs().font_weight(gpui::FontWeight::BOLD)
-                                .text_color(theme.tokens.colors.text.inverse)
-                                .child(title),
-                        )
-                        .child(
-                            w95_titlebar_close_btn(&theme)
-                                .id("close-modal-x")
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.handle_message(ProjectMsg::DismissCloseProjectConfirm, cx);
-                                })),
+            let bevel = &theme.tokens.colors.bevel;
+            w95_raised_bevel_wrap(
+                div()
+                    .flex().flex_col()
+                    .flex_grow()
+                    .overflow_hidden()
+                    .child(
+                        div()
+                            .w_full().h(px(20.0)).px_1()
+                            .bg(theme.tokens.colors.accent.default)
+                            .flex().items_center().justify_between()
+                            .child(
+                                div()
+                                    .text_xs().font_weight(gpui::FontWeight::BOLD)
+                                    .text_color(theme.tokens.colors.text.inverse)
+                                    .child(title),
+                            )
+                            .child(
+                                w95_titlebar_close_btn(&theme)
+                                    .id("close-modal-x")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.handle_message(ProjectMsg::DismissCloseProjectConfirm, cx);
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .px_4().py_3().flex().flex_col().gap_4()
+                            .child(
+                                div()
+                                    .text_xs().text_color(theme.tokens.colors.text.primary)
+                                    .child(message),
+                            )
+                            .child(
+                                div()
+                                    .flex().gap_2().justify_end()
+                                    .child(cancel_btn)
+                                    .child(save_btn)
+                                    .child(confirm_btn),
                         ),
-                )
-                .child(
-                    div()
-                        .px_4().py_3().flex().flex_col().gap_4()
-                        .child(
-                            div()
-                                .text_xs().text_color(theme.tokens.colors.text.primary)
-                                .child(message),
-                        )
-                        .child(
-                            div()
-                                .flex().gap_2().justify_end()
-                                .child(cancel_btn)
-                                .child(save_btn)
-                                .child(confirm_btn),
-                        ),
-                )
+                ),
+                bevel,
+            )
+            .w(px(380.0))
         } else {
             div()
                 .w(px(380.0))
