@@ -499,10 +499,12 @@ fn layout_option<F>(
 where
     F: Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
 {
+    let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
     div()
         .id(("tree_layout_opt", idx))
         .px(px(10.0))
         .py(px(3.0))
+        .rounded(px(if is_win95 { 0.0 } else { theme.tokens.density.radius.sm }))
         .text_size(gpui::px(11.0))
         .font_weight(if active {
             gpui::FontWeight::SEMIBOLD
@@ -520,7 +522,7 @@ where
             theme.tokens.colors.bg.elevated
         })
         .cursor_pointer()
-        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+        .hover(|h| h.bg(theme.tokens.colors.bg.hover).text_color(theme.tokens.colors.text.primary))
         .child(label)
         .on_click(handler)
 }

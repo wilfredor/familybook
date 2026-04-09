@@ -261,8 +261,12 @@ impl GpuiRoot {
                 .py_2()
                 .border_1()
                 .border_color(theme.tokens.colors.accent.default)
-                .bg(theme.tokens.colors.bg.selected)
-                .rounded(px(8.0))
+                .bg(if theme.mode == crate::gui::theme::ThemeMode::Win95 {
+                    theme.tokens.colors.bevel.face
+                } else {
+                    theme.tokens.colors.bg.selected
+                })
+                .rounded(px(if theme.mode == crate::gui::theme::ThemeMode::Win95 { 0.0 } else { 8.0 }))
                 .shadow_sm()
                 .flex()
                 .flex_col()

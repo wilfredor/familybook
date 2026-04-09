@@ -224,7 +224,7 @@ impl ColorTokens {
                 panel_muted: c(0xD4D0C8),
                 elevated: c(0xE0E0E0),
                 overlay: c(0xD4D0C8).opacity(0.98),
-                selected: c(0x000080),
+                selected: c(0x99B3CC),
                 selected_inactive: c(0xA0A0A0),
                 hover: c(0xDCDCDC),
                 drag_target: c(0xA9A9A9),

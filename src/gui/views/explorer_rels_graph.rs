@@ -87,7 +87,7 @@ impl GpuiRoot {
                             .text_xs()
                             .text_color(theme.tokens.colors.accent.default)
                             .cursor_pointer()
-                            .hover(|h| h.bg(theme.tokens.colors.bg.selected))
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child(pname)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.load_person_detail_for_id(pid_nav.clone(), cx);
@@ -172,7 +172,7 @@ impl GpuiRoot {
                             .text_xs()
                             .text_color(theme.tokens.colors.accent.default)
                             .cursor_pointer()
-                            .hover(|h| h.bg(theme.tokens.colors.bg.selected))
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child(pname)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.load_person_detail_for_id(pid_nav.clone(), cx);
@@ -225,7 +225,7 @@ impl GpuiRoot {
                             .text_xs()
                             .text_color(theme.tokens.colors.accent.default)
                             .cursor_pointer()
-                            .hover(|h| h.bg(theme.tokens.colors.bg.selected))
+                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child(pname)
                             .on_click(cx.listener(move |this, _, _, cx| {
                                 this.load_person_detail_for_id(pid_nav.clone(), cx);

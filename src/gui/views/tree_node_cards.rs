@@ -67,7 +67,7 @@ impl GpuiRoot {
                 .justify_center()
                 .items_center()
                 .text_size(px(initials_text_px))
-                .text_color(theme.tokens.colors.text.primary)
+                .text_color(theme.tokens.colors.text.inverse)
                 .child(initials)
                 .into_any_element()
         }
