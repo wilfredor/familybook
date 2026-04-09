@@ -460,6 +460,27 @@ impl GpuiRoot {
                 self.explorer.hist_events_loaded = false;
                 cx.notify();
             }
+            AppMessage::Historical(HistoricalMsg::SetLangFilter(lang)) => {
+                self.historical.filter_lang = lang;
+                self.historical.page = 0;
+                self.historical.loaded = false;
+                self.load_historical_if_needed(cx);
+            }
+            AppMessage::Historical(HistoricalMsg::PageNext) => {
+                let total_pages = self.historical.total_count.div_ceil(crate::gui::ITEMS_PER_PAGE).max(1);
+                if self.historical.page + 1 < total_pages {
+                    self.historical.page += 1;
+                    self.historical.loaded = false;
+                    self.load_historical_if_needed(cx);
+                }
+            }
+            AppMessage::Historical(HistoricalMsg::PagePrev) => {
+                if self.historical.page > 0 {
+                    self.historical.page -= 1;
+                    self.historical.loaded = false;
+                    self.load_historical_if_needed(cx);
+                }
+            }
 
             // ─── Book ─────────────────────────────────────────────────────────────
             AppMessage::ReloadBook

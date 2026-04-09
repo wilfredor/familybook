@@ -8,11 +8,16 @@ impl GpuiRoot {
     pub(crate) fn render_historical(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
-        let total = self.historical.events.len();
-        let start = self.historical.page * ITEMS_PER_PAGE;
-        let end = (start + ITEMS_PER_PAGE).min(total);
+        // DB-level pagination: events holds only current page
+        let total = self.historical.total_count;
+        let page_count = self.historical.events.len();
+        let _ = page_count;
+        let start = self.historical.page * ITEMS_PER_PAGE + 1;
+        let end = (self.historical.page * ITEMS_PER_PAGE + self.historical.events.len()).min(total);
         let total_pages = total.div_ceil(ITEMS_PER_PAGE).max(1);
-        let current_page = self.historical.page;
+        let _current_page = self.historical.page;
+        let available_langs = self.historical.available_langs.clone();
+        let filter_lang = self.historical.filter_lang.clone();
         let loading = self.historical.loading;
         let form_show = self.historical.form_show;
         let scope_is_global = self.historical.form_scope == "global";
@@ -102,17 +107,19 @@ impl GpuiRoot {
                                     .text_xs()
                                     .child("\u{2190}")
                                     .on_click(cx.listener(|this, _, _, cx| {
-                                        if this.historical.page > 0 {
-                                            this.historical.page -= 1;
-                                        }
-                                        cx.notify();
+                                        this.handle_message(
+                                            crate::gui::messages::AppMessage::Historical(
+                                                HistoricalMsg::PagePrev,
+                                            ),
+                                            cx,
+                                        );
                                     })),
                             )
                             .child(
                                 div()
                                     .text_xs()
                                     .text_color(theme.tokens.colors.text.muted)
-                                    .child(format!("{}/{}", current_page + 1, total_pages)),
+                                    .child(format!("{}-{} / {total}", start.min(end), end)),
                             )
                             .child(
                                 div()
@@ -126,16 +133,84 @@ impl GpuiRoot {
                                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                     .text_xs()
                                     .child("\u{2192}")
-                                    .on_click(cx.listener(move |this, _, _, cx| {
-                                        if this.historical.page + 1 < total_pages {
-                                            this.historical.page += 1;
-                                        }
-                                        cx.notify();
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.handle_message(
+                                            crate::gui::messages::AppMessage::Historical(
+                                                HistoricalMsg::PageNext,
+                                            ),
+                                            cx,
+                                        );
                                     })),
                             )
                         }),
                 ),
         );
+
+        // Language filter pills — only when multiple languages exist in DB
+        if available_langs.len() > 1 {
+            let bg_panel = theme.tokens.colors.bg.panel;
+            let bg_selected = theme.tokens.colors.accent.default;
+            let c_text = theme.tokens.colors.text.primary;
+            let c_text_inv = theme.tokens.colors.text.inverse;
+            let c_border = theme.tokens.colors.border.default;
+            let filter_lang_clone = filter_lang.clone();
+            let mut pills = div().flex().gap_1().flex_wrap().p_1();
+            // "All" pill
+            {
+                let selected = filter_lang.is_none();
+                let fl = filter_lang_clone.clone();
+                let _ = fl;
+                pills = pills.child(
+                    div()
+                        .id("lang_all")
+                        .px_2()
+                        .py_1()
+                        .text_xs()
+                        .border_1()
+                        .border_color(c_border)
+                        .bg(if selected { bg_selected } else { bg_panel })
+                        .text_color(if selected { c_text_inv } else { c_text })
+                        .cursor_pointer()
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.handle_message(
+                                crate::gui::messages::AppMessage::Historical(
+                                    HistoricalMsg::SetLangFilter(None),
+                                ),
+                                cx,
+                            );
+                        }))
+                        .child("all"),
+                );
+            }
+            for lang_code in &available_langs {
+                let selected = filter_lang.as_deref() == Some(lang_code.as_str());
+                let lc = lang_code.clone();
+                pills = pills.child(
+                    div()
+                        .id(gpui::ElementId::Name(
+                            format!("lang_pill_{lc}").into(),
+                        ))
+                        .px_2()
+                        .py_1()
+                        .text_xs()
+                        .border_1()
+                        .border_color(c_border)
+                        .bg(if selected { bg_selected } else { bg_panel })
+                        .text_color(if selected { c_text_inv } else { c_text })
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.handle_message(
+                                crate::gui::messages::AppMessage::Historical(
+                                    HistoricalMsg::SetLangFilter(Some(lc.clone())),
+                                ),
+                                cx,
+                            );
+                        }))
+                        .child(lang_code.clone()),
+                );
+            }
+            col = col.child(pills);
+        }
 
         col = col.child(
             div()
@@ -654,7 +729,7 @@ impl GpuiRoot {
                 .scrollbar_width(gpui::px(8.0))
                 .flex_grow();
 
-            for event in &self.historical.events[start..end] {
+            for event in &self.historical.events {
                 let years = if event.start_year == event.end_year {
                     format!("{}", event.start_year)
                 } else {

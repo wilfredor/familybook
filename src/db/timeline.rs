@@ -5,6 +5,63 @@ use serde::Serialize;
 use crate::db::person_facts;
 use crate::domain::text::{extract_year as extract_year_i32, trim_to_option};
 
+/// Resolve birth and death year for a person.
+/// First checks `persons.birth_date` / `persons.death_date`.
+/// If birth_date is NULL, falls back to `person_facts_v2` (fact_type = 'birth'/'death').
+fn resolve_person_life_years(conn: &Connection, person_id: &str) -> Result<(Option<i64>, Option<i64>)> {
+    // Primary: persons table
+    let row: Option<(Option<String>, Option<String>)> = conn
+        .query_row(
+            "SELECT birth_date, death_date FROM persons WHERE person_id = ?1",
+            params![person_id],
+            |row| Ok((row.get(0)?, row.get(1)?)),
+        )
+        .optional()
+        .context("resolve_person_life_years persons")?;
+
+    let (p_birth, p_death) = row.unwrap_or((None, None));
+
+    let birth_year = p_birth.as_deref().and_then(|s| extract_year_i32(s).map(i64::from));
+    let death_year = p_death.as_deref().and_then(|s| extract_year_i32(s).map(i64::from));
+
+    // Fallback to person_facts_v2 if persons.birth_date is missing
+    let birth_year = if birth_year.is_none() {
+        conn.query_row(
+            "SELECT COALESCE(date_normalized, date_original) FROM person_facts_v2
+             WHERE person_id = ?1 AND fact_type = 'birth'
+             ORDER BY is_primary DESC, id ASC LIMIT 1",
+            params![person_id],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .optional()
+        .unwrap_or(None)
+        .flatten()
+        .as_deref()
+        .and_then(|s| extract_year_i32(s).map(i64::from))
+    } else {
+        birth_year
+    };
+
+    let death_year = if death_year.is_none() {
+        conn.query_row(
+            "SELECT COALESCE(date_normalized, date_original) FROM person_facts_v2
+             WHERE person_id = ?1 AND fact_type = 'death'
+             ORDER BY is_primary DESC, id ASC LIMIT 1",
+            params![person_id],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .optional()
+        .unwrap_or(None)
+        .flatten()
+        .as_deref()
+        .and_then(|s| extract_year_i32(s).map(i64::from))
+    } else {
+        death_year
+    };
+
+    Ok((birth_year, death_year))
+}
+
 #[derive(Debug, Serialize, Clone)]
 pub struct TimelineEntry {
     pub entry_type: String,
@@ -266,34 +323,19 @@ fn add_family_timeline_events(
 
 /// Count how many historical events exist for a person's lifetime (cheap, for showing/hiding the toggle).
 pub fn count_person_historical_events(conn: &Connection, person_id: &str, lang: &str) -> usize {
-    let row: Option<(Option<String>, Option<String>)> = conn
-        .query_row(
-            "SELECT birth_date, death_date FROM persons WHERE person_id = ?1",
-            params![person_id],
-            |row| Ok((row.get(0)?, row.get(1)?)),
-        )
-        .optional()
-        .unwrap_or(None);
-
-    let Some((birth_date, death_date)) = row else {
-        return 0;
+    let (birth_year, death_year) = match resolve_person_life_years(conn, person_id) {
+        Ok(v) => v,
+        Err(_) => return 0,
     };
-
-    let birth_year = birth_date
-        .as_deref()
-        .and_then(|s| extract_year_i32(s).map(i64::from));
     let Some(birth_year) = birth_year else {
         return 0;
     };
-    let death_year = death_date
-        .as_deref()
-        .and_then(|s| extract_year_i32(s).map(i64::from));
     let current_year = query_current_year(conn).unwrap_or(2025);
     let end_year = death_year.unwrap_or(current_year);
 
     conn.query_row(
         "SELECT COUNT(*) FROM historical_events WHERE start_year >= ?1 AND start_year <= ?2 AND lang = ?3",
-        params![birth_year.saturating_sub(5), end_year.saturating_add(5), lang],
+        params![birth_year, end_year, lang],
         |row| row.get::<_, i64>(0),
     )
     .unwrap_or(0) as usize
@@ -305,31 +347,7 @@ pub fn get_person_historical_events(
     person_id: &str,
     lang: &str,
 ) -> Result<Vec<TimelineEntry>> {
-    let row = conn
-        .query_row(
-            "SELECT birth_date, death_date FROM persons WHERE person_id = ?1",
-            params![person_id],
-            |row| {
-                Ok((
-                    row.get::<_, Option<String>>(0)?,
-                    row.get::<_, Option<String>>(1)?,
-                ))
-            },
-        )
-        .optional()
-        .context("query person for historical events")?;
-
-    let Some((birth_date, death_date)) = row else {
-        return Ok(vec![]);
-    };
-
-    let birth_year = birth_date
-        .as_deref()
-        .and_then(|s| extract_year_i32(s).map(i64::from));
-    let death_year = death_date
-        .as_deref()
-        .and_then(|s| extract_year_i32(s).map(i64::from));
-
+    let (birth_year, death_year) = resolve_person_life_years(conn, person_id)?;
     let Some(birth_year) = birth_year else {
         return Ok(vec![]);
     };

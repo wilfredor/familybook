@@ -13,6 +13,9 @@ pub(crate) const YEAR_SLIDER_WIDTH: f32 = 280.0;
 pub(crate) struct HistoricalViewState {
     pub(crate) events: Vec<HistoricalEvent>,
     pub(crate) page: usize,
+    pub(crate) total_count: usize,      // total matching rows in DB
+    pub(crate) filter_lang: Option<String>, // None = show all langs
+    pub(crate) available_langs: Vec<String>, // distinct langs in DB
     pub(crate) loaded: bool,
     pub(crate) loading: bool,
     pub(crate) form_show: bool,
@@ -54,6 +57,9 @@ impl HistoricalViewState {
         Self {
             events: Vec::new(),
             page: 0,
+            total_count: 0,
+            filter_lang: None,
+            available_langs: Vec::new(),
             loaded: false,
             loading: false,
             form_show: false,

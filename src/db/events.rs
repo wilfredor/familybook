@@ -372,3 +372,18 @@ pub fn delete_service_events_by_lang(conn: &Connection, lang: &str) -> Result<us
         .context("delete service historical events by lang")?;
     Ok(n)
 }
+
+/// Return all distinct language codes present in historical_events.
+pub fn list_distinct_event_langs(conn: &Connection) -> Result<Vec<String>> {
+    let mut stmt = conn
+        .prepare_cached("SELECT DISTINCT lang FROM historical_events ORDER BY lang")
+        .context("prepare list_distinct_event_langs")?;
+    let rows = stmt
+        .query_map([], |row| row.get::<_, String>(0))
+        .context("query list_distinct_event_langs")?;
+    let mut langs = Vec::new();
+    for r in rows {
+        langs.push(r.context("decode lang row")?);
+    }
+    Ok(langs)
+}

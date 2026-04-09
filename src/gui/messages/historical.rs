@@ -7,4 +7,7 @@ pub(crate) enum HistoricalMsg {
     YearSliderMouseUp,
     #[allow(dead_code)]
     SetWikiLang(String),
+    SetLangFilter(Option<String>),
+    PageNext,
+    PagePrev,
 }
