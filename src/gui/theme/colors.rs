@@ -218,7 +218,7 @@ impl ColorTokens {
     pub fn win95() -> Self {
         Self {
             bg: BackgroundTokens {
-                app: c(0x008080),
+                app: c(0xC0C0C0),
                 surface: c(0xC0C0C0),
                 panel: c(0xC0C0C0),
                 panel_muted: c(0xD4D0C8),

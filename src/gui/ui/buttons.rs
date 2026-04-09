@@ -114,30 +114,45 @@ pub fn button(
             }
             btn
         }
-        ButtonVariant::Subtle => base
-            .bg(theme.tokens.colors.bg.surface.opacity(0.0))
-            .border_color(theme.tokens.colors.border.muted.opacity(0.0))
-            .text_color(theme.tokens.colors.text.secondary)
-            .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
-        ButtonVariant::Danger => {
-            let mut btn = base
-                .bg(theme.tokens.colors.status.error.opacity(0.15))
-                .border_color(theme.tokens.colors.status.error.opacity(0.6))
-                .text_color(theme.tokens.colors.status.error)
-                .hover(|this| this.bg(theme.tokens.colors.status.error.opacity(0.24)));
+        ButtonVariant::Subtle => {
             if theme.mode == ThemeMode::Win95 {
-                btn = btn
-                    .bg(theme.tokens.colors.bevel.face)
+                base.bg(theme.tokens.colors.bevel.face)
                     .border_color(theme.tokens.colors.bevel.face)
-                    .text_color(theme.tokens.colors.status.error);
+                    .text_color(theme.tokens.colors.text.primary)
+                    .hover(|this| this.bg(theme.tokens.colors.bg.hover))
+            } else {
+                base.bg(theme.tokens.colors.bg.surface.opacity(0.0))
+                    .border_color(theme.tokens.colors.border.muted.opacity(0.0))
+                    .text_color(theme.tokens.colors.text.secondary)
+                    .hover(|this| this.bg(theme.tokens.colors.bg.hover))
             }
-            btn
         }
-        ButtonVariant::Ghost => base
-            .bg(theme.tokens.colors.bg.panel.opacity(0.0))
-            .border_color(theme.tokens.colors.border.muted.opacity(0.0))
-            .text_color(theme.tokens.colors.text.secondary)
-            .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
+        ButtonVariant::Danger => {
+            if theme.mode == ThemeMode::Win95 {
+                base.bg(theme.tokens.colors.bevel.face)
+                    .border_color(theme.tokens.colors.bevel.face)
+                    .text_color(theme.tokens.colors.status.error)
+                    .hover(|this| this.bg(theme.tokens.colors.bg.hover))
+            } else {
+                base.bg(theme.tokens.colors.status.error.opacity(0.15))
+                    .border_color(theme.tokens.colors.status.error.opacity(0.6))
+                    .text_color(theme.tokens.colors.status.error)
+                    .hover(|this| this.bg(theme.tokens.colors.status.error.opacity(0.24)))
+            }
+        }
+        ButtonVariant::Ghost => {
+            if theme.mode == ThemeMode::Win95 {
+                base.bg(theme.tokens.colors.bevel.face)
+                    .border_color(theme.tokens.colors.bevel.face)
+                    .text_color(theme.tokens.colors.text.primary)
+                    .hover(|this| this.bg(theme.tokens.colors.bg.hover))
+            } else {
+                base.bg(theme.tokens.colors.bg.panel.opacity(0.0))
+                    .border_color(theme.tokens.colors.border.muted.opacity(0.0))
+                    .text_color(theme.tokens.colors.text.secondary)
+                    .hover(|this| this.bg(theme.tokens.colors.bg.hover))
+            }
+        }
     };
 
     base = base.focus(|this| apply_control_focus_ring(this, theme));
@@ -196,22 +211,37 @@ pub fn icon_button(
             if theme.mode == ThemeMode::Win95 {
                 btn = btn
                     .bg(theme.tokens.colors.bevel.face)
-                    .border_color(theme.tokens.colors.bevel.face);
+                    .border_color(theme.tokens.colors.bevel.face)
+                    .text_color(theme.tokens.colors.text.primary);
             }
             btn
         }
-        IconButtonVariant::Ghost => base
-            .bg(theme.tokens.colors.bg.surface.opacity(0.0))
-            .border_color(theme.tokens.colors.border.muted.opacity(0.0))
-            .text_color(theme.tokens.colors.text.secondary),
+        IconButtonVariant::Ghost => {
+            if theme.mode == ThemeMode::Win95 {
+                base.bg(theme.tokens.colors.bevel.face)
+                    .border_color(theme.tokens.colors.bevel.face)
+                    .text_color(theme.tokens.colors.text.primary)
+            } else {
+                base.bg(theme.tokens.colors.bg.surface.opacity(0.0))
+                    .border_color(theme.tokens.colors.border.muted.opacity(0.0))
+                    .text_color(theme.tokens.colors.text.secondary)
+            }
+        }
         IconButtonVariant::Selected => base
             .bg(theme.tokens.colors.bg.selected)
             .border_color(theme.tokens.colors.border.selected)
             .text_color(theme.tokens.colors.text.accent),
-        IconButtonVariant::Danger => base
-            .bg(theme.tokens.colors.status.error.opacity(0.14))
-            .border_color(theme.tokens.colors.status.error.opacity(0.5))
-            .text_color(theme.tokens.colors.status.error),
+        IconButtonVariant::Danger => {
+            if theme.mode == ThemeMode::Win95 {
+                base.bg(theme.tokens.colors.bevel.face)
+                    .border_color(theme.tokens.colors.bevel.face)
+                    .text_color(theme.tokens.colors.status.error)
+            } else {
+                base.bg(theme.tokens.colors.status.error.opacity(0.14))
+                    .border_color(theme.tokens.colors.status.error.opacity(0.5))
+                    .text_color(theme.tokens.colors.status.error)
+            }
+        }
     };
 
     if selected {
