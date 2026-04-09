@@ -420,7 +420,7 @@ impl GpuiRoot {
                     .child(fs_label),
             );
 
-        div()
+        let mut status_bar = div()
             .id("global_status_bar")
             .w_full()
             .h(px(t.tokens.density.control_height.sm + 2.0))
@@ -432,7 +432,15 @@ impl GpuiRoot {
             .items_center()
             .justify_between()
             .child(left)
-            .child(fs_pill)
+            .child(fs_pill);
+
+        if t.mode == crate::gui::theme::ThemeMode::Win95 {
+            status_bar = status_bar
+                .border_t_2()
+                .border_color(t.tokens.colors.bevel.dark_shadow)
+                .bg(t.tokens.colors.bevel.face);
+        }
+        status_bar
     }
 
     fn render_sync_status_strip(&self, cx: &mut Context<Self>) -> impl IntoElement {

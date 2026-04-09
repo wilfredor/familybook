@@ -153,7 +153,7 @@ impl GpuiRoot {
 
         let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
         let chip_bg = if is_win95 {
-            theme.tokens.colors.bg.elevated
+            theme.tokens.colors.bevel.face
         } else {
             theme.tokens.colors.bg.selected
         };
@@ -171,7 +171,13 @@ impl GpuiRoot {
             .text_xs()
             .line_height(theme.line_height_tight());
         if is_win95 {
-            chip = chip.rounded(px(0.0));
+            use crate::gui::theme::appearance::w95_sunken_shadows;
+            chip = chip
+                .rounded(px(0.0))
+                .border_1()
+                .border_color(theme.tokens.colors.bevel.dark_shadow)
+                .shadow_none()
+                .shadow(w95_sunken_shadows(&theme.tokens.colors.bevel));
         }
 
         // ── FamilySearch row (shown when FS ID exists) ──────────────────────
@@ -288,7 +294,7 @@ impl GpuiRoot {
 
         let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
         let chip_bg = if is_win95 {
-            theme.tokens.colors.bg.elevated
+            theme.tokens.colors.bevel.face
         } else {
             theme.tokens.colors.bg.selected
         };
@@ -306,7 +312,13 @@ impl GpuiRoot {
             .text_xs()
             .line_height(theme.line_height_tight());
         if is_win95 {
-            chip = chip.rounded(px(0.0));
+            use crate::gui::theme::appearance::w95_sunken_shadows;
+            chip = chip
+                .rounded(px(0.0))
+                .border_1()
+                .border_color(theme.tokens.colors.bevel.dark_shadow)
+                .shadow_none()
+                .shadow(w95_sunken_shadows(&theme.tokens.colors.bevel));
         }
 
         let show_fs_row = fs_id.is_some();
