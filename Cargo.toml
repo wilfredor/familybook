@@ -15,8 +15,6 @@ deadpool-sqlite = "0.8"
 env_logger = { version = "0.11", default-features = false }
 log = "0.4"
 mime_guess = "2"
-tracing = "0.1"
-tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 encoding_rs = "0.8"
 gpui = { version = "0.2.2", features = ["runtime_shaders"] }
 open = "5"
@@ -30,7 +28,7 @@ serde_json = "1.0"
 sevenz-rust = { version = "0.6", optional = true }
 sha2 = "0.10"
 printpdf = "0.7"
-tokio = { version = "1", features = ["full"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }
 tokio-util = "0.7"
 zip = { version = "0.6", features = ["zstd"] }
 unicode-normalization = "0.1"
@@ -43,6 +41,13 @@ tempfile = "3.10"
 ico = "0.4"
 image = { version = "0.25", default-features = false, features = ["png"] }
 winres = "0.1"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
 
 [package.metadata.bundle]
 name = "FamilyBook"

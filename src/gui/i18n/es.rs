@@ -198,6 +198,8 @@ pub(super) static ES: Translations = Translations {
     settings_go_to_tree_desc: "Vuelve directamente a la vista del árbol genealógico.",
     language_label: "Idioma",
     settings_language_desc: "Idioma usado en menús, acciones y vistas principales.",
+    settings_reduce_effects: "Efectos visuales reducidos",
+    settings_reduce_effects_desc: "Elimina sombras y fondos semitransparentes para mejor rendimiento en hardware antiguo.",
     language_es: "Español",
     language_en: "English",
     theme_dark: "Oscuro",

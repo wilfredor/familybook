@@ -10,6 +10,7 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let t = &self.theme;
+        let reduce_fx = t.reduce_effects;
         let tr = i18n::t(self.lang);
 
         let c_overlay = gpui::Hsla {
@@ -59,7 +60,7 @@ impl GpuiRoot {
             .border_1()
             .border_color(c_border)
             .rounded(px(6.0))
-            .shadow_lg()
+            .when(!reduce_fx, |d| d.shadow_lg())
             .overflow_hidden();
 
         // Search input row

@@ -1,5 +1,6 @@
 use gpui::{App, Entity, FontWeight, IntoElement, SharedString, Window, div, prelude::*, px};
 
+use crate::gui::theme::ThemeMode;
 use crate::gui::ui::indicators::section_header;
 use crate::gui::ui::primitives::divider;
 use crate::gui::{GpuiRoot, SettingsSection, i18n};
@@ -162,10 +163,11 @@ impl GpuiRoot {
         bg: gpui::Hsla,
         fg: gpui::Hsla,
     ) -> gpui::AnyElement {
+        let is_win95 = self.theme.mode == ThemeMode::Win95;
         div()
             .px_2()
             .py_0p5()
-            .rounded(px(999.0))
+            .rounded(px(if is_win95 { 0.0 } else { 999.0 }))
             .bg(bg)
             .text_xs()
             .font_weight(FontWeight::MEDIUM)
@@ -473,6 +475,7 @@ impl GpuiRoot {
         cx: &App,
     ) -> gpui::AnyElement {
         let theme = &self.theme;
+        let reduce_fx = theme.reduce_effects;
 
         let c_overlay = gpui::Hsla {
             h: 0.0,
@@ -514,11 +517,11 @@ impl GpuiRoot {
             })
             .child(self.render_settings(root, window, cx));
 
-        if !is_win95 {
-            panel = panel.shadow_lg();
-        } else {
+        if is_win95 {
             use crate::gui::theme::w95_raised_shadows;
             panel = panel.shadow(w95_raised_shadows(&theme.tokens.colors.bevel));
+        } else if !reduce_fx {
+            panel = panel.shadow_lg();
         }
 
         div()
@@ -554,6 +557,73 @@ impl GpuiRoot {
         .filter(|section| self.settings_section_has_results(*section, &search_query))
         .collect();
         let settings_search_input = self.settings_search_input.clone();
+        let is_win95 = theme.mode == ThemeMode::Win95;
+
+        // ── Header: Win95 title bar or modern slim strip ───────────────────
+        let header: gpui::AnyElement = if is_win95 {
+            use crate::gui::views::explorer_dialogs::w95_titlebar_close_btn;
+            let close_btn = w95_titlebar_close_btn(theme)
+                .id("settings_close_btn")
+                .cursor_pointer()
+                .on_click(window.listener_for(root, |this, _, _, cx| {
+                    this.layout.settings_open = false;
+                    cx.notify();
+                }));
+            div()
+                .w_full()
+                .h(px(18.0))
+                .px(px(2.0))
+                .bg(theme.tokens.colors.accent.default)
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .text_size(px(11.0))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(theme.tokens.colors.text.inverse)
+                        .child(t.settings_title),
+                )
+                .child(close_btn)
+                .into_any_element()
+        } else {
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px_5()
+                .py_3()
+                .bg(theme.tokens.colors.bg.panel)
+                .border_b_1()
+                .border_color(theme.tokens.colors.border.muted)
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(FontWeight::MEDIUM)
+                        .text_color(theme.tokens.colors.text.primary)
+                        .child(t.settings_title),
+                )
+                .child(
+                    div()
+                        .id("settings_close_btn")
+                        .w(px(22.0))
+                        .h(px(22.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(px(4.0))
+                        .cursor_pointer()
+                        .text_sm()
+                        .text_color(theme.tokens.colors.text.muted)
+                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                        .child("✕")
+                        .on_click(window.listener_for(root, |this, _, _, cx| {
+                            this.layout.settings_open = false;
+                            cx.notify();
+                        })),
+                )
+                .into_any_element()
+        };
 
         // ── Layout: sidebar left (220px) + content right ──────────────────────
         // The sidebar contains the search input at the top and nav items below.
@@ -568,44 +638,7 @@ impl GpuiRoot {
             .on_key_down(window.listener_for(root, |this, event, window, cx| {
                 this.on_settings_key_down(event, window, cx);
             }))
-            .child(
-                // ── Thin header: title + close ─────────────────────────────
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .px_5()
-                    .py_3()
-                    .bg(theme.tokens.colors.bg.panel)
-                    .border_b_1()
-                    .border_color(theme.tokens.colors.border.muted)
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(theme.tokens.colors.text.primary)
-                            .child(t.settings_title),
-                    )
-                    .child(
-                        div()
-                            .id("settings_close_btn")
-                            .w(px(22.0))
-                            .h(px(22.0))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded(px(4.0))
-                            .cursor_pointer()
-                            .text_sm()
-                            .text_color(theme.tokens.colors.text.muted)
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                            .child("✕")
-                            .on_click(window.listener_for(root, |this, _, _, cx| {
-                                this.layout.settings_open = false;
-                                cx.notify();
-                            })),
-                    ),
-            )
+            .child(header)
             .child(
                 // ── Body: sidebar + content ────────────────────────────────
                 div()
@@ -632,13 +665,13 @@ impl GpuiRoot {
                                     .flex()
                                     .items_center()
                                     .gap_1p5()
+                                    .child(settings_search_input)
                                     .child(
                                         div()
-                                            .text_xs()
+                                            .text_sm()
                                             .text_color(theme.tokens.colors.text.disabled)
-                                            .child("⌕"),
+                                            .child("🔍"),
                                     )
-                                    .child(settings_search_input),
                             )
                             .child(div().h_px().mx_3().bg(theme.tokens.colors.border.muted))
                             // Nav items — label only shown when searching
@@ -659,7 +692,7 @@ impl GpuiRoot {
                                     .id("settings-nav-scroll")
                                     .flex_grow()
                                     .overflow_scroll()
-                                    .scrollbar_width(px(8.0))
+                                    .scrollbar_width(px(if theme.mode == crate::gui::theme::ThemeMode::Win95 { 16.0 } else { 8.0 }))
                                     .px_2()
                                     .pt_1()
                                     .pb_3()
@@ -707,7 +740,7 @@ impl GpuiRoot {
                                     .id("settings-scroll")
                                     .flex_grow()
                                     .overflow_scroll()
-                                    .scrollbar_width(px(8.0))
+                                    .scrollbar_width(px(if theme.mode == crate::gui::theme::ThemeMode::Win95 { 16.0 } else { 8.0 }))
                                     .pt_5()
                                     .child(self.render_settings_content(root, window, cx)),
                             ),

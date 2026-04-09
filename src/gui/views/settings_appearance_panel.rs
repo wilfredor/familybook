@@ -1,5 +1,7 @@
 use gpui::{Entity, IntoElement, Window, div, prelude::*, px};
 
+use crate::gui::messages::AppMessage;
+use crate::gui::ui::forms::toggle;
 use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
@@ -10,14 +12,20 @@ impl GpuiRoot {
         query: &str,
     ) -> Option<gpui::AnyElement> {
         let theme = &self.theme;
+        let reduce_fx = theme.reduce_effects;
         let t = i18n::t(self.lang);
         let section_hit = self.settings_matches_query(query, &[t.appearance]);
         let show_theme = section_hit
             || self.settings_matches_query(query, &[t.app_theme, t.settings_app_theme_desc]);
         let show_language = section_hit
             || self.settings_matches_query(query, &[t.language_label, t.settings_language_desc]);
+        let show_reduce = section_hit
+            || self.settings_matches_query(
+                query,
+                &[t.settings_reduce_effects, t.settings_reduce_effects_desc],
+            );
 
-        if !show_theme && !show_language {
+        if !show_theme && !show_language && !show_reduce {
             return None;
         }
 
@@ -87,7 +95,7 @@ impl GpuiRoot {
                                     .border_1()
                                     .border_color(theme.tokens.colors.border.strong)
                                     .rounded(px(6.0))
-                                    .shadow_md()
+                                    .when(!reduce_fx, |d| d.shadow_md())
                                     .overflow_hidden()
                                     .flex()
                                     .flex_col()
@@ -281,7 +289,7 @@ impl GpuiRoot {
                                     .border_1()
                                     .border_color(theme.tokens.colors.border.strong)
                                     .rounded(px(6.0))
-                                    .shadow_md()
+                                    .when(!reduce_fx, |d| d.shadow_md())
                                     .overflow_hidden()
                                     .flex()
                                     .flex_col()
@@ -378,6 +386,25 @@ impl GpuiRoot {
                 t.language_label,
                 t.settings_language_desc,
                 lang_control.into_any_element(),
+                show_reduce,
+            ));
+        }
+
+        if show_reduce {
+            let reduce_on = reduce_fx;
+            let reduce_toggle = div().flex().justify_end().child(
+                div()
+                    .cursor_pointer()
+                    .id("reduce_effects_toggle")
+                    .on_click(window.listener_for(root, move |this, _, _, cx| {
+                        this.handle_message(AppMessage::ToggleReduceEffects, cx);
+                    }))
+                    .child(toggle(&self.theme, reduce_on, None)),
+            );
+            section = section.child(self.render_settings_row(
+                t.settings_reduce_effects,
+                t.settings_reduce_effects_desc,
+                reduce_toggle.into_any_element(),
                 false,
             ));
         }

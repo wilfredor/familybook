@@ -9,8 +9,9 @@ pub mod typography;
 
 pub use appearance::{
     AppTheme, apply_code_text, apply_control_focus_ring, apply_panel_default, apply_panel_elevated,
-    apply_panel_muted, apply_raised_bevel, apply_sunken_bevel, apply_text_muted,
-    apply_text_secondary, w95_raised_shadows, w95_sunken_shadows,
+    apply_panel_muted, apply_raised_bevel, apply_raised_bevel_w95, apply_sunken_bevel,
+    apply_sunken_bevel_w95, apply_text_muted, apply_text_secondary, w95_pressed_bevel_wrap,
+    w95_raised_bevel_wrap, w95_raised_shadows, w95_sunken_bevel_wrap, w95_sunken_shadows,
 };
 pub use elevation::ElevationIndex;
 pub use tokens::{DesignTokens, ThemeMode};

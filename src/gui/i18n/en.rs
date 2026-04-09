@@ -198,6 +198,8 @@ pub(super) static EN: Translations = Translations {
     settings_go_to_tree_desc: "Jump back directly to the family tree view.",
     language_label: "Language",
     settings_language_desc: "Language used by menus, actions, and main views.",
+    settings_reduce_effects: "Reduced visual effects",
+    settings_reduce_effects_desc: "Removes shadows and semi-transparent backgrounds for better performance on older hardware.",
     language_es: "Español",
     language_en: "English",
     theme_dark: "Dark",

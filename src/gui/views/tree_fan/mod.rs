@@ -358,6 +358,7 @@ impl GpuiRoot {
         }
 
         let theme = &self.theme;
+        let reduce_fx = theme.reduce_effects;
         let mut card = div()
             .max_w(px(280.0))
             .px_2()
@@ -366,7 +367,7 @@ impl GpuiRoot {
             .border_1()
             .border_color(theme.tokens.colors.border.strong)
             .bg(theme.tokens.colors.bg.elevated.opacity(0.98))
-            .shadow_md()
+            .when(!reduce_fx, |d| d.shadow_md())
             .flex()
             .flex_col()
             .gap_0p5()

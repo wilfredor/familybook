@@ -45,6 +45,7 @@ const SHORTCUTS: &[(&str, &[ShortcutEntry])] = &[
 impl GpuiRoot {
     pub(crate) fn render_shortcuts_overlay(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
+        let reduce_fx = theme.reduce_effects;
         let _t = i18n::t(self.lang);
 
         let c_overlay = gpui::Hsla {
@@ -82,7 +83,7 @@ impl GpuiRoot {
             .border_1()
             .border_color(c_border)
             .rounded(px(8.0))
-            .shadow_lg()
+            .when(!reduce_fx, |d| d.shadow_lg())
             .overflow_hidden();
 
         // Header

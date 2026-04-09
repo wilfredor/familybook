@@ -21,6 +21,7 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) -> gpui::AnyElement {
         let theme = &self.theme;
+        let reduce_fx = theme.reduce_effects;
         let t = i18n::t(self.lang);
         let fullscreen = window.is_fullscreen();
         let zoom_label = format_zoom_percent(self.tree.zoom);
@@ -60,7 +61,7 @@ impl GpuiRoot {
                     .bg(theme.tokens.colors.bg.elevated)
                     .border_1()
                     .border_color(theme.tokens.colors.border.default)
-                    .shadow_md()
+                    .when(!reduce_fx, |d| d.shadow_md())
                     .rounded(px(theme.tokens.density.radius.md))
                     .flex()
                     .flex_col()
@@ -154,7 +155,7 @@ impl GpuiRoot {
                     .border_1()
                     .border_color(theme.tokens.colors.border.default)
                     .rounded(px(theme.tokens.density.radius.md))
-                    .shadow_sm()
+                    .when(!reduce_fx, |d| d.shadow_sm())
                     .flex()
                     .flex_row()
                     .items_center()
@@ -199,7 +200,7 @@ impl GpuiRoot {
             .border_1()
             .border_color(theme.tokens.colors.border.default)
             .rounded(px(theme.tokens.density.radius.md))
-            .shadow_sm()
+            .when(!reduce_fx, |d| d.shadow_sm())
             .opacity(0.6)
             .hover(|h| h.opacity(1.0))
             // ── Zoom ─────────────────────────────────────────────────────────

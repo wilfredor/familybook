@@ -137,6 +137,7 @@ impl GpuiRoot {
         let tree_w = self.tree.tree_w;
         let tree_h = self.tree.tree_h;
         let theme = &self.theme;
+        let reduce_fx = theme.reduce_effects;
         let _t = i18n::t(self.lang);
 
         let couples = build_landscape_layout(
@@ -281,7 +282,7 @@ impl GpuiRoot {
                 })
                 .rounded(card_radius)
                 .overflow_hidden()
-                .shadow_sm()
+                .when(!reduce_fx, |d| d.shadow_sm())
                 .flex()
                 .flex_col();
 

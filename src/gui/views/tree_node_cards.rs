@@ -224,14 +224,12 @@ impl GpuiRoot {
                 .child(accent_bar)
                 .child(div().h(px(spacer_h)))
                 .child(circle);
-            let mut card = if is_root {
-                card.border_2().shadow_lg()
-            } else if is_selected || is_path_highlighted {
-                card.border_2().shadow_lg()
+            let mut card = if is_root || is_selected || is_path_highlighted {
+                theme.apply_shadow_lg(card.border_2())
             } else if is_hovered {
-                card.border_1().shadow_md()
+                theme.apply_shadow_md(card.border_1())
             } else {
-                card.border_1().shadow_sm()
+                theme.apply_shadow_sm(card.border_1())
             };
             // Stub nodes (placeholder persons without data) render at reduced opacity.
             if node.is_stub {
@@ -522,7 +520,6 @@ impl GpuiRoot {
             .border_1()
             .border_color(theme.tokens.colors.border.default)
             .rounded(px(5.0))
-            .shadow_md()
             .py_1()
             // Stop mouse_down from reaching the tree scene so it doesn't close
             // the menu before the picker item's on_click handler fires.
@@ -650,7 +647,6 @@ impl GpuiRoot {
             .border_1()
             .border_color(theme.tokens.colors.border.default)
             .rounded(px(5.0))
-            .shadow_md()
             .py_1()
             .on_mouse_down(
                 MouseButton::Left,

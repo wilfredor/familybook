@@ -1,4 +1,4 @@
-use gpui::{BoxShadow, Hsla, Pixels, Styled, point, px};
+use gpui::{BoxShadow, Div, Hsla, IntoElement, Pixels, Styled, div, point, px, prelude::*};
 
 use super::tokens::{DesignTokens, ThemeMode};
 
@@ -6,6 +6,9 @@ use super::tokens::{DesignTokens, ThemeMode};
 pub struct AppTheme {
     pub mode: ThemeMode,
     pub tokens: DesignTokens,
+    /// Cuando es true, se eliminan sombras con blur y fondos semitransparentes
+    /// para mejorar el rendimiento en hardware antiguo con GPU integrada.
+    pub reduce_effects: bool,
 }
 
 impl gpui::Global for AppTheme {}
@@ -15,6 +18,7 @@ impl AppTheme {
         Self {
             mode,
             tokens: DesignTokens::new(mode),
+            reduce_effects: false,
         }
     }
 
@@ -25,6 +29,26 @@ impl AppTheme {
 
     pub fn toggle_mode(&mut self) {
         self.set_mode(self.mode.next());
+    }
+
+    /// Aplica shadow_sm solo si reduce_effects=false.
+    pub fn apply_shadow_sm<T: Styled>(&self, el: T) -> T {
+        if self.reduce_effects { el } else { el.shadow_sm() }
+    }
+
+    /// Aplica shadow_md solo si reduce_effects=false.
+    pub fn apply_shadow_md<T: Styled>(&self, el: T) -> T {
+        if self.reduce_effects { el } else { el.shadow_md() }
+    }
+
+    /// Aplica shadow_lg solo si reduce_effects=false.
+    pub fn apply_shadow_lg<T: Styled>(&self, el: T) -> T {
+        if self.reduce_effects { el } else { el.shadow_lg() }
+    }
+
+    /// Devuelve el color con opacidad dada, o sólido si reduce_effects=true.
+    pub fn color_alpha(&self, color: Hsla, alpha: f32) -> Hsla {
+        if self.reduce_effects { color } else { color.opacity(alpha) }
     }
 
     pub fn px_space(&self, value: f32) -> Pixels {
@@ -76,12 +100,9 @@ pub fn apply_panel_default<T: Styled>(this: T, theme: &AppTheme) -> T {
         .rounded(px(theme.tokens.density.radius.md));
 
     if theme.mode == ThemeMode::Win95 {
-        panel = panel
+        panel = apply_raised_bevel_w95(panel, &theme.tokens.colors.bevel)
             .rounded(px(0.0))
-            .bg(theme.tokens.colors.bevel.face)
-            .border_1()
-            .border_color(theme.tokens.colors.bevel.face)
-            .shadow(w95_raised_shadows(&theme.tokens.colors.bevel));
+            .bg(theme.tokens.colors.bevel.face);
     }
     panel
 }
@@ -94,12 +115,9 @@ pub fn apply_panel_muted<T: Styled>(this: T, theme: &AppTheme) -> T {
         .rounded(px(theme.tokens.density.radius.md));
 
     if theme.mode == ThemeMode::Win95 {
-        panel = panel
+        panel = apply_sunken_bevel_w95(panel, &theme.tokens.colors.bevel)
             .rounded(px(0.0))
-            .bg(theme.tokens.colors.bevel.face)
-            .border_1()
-            .border_color(theme.tokens.colors.bevel.face)
-            .shadow(w95_sunken_shadows(&theme.tokens.colors.bevel));
+            .bg(theme.tokens.colors.bevel.face);
     }
     panel
 }
@@ -112,12 +130,9 @@ pub fn apply_panel_elevated<T: Styled>(this: T, theme: &AppTheme) -> T {
         .rounded(px(theme.tokens.density.radius.md));
 
     if theme.mode == ThemeMode::Win95 {
-        panel = panel
+        panel = apply_raised_bevel_w95(panel, &theme.tokens.colors.bevel)
             .rounded(px(0.0))
-            .bg(theme.tokens.colors.bevel.face)
-            .border_1()
-            .border_color(theme.tokens.colors.bevel.face)
-            .shadow(w95_raised_shadows(&theme.tokens.colors.bevel));
+            .bg(theme.tokens.colors.bevel.face);
     }
     panel
 }
@@ -143,8 +158,9 @@ pub fn apply_control_focus_ring<T: Styled>(this: T, theme: &AppTheme) -> T {
 }
 
 /// Build the 4 box-shadows that simulate a W95 RAISED (outset) bevel.
-/// Two outer shadows (offset ±2) give the white/black outermost edge;
-/// two inner shadows (offset ±1) give the light/dark inner edge.
+/// The 4th layer (outermost) is supplemented by `border_color` on the parent div
+/// when using `apply_raised_bevel_w95`. Shadow offsets (-1,-1)/(1,1)/(-2,-2)/(2,2)
+/// produce a correct 2px two-tone bevel effect.
 pub fn w95_raised_shadows(bevel: &super::colors::BevelTokens) -> Vec<BoxShadow> {
     w95_bevel_shadows(
         bevel.light_highlight,
@@ -155,6 +171,8 @@ pub fn w95_raised_shadows(bevel: &super::colors::BevelTokens) -> Vec<BoxShadow> 
 }
 
 /// Build the 4 box-shadows that simulate a W95 SUNKEN (inset) bevel.
+/// The 4th layer (outermost) is supplemented by `border_color` on the parent div
+/// when using `apply_sunken_bevel_w95`. Shadow offsets produce a correct 2px bevel effect.
 pub fn w95_sunken_shadows(bevel: &super::colors::BevelTokens) -> Vec<BoxShadow> {
     w95_bevel_shadows(
         bevel.dark_shadow,
@@ -178,23 +196,160 @@ fn w95_bevel_shadows(
             spread_radius: px(0.0),
         }
     }
-    // inner ±1 rendered on top of outer ±2 (list order = front to back)
+    // Matches CSS spec shadow-outer-1 / shadow-inner-*:
+    //   inner layer: ±2px  (spec: inset 2px)
+    //   outer layer: ±4px  (spec: inset 4px)
     vec![
-        sh(tl_inner, -1.0, -1.0), // top-left inner
-        sh(br_inner,  1.0,  1.0), // bottom-right inner
-        sh(tl_outer, -2.0, -2.0), // top-left outer
-        sh(br_outer,  2.0,  2.0), // bottom-right outer
+        sh(tl_inner, -1.0, -1.0), // top-left inner (1px)
+        sh(br_inner,  1.0,  1.0), // bottom-right inner (1px)
+        sh(tl_outer, -2.0, -2.0), // top-left outer (2px)
+        sh(br_outer,  2.0,  2.0), // bottom-right outer (2px)
     ]
 }
 
 pub fn apply_raised_bevel<T: Styled>(this: T, theme: &AppTheme) -> T {
     if theme.mode == ThemeMode::Win95 {
-        this.border_1()
-            .border_color(theme.tokens.colors.bevel.face)
-            .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
+        apply_raised_bevel_w95(this, &theme.tokens.colors.bevel)
     } else {
         this
     }
+}
+
+/// Etched shadows for group boxes and dividers (engraved groove).
+pub fn w95_etched_shadows(bevel: &super::colors::BevelTokens) -> Vec<BoxShadow> {
+    fn sh(color: Hsla, dx: f32, dy: f32) -> BoxShadow {
+        BoxShadow {
+            color,
+            offset: point(px(dx), px(dy)),
+            blur_radius: px(0.0),
+            spread_radius: px(0.0),
+        }
+    }
+    vec![
+        sh(bevel.dark_shadow, -1.0, -1.0),
+        sh(bevel.white,        1.0,  1.0),
+    ]
+}
+
+/// Apply a simplified Win95 RAISED bevel using a solid border — for panels and misc elements.
+/// For proper 3D buttons, use `w95_raised_bevel_wrap` instead.
+pub fn apply_raised_bevel_w95<T: Styled>(this: T, bevel: &super::colors::BevelTokens) -> T {
+    this.border_2()
+        .border_color(bevel.dark_shadow)
+        .rounded(px(0.0))
+}
+
+/// Apply a simplified Win95 SUNKEN bevel using a solid border — for panels and misc elements.
+/// For proper 3D inputs/controls, use `w95_sunken_bevel_wrap` instead.
+pub fn apply_sunken_bevel_w95<T: Styled>(this: T, bevel: &super::colors::BevelTokens) -> T {
+    this.border_2()
+        .border_color(bevel.dark_shadow)
+        .rounded(px(0.0))
+}
+
+/// Win95 RAISED bevel via nested divs — correct 3D effect without inset shadows.
+/// top=light_highlight, left=light_highlight, bottom=dark_shadow, right=dark_shadow.
+pub fn w95_raised_bevel_wrap(content: impl IntoElement, bevel: &super::colors::BevelTokens) -> Div {
+    div()
+        .bg(bevel.dark_shadow)
+        .rounded(px(0.0))
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .bg(bevel.light_highlight)
+                .rounded(px(0.0))
+                .flex()
+                .flex_col()
+                .flex_grow()
+                .mr(px(1.0))
+                .mb(px(1.0))
+                .child(
+                    div()
+                        .bg(bevel.face)
+                        .rounded(px(0.0))
+                        .flex()
+                        .flex_col()
+                        .flex_grow()
+                        .mt(px(1.0))
+                        .ml(px(1.0))
+                        .child(content),
+                ),
+        )
+}
+
+/// Win95 SUNKEN bevel via nested divs — for text inputs, list boxes, edit areas (white interior).
+/// top=dark_shadow, left=dark_shadow, bottom=light_highlight, right=light_highlight.
+pub fn w95_sunken_bevel_wrap(content: impl IntoElement, bevel: &super::colors::BevelTokens) -> Div {
+    div()
+        .bg(bevel.dark_shadow)
+        .rounded(px(0.0))
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .bg(bevel.light_highlight)
+                .rounded(px(0.0))
+                .flex()
+                .flex_col()
+                .flex_grow()
+                .mt(px(1.0))
+                .ml(px(1.0))
+                .child(
+                    div()
+                        .bg(bevel.white)
+                        .rounded(px(0.0))
+                        .flex()
+                        .flex_col()
+                        .flex_grow()
+                        .mr(px(1.0))
+                        .mb(px(1.0))
+                        .child(content),
+                ),
+        )
+}
+
+/// Win95 PRESSED bevel via nested divs — for pressed/active buttons, toggles ON state.
+/// Same as sunken but with `face` interior instead of white.
+pub fn w95_pressed_bevel_wrap(content: impl IntoElement, bevel: &super::colors::BevelTokens) -> Div {
+    div()
+        .bg(bevel.dark_shadow)
+        .rounded(px(0.0))
+        .flex()
+        .flex_col()
+        .child(
+            div()
+                .bg(bevel.light_highlight)
+                .rounded(px(0.0))
+                .flex()
+                .flex_col()
+                .flex_grow()
+                .mt(px(1.0))
+                .ml(px(1.0))
+                .child(
+                    div()
+                        .bg(bevel.face)
+                        .rounded(px(0.0))
+                        .flex()
+                        .flex_col()
+                        .flex_grow()
+                        .mr(px(1.0))
+                        .mb(px(1.0))
+                        .child(content),
+                ),
+        )
+}
+
+/// Apply Win95 focus rectangle: solid black 1px border.
+/// (Win95 uses a dotted black rect for focus; GPUI can only do solid border)
+pub fn apply_win95_focus_rect<T: Styled>(this: T) -> T {
+    this.border_1().border_color(gpui::rgb(0x000000))
+}
+
+/// Apply Win95 disabled text style: gray text, NO opacity change.
+/// Win95 never uses opacity for disabled controls — only text color changes.
+pub fn apply_win95_disabled_text<T: Styled>(this: T, bevel: &super::colors::BevelTokens) -> T {
+    this.text_color(bevel.dark_shadow)
 }
 
 pub fn apply_sunken_bevel<T: Styled>(this: T, theme: &AppTheme) -> T {

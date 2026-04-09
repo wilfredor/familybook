@@ -744,6 +744,8 @@ pub(crate) enum AppMessage {
     SetTheme(crate::gui::theme::ThemeMode),
     /// Toggle the theme combo-box.
     ToggleThemeCombo,
+    /// Toggle reduce_effects mode (sin sombras ni fondos translúcidos).
+    ToggleReduceEffects,
     /// Set the app language.
     SetLanguage(crate::gui::i18n::Lang),
     /// Toggle the language combo-box.

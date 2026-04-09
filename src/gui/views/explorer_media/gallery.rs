@@ -7,6 +7,7 @@ impl GpuiRoot {
         cx: &mut gpui::Context<Self>,
     ) -> gpui::AnyElement {
         let theme = &self.theme;
+        let reduce_fx = theme.reduce_effects;
         let t = i18n::t(self.lang);
         let fs_person_id = detail.person.person_id.clone();
         let is_local_person = crate::gui::is_local_person(&fs_person_id);
@@ -468,7 +469,7 @@ impl GpuiRoot {
                     .flex()
                     .flex_col()
                     .flex_none()
-                    .shadow_md();
+                    .when(!reduce_fx, |d| d.shadow_md());
 
                 panel = panel
                     .child(

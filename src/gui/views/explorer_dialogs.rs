@@ -1,6 +1,7 @@
-use gpui::{div, prelude::*, px};
+use gpui::{FontWeight, div, prelude::*, px};
 
 use crate::gui::messages::ExplorerMsg;
+use crate::gui::theme::ThemeMode;
 use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
@@ -10,6 +11,7 @@ impl GpuiRoot {
     ) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
+        let is_win95 = theme.mode == ThemeMode::Win95;
         let has_delete_confirm = self.explorer.person_delete_confirm.is_some();
         if has_delete_confirm {
             let _confirm_pid = self
@@ -17,70 +19,91 @@ impl GpuiRoot {
                 .person_delete_confirm
                 .clone()
                 .unwrap_or_default();
-            div()
-                .mb_2()
-                .p_3()
-                .bg(theme.tokens.colors.status.error.opacity(0.15))
-                .border_1()
-                .border_color(theme.tokens.colors.status.error.opacity(0.4))
-                .rounded(px(6.0))
-                .flex()
-                .flex_col()
-                .gap_2()
-                .child(
-                    div()
-                        .text_xs()
-                        .text_color(theme.tokens.colors.status.error)
-                        .child(t.delete_person_confirm),
-                )
-                .child(
-                    div()
-                        .flex()
-                        .gap_2()
-                        .child(
-                            div()
-                                .id("confirm_delete_yes")
-                                .px_3()
-                                .py_1()
-                                .bg(theme.tokens.colors.status.error)
-                                .text_xs()
-                                .text_color(theme.tokens.colors.text.inverse)
-                                .cursor_pointer()
-                                .rounded(px(4.0))
-                                .hover(|h| h.bg(theme.tokens.colors.status.error.opacity(0.8)))
-                                .child(t.yes_delete)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    let pid = this
-                                        .explorer
-                                        .person_delete_confirm
-                                        .clone()
-                                        .unwrap_or_default();
-                                    this.handle_message(ExplorerMsg::DeletePerson(pid), cx);
-                                })),
-                        )
-                        .child(
-                            div()
-                                .id("confirm_delete_no")
-                                .px_3()
-                                .py_1()
-                                .border_1()
-                                .border_color(theme.tokens.colors.border.default)
-                                .bg(theme.tokens.colors.bg.panel)
-                                .text_xs()
-                                .text_color(theme.tokens.colors.text.secondary)
-                                .cursor_pointer()
-                                .rounded(px(4.0))
-                                .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                                .child(t.cancel)
-                                .on_click(cx.listener(|this, _, _, cx| {
-                                    this.handle_message(
-                                        ExplorerMsg::DismissDeletePersonConfirm,
-                                        cx,
-                                    );
-                                })),
-                        ),
-                )
-                .into_any_element()
+
+            let yes_btn = w95_dialog_button_danger(theme, t.yes_delete)
+                .id("confirm_delete_yes")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    let pid = this
+                        .explorer
+                        .person_delete_confirm
+                        .clone()
+                        .unwrap_or_default();
+                    this.handle_message(ExplorerMsg::DeletePerson(pid), cx);
+                }));
+            let no_btn = w95_dialog_button(theme, t.cancel)
+                .id("confirm_delete_no")
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.handle_message(ExplorerMsg::DismissDeletePersonConfirm, cx);
+                }));
+
+            if is_win95 {
+                use crate::gui::theme::w95_raised_shadows;
+                div()
+                    .mb_2()
+                    .flex()
+                    .flex_col()
+                    .bg(theme.tokens.colors.bevel.face)
+                    .border_1()
+                    .border_color(theme.tokens.colors.bevel.dark_shadow)
+                    .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
+                    .child(
+                        // Title bar
+                        div()
+                            .w_full()
+                            .h(px(20.0))
+                            .px_1()
+                            .bg(theme.tokens.colors.accent.default)
+                            .flex()
+                            .items_center()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(theme.tokens.colors.text.inverse)
+                                    .child("Confirmar"),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .p_3()
+                            .flex()
+                            .flex_col()
+                            .gap_3()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.primary)
+                                    .child(t.delete_person_confirm),
+                            )
+                            .child(div().flex().gap_2().justify_end().child(yes_btn).child(no_btn)),
+                    )
+                    .into_any_element()
+            } else {
+                div()
+                    .mb_2()
+                    .p_3()
+                    .bg(theme.tokens.colors.status.error.opacity(0.15))
+                    .border_1()
+                    .border_color(theme.tokens.colors.status.error.opacity(0.4))
+                    .rounded(px(6.0))
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(theme.tokens.colors.status.error)
+                            .child(t.delete_person_confirm),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .gap_2()
+                            .child(yes_btn)
+                            .child(no_btn),
+                    )
+                    .into_any_element()
+            }
         } else {
             div().into_any_element()
         }
@@ -92,6 +115,7 @@ impl GpuiRoot {
         cx: &mut gpui::Context<Self>,
     ) -> gpui::AnyElement {
         let theme = &self.theme;
+        let reduce_fx = theme.reduce_effects;
         let t = i18n::t(self.lang);
         let rel_confirm = self.explorer.rel_delete_confirm.clone();
         let Some((ref _pid, ref rtype, ref rid)) = rel_confirm else {
@@ -112,98 +136,134 @@ impl GpuiRoot {
             .and_then(|p| p.name.clone())
             .unwrap_or_else(|| rid.clone());
 
-        let panel = div()
-            .id("rel_confirm_panel")
-            .w(px(320.0))
-            .p_4()
-            .bg(theme.tokens.colors.bg.panel)
-            .border_1()
-            .border_color(theme.tokens.colors.border.strong)
-            .rounded(px(8.0))
-            .shadow_lg()
-            .flex()
-            .flex_col()
-            .gap_3()
-            .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
-            .child(
-                div()
-                    .text_sm()
-                    .font_weight(gpui::FontWeight::MEDIUM)
-                    .text_color(theme.tokens.colors.text.primary)
-                    .child("Desvincular familiar"),
-            )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(theme.tokens.colors.text.secondary)
-                    .child(
-                        t.delete_rel_confirm
-                            .replacen("{}", rtype_label, 1)
-                            .replacen("{}", &rel_name, 1),
-                    ),
-            )
-            .child(
-                div()
-                    .flex()
-                    .gap_2()
-                    .justify_end()
-                    .child(
-                        div()
-                            .id("confirm_unlink_no")
-                            .px_3()
-                            .py_1()
-                            .border_1()
-                            .border_color(theme.tokens.colors.border.default)
-                            .bg(theme.tokens.colors.bg.app)
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.secondary)
-                            .cursor_pointer()
-                            .rounded(px(4.0))
-                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                            .child(t.cancel)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.handle_message(ExplorerMsg::DismissDeleteRelConfirm, cx);
-                            })),
-                    )
-                    .child(
-                        div()
-                            .id("confirm_unlink_yes")
-                            .px_3()
-                            .py_1()
-                            .bg(theme.tokens.colors.status.error)
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.inverse)
-                            .cursor_pointer()
-                            .rounded(px(4.0))
-                            .hover(|h| h.bg(theme.tokens.colors.status.error.opacity(0.8)))
-                            .child(t.yes_unlink)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if let Some((pid, rt, rid)) =
-                                    this.explorer.rel_delete_confirm.clone()
-                                {
-                                    this.handle_message(
-                                        ExplorerMsg::DeleteRel {
-                                            person_id: pid,
-                                            relation_type: rt,
-                                            related_person_id: rid,
-                                        },
-                                        cx,
-                                    );
-                                }
-                            })),
-                    ),
-            );
+        let is_win95 = theme.mode == ThemeMode::Win95;
 
+        let cancel_btn = w95_dialog_button(theme, t.cancel)
+            .id("confirm_unlink_no")
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.handle_message(ExplorerMsg::DismissDeleteRelConfirm, cx);
+            }));
+        let unlink_btn = w95_dialog_button_danger(theme, t.yes_unlink)
+            .id("confirm_unlink_yes")
+            .on_click(cx.listener(|this, _, _, cx| {
+                if let Some((pid, rt, rid)) = this.explorer.rel_delete_confirm.clone() {
+                    this.handle_message(
+                        ExplorerMsg::DeleteRel {
+                            person_id: pid,
+                            relation_type: rt,
+                            related_person_id: rid,
+                        },
+                        cx,
+                    );
+                }
+            }));
+
+        let panel = if is_win95 {
+            use crate::gui::theme::w95_raised_shadows;
+            div()
+                .id("rel_confirm_panel")
+                .w(px(320.0))
+                .flex()
+                .flex_col()
+                .bg(theme.tokens.colors.bevel.face)
+                .border_1()
+                .border_color(theme.tokens.colors.bevel.dark_shadow)
+                .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
+                .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
+                .child(
+                    div()
+                        .w_full()
+                        .h(px(20.0))
+                        .px_1()
+                        .bg(theme.tokens.colors.accent.default)
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(
+                            div()
+                                .text_xs()
+                                .font_weight(gpui::FontWeight::BOLD)
+                                .text_color(theme.tokens.colors.text.inverse)
+                                .child("Desvincular familiar"),
+                        )
+                        .child(w95_titlebar_close_btn(theme).id("rel_confirm_title_x").on_click(
+                            cx.listener(|this, _, _, cx| {
+                                this.handle_message(ExplorerMsg::DismissDeleteRelConfirm, cx);
+                            }),
+                        )),
+                )
+                .child(
+                    div()
+                        .p_4()
+                        .flex()
+                        .flex_col()
+                        .gap_3()
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.primary)
+                                .child(
+                                    t.delete_rel_confirm
+                                        .replacen("{}", rtype_label, 1)
+                                        .replacen("{}", &rel_name, 1),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .gap_2()
+                                .justify_end()
+                                .child(cancel_btn)
+                                .child(unlink_btn),
+                        ),
+                )
+        } else {
+            div()
+                .id("rel_confirm_panel")
+                .w(px(320.0))
+                .p_4()
+                .bg(theme.tokens.colors.bg.panel)
+                .border_1()
+                .border_color(theme.tokens.colors.border.strong)
+                .rounded(px(8.0))
+                .when(!reduce_fx, |d| d.shadow_lg())
+                .flex()
+                .flex_col()
+                .gap_3()
+                .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(gpui::FontWeight::MEDIUM)
+                        .text_color(theme.tokens.colors.text.primary)
+                        .child("Desvincular familiar"),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.tokens.colors.text.secondary)
+                        .child(
+                            t.delete_rel_confirm
+                                .replacen("{}", rtype_label, 1)
+                                .replacen("{}", &rel_name, 1),
+                        ),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .gap_2()
+                        .justify_end()
+                        .child(cancel_btn)
+                        .child(unlink_btn),
+                )
+        };
+
+        let backdrop_alpha = if is_win95 { 0.15 } else { 0.4 };
         let backdrop = div()
             .id("rel_confirm_backdrop")
             .absolute()
             .inset_0()
-            .bg(gpui::Hsla {
-                h: 0.0,
-                s: 0.0,
-                l: 0.0,
-                a: 0.4,
-            })
+            .bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: backdrop_alpha })
             .on_click(cx.listener(|this, _, _, cx| {
                 this.handle_message(ExplorerMsg::DismissDeleteRelConfirm, cx);
             }));
@@ -218,4 +278,64 @@ impl GpuiRoot {
             .child(div().relative().child(panel))
             .into_any_element()
     }
+}
+
+// ── W95 dialog helpers ────────────────────────────────────────────────────────
+
+fn w95_dialog_button(theme: &crate::gui::theme::AppTheme, label: &'static str) -> gpui::Div {
+    use crate::gui::theme::w95_raised_shadows;
+    div()
+        .px_3()
+        .py_1()
+        .min_w(px(70.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_xs()
+        .bg(theme.tokens.colors.bevel.face)
+        .border_1()
+        .border_color(theme.tokens.colors.bevel.face)
+        .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
+        .text_color(theme.tokens.colors.text.primary)
+        .cursor_pointer()
+        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+        .child(label)
+}
+
+fn w95_dialog_button_danger(theme: &crate::gui::theme::AppTheme, label: &'static str) -> gpui::Div {
+    use crate::gui::theme::w95_raised_shadows;
+    div()
+        .px_3()
+        .py_1()
+        .min_w(px(70.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_xs()
+        .bg(theme.tokens.colors.bevel.face)
+        .border_1()
+        .border_color(theme.tokens.colors.bevel.face)
+        .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
+        .text_color(theme.tokens.colors.status.error)
+        .cursor_pointer()
+        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+        .child(label)
+}
+
+pub(crate) fn w95_titlebar_close_btn(theme: &crate::gui::theme::AppTheme) -> gpui::Div {
+    use crate::gui::theme::w95_raised_shadows;
+    div()
+        .w(px(16.0))
+        .h(px(14.0))
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_xs()
+        .bg(theme.tokens.colors.bevel.face)
+        .border_1()
+        .border_color(theme.tokens.colors.bevel.dark_shadow)
+        .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
+        .text_color(theme.tokens.colors.text.primary)
+        .cursor_pointer()
+        .child("✕")
 }

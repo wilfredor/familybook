@@ -20,6 +20,7 @@ const CHROM_ORDER: &[&str] = &[
 impl GpuiRoot {
     pub(crate) fn render_dna_compare(&mut self, cx: &mut gpui::Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
+        let reduce_fx = theme.reduce_effects;
         let t = i18n::t(self.lang);
         let c_bg = theme.tokens.colors.bg.app;
         let c_panel = theme.tokens.colors.bg.panel;
@@ -141,7 +142,7 @@ impl GpuiRoot {
                 .border_1()
                 .border_color(c_border)
                 .rounded(px(6.0))
-                .shadow_md()
+                .when(!reduce_fx, |d| d.shadow_md())
                 .overflow_hidden()
                 .flex()
                 .flex_col()

@@ -158,6 +158,7 @@ impl GpuiRoot {
 
     pub(crate) fn render_tree_search_header(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
+        let reduce_fx = theme.reduce_effects;
         let t = i18n::t(self.lang);
         let tree_search_query = self.tree_search_input.read(cx).content().trim().to_string();
         let tree_search_matches =
@@ -199,7 +200,7 @@ impl GpuiRoot {
                 .border_1()
                 .border_color(theme.tokens.colors.border.default)
                 .bg(theme.tokens.colors.bg.app)
-                .shadow_md()
+                .when(!reduce_fx, |d| d.shadow_md())
                 .rounded(px(6.0));
             for (idx, person) in tree_search_matches.iter().enumerate() {
                 let pid = person.person_id.clone();
@@ -230,6 +231,7 @@ impl GpuiRoot {
 
     pub(crate) fn render_tree_selected_info(&self) -> gpui::AnyElement {
         let theme = &self.theme;
+        let reduce_fx = theme.reduce_effects;
         // Selected person info panel (bottom left)
         if let Some(pid) = &self.explorer.selected_person_id {
             let person_name = self
@@ -267,7 +269,7 @@ impl GpuiRoot {
                     theme.tokens.colors.bg.selected
                 })
                 .rounded(px(if theme.mode == crate::gui::theme::ThemeMode::Win95 { 0.0 } else { 8.0 }))
-                .shadow_sm()
+                .when(!reduce_fx, |d| d.shadow_sm())
                 .flex()
                 .flex_col()
                 .gap_0p5()

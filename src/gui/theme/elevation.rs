@@ -30,9 +30,13 @@ impl ElevationIndex {
 
     /// Apply elevation styling (background + shadow) to a styled element
     pub fn apply<T: Styled>(self, element: T, cx: &gpui::App) -> T {
+        let theme = cx.theme();
         let bg = self.bg(cx);
         let themed = element.bg(bg);
 
+        if theme.reduce_effects {
+            return themed;
+        }
         match self {
             ElevationIndex::ElevatedSurface => themed.shadow_sm(),
             ElevationIndex::ModalSurface => themed.shadow_lg(),

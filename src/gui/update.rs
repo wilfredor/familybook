@@ -845,6 +845,11 @@ impl GpuiRoot {
             }
 
             // ─── UI / Theme / Language / Settings ──────────────────────────────────
+            AppMessage::ToggleReduceEffects => {
+                self.theme.reduce_effects = !self.theme.reduce_effects;
+                cx.set_global(self.theme.clone());
+                cx.notify();
+            }
             AppMessage::ToggleTheme
             | AppMessage::SetTheme(_)
             | AppMessage::ToggleThemeCombo

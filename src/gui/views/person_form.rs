@@ -66,13 +66,36 @@ impl GpuiRoot {
         let death_date_validity = validate_date(&death_date_raw);
 
         // Clone theme colors/values needed for the card shell (used after mutable borrows)
-        let bg_overlay = self.theme.tokens.colors.bg.overlay;
-        let bg_app = self.theme.tokens.colors.bg.app;
-        let border_default = self.theme.tokens.colors.border.default;
-        let bg_panel = self.theme.tokens.colors.bg.panel;
-        let border_border = self.theme.tokens.colors.border.default;
+        let is_win95 = self.theme.mode == crate::gui::theme::ThemeMode::Win95;
+        let reduce_fx = self.theme.reduce_effects;
+        let bg_overlay = if is_win95 {
+            gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.15 }
+        } else {
+            self.theme.tokens.colors.bg.overlay
+        };
+        let bg_app = if is_win95 {
+            self.theme.tokens.colors.bevel.face
+        } else {
+            self.theme.tokens.colors.bg.app
+        };
+        let border_default = if is_win95 {
+            self.theme.tokens.colors.bevel.dark_shadow
+        } else {
+            self.theme.tokens.colors.border.default
+        };
+        let bg_panel = if is_win95 {
+            self.theme.tokens.colors.bevel.face
+        } else {
+            self.theme.tokens.colors.bg.panel
+        };
+        let border_border = border_default;
         let text_muted = self.theme.tokens.colors.text.muted;
         let text_disabled = self.theme.tokens.colors.text.disabled;
+        let w95_bevel_shadow = if is_win95 {
+            crate::gui::theme::w95_raised_shadows(&self.theme.tokens.colors.bevel)
+        } else {
+            vec![]
+        };
 
         // Section renders (require &mut cx)
         let living_row = render_living_row(&self.theme, living, cx);
@@ -182,15 +205,16 @@ impl GpuiRoot {
                             .bg(bg_app)
                             .border_1()
                             .border_color(border_default)
-                            .rounded(px(8.0))
-                            .shadow_lg()
+                            .rounded(px(if is_win95 { 0.0 } else { 8.0 }))
+                            .when(!is_win95 && !reduce_fx, |d| d.shadow_lg())
+                            .when(is_win95, |d| d.shadow(w95_bevel_shadow))
                             .overflow_hidden()
                             .child(header)
                             .child(
                                 div()
                                     .id("pf-body")
                                     .overflow_scroll()
-                                    .scrollbar_width(gpui::px(8.0))
+                                    .scrollbar_width(px(if is_win95 { 16.0 } else { 8.0 }))
                                     .p_4()
                                     .flex()
                                     .flex_col()
@@ -224,56 +248,90 @@ impl GpuiRoot {
         context_person_name: Option<String>,
     ) -> gpui::AnyElement {
         let theme = &self.theme;
+        let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
         let header_label = header_label.to_string();
-        div()
-            .flex()
-            .items_center()
-            .justify_between()
-            .px_4()
-            .py_2()
-            .border_b_1()
-            .border_color(theme.tokens.colors.border.default)
-            .bg(theme.tokens.colors.bg.panel)
-            .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap_0()
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(theme.tokens.colors.text.primary)
-                            .child(header_label),
-                    )
-                    .when_some(context_person_name, |d, pname| {
-                        d.child(
+
+        if is_win95 {
+            use crate::gui::views::explorer_dialogs::w95_titlebar_close_btn;
+            let title = if let Some(ref pname) = context_person_name {
+                format!("{header_label} — {pname}")
+            } else {
+                header_label
+            };
+            div()
+                .w_full()
+                .h(px(20.0))
+                .px_1()
+                .bg(theme.tokens.colors.accent.default)
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .text_xs()
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(theme.tokens.colors.text.inverse)
+                        .child(title),
+                )
+                .child(
+                    w95_titlebar_close_btn(theme)
+                        .id("pf-close-x")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.close_person_form(cx);
+                        })),
+                )
+                .into_any_element()
+        } else {
+            div()
+                .flex()
+                .items_center()
+                .justify_between()
+                .px_4()
+                .py_2()
+                .border_b_1()
+                .border_color(theme.tokens.colors.border.default)
+                .bg(theme.tokens.colors.bg.panel)
+                .child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_0()
+                        .child(
                             div()
-                                .text_xs()
-                                .text_color(theme.tokens.colors.accent.default)
-                                .child(format!("de {pname}")),
+                                .text_sm()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(theme.tokens.colors.text.primary)
+                                .child(header_label),
                         )
-                    }),
-            )
-            .child(
-                div()
-                    .id("pf-close-x")
-                    .w(px(20.0))
-                    .h(px(20.0))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded_full()
-                    .text_xs()
-                    .cursor_pointer()
-                    .text_color(theme.tokens.colors.text.muted)
-                    .hover(|h| h.text_color(theme.tokens.colors.status.error))
-                    .child("✕")
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.close_person_form(cx);
-                    })),
-            )
-            .into_any_element()
+                        .when_some(context_person_name, |d, pname| {
+                            d.child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.accent.default)
+                                    .child(format!("de {pname}")),
+                            )
+                        }),
+                )
+                .child(
+                    div()
+                        .id("pf-close-x")
+                        .w(px(20.0))
+                        .h(px(20.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_full()
+                        .text_xs()
+                        .cursor_pointer()
+                        .text_color(theme.tokens.colors.text.muted)
+                        .hover(|h| h.text_color(theme.tokens.colors.status.error))
+                        .child("✕")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.close_person_form(cx);
+                        })),
+                )
+                .into_any_element()
+        }
     }
 
     fn render_pf_gender_row(&mut self, cx: &mut Context<Self>, gender: &str) -> gpui::AnyElement {
@@ -282,106 +340,150 @@ impl GpuiRoot {
         let gender_m = gender == "M";
         let gender_f = gender == "F";
         let gender_u = gender == "U";
+        let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
 
-        div()
-            .flex()
-            .gap_1()
-            .child(
-                div()
-                    .id("pf-gender-m")
-                    .px_2()
-                    .py_0p5()
-                    .border_1()
-                    .rounded(px(4.0))
-                    .text_xs()
-                    .cursor_pointer()
-                    .border_color(if gender_m {
-                        theme.tokens.colors.accent.default
-                    } else {
-                        theme.tokens.colors.border.default
-                    })
-                    .bg(if gender_m {
-                        theme.tokens.colors.bg.selected
-                    } else {
-                        theme.tokens.colors.bg.panel
-                    })
-                    .text_color(if gender_m {
-                        theme.tokens.colors.accent.default
-                    } else {
-                        theme.tokens.colors.text.muted
-                    })
-                    .child(t.male)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        if let Some(s) = &mut this.explorer.person_form {
-                            s.gender = "M".to_string();
-                        }
-                        cx.notify();
-                    })),
-            )
-            .child(
-                div()
-                    .id("pf-gender-f")
-                    .px_2()
-                    .py_0p5()
-                    .border_1()
-                    .rounded(px(4.0))
-                    .text_xs()
-                    .cursor_pointer()
-                    .border_color(if gender_f {
-                        theme.tokens.colors.tech.code_inline
-                    } else {
-                        theme.tokens.colors.border.default
-                    })
-                    .bg(if gender_f {
-                        theme.tokens.colors.bg.selected
-                    } else {
-                        theme.tokens.colors.bg.panel
-                    })
-                    .text_color(if gender_f {
-                        theme.tokens.colors.tech.code_inline
-                    } else {
-                        theme.tokens.colors.text.muted
-                    })
-                    .child(t.female)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        if let Some(s) = &mut this.explorer.person_form {
-                            s.gender = "F".to_string();
-                        }
-                        cx.notify();
-                    })),
-            )
-            .child(
-                div()
-                    .id("pf-gender-u")
-                    .px_2()
-                    .py_0p5()
-                    .border_1()
-                    .rounded(px(4.0))
-                    .text_xs()
-                    .cursor_pointer()
-                    .border_color(if gender_u {
-                        theme.tokens.colors.status.success
-                    } else {
-                        theme.tokens.colors.border.default
-                    })
-                    .bg(if gender_u {
-                        theme.tokens.colors.status.success.opacity(0.1)
-                    } else {
-                        theme.tokens.colors.bg.panel
-                    })
-                    .text_color(if gender_u {
-                        theme.tokens.colors.status.success
-                    } else {
-                        theme.tokens.colors.text.muted
-                    })
-                    .child(t.gender_unknown)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        if let Some(s) = &mut this.explorer.person_form {
-                            s.gender = "U".to_string();
-                        }
-                        cx.notify();
-                    })),
-            )
-            .into_any_element()
+        if is_win95 {
+            use crate::gui::ui::forms::radio;
+
+            let radio_m = radio(theme, gender_m, t.male)
+                .id("pf-gender-m")
+                .cursor_pointer()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if let Some(s) = &mut this.explorer.person_form {
+                        s.gender = "M".to_string();
+                    }
+                    cx.notify();
+                }));
+
+            let radio_f = radio(theme, gender_f, t.female)
+                .id("pf-gender-f")
+                .cursor_pointer()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if let Some(s) = &mut this.explorer.person_form {
+                        s.gender = "F".to_string();
+                    }
+                    cx.notify();
+                }));
+
+            let radio_u = radio(theme, gender_u, t.gender_unknown)
+                .id("pf-gender-u")
+                .cursor_pointer()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    if let Some(s) = &mut this.explorer.person_form {
+                        s.gender = "U".to_string();
+                    }
+                    cx.notify();
+                }));
+
+            div()
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(radio_m)
+                .child(radio_f)
+                .child(radio_u)
+                .into_any_element()
+        } else {
+            div()
+                .flex()
+                .gap_1()
+                .child(
+                    div()
+                        .id("pf-gender-m")
+                        .px_2()
+                        .py_0p5()
+                        .border_1()
+                        .rounded(px(4.0))
+                        .text_xs()
+                        .cursor_pointer()
+                        .border_color(if gender_m {
+                            theme.tokens.colors.accent.default
+                        } else {
+                            theme.tokens.colors.border.default
+                        })
+                        .bg(if gender_m {
+                            theme.tokens.colors.bg.selected
+                        } else {
+                            theme.tokens.colors.bg.panel
+                        })
+                        .text_color(if gender_m {
+                            theme.tokens.colors.accent.default
+                        } else {
+                            theme.tokens.colors.text.muted
+                        })
+                        .child(t.male)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if let Some(s) = &mut this.explorer.person_form {
+                                s.gender = "M".to_string();
+                            }
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    div()
+                        .id("pf-gender-f")
+                        .px_2()
+                        .py_0p5()
+                        .border_1()
+                        .rounded(px(4.0))
+                        .text_xs()
+                        .cursor_pointer()
+                        .border_color(if gender_f {
+                            theme.tokens.colors.tech.code_inline
+                        } else {
+                            theme.tokens.colors.border.default
+                        })
+                        .bg(if gender_f {
+                            theme.tokens.colors.bg.selected
+                        } else {
+                            theme.tokens.colors.bg.panel
+                        })
+                        .text_color(if gender_f {
+                            theme.tokens.colors.tech.code_inline
+                        } else {
+                            theme.tokens.colors.text.muted
+                        })
+                        .child(t.female)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if let Some(s) = &mut this.explorer.person_form {
+                                s.gender = "F".to_string();
+                            }
+                            cx.notify();
+                        })),
+                )
+                .child(
+                    div()
+                        .id("pf-gender-u")
+                        .px_2()
+                        .py_0p5()
+                        .border_1()
+                        .rounded(px(4.0))
+                        .text_xs()
+                        .cursor_pointer()
+                        .border_color(if gender_u {
+                            theme.tokens.colors.status.success
+                        } else {
+                            theme.tokens.colors.border.default
+                        })
+                        .bg(if gender_u {
+                            theme.tokens.colors.status.success.opacity(0.1)
+                        } else {
+                            theme.tokens.colors.bg.panel
+                        })
+                        .text_color(if gender_u {
+                            theme.tokens.colors.status.success
+                        } else {
+                            theme.tokens.colors.text.muted
+                        })
+                        .child(t.gender_unknown)
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            if let Some(s) = &mut this.explorer.person_form {
+                                s.gender = "U".to_string();
+                            }
+                            cx.notify();
+                        })),
+                )
+                .into_any_element()
+        }
     }
 }

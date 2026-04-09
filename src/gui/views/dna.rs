@@ -7,6 +7,7 @@ use crate::gui::{GpuiRoot, i18n};
 impl GpuiRoot {
     pub(crate) fn render_dna(&mut self, cx: &mut Context<Self>) -> gpui::AnyElement {
         let theme = &self.theme;
+        let reduce_fx = theme.reduce_effects;
         let t = i18n::t(self.lang);
         let loaded = self.dna.loaded;
         let loading = self.dna.loading;
@@ -382,7 +383,7 @@ impl GpuiRoot {
                         .border_color(c_border)
                         .bg(c_bg_panel)
                         .rounded(px(4.0))
-                        .shadow_md()
+                        .when(!reduce_fx, |d| d.shadow_md())
                         .flex()
                         .flex_col()
                         .w(px(260.0))
@@ -610,7 +611,7 @@ impl GpuiRoot {
                 .flex()
                 .flex_col()
                 .w(px(160.0))
-                .shadow_md();
+                .when(!reduce_fx, |d| d.shadow_md());
             for (idx, label) in secondary_tabs {
                 let is_active = tab == idx;
                 od = od.child(
@@ -649,7 +650,7 @@ impl GpuiRoot {
                     .border_color(c_border)
                     .bg(c_bg_panel)
                     .rounded(px(4.0))
-                    .shadow_md()
+                    .when(!reduce_fx, |d| d.shadow_md())
                     .flex()
                     .flex_col()
                     .w(px(260.0))
@@ -762,7 +763,7 @@ impl GpuiRoot {
                     .border_color(c_border)
                     .bg(c_bg_panel)
                     .rounded(px(4.0))
-                    .shadow_md()
+                    .when(!reduce_fx, |d| d.shadow_md())
                     .flex()
                     .flex_col()
                     .w(px(260.0))

@@ -11,6 +11,7 @@ impl GpuiRoot {
         _theme: &AppTheme,
         cx: &mut gpui::Context<GpuiRoot>,
     ) -> gpui::AnyElement {
+        let reduce_fx = self.theme.reduce_effects;
         let preview = &pending.preview;
         let resolutions = self.gedcom_conflict_resolutions.clone();
 
@@ -159,7 +160,7 @@ impl GpuiRoot {
             .border_1()
             .border_color(rgb(0x373E47))
             .p_5()
-            .shadow_xl()
+            .when(!reduce_fx, |d| d.shadow_xl())
             .flex()
             .flex_col()
             .child(

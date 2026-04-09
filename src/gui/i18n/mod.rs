@@ -208,6 +208,8 @@ pub struct Translations {
     pub settings_go_to_tree_desc: &'static str,
     pub language_label: &'static str,
     pub settings_language_desc: &'static str,
+    pub settings_reduce_effects: &'static str,
+    pub settings_reduce_effects_desc: &'static str,
     pub language_es: &'static str,
     pub language_en: &'static str,
     pub theme_dark: &'static str,

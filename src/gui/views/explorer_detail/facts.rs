@@ -305,6 +305,7 @@ impl GpuiRoot {
         }
 
         let theme = &self.theme;
+        let reduce_fx = theme.reduce_effects;
         let is_edit = self.explorer.fact_editor.editing_id.is_some();
         let title = if is_edit {
             "Editar evento"
@@ -377,7 +378,7 @@ impl GpuiRoot {
                     .p_6()
                     .rounded_lg()
                     .bg(theme.tokens.colors.bg.panel)
-                    .shadow_lg()
+                    .when(!reduce_fx, |d| d.shadow_lg())
                     .border_1()
                     .border_color(theme.tokens.colors.border.default)
                     .child(
