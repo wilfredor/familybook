@@ -11,6 +11,7 @@ impl GpuiRoot {
     ) -> gpui::Div {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
+        let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
         let fs_person_id = detail.person.person_id.clone();
         let is_local_person = crate::gui::is_local_person(&fs_person_id);
         let fs_connected = self.fs.fs_connected;
@@ -201,8 +202,8 @@ impl GpuiRoot {
                                         d.child(
                                             div()
                                                 .px_1()
-                                                .rounded(px(3.0))
-                                                .bg(theme.tokens.colors.status.success.opacity(0.1))
+                                                .rounded(px(if is_win95 { 0.0 } else { 3.0 }))
+                                                .bg(theme.tokens.colors.status.success.opacity(if is_win95 { 0.0 } else { 0.1 }))
                                                 .text_color(theme.tokens.colors.status.success)
                                                 .child(t.local_label),
                                         )
@@ -211,9 +212,17 @@ impl GpuiRoot {
                                         d.child(
                                             div()
                                                 .px_1()
-                                                .rounded(px(3.0))
-                                                .bg(theme.tokens.colors.bg.selected)
-                                                .text_color(theme.tokens.colors.accent.default)
+                                                .rounded(px(if is_win95 { 0.0 } else { 3.0 }))
+                                                .bg(if is_win95 {
+                                                    theme.tokens.colors.bevel.face
+                                                } else {
+                                                    theme.tokens.colors.bg.selected
+                                                })
+                                                .text_color(if is_win95 {
+                                                    theme.tokens.colors.text.primary
+                                                } else {
+                                                    theme.tokens.colors.accent.default
+                                                })
                                                 .child(t.col_fs_label),
                                         )
                                     })
@@ -221,8 +230,8 @@ impl GpuiRoot {
                                         d.child(
                                             div()
                                                 .px_1()
-                                                .rounded(px(3.0))
-                                                .bg(theme.tokens.colors.status.warning.opacity(0.1))
+                                                .rounded(px(if is_win95 { 0.0 } else { 3.0 }))
+                                                .bg(theme.tokens.colors.status.warning.opacity(if is_win95 { 0.0 } else { 0.1 }))
                                                 .text_color(theme.tokens.colors.status.warning)
                                                 .child(t.not_synced),
                                         )

@@ -276,37 +276,43 @@ impl GpuiRoot {
         let theme = &self.theme;
         let label = section.label(i18n::t(self.lang));
         let is_selected = !search_active && self.layout.settings_section == section;
-        let selected_bg = theme.tokens.colors.bg.selected.opacity(0.44);
-        let selected_border = theme.tokens.colors.border.selected.opacity(0.55);
-        let accent = if is_selected {
-            theme.tokens.colors.accent.default
+        let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
+
+        let (selected_bg, selected_text, accent_indicator) = if is_win95 && is_selected {
+            (
+                theme.tokens.colors.tech.list_row_selected,
+                theme.tokens.colors.text.inverse,
+                theme.tokens.colors.text.inverse,
+            )
+        } else if is_selected {
+            (
+                theme.tokens.colors.bg.selected.opacity(0.44),
+                theme.tokens.colors.text.primary,
+                theme.tokens.colors.accent.default,
+            )
         } else {
-            theme.tokens.colors.border.muted.opacity(0.0)
+            (
+                theme.tokens.colors.bg.panel.opacity(0.0),
+                theme.tokens.colors.text.secondary,
+                theme.tokens.colors.border.muted.opacity(0.0),
+            )
         };
 
-        div()
+        let mut row = div()
             .id(("settings_nav", section.index()))
             .h(px(30.0))
             .w_full()
             .px_2()
-            .rounded(px(6.0))
+            .rounded(px(if is_win95 { 0.0 } else { 6.0 }))
             .border_1()
-            .border_color(if is_selected {
-                selected_border
+            .border_color(if is_selected && !is_win95 {
+                theme.tokens.colors.border.selected.opacity(0.55)
             } else {
                 theme.tokens.colors.border.muted.opacity(0.0)
             })
-            .bg(if is_selected {
-                selected_bg
-            } else {
-                theme.tokens.colors.bg.panel.opacity(0.0)
-            })
+            .bg(selected_bg)
             .text_xs()
-            .text_color(if is_selected {
-                theme.tokens.colors.text.primary
-            } else {
-                theme.tokens.colors.text.secondary
-            })
+            .text_color(selected_text)
             .flex()
             .items_center()
             .gap_2()
@@ -314,8 +320,15 @@ impl GpuiRoot {
             .hover(|this| {
                 this.bg(theme.tokens.colors.bg.hover)
                     .text_color(theme.tokens.colors.text.primary)
-            })
-            .child(div().w(px(2.0)).h(px(14.0)).rounded_full().bg(accent))
+            });
+
+        let indicator = if is_win95 {
+            div().w(px(2.0)).h(px(14.0)).bg(accent_indicator)
+        } else {
+            div().w(px(2.0)).h(px(14.0)).rounded_full().bg(accent_indicator)
+        };
+
+        row.child(indicator)
             .child(div().min_w_0().child(label))
             .on_click(window.listener_for(root, move |this, _, _, cx| {
                 this.layout.settings_section = section;
@@ -481,16 +494,17 @@ impl GpuiRoot {
                 cx.stop_propagation();
             });
 
-        let panel = div()
+        let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
+
+        let mut panel = div()
             .id("settings_panel")
             .relative()
             .w(px(900.0))
             .h(px(640.0))
             .overflow_hidden()
-            .rounded(px(8.0))
+            .rounded(px(if is_win95 { 0.0 } else { 8.0 }))
             .border_1()
             .border_color(theme.tokens.colors.border.strong)
-            .shadow_lg()
             // Absorb all clicks and scrolls inside the panel so they never reach the backdrop
             .on_click(window.listener_for(root, |_, _, _, cx| {
                 cx.stop_propagation();
@@ -499,6 +513,13 @@ impl GpuiRoot {
                 cx.stop_propagation();
             })
             .child(self.render_settings(root, window, cx));
+
+        if !is_win95 {
+            panel = panel.shadow_lg();
+        } else {
+            use crate::gui::theme::w95_raised_shadows;
+            panel = panel.shadow(w95_raised_shadows(&theme.tokens.colors.bevel));
+        }
 
         div()
             .absolute()

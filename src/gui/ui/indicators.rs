@@ -77,39 +77,56 @@ pub fn inline_message(
     text: impl Into<SharedString>,
     variant: BadgeVariant,
 ) -> Div {
-    let (bg, border, text_color) = match variant {
-        BadgeVariant::Neutral => (
-            theme.tokens.colors.bg.panel_muted,
-            theme.tokens.colors.border.default,
-            theme.tokens.colors.text.secondary,
-        ),
-        BadgeVariant::Info => (
-            theme.tokens.colors.status.info.opacity(0.14),
-            theme.tokens.colors.status.info.opacity(0.5),
-            theme.tokens.colors.status.info,
-        ),
-        BadgeVariant::Success => (
-            theme.tokens.colors.status.success.opacity(0.14),
-            theme.tokens.colors.status.success.opacity(0.5),
-            theme.tokens.colors.status.success,
-        ),
-        BadgeVariant::Warning => (
-            theme.tokens.colors.status.warning.opacity(0.14),
-            theme.tokens.colors.status.warning.opacity(0.5),
-            theme.tokens.colors.status.warning,
-        ),
-        BadgeVariant::Error => (
-            theme.tokens.colors.status.error.opacity(0.14),
-            theme.tokens.colors.status.error.opacity(0.5),
-            theme.tokens.colors.status.error,
-        ),
+    let is_win95 = theme.mode == ThemeMode::Win95;
+
+    let (bg, border, text_color) = if is_win95 {
+        let status_text = match variant {
+            BadgeVariant::Neutral => theme.tokens.colors.text.secondary,
+            BadgeVariant::Info => theme.tokens.colors.status.info,
+            BadgeVariant::Success => theme.tokens.colors.status.success,
+            BadgeVariant::Warning => theme.tokens.colors.status.warning,
+            BadgeVariant::Error => theme.tokens.colors.status.error,
+        };
+        (
+            theme.tokens.colors.bevel.face,
+            theme.tokens.colors.bevel.dark_shadow,
+            status_text,
+        )
+    } else {
+        match variant {
+            BadgeVariant::Neutral => (
+                theme.tokens.colors.bg.panel_muted,
+                theme.tokens.colors.border.default,
+                theme.tokens.colors.text.secondary,
+            ),
+            BadgeVariant::Info => (
+                theme.tokens.colors.status.info.opacity(0.14),
+                theme.tokens.colors.status.info.opacity(0.5),
+                theme.tokens.colors.status.info,
+            ),
+            BadgeVariant::Success => (
+                theme.tokens.colors.status.success.opacity(0.14),
+                theme.tokens.colors.status.success.opacity(0.5),
+                theme.tokens.colors.status.success,
+            ),
+            BadgeVariant::Warning => (
+                theme.tokens.colors.status.warning.opacity(0.14),
+                theme.tokens.colors.status.warning.opacity(0.5),
+                theme.tokens.colors.status.warning,
+            ),
+            BadgeVariant::Error => (
+                theme.tokens.colors.status.error.opacity(0.14),
+                theme.tokens.colors.status.error.opacity(0.5),
+                theme.tokens.colors.status.error,
+            ),
+        }
     };
 
     div()
         .w_full()
         .px_2()
         .py_1()
-        .rounded(px(theme.tokens.density.radius.sm))
+        .rounded(px(if is_win95 { 0.0 } else { theme.tokens.density.radius.sm }))
         .border_1()
         .border_color(border)
         .bg(bg)

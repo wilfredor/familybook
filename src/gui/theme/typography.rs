@@ -61,7 +61,7 @@ impl TypographyTokens {
     pub fn windows95() -> Self {
         Self {
             family: FontFamilyTokens {
-                ui: "MS Sans Serif",
+                ui: "Arial",
                 mono: "Courier New",
             },
             size: FontSizeTokens {

@@ -159,11 +159,17 @@ pub fn list_row(theme: &AppTheme, selected: bool, selected_inactive: bool, disab
                 .text_color(theme.tokens.colors.text.primary)
         });
 
+    let is_win95 = theme.mode == ThemeMode::Win95;
+
     if selected {
         base = base
             .bg(theme.tokens.colors.tech.list_row_selected)
             .border_color(theme.tokens.colors.border.selected)
-            .text_color(theme.tokens.colors.text.primary);
+            .text_color(if is_win95 {
+                theme.tokens.colors.text.inverse
+            } else {
+                theme.tokens.colors.text.primary
+            });
     }
 
     if selected_inactive {

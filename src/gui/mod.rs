@@ -120,7 +120,6 @@ pub(crate) const MAX_ZOOM: f32 = 2.8;
 pub(crate) const NAME_MAX_CHARS: usize = 40;
 pub(crate) const NAME_LINE_CHARS: usize = 20;
 pub(crate) const SIDEBAR_WIDTH: f32 = 0.0;
-pub(crate) const ZED_UI_FONT: &str = "SF Pro Text";
 pub(crate) const ZED_MONO_FONT: &str = "SF Mono";
 pub(crate) const FS_CONFIG_FILENAME: &str = "env.familysearch.beta";
 #[allow(dead_code)] // used only in fs_config tests

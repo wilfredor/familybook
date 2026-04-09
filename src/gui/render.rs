@@ -46,7 +46,7 @@ impl Render for GpuiRoot {
             .min_h(px(0.0))
             .flex()
             .flex_row()
-            .font_family(ZED_UI_FONT)
+            .font_family(t.tokens.typography.family.ui)
             .line_height(px(18.0))
             .text_color(t.tokens.colors.text.primary)
             .child(
