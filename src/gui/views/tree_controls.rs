@@ -500,7 +500,6 @@ fn layout_option<F>(
 where
     F: Fn(&gpui::ClickEvent, &mut gpui::Window, &mut gpui::App) + 'static,
 {
-    let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
     div()
         .id(("tree_layout_opt", idx))
         .px(px(10.0))

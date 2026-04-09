@@ -163,11 +163,10 @@ impl GpuiRoot {
         bg: gpui::Hsla,
         fg: gpui::Hsla,
     ) -> gpui::AnyElement {
-        let is_win95 = self.theme.mode == ThemeMode::Win95;
         div()
             .px_2()
             .py_0p5()
-            .rounded(px(if is_win95 { 0.0 } else { 999.0 }))
+            .rounded(self.theme.corner(999.0))
             .bg(bg)
             .text_xs()
             .font_weight(FontWeight::MEDIUM)
