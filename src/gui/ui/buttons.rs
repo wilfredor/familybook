@@ -85,17 +85,17 @@ pub fn button(
 
     base = match variant {
         ButtonVariant::Primary => {
-            let mut btn = base
-                .bg(theme.tokens.colors.bevel.face)
-                .text_color(theme.tokens.colors.text.primary)
-                .hover(|this| this.bg(theme.tokens.colors.bg.hover));
-            if theme.mode != ThemeMode::Win95 {
-                btn = btn
-                    .bg(theme.tokens.colors.accent.default.opacity(0.16))
+            if theme.mode == ThemeMode::Win95 {
+                base.bg(theme.tokens.colors.bevel.face)
+                    .border_color(theme.tokens.colors.bevel.face)
+                    .text_color(theme.tokens.colors.text.primary)
+                    .hover(|this| this.bg(theme.tokens.colors.bg.hover))
+            } else {
+                base.bg(theme.tokens.colors.accent.default.opacity(0.16))
                     .border_color(theme.tokens.colors.accent.default.opacity(0.42))
-                    .hover(|this| this.bg(theme.tokens.colors.accent.default.opacity(0.24)));
+                    .text_color(theme.tokens.colors.text.primary)
+                    .hover(|this| this.bg(theme.tokens.colors.accent.default.opacity(0.24)))
             }
-            btn
         }
         ButtonVariant::Secondary => {
             let mut btn = base
