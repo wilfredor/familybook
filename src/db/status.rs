@@ -121,10 +121,12 @@ pub fn get_lifespan_histogram(
 pub fn get_surname_counts(conn: &Connection) -> Result<Vec<(String, usize)>> {
     let mut stmt = conn
         .prepare(
-            "SELECT surname, COUNT(*) AS cnt
-             FROM persons
-             WHERE surname IS NOT NULL AND TRIM(surname) != ''
-             GROUP BY surname
+            "SELECT pn.surname, COUNT(DISTINCT pn.person_id) AS cnt
+             FROM person_names pn
+             WHERE pn.preferred = 1
+               AND pn.surname IS NOT NULL
+               AND TRIM(pn.surname) != ''
+             GROUP BY pn.surname
              ORDER BY cnt DESC
              LIMIT 15",
         )
