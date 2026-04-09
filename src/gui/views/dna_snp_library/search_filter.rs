@@ -86,7 +86,7 @@ pub fn render_search_filter(
                         .id("snplib_cat_all")
                         .px_2()
                         .py_1()
-                        .rounded(px(3.0))
+                        .rounded(theme.corner(3.0))
                         .text_xs()
                         .cursor_pointer()
                         .when(cat_all, |d| {
@@ -108,7 +108,7 @@ pub fn render_search_filter(
                         .id("snplib_cat_health")
                         .px_2()
                         .py_1()
-                        .rounded(px(3.0))
+                        .rounded(theme.corner(3.0))
                         .text_xs()
                         .cursor_pointer()
                         .when(cat_health, |d| {
@@ -130,7 +130,7 @@ pub fn render_search_filter(
                         .id("snplib_cat_physical")
                         .px_2()
                         .py_1()
-                        .rounded(px(3.0))
+                        .rounded(theme.corner(3.0))
                         .text_xs()
                         .cursor_pointer()
                         .when(cat_physical, |d| {
@@ -155,7 +155,7 @@ pub fn render_search_filter(
                         .id("snplib_cat_behavior")
                         .px_2()
                         .py_1()
-                        .rounded(px(3.0))
+                        .rounded(theme.corner(3.0))
                         .text_xs()
                         .cursor_pointer()
                         .when(cat_behavior, |d| {

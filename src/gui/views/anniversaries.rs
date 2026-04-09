@@ -231,10 +231,6 @@ fn anniversary_row(
         .px_2()
         .py_1()
         .rounded(px(4.0))
-        .bg(c_panel)
-        .border_1()
-        .border_color(c_border)
-        .hover(|h| h.bg(c_muted))
         .child(
             div()
                 .w(px(8.0))

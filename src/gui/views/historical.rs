@@ -469,13 +469,13 @@ impl GpuiRoot {
                                     .w(px(bar_w))
                                     .h(px(6.0))
                                     .bg(theme.tokens.colors.border.default)
-                                    .rounded(px(3.0))
+                                    .rounded(theme.corner(3.0))
                                     .child(
                                         div()
                                             .w(px(fill_w))
                                             .h(px(6.0))
                                             .bg(theme.tokens.colors.accent.default)
-                                            .rounded(px(3.0)),
+                                            .rounded(theme.corner(3.0)),
                                     ),
                             ),
                     )

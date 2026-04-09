@@ -201,7 +201,7 @@ impl GpuiRoot {
                 .border_color(theme.tokens.colors.border.default)
                 .bg(theme.tokens.colors.bg.app)
                 .when(!reduce_fx, |d| d.shadow_md())
-                .rounded(px(6.0));
+                .rounded(theme.corner(6.0));
             for (idx, person) in tree_search_matches.iter().enumerate() {
                 let pid = person.person_id.clone();
                 let label = person
@@ -268,7 +268,7 @@ impl GpuiRoot {
                 } else {
                     theme.tokens.colors.bg.selected
                 })
-                .rounded(px(if theme.mode == crate::gui::theme::ThemeMode::Win95 { 0.0 } else { 8.0 }))
+                .rounded(theme.corner(8.0))
                 .when(!reduce_fx, |d| d.shadow_sm())
                 .flex()
                 .flex_col()

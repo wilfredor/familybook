@@ -133,7 +133,7 @@ impl GpuiRoot {
                                         .px_2()
                                         .py_0p5()
                                         .border_1()
-                                        .rounded(px(4.0))
+                                        .rounded(theme.corner(4.0))
                                         .text_xs()
                                         .cursor_pointer()
                                         .border_color(if edit_gender == "M" {
@@ -163,7 +163,7 @@ impl GpuiRoot {
                                         .px_2()
                                         .py_0p5()
                                         .border_1()
-                                        .rounded(px(4.0))
+                                        .rounded(theme.corner(4.0))
                                         .text_xs()
                                         .cursor_pointer()
                                         .border_color(if edit_gender == "F" {
@@ -193,7 +193,7 @@ impl GpuiRoot {
                                         .px_2()
                                         .py_0p5()
                                         .border_1()
-                                        .rounded(px(4.0))
+                                        .rounded(theme.corner(4.0))
                                         .text_xs()
                                         .cursor_pointer()
                                         .border_color(
@@ -439,7 +439,7 @@ impl GpuiRoot {
                                 .bg(theme.tokens.colors.status.error.opacity(0.15))
                                 .border_1()
                                 .border_color(theme.tokens.colors.status.error.opacity(0.4))
-                                .rounded(px(4.0))
+                                .rounded(theme.corner(4.0))
                                 .text_xs()
                                 .text_color(theme.tokens.colors.status.error)
                                 .child(format!("✗ {msg}")),
@@ -455,7 +455,7 @@ impl GpuiRoot {
                                 .bg(theme.tokens.colors.status.warning.opacity(0.1))
                                 .border_1()
                                 .border_color(theme.tokens.colors.border.default)
-                                .rounded(px(4.0))
+                                .rounded(theme.corner(4.0))
                                 .text_xs()
                                 .text_color(theme.tokens.colors.status.warning)
                                 .child(format!("⚠ {msg}")),

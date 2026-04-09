@@ -62,7 +62,7 @@ impl GpuiRoot {
                     .id(("analysis_sub", idx as usize))
                     .px_2()
                     .py_1()
-                    .rounded(px(3.0))
+                    .rounded(theme.corner(3.0))
                     .text_xs()
                     .cursor_pointer()
                     .when(active, |d| d.bg(c_accent).text_color(c_inv))

@@ -55,7 +55,7 @@ impl GpuiRoot {
                     .id("matches_mode_table")
                     .px_2()
                     .py_1()
-                    .rounded(px(3.0))
+                    .rounded(theme.corner(3.0))
                     .text_xs()
                     .cursor_pointer()
                     .when(view_mode == 0, |d| d.bg(c_accent).text_color(c_inv))
@@ -75,7 +75,7 @@ impl GpuiRoot {
                     .id("matches_mode_painter")
                     .px_2()
                     .py_1()
-                    .rounded(px(3.0))
+                    .rounded(theme.corner(3.0))
                     .text_xs()
                     .cursor_pointer()
                     .when(view_mode == 1, |d| d.bg(c_accent).text_color(c_inv))
@@ -97,7 +97,7 @@ impl GpuiRoot {
                     .id("matches_mode_queue")
                     .px_2()
                     .py_1()
-                    .rounded(px(3.0))
+                    .rounded(theme.corner(3.0))
                     .text_xs()
                     .cursor_pointer()
                     .when(work_queue_mode, |d| d.bg(c_accent).text_color(c_inv))
@@ -118,7 +118,7 @@ impl GpuiRoot {
                     .id("matches_mode_x_dna")
                     .px_2()
                     .py_1()
-                    .rounded(px(3.0))
+                    .rounded(theme.corner(3.0))
                     .text_xs()
                     .cursor_pointer()
                     .when(x_dna_filter, |d| {
@@ -439,7 +439,7 @@ impl GpuiRoot {
                     div().w(px(32.0)).child(
                         div()
                             .px_1()
-                            .rounded(px(2.0))
+                            .rounded(theme.corner(2.0))
                             .bg(gpui::Rgba::from(rgb(s_color)))
                             .text_xs()
                             .text_color(gpui::Hsla::from(rgb(0xFFFFFFu32)))
@@ -712,7 +712,7 @@ impl GpuiRoot {
                         d.child(
                             div()
                                 .px_1()
-                                .rounded(px(2.0))
+                                .rounded(theme.corner(2.0))
                                 .bg(gpui::Rgba::from(rgb(s_color)))
                                 .text_xs()
                                 .text_color(gpui::Hsla::from(rgb(0xFFFFFFu32)))
@@ -899,12 +899,12 @@ impl GpuiRoot {
                                     div()
                                         .w(px(60.0))
                                         .h(px(6.0))
-                                        .rounded(px(3.0))
+                                        .rounded(theme.corner(3.0))
                                         .bg(c_border)
                                         .child(
                                             div()
                                                 .h_full()
-                                                .rounded(px(3.0))
+                                                .rounded(theme.corner(3.0))
                                                 .bg(c_success)
                                                 .w(gpui::relative(bar_pct)),
                                         ),

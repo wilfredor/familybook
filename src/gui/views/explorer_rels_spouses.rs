@@ -100,7 +100,7 @@ impl GpuiRoot {
                 .mt_1()
                 .p_2()
                 .bg(theme.tokens.colors.bg.panel_muted)
-                .rounded(px(3.0))
+                .rounded(theme.corner(3.0))
                 .flex()
                 .flex_col()
                 .gap_1()
@@ -141,7 +141,7 @@ impl GpuiRoot {
                         .gap_2()
                         .px_2()
                         .py_0p5()
-                        .rounded(px(3.0))
+                        .rounded(theme.corner(3.0))
                         .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                         .child(
                             div()
@@ -381,7 +381,7 @@ impl GpuiRoot {
                 .px_2()
                 .py_0p5()
                 .bg(theme.tokens.colors.bg.app)
-                .rounded(px(4.0))
+                .rounded(theme.corner(4.0))
                 .child(
                     div()
                         .id(SharedString::from(hover_row_id))

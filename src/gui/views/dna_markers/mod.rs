@@ -403,13 +403,13 @@ impl GpuiRoot {
                             .w_full()
                             .h(px(4.0))
                             .bg(c_bg_hover)
-                            .rounded(px(2.0))
+                            .rounded(theme.corner(2.0))
                             .child(
                                 div()
                                     .h_full()
                                     .w(gpui::relative(pct))
                                     .bg(c_accent)
-                                    .rounded(px(2.0)),
+                                    .rounded(theme.corner(2.0)),
                             ),
                     )
                     .into_any_element(),

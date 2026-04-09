@@ -35,7 +35,7 @@ impl GpuiRoot {
                 .w(px(220.0))
                 .h(theme.control_sm())
                 .px_2()
-                .rounded(px(6.0))
+                .rounded(theme.corner(6.0))
                 .border_1()
                 .border_color(if open {
                     theme.tokens.colors.border.selected
@@ -94,7 +94,7 @@ impl GpuiRoot {
                                     .bg(theme.tokens.colors.bg.elevated)
                                     .border_1()
                                     .border_color(theme.tokens.colors.border.strong)
-                                    .rounded(px(6.0))
+                                    .rounded(theme.corner(6.0))
                                     .when(!reduce_fx, |d| d.shadow_md())
                                     .overflow_hidden()
                                     .flex()
@@ -288,7 +288,7 @@ impl GpuiRoot {
                                     .bg(theme.tokens.colors.bg.elevated)
                                     .border_1()
                                     .border_color(theme.tokens.colors.border.strong)
-                                    .rounded(px(6.0))
+                                    .rounded(theme.corner(6.0))
                                     .when(!reduce_fx, |d| d.shadow_md())
                                     .overflow_hidden()
                                     .flex()

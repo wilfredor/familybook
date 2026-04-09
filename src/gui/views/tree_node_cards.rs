@@ -217,7 +217,7 @@ impl GpuiRoot {
                 .flex()
                 .flex_col()
                 .items_center()
-                .rounded(px(card_corner))
+                .rounded(theme.corner(card_corner))
                 .border_color(card_border_color)
                 .bg(card_bg)
                 .overflow_hidden()
@@ -519,7 +519,7 @@ impl GpuiRoot {
             .bg(theme.tokens.colors.bg.app)
             .border_1()
             .border_color(theme.tokens.colors.border.default)
-            .rounded(px(5.0))
+            .rounded(theme.corner(5.0))
             .py_1()
             // Stop mouse_down from reaching the tree scene so it doesn't close
             // the menu before the picker item's on_click handler fires.
@@ -646,7 +646,7 @@ impl GpuiRoot {
             .bg(theme.tokens.colors.bg.app)
             .border_1()
             .border_color(theme.tokens.colors.border.default)
-            .rounded(px(5.0))
+            .rounded(theme.corner(5.0))
             .py_1()
             .on_mouse_down(
                 MouseButton::Left,

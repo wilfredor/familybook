@@ -34,7 +34,7 @@ impl GpuiRoot {
                 .child(
                     div()
                         .px_1()
-                        .rounded(px(3.0))
+                        .rounded(theme.corner(3.0))
                         .bg(theme.tokens.colors.bg.hover)
                         .text_xs()
                         .text_color(theme.tokens.colors.text.disabled)
@@ -62,7 +62,7 @@ impl GpuiRoot {
                     .gap_2()
                     .px_1()
                     .py_0p5()
-                    .rounded(px(3.0))
+                    .rounded(theme.corner(3.0))
                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                     .child(
                         div()

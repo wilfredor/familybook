@@ -363,7 +363,7 @@ impl GpuiRoot {
             .max_w(px(280.0))
             .px_2()
             .py_1()
-            .rounded(px(theme.tokens.density.radius.md))
+            .rounded(theme.corner(theme.tokens.density.radius.md))
             .border_1()
             .border_color(theme.tokens.colors.border.strong)
             .bg(theme.tokens.colors.bg.elevated.opacity(0.98))

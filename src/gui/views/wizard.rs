@@ -382,7 +382,7 @@ fn wizard_recents_inline(
             )))
             .px_2()
             .py_1p5()
-            .rounded(px(4.0))
+            .rounded(theme.corner(4.0))
             .flex()
             .items_center()
             .gap_3()

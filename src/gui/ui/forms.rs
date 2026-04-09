@@ -24,7 +24,7 @@ pub fn text_input_frame(
         .h(theme.control_sm())
         .px_2()
         .py(px(1.0))
-        .rounded(px(theme.tokens.density.radius.sm))
+        .rounded(theme.corner(theme.tokens.density.radius.sm))
         .border_1()
         .text_size(theme.text_sm())
         .font_family(theme.tokens.typography.family.ui)
@@ -185,7 +185,7 @@ pub fn checkbox(theme: &AppTheme, checked: bool, disabled: bool, label: impl Int
         div()
             .h(theme.control_xs())
             .w(theme.control_xs())
-            .rounded(px(theme.tokens.density.radius.xs))
+            .rounded(theme.corner(theme.tokens.density.radius.xs))
             .border_1()
             .border_color(theme.tokens.colors.border.default)
             .bg(if checked {

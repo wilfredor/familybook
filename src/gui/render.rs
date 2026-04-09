@@ -3,7 +3,7 @@ use crate::gui::{
     i18n,
     messages::{ProjectMsg, SyncMsg, UiMsg},
 };
-use gpui::InteractiveElement;
+use gpui::{Hsla, InteractiveElement};
 
 impl Render for GpuiRoot {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -91,6 +91,15 @@ impl Render for GpuiRoot {
 
         if workspace_active && sync_running {
             root = root.child(self.render_sync_status_strip(cx));
+        }
+
+        // In-window navigation bar: always on non-macOS; also on macOS in Win95 theme
+        // (Win95 apps have their own in-window menu bar, macOS native bar is not Win95-like)
+        let show_nav_bar = workspace_active
+            && (cfg!(not(target_os = "macos"))
+                || self.theme.mode == crate::gui::theme::ThemeMode::Win95);
+        if show_nav_bar {
+            root = root.child(self.render_in_app_nav_bar(cx));
         }
 
         root = root.child(content_row);
@@ -188,7 +197,7 @@ impl Render for GpuiRoot {
                     .border_1()
                     .border_color(body_border)
                     .bg(theme.tokens.colors.bg.app)
-                    .rounded(px(theme.tokens.density.radius.sm))
+                    .rounded(theme.corner(theme.tokens.density.radius.sm))
                     .text_sm()
                     .text_color(theme.tokens.colors.text.primary)
                     .cursor_pointer()
@@ -263,7 +272,7 @@ impl Render for GpuiRoot {
                 .w(px(380.0))
                 .flex()
                 .flex_col()
-                .rounded(px(if is_win95 { 0.0 } else { theme.tokens.density.radius.md }))
+                .rounded(theme.corner(theme.tokens.density.radius.md))
                 .overflow_hidden()
                 .when(!is_win95, |d| d.border_1().border_color(body_border))
                 .when(!is_win95 && !reduce_fx, |d| d.shadow_lg())
@@ -407,7 +416,7 @@ impl GpuiRoot {
             .px_2()
             .flex()
             .items_center()
-            .rounded(px(t.tokens.density.radius.xs))
+            .rounded(t.corner(t.tokens.density.radius.xs))
             .border_1()
             .border_color(border)
             .bg(bg)
@@ -554,7 +563,7 @@ impl GpuiRoot {
             .gap_1()
             .h(t.control_xs())
             .px_2()
-            .rounded(px(t.tokens.density.radius.xs))
+            .rounded(t.corner(t.tokens.density.radius.xs))
             .border_1()
             .border_color(t.tokens.colors.border.muted.opacity(0.0))
             .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(fs_dot_color))
@@ -653,14 +662,14 @@ impl GpuiRoot {
                 div()
                     .w(px(bar_w))
                     .h(px(4.0))
-                    .rounded(px(t.tokens.density.radius.xs))
+                    .rounded(t.corner(t.tokens.density.radius.xs))
                     .bg(t.tokens.colors.border.muted)
                     .flex()
                     .child(
                         div()
                             .h_full()
                             .w(px(fill_w))
-                            .rounded(px(t.tokens.density.radius.xs))
+                            .rounded(t.corner(t.tokens.density.radius.xs))
                             .bg(t.tokens.colors.status.info),
                     ),
             )
@@ -689,7 +698,7 @@ impl GpuiRoot {
                     .px_2()
                     .flex()
                     .items_center()
-                    .rounded(px(t.tokens.density.radius.sm))
+                    .rounded(t.corner(t.tokens.density.radius.sm))
                     .border_1()
                     .border_color(t.tokens.colors.status.error.opacity(0.6))
                     .bg(t.tokens.colors.status.error.opacity(0.10))
@@ -740,7 +749,7 @@ impl GpuiRoot {
                         )))
                         .px_3()
                         .py_2()
-                        .rounded(px(4.0))
+                        .rounded(theme.corner(4.0))
                         .cursor_pointer()
                         .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                         .flex()
@@ -793,7 +802,7 @@ impl GpuiRoot {
             .bg(theme.tokens.colors.bg.app)
             .border_1()
             .border_color(theme.tokens.colors.border.default)
-            .rounded(px(8.0))
+            .rounded(theme.corner(8.0))
             .when(!reduce_fx, |d| d.shadow_lg())
             .flex()
             .flex_col()
@@ -820,7 +829,7 @@ impl GpuiRoot {
                             .id("close-recent-modal")
                             .px_2()
                             .py_0p5()
-                            .rounded(px(4.0))
+                            .rounded(theme.corner(4.0))
                             .text_xs()
                             .text_color(theme.tokens.colors.text.muted)
                             .cursor_pointer()
@@ -845,7 +854,7 @@ impl GpuiRoot {
                             .id("open-other-fbook")
                             .px_3()
                             .py_1p5()
-                            .rounded(px(4.0))
+                            .rounded(theme.corner(4.0))
                             .text_xs()
                             .text_color(theme.tokens.colors.accent.default)
                             .cursor_pointer()
@@ -919,7 +928,7 @@ impl GpuiRoot {
             } else {
                 div()
                     .id("close-proj-cancel")
-                    .px_3().py_1p5().rounded(px(4.0))
+                    .px_3().py_1p5().rounded(theme.corner(4.0))
                     .border_1().border_color(theme.tokens.colors.border.default)
                     .bg(theme.tokens.colors.bg.panel)
                     .text_xs().text_color(theme.tokens.colors.text.secondary)
@@ -953,7 +962,7 @@ impl GpuiRoot {
             } else {
                 div()
                     .id("close-proj-save")
-                    .px_3().py_1p5().rounded(px(4.0))
+                    .px_3().py_1p5().rounded(theme.corner(4.0))
                     .bg(theme.tokens.colors.accent.default)
                     .text_xs().text_color(theme.tokens.colors.text.inverse)
                     .cursor_pointer().hover(|h| h.opacity(0.85))
@@ -986,7 +995,7 @@ impl GpuiRoot {
             } else {
                 div()
                     .id("close-proj-confirm")
-                    .px_3().py_1p5().rounded(px(4.0))
+                    .px_3().py_1p5().rounded(theme.corner(4.0))
                     .bg(theme.tokens.colors.status.error)
                     .text_xs().text_color(theme.tokens.colors.text.inverse)
                     .cursor_pointer().hover(|h| h.opacity(0.85))
@@ -1047,7 +1056,7 @@ impl GpuiRoot {
                 .w(px(380.0))
                 .bg(theme.tokens.colors.bg.app)
                 .border_1().border_color(theme.tokens.colors.status.warning)
-                .rounded(px(8.0)).when(!reduce_fx, |d| d.shadow_lg())
+                .rounded(theme.corner(8.0)).when(!reduce_fx, |d| d.shadow_lg())
                 .flex().flex_col().overflow_hidden()
                 .child(
                     div()
@@ -1082,6 +1091,135 @@ impl GpuiRoot {
             .justify_center()
             .child(dialog_panel)
             .into_any_element()
+    }
+
+    fn render_in_app_nav_bar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = &self.theme;
+        let t = i18n::t(self.lang);
+        let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
+        let active = self.active_view;
+
+        // Navigation items: (view, label)
+        let items: &[(View, &'static str)] = &[
+            (View::Explorer, t.menu_people),
+            (View::Tree, t.menu_tree),
+            (View::Connections, t.menu_relationship),
+            (View::Dna, t.menu_dna),
+            (View::Book, t.menu_book),
+            (View::Historical, t.menu_events),
+            (View::Map, t.menu_map),
+            (View::Sync, t.menu_sync),
+            (View::Data, t.menu_data),
+            (View::Dedupe, "Dupl."),
+            (View::Anniversaries, "Anniv."),
+            (View::Info, "Info"),
+        ];
+
+        let bar_bg = if is_win95 {
+            theme.tokens.colors.bevel.face
+        } else {
+            theme.tokens.colors.bg.surface
+        };
+        let bar_border = if is_win95 {
+            theme.tokens.colors.bevel.dark_shadow
+        } else {
+            theme.tokens.colors.border.default
+        };
+
+        let mut bar = div()
+            .id("in-app-nav-bar")
+            .flex()
+            .flex_row()
+            .flex_wrap()
+            .w_full()
+            .bg(bar_bg)
+            .border_b_1()
+            .border_color(bar_border)
+            .flex_shrink_0();
+
+        if is_win95 {
+            // Win95 menu-bar style: 20px height, flat items with hover state
+            bar = bar.h(px(20.0)).items_start();
+        } else {
+            // Modern: slightly taller with padding
+            bar = bar.py(px(2.0)).px(px(4.0)).gap_x(px(2.0));
+        }
+
+        for (view, label) in items {
+            let view = *view;
+            let label = *label;
+            let is_active = active == view;
+
+            let item = if is_win95 {
+                let text_color = if is_active {
+                    theme.tokens.colors.text.inverse
+                } else {
+                    theme.tokens.colors.text.primary
+                };
+                let item_bg = if is_active {
+                    theme.tokens.colors.accent.default
+                } else {
+                    bar_bg
+                };
+                div()
+                    .id(SharedString::from(format!("nav_{label}")))
+                    .px(px(8.0))
+                    .h(px(20.0))
+                    .flex()
+                    .items_center()
+                    .bg(item_bg)
+                    .text_color(text_color)
+                    .text_size(theme.text_sm())
+                    .font_family(theme.tokens.typography.family.ui)
+                    .hover(|s| {
+                        s.bg(theme.tokens.colors.accent.default)
+                            .text_color(theme.tokens.colors.text.inverse)
+                    })
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.handle_message(UiMsg::NavigateTo(view), cx);
+                    }))
+                    .child(label)
+            } else {
+                // Modern: rounded pill tabs
+                let text_color = if is_active {
+                    theme.tokens.colors.accent.default
+                } else {
+                    theme.tokens.colors.text.muted
+                };
+                let item_bg = if is_active {
+                    theme.tokens.colors.accent.default.opacity(0.12)
+                } else {
+                    Hsla::transparent_black()
+                };
+                let border_color = if is_active {
+                    theme.tokens.colors.accent.default.opacity(0.5)
+                } else {
+                    Hsla::transparent_black()
+                };
+                div()
+                    .id(SharedString::from(format!("nav_{label}")))
+                    .px(px(8.0))
+                    .py(px(2.0))
+                    .rounded(theme.corner(4.0))
+                    .border_1()
+                    .border_color(border_color)
+                    .bg(item_bg)
+                    .text_color(text_color)
+                    .text_size(theme.text_sm())
+                    .font_family(theme.tokens.typography.family.ui)
+                    .hover(|s| s.bg(theme.tokens.colors.accent.default.opacity(0.08)))
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, _, cx| {
+                        this.handle_message(UiMsg::NavigateTo(view), cx);
+                    }))
+                    .child(label)
+            };
+
+            bar = bar.child(item);
+        }
+
+        bar
     }
 }
 

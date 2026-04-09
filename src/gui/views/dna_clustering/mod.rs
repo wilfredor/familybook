@@ -478,7 +478,7 @@ impl GpuiRoot {
                             .children(chr_badges.iter().map(|c| {
                                 div()
                                     .px_1()
-                                    .rounded(px(2.0))
+                                    .rounded(theme.corner(2.0))
                                     .bg(gpui::Rgba::from(rgb(color)))
                                     .text_xs()
                                     .text_color(rgb(0xFFFFFFu32))
@@ -582,7 +582,7 @@ impl GpuiRoot {
                 .py_0p5()
                 .border_1()
                 .border_color(c_border)
-                .rounded(px(2.0))
+                .rounded(theme.corner(2.0))
                 .text_xs()
                 .cursor_pointer()
                 .bg(c_btn_bg)
@@ -752,7 +752,7 @@ impl GpuiRoot {
                             .child(
                                 div()
                                     .px_1()
-                                    .rounded(px(2.0))
+                                    .rounded(theme.corner(2.0))
                                     .bg(side_color)
                                     .text_xs()
                                     .text_color(rgb(0xFFFFFFu32))
@@ -763,7 +763,7 @@ impl GpuiRoot {
                                 d.child(
                                     div()
                                         .px_1()
-                                        .rounded(px(2.0))
+                                        .rounded(theme.corner(2.0))
                                         .bg(gpui::Hsla::from(rgb(0xF59E0Bu32)))
                                         .text_xs()
                                         .text_color(rgb(0xFFFFFFu32))

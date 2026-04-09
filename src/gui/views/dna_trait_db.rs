@@ -438,7 +438,7 @@ impl GpuiRoot {
                         div().w(px(65.0)).flex().items_center().child(
                             div()
                                 .px_1()
-                                .rounded(px(2.0))
+                                .rounded(theme.corner(2.0))
                                 .bg(rgb(cat_color))
                                 .text_xs()
                                 .text_color(rgb(0xFFFFFF))
@@ -474,7 +474,7 @@ impl GpuiRoot {
                         div().w(px(55.0)).flex().items_center().child(
                             div()
                                 .px_1()
-                                .rounded(px(2.0))
+                                .rounded(theme.corner(2.0))
                                 .bg(rgb(conf_color))
                                 .text_xs()
                                 .text_color(rgb(0xFFFFFF))
@@ -671,7 +671,7 @@ impl GpuiRoot {
                                     .py_0p5()
                                     .border_1()
                                     .border_color(c_border)
-                                    .rounded(px(2.0))
+                                    .rounded(theme.corner(2.0))
                                     .text_xs()
                                     .cursor_pointer()
                                     .bg(if cat_active_health {
@@ -700,7 +700,7 @@ impl GpuiRoot {
                                     .py_0p5()
                                     .border_1()
                                     .border_color(c_border)
-                                    .rounded(px(2.0))
+                                    .rounded(theme.corner(2.0))
                                     .text_xs()
                                     .cursor_pointer()
                                     .bg(if cat_active_physical {
@@ -729,7 +729,7 @@ impl GpuiRoot {
                                     .py_0p5()
                                     .border_1()
                                     .border_color(c_border)
-                                    .rounded(px(2.0))
+                                    .rounded(theme.corner(2.0))
                                     .text_xs()
                                     .cursor_pointer()
                                     .bg(if cat_active_behavior {

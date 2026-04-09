@@ -202,7 +202,7 @@ impl GpuiRoot {
                                         d.child(
                                             div()
                                                 .px_1()
-                                                .rounded(px(if is_win95 { 0.0 } else { 3.0 }))
+                                                .rounded(theme.corner(3.0))
                                                 .bg(theme.tokens.colors.status.success.opacity(if is_win95 { 0.0 } else { 0.1 }))
                                                 .text_color(theme.tokens.colors.status.success)
                                                 .child(t.local_label),
@@ -212,7 +212,7 @@ impl GpuiRoot {
                                         d.child(
                                             div()
                                                 .px_1()
-                                                .rounded(px(if is_win95 { 0.0 } else { 3.0 }))
+                                                .rounded(theme.corner(3.0))
                                                 .bg(if is_win95 {
                                                     theme.tokens.colors.bevel.face
                                                 } else {
@@ -230,7 +230,7 @@ impl GpuiRoot {
                                         d.child(
                                             div()
                                                 .px_1()
-                                                .rounded(px(if is_win95 { 0.0 } else { 3.0 }))
+                                                .rounded(theme.corner(3.0))
                                                 .bg(theme.tokens.colors.status.warning.opacity(if is_win95 { 0.0 } else { 0.1 }))
                                                 .text_color(theme.tokens.colors.status.warning)
                                                 .child(t.not_synced),
@@ -394,7 +394,7 @@ impl GpuiRoot {
                                         .border_1()
                                         .border_color(theme.tokens.colors.border.default)
                                         .bg(theme.tokens.colors.status.warning.opacity(0.1))
-                                        .rounded(px(4.0))
+                                        .rounded(theme.corner(4.0))
                                         .text_xs()
                                         .text_color(theme.tokens.colors.status.warning)
                                         .cursor_pointer()

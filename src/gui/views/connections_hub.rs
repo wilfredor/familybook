@@ -182,7 +182,7 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .bg(theme.tokens.colors.bg.panel_muted)
-            .rounded(px(3.0))
+            .rounded(theme.corner(3.0))
             .overflow_hidden();
 
         selected_col = selected_col.child(

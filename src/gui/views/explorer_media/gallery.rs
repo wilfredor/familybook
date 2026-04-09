@@ -157,7 +157,7 @@ impl GpuiRoot {
                             .text_sm()
                             .text_color(theme.tokens.colors.text.inverse)
                             .cursor_pointer()
-                            .rounded(px(4.0))
+                            .rounded(theme.corner(4.0))
                             .hover(|h| h.bg(theme.tokens.colors.status.info.opacity(0.8)))
                             .child(t.media_import_file)
                             .on_click(cx.listener(move |this, _, _, cx| {
@@ -188,7 +188,7 @@ impl GpuiRoot {
                     .items_center()
                     .justify_center()
                     .bg(theme.tokens.colors.bg.panel)
-                    .rounded(px(6.0))
+                    .rounded(theme.corner(6.0))
                     .overflow_hidden()
                     .cursor_pointer();
 
@@ -279,7 +279,7 @@ impl GpuiRoot {
                                     .text_xs()
                                     .text_color(theme.tokens.colors.text.inverse)
                                     .cursor_pointer()
-                                    .rounded(px(3.0))
+                                    .rounded(theme.corner(3.0))
                                     .px_2()
                                     .py_1()
                                     .child("Eliminar")
@@ -322,7 +322,7 @@ impl GpuiRoot {
                     .justify_center()
                     .gap_2()
                     .bg(theme.tokens.colors.bg.panel)
-                    .rounded(px(6.0))
+                    .rounded(theme.corner(6.0))
                     .cursor_pointer()
                     .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                     .child(
@@ -357,7 +357,7 @@ impl GpuiRoot {
                     .items_center()
                     .justify_center()
                     .bg(theme.tokens.colors.bg.panel)
-                    .rounded(px(6.0))
+                    .rounded(theme.corner(6.0))
                     .overflow_hidden();
 
                 if viewer::is_image_blob(&blob.filename) {
@@ -428,7 +428,7 @@ impl GpuiRoot {
                                 .text_xs()
                                 .text_color(theme.tokens.colors.text.inverse)
                                 .cursor_pointer()
-                                .rounded(px(3.0))
+                                .rounded(theme.corner(3.0))
                                 .px_2()
                                 .py_1()
                                 .child("Eliminar")
@@ -463,7 +463,7 @@ impl GpuiRoot {
                     .bg(theme.tokens.colors.bg.app)
                     .border_1()
                     .border_color(theme.tokens.colors.border.default)
-                    .rounded(px(8.0))
+                    .rounded(theme.corner(8.0))
                     .p_3()
                     .gap_3()
                     .flex()
@@ -506,7 +506,7 @@ impl GpuiRoot {
                                             .text_xs()
                                             .text_color(theme.tokens.colors.text.secondary)
                                             .cursor_pointer()
-                                            .rounded(px(4.0))
+                                            .rounded(theme.corner(4.0))
                                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                             .child(t.cancel)
                                             .on_click(cx.listener(|this, _, _, cx| {
@@ -525,7 +525,7 @@ impl GpuiRoot {
                                             .text_xs()
                                             .text_color(theme.tokens.colors.text.inverse)
                                             .cursor_pointer()
-                                            .rounded(px(4.0))
+                                            .rounded(theme.corner(4.0))
                                             .hover(|h| {
                                                 h.bg(theme.tokens.colors.status.error.opacity(0.8))
                                             })

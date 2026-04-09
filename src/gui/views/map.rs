@@ -422,7 +422,7 @@ impl GpuiRoot {
             .relative()
             .w(px(canvas_w))
             .h(px(canvas_h))
-            .rounded(px(4.0))
+            .rounded(theme.corner(4.0))
             .overflow_hidden()
             .bg(gpui::rgb(0x1a3a5c)) // ocean blue
             // Latitude grid lines (approximate, rendered as thin horizontal divs)

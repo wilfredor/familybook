@@ -316,13 +316,13 @@ impl GpuiRoot {
                         div()
                             .h(px(8.0))
                             .bg(rgb(0xE5E7EB))
-                            .rounded(px(2.0))
+                            .rounded(theme.corner(2.0))
                             .child(
                                 div()
                                     .h(px(8.0))
                                     .bg(rgb(0x3B82F6))
                                     .w(gpui::relative((maf_val * 100.0).min(100.0)))
-                                    .rounded(px(2.0)),
+                                    .rounded(theme.corner(2.0)),
                             ),
                     ),
             );

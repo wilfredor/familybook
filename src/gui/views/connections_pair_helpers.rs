@@ -28,7 +28,7 @@ pub(super) fn make_person_col_base(theme: &AppTheme) -> gpui::Div {
         .flex()
         .flex_col()
         .bg(theme.tokens.colors.bg.panel_muted)
-        .rounded(px(3.0))
+        .rounded(theme.corner(3.0))
         .overflow_hidden()
 }
 

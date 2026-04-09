@@ -71,7 +71,7 @@ pub(super) fn stat_chip_fn(value: &str, label: &str, theme: &crate::gui::theme::
         .bg(theme.tokens.colors.bg.panel)
         .border_1()
         .border_color(theme.tokens.colors.border.default)
-        .rounded(px(4.0))
+        .rounded(theme.corner(4.0))
         .child(
             div()
                 .text_sm()

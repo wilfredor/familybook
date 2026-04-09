@@ -205,7 +205,7 @@ impl GpuiRoot {
                             .bg(bg_app)
                             .border_1()
                             .border_color(border_default)
-                            .rounded(px(if is_win95 { 0.0 } else { 8.0 }))
+                            .rounded(self.theme.corner(8.0))
                             .when(!is_win95 && !reduce_fx, |d| d.shadow_lg())
                             .when(is_win95, |d| d.shadow(w95_bevel_shadow))
                             .overflow_hidden()
@@ -393,7 +393,7 @@ impl GpuiRoot {
                         .px_2()
                         .py_0p5()
                         .border_1()
-                        .rounded(px(4.0))
+                        .rounded(theme.corner(4.0))
                         .text_xs()
                         .cursor_pointer()
                         .border_color(if gender_m {
@@ -425,7 +425,7 @@ impl GpuiRoot {
                         .px_2()
                         .py_0p5()
                         .border_1()
-                        .rounded(px(4.0))
+                        .rounded(theme.corner(4.0))
                         .text_xs()
                         .cursor_pointer()
                         .border_color(if gender_f {
@@ -457,7 +457,7 @@ impl GpuiRoot {
                         .px_2()
                         .py_0p5()
                         .border_1()
-                        .rounded(px(4.0))
+                        .rounded(theme.corner(4.0))
                         .text_xs()
                         .cursor_pointer()
                         .border_color(if gender_u {

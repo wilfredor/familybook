@@ -403,7 +403,7 @@ impl GpuiRoot {
                             .bg(c_panel)
                             .border_1()
                             .border_color(c_border)
-                            .rounded(px(3.0))
+                            .rounded(theme.corner(3.0))
                             .text_size(px(9.0))
                             .text_color(c_muted)
                             .text_center()
@@ -427,7 +427,7 @@ impl GpuiRoot {
             .bg(c_panel)
             .border_1()
             .border_color(c_border)
-            .rounded(px(4.0))
+            .rounded(theme.corner(4.0))
             .flex()
             .flex_col()
             .gap_0p5();

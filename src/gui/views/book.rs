@@ -302,7 +302,7 @@ impl GpuiRoot {
                     }))
                     .child(
                         div()
-                            .w(px(14.0)).h(px(14.0)).rounded(px(if is_win95 { 0.0 } else { 3.0 })).border_1()
+                            .w(px(14.0)).h(px(14.0)).rounded(theme.corner(3.0)).border_1()
                             .border_color(if checked { c.border.selected } else { c.border.muted })
                             .bg(if checked { c.accent.default } else { c.bg.surface })
                             .flex().items_center().justify_center()
@@ -482,7 +482,7 @@ impl GpuiRoot {
         let result_section = if let Some(ref res) = result {
             div()
                 .mx_5().mt_1()
-                .bg(c.bg.surface).border_1().border_color(c.border.muted).rounded(px(if is_win95 { 0.0 } else { 6.0 }))
+                .bg(c.bg.surface).border_1().border_color(c.border.muted).rounded(theme.corner(6.0))
                 .px_4().py_2().flex().flex_row().gap_6()
                 .child(book_stat(c.text.muted, c.text.primary,   "Incluidas",  &res.persons_included.to_string()))
                 .child(book_stat(c.text.muted, c.text.secondary, "Apéndice",   &res.persons_appendix.to_string()))
@@ -505,7 +505,7 @@ impl GpuiRoot {
         };
         let gen_btn = div()
             .id("bk_generate")
-            .px_4().h(theme.control_sm()).rounded(px(if is_win95 { 0.0 } else { 6.0 }))
+            .px_4().h(theme.control_sm()).rounded(theme.corner(6.0))
             .bg(if book_loading { c.bg.panel_muted } else { c.accent.default })
             .text_color(if book_loading { c.text.muted } else { c.text.inverse })
             .text_xs().font_weight(gpui::FontWeight::SEMIBOLD)

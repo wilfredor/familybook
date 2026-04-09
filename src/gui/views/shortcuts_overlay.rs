@@ -82,7 +82,7 @@ impl GpuiRoot {
             .bg(c_bg)
             .border_1()
             .border_color(c_border)
-            .rounded(px(8.0))
+            .rounded(theme.corner(8.0))
             .when(!reduce_fx, |d| d.shadow_lg())
             .overflow_hidden();
 
@@ -145,7 +145,7 @@ impl GpuiRoot {
                             div()
                                 .px(px(5.0))
                                 .py(px(1.0))
-                                .rounded(px(3.0))
+                                .rounded(theme.corner(3.0))
                                 .border_1()
                                 .border_color(c_key_border)
                                 .bg(c_key_bg)

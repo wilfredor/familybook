@@ -59,7 +59,7 @@ impl GpuiRoot {
             .bg(c_bg)
             .border_1()
             .border_color(c_border)
-            .rounded(px(6.0))
+            .rounded(t.corner(6.0))
             .when(!reduce_fx, |d| d.shadow_lg())
             .overflow_hidden();
 

@@ -141,7 +141,7 @@ impl GpuiRoot {
                     .bg(row_bg)
                     .border_1()
                     .border_color(if is_selected { c_accent } else { c_border })
-                    .rounded(px(3.0))
+                    .rounded(theme.corner(3.0))
                     .flex()
                     .flex_row()
                     .items_center()
@@ -371,7 +371,7 @@ impl GpuiRoot {
                         .bg(theme.tokens.colors.status.warning.opacity(0.14))
                         .border_1()
                         .border_color(theme.tokens.colors.status.warning.opacity(0.5))
-                        .rounded(px(3.0))
+                        .rounded(theme.corner(3.0))
                         .text_xs()
                         .text_color(theme.tokens.colors.status.warning)
                         .child(x_incompatible_label(
@@ -521,7 +521,7 @@ impl GpuiRoot {
                     .bg(c_panel)
                     .border_1()
                     .border_color(c_border)
-                    .rounded(px(3.0))
+                    .rounded(theme.corner(3.0))
                     .flex()
                     .flex_row()
                     .flex_wrap()
@@ -732,7 +732,7 @@ impl GpuiRoot {
                                     div()
                                         .px_1()
                                         .py_0p5()
-                                        .rounded(px(3.0))
+                                        .rounded(theme.corner(3.0))
                                         .bg({
                                             let mut c = gpui::Hsla::from(rgb(x_path_color(
                                                 insight.path,

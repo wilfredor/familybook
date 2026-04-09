@@ -85,6 +85,8 @@ pub fn button(
             .font_weight(FontWeight::NORMAL)
             .child(label_str);
 
+        let min_w = if size == ControlSize::Xs { px(0.0) } else { px(75.0) };
+
         let mut base = if variant == ButtonVariant::Default {
             // Default button: outer black 1px border wrapping the raised bevel
             div()
@@ -92,8 +94,9 @@ pub fn button(
                 .border_color(bevel.black)
                 .rounded(px(0.0))
                 .h(height)
-                .min_w(px(75.0))
+                .min_w(min_w)
                 .m(px(2.0))
+                .flex()
                 .child(
                     w95_raised_bevel_wrap(button_content, bevel)
                         .flex_grow()
@@ -101,7 +104,7 @@ pub fn button(
         } else {
             w95_raised_bevel_wrap(button_content, bevel)
                 .h(height)
-                .min_w(px(75.0))
+                .min_w(min_w)
                 .m(px(2.0))
         };
 
@@ -118,7 +121,7 @@ pub fn button(
     let mut base = div()
         .h(control_height(theme, size))
         .px(control_padding_x(theme, size))
-        .rounded(px(theme.tokens.density.radius.sm))
+        .rounded(theme.corner(theme.tokens.density.radius.sm))
         .border_1()
         .flex()
         .items_center()
@@ -230,7 +233,7 @@ pub fn icon_button(
     let mut base = div()
         .h(h)
         .w(h)
-        .rounded(px(theme.tokens.density.radius.sm))
+        .rounded(theme.corner(theme.tokens.density.radius.sm))
         .border_1()
         .flex()
         .items_center()

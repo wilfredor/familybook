@@ -199,7 +199,7 @@ impl GpuiRoot {
                     .justify_center()
                     .w(px(16.0))
                     .h(px(16.0))
-                    .rounded(px(3.0))
+                    .rounded(self.theme.corner(3.0))
                     .text_xs()
                     .text_color(c_text_disabled)
                     .cursor_pointer()
@@ -383,7 +383,7 @@ impl GpuiRoot {
         } else {
             div()
                 .px_2().py_1()
-                .rounded(px(theme.tokens.density.radius.md))
+                .rounded(theme.corner(theme.tokens.density.radius.md))
                 .border_2()
                 .border_color(theme.tokens.colors.accent.default)
                 .bg(theme.tokens.colors.bg.selected)
@@ -520,7 +520,7 @@ impl GpuiRoot {
         } else {
             div()
                 .px_2().py_1()
-                .rounded(px(theme.tokens.density.radius.md))
+                .rounded(theme.corner(theme.tokens.density.radius.md))
                 .border_2()
                 .border_color(theme.tokens.colors.accent.default)
                 .bg(theme.tokens.colors.bg.selected)

@@ -305,7 +305,7 @@ impl GpuiRoot {
             .h(px(30.0))
             .w_full()
             .px_2()
-            .rounded(px(if is_win95 { 0.0 } else { 6.0 }))
+            .rounded(theme.corner(6.0))
             .border_1()
             .border_color(if is_selected && !is_win95 {
                 theme.tokens.colors.border.selected.opacity(0.55)
@@ -505,7 +505,7 @@ impl GpuiRoot {
             .w(px(900.0))
             .h(px(640.0))
             .overflow_hidden()
-            .rounded(px(if is_win95 { 0.0 } else { 8.0 }))
+            .rounded(theme.corner(8.0))
             .border_1()
             .border_color(theme.tokens.colors.border.strong)
             // Absorb all clicks and scrolls inside the panel so they never reach the backdrop
@@ -611,7 +611,7 @@ impl GpuiRoot {
                         .flex()
                         .items_center()
                         .justify_center()
-                        .rounded(px(4.0))
+                        .rounded(theme.corner(4.0))
                         .cursor_pointer()
                         .text_sm()
                         .text_color(theme.tokens.colors.text.muted)

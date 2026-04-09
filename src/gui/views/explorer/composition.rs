@@ -298,7 +298,7 @@ impl GpuiRoot {
                         div()
                             .w(px(14.0))
                             .h(px(14.0))
-                            .rounded(px(2.0))
+                            .rounded(theme.corner(2.0))
                             .border_1()
                             .border_color(if is_batch_checked {
                                 theme.tokens.colors.accent.default

@@ -145,7 +145,7 @@ impl GpuiRoot {
                         .gap_2()
                         .py_0p5()
                         .pl(indent)
-                        .rounded(px(3.0))
+                        .rounded(theme.corner(3.0))
                         .cursor_pointer()
                         .hover(|h| h.bg(c_dim.opacity(0.06)))
                         .on_mouse_down(

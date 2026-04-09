@@ -315,7 +315,7 @@ impl GpuiRoot {
                         div().flex_1().flex().items_center().child(
                             div()
                                 .px_1()
-                                .rounded(px(2.0))
+                                .rounded(theme.corner(2.0))
                                 .bg(rgb(color_hex))
                                 .text_xs()
                                 .text_color(rgb(0xFFFFFF))
@@ -471,7 +471,7 @@ impl GpuiRoot {
                     .child(
                         div()
                             .px_1()
-                            .rounded(px(2.0))
+                            .rounded(theme.corner(2.0))
                             .bg(rgb(color_hex))
                             .text_xs()
                             .text_color(rgb(0xFFFFFF))
@@ -538,7 +538,7 @@ impl GpuiRoot {
                     .children(chr_list.iter().map(|(chr, _)| {
                         div()
                             .px_1()
-                            .rounded(px(2.0))
+                            .rounded(theme.corner(2.0))
                             .bg(rgb(0x3B82F6))
                             .text_xs()
                             .text_color(rgb(0xFFFFFF))
@@ -715,7 +715,7 @@ impl GpuiRoot {
                         div().w(px(30.0)).flex().items_center().child(
                             div()
                                 .px_1()
-                                .rounded(px(2.0))
+                                .rounded(theme.corner(2.0))
                                 .bg(rgb(n_color))
                                 .text_color(rgb(0xFFFFFF))
                                 .child(n.to_string()),
@@ -731,7 +731,7 @@ impl GpuiRoot {
                             .children(group.match_names.iter().map(|name| {
                                 div()
                                     .px_1()
-                                    .rounded(px(2.0))
+                                    .rounded(theme.corner(2.0))
                                     .bg(theme.tokens.colors.bg.hover)
                                     .text_color(theme.tokens.colors.text.secondary)
                                     .child(name.clone())
@@ -842,7 +842,7 @@ fn detail_chip(value: &str, label: &str, theme: &crate::gui::theme::AppTheme) ->
         .bg(theme.tokens.colors.bg.panel)
         .border_1()
         .border_color(theme.tokens.colors.border.default)
-        .rounded(px(4.0))
+        .rounded(theme.corner(4.0))
         .child(
             div()
                 .text_sm()

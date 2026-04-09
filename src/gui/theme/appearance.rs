@@ -59,6 +59,12 @@ impl AppTheme {
         px(self.tokens.density.control_height.xs)
     }
 
+    /// Returns 0px radius in Win95 mode, otherwise the given radius.
+    /// Use for all panels, cards, buttons, inputs — anything that should be square in Win95.
+    pub fn corner(&self, r: f32) -> Pixels {
+        if self.mode == ThemeMode::Win95 { px(0.0) } else { px(r) }
+    }
+
     pub fn control_sm(&self) -> Pixels {
         px(self.tokens.density.control_height.sm)
     }
@@ -97,7 +103,7 @@ pub fn apply_panel_default<T: Styled>(this: T, theme: &AppTheme) -> T {
         .bg(theme.tokens.colors.bg.panel)
         .border_1()
         .border_color(theme.tokens.colors.border.default)
-        .rounded(px(theme.tokens.density.radius.md));
+        .rounded(theme.corner(theme.tokens.density.radius.md));
 
     if theme.mode == ThemeMode::Win95 {
         panel = apply_raised_bevel_w95(panel, &theme.tokens.colors.bevel)
@@ -112,7 +118,7 @@ pub fn apply_panel_muted<T: Styled>(this: T, theme: &AppTheme) -> T {
         .bg(theme.tokens.colors.bg.panel_muted)
         .border_1()
         .border_color(theme.tokens.colors.border.muted)
-        .rounded(px(theme.tokens.density.radius.md));
+        .rounded(theme.corner(theme.tokens.density.radius.md));
 
     if theme.mode == ThemeMode::Win95 {
         panel = apply_sunken_bevel_w95(panel, &theme.tokens.colors.bevel)
@@ -127,7 +133,7 @@ pub fn apply_panel_elevated<T: Styled>(this: T, theme: &AppTheme) -> T {
         .bg(theme.tokens.colors.bg.elevated)
         .border_1()
         .border_color(theme.tokens.colors.border.strong)
-        .rounded(px(theme.tokens.density.radius.md));
+        .rounded(theme.corner(theme.tokens.density.radius.md));
 
     if theme.mode == ThemeMode::Win95 {
         panel = apply_raised_bevel_w95(panel, &theme.tokens.colors.bevel)
@@ -249,15 +255,18 @@ pub fn apply_sunken_bevel_w95<T: Styled>(this: T, bevel: &super::colors::BevelTo
 
 /// Win95 RAISED bevel via nested divs — correct 3D effect without inset shadows.
 /// top=light_highlight, left=light_highlight, bottom=dark_shadow, right=dark_shadow.
+/// Win95 RAISED bevel via 4 nested divs.
+/// Outside-in: black(1px) → white(1px) → dark_shadow(1px) → light_highlight(1px) → face interior.
+/// Visible border: top-left = white+light (highlight), bottom-right = black+dark (shadow).
 pub fn w95_raised_bevel_wrap(content: impl IntoElement, bevel: &super::colors::BevelTokens) -> Div {
     div()
-        .bg(bevel.dark_shadow)
+        .bg(bevel.black)
         .rounded(px(0.0))
         .flex()
         .flex_col()
         .child(
             div()
-                .bg(bevel.light_highlight)
+                .bg(bevel.white)
                 .rounded(px(0.0))
                 .flex()
                 .flex_col()
@@ -266,76 +275,137 @@ pub fn w95_raised_bevel_wrap(content: impl IntoElement, bevel: &super::colors::B
                 .mb(px(1.0))
                 .child(
                     div()
-                        .bg(bevel.face)
+                        .bg(bevel.dark_shadow)
                         .rounded(px(0.0))
                         .flex()
                         .flex_col()
                         .flex_grow()
                         .mt(px(1.0))
                         .ml(px(1.0))
-                        .child(content),
+                        .child(
+                            div()
+                                .bg(bevel.light_highlight)
+                                .rounded(px(0.0))
+                                .flex()
+                                .flex_col()
+                                .flex_grow()
+                                .mr(px(1.0))
+                                .mb(px(1.0))
+                                .child(
+                                    div()
+                                        .bg(bevel.face)
+                                        .rounded(px(0.0))
+                                        .flex()
+                                        .flex_col()
+                                        .flex_grow()
+                                        .mt(px(1.0))
+                                        .ml(px(1.0))
+                                        .child(content),
+                                ),
+                        ),
                 ),
         )
 }
 
-/// Win95 SUNKEN bevel via nested divs — for text inputs, list boxes, edit areas (white interior).
-/// top=dark_shadow, left=dark_shadow, bottom=light_highlight, right=light_highlight.
+/// Win95 SUNKEN bevel via 4 nested divs.
+/// Outside-in: black(1px) → dark_shadow(1px) → light_highlight(1px) → white(1px) → window interior.
+/// Visible border: top-left = black+dark (shadow), bottom-right = light+white (highlight).
 pub fn w95_sunken_bevel_wrap(content: impl IntoElement, bevel: &super::colors::BevelTokens) -> Div {
     div()
-        .bg(bevel.dark_shadow)
+        .bg(bevel.white)
         .rounded(px(0.0))
         .flex()
         .flex_col()
         .child(
             div()
-                .bg(bevel.light_highlight)
+                .bg(bevel.black)
                 .rounded(px(0.0))
                 .flex()
                 .flex_col()
                 .flex_grow()
-                .mt(px(1.0))
-                .ml(px(1.0))
+                .mr(px(1.0))
+                .mb(px(1.0))
                 .child(
                     div()
-                        .bg(bevel.white)
+                        .bg(bevel.light_highlight)
                         .rounded(px(0.0))
                         .flex()
                         .flex_col()
                         .flex_grow()
-                        .mr(px(1.0))
-                        .mb(px(1.0))
-                        .child(content),
+                        .mt(px(1.0))
+                        .ml(px(1.0))
+                        .child(
+                            div()
+                                .bg(bevel.dark_shadow)
+                                .rounded(px(0.0))
+                                .flex()
+                                .flex_col()
+                                .flex_grow()
+                                .mr(px(1.0))
+                                .mb(px(1.0))
+                                .child(
+                                    div()
+                                        .bg(bevel.white)
+                                        .rounded(px(0.0))
+                                        .flex()
+                                        .flex_col()
+                                        .flex_grow()
+                                        .mt(px(1.0))
+                                        .ml(px(1.0))
+                                        .child(content),
+                                ),
+                        ),
                 ),
         )
 }
 
-/// Win95 PRESSED bevel via nested divs — for pressed/active buttons, toggles ON state.
+/// Win95 PRESSED bevel via 4 nested divs — for pressed/active buttons.
 /// Same as sunken but with `face` interior instead of white.
 pub fn w95_pressed_bevel_wrap(content: impl IntoElement, bevel: &super::colors::BevelTokens) -> Div {
     div()
-        .bg(bevel.dark_shadow)
+        .bg(bevel.white)
         .rounded(px(0.0))
         .flex()
         .flex_col()
         .child(
             div()
-                .bg(bevel.light_highlight)
+                .bg(bevel.black)
                 .rounded(px(0.0))
                 .flex()
                 .flex_col()
                 .flex_grow()
-                .mt(px(1.0))
-                .ml(px(1.0))
+                .mr(px(1.0))
+                .mb(px(1.0))
                 .child(
                     div()
-                        .bg(bevel.face)
+                        .bg(bevel.light_highlight)
                         .rounded(px(0.0))
                         .flex()
                         .flex_col()
                         .flex_grow()
-                        .mr(px(1.0))
-                        .mb(px(1.0))
-                        .child(content),
+                        .mt(px(1.0))
+                        .ml(px(1.0))
+                        .child(
+                            div()
+                                .bg(bevel.dark_shadow)
+                                .rounded(px(0.0))
+                                .flex()
+                                .flex_col()
+                                .flex_grow()
+                                .mr(px(1.0))
+                                .mb(px(1.0))
+                                .child(
+                                    div()
+                                        .bg(bevel.face)
+                                        .rounded(px(0.0))
+                                        .flex()
+                                        .flex_col()
+                                        .flex_grow()
+                                        .mt(px(1.0))
+                                        .ml(px(1.0))
+                                        .child(content),
+                                ),
+                        ),
                 ),
         )
 }
