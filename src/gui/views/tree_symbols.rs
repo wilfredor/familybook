@@ -228,7 +228,7 @@ impl GpuiRoot {
             scene = scene.child(hit);
         }
 
-        scene = scene.child(render_pedigree_legend(&self.lang, &palette, tree_h, theme.reduce_effects));
+        scene = scene.child(render_pedigree_legend(&self.lang, &palette, tree_h, theme.reduce_effects, theme));
 
         scene.into_any_element()
     }
@@ -673,6 +673,7 @@ fn render_pedigree_legend(
     palette: &SymbolPalette,
     _tree_h: f32,
     reduce_effects: bool,
+    theme: &crate::gui::theme::AppTheme,
 ) -> gpui::AnyElement {
     use gpui::FontWeight;
 
@@ -728,7 +729,7 @@ fn render_pedigree_legend(
         .bottom(px(40.0))
         .px_3()
         .py_2()
-        .rounded(px(7.0))
+        .rounded(theme.corner(7.0))
         .bg(bg)
         .border_1()
         .border_color(border)

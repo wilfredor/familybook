@@ -11,6 +11,7 @@ pub fn render_results_table(
     c_muted: gpui::Hsla,
     c_disabled: gpui::Hsla,
 ) -> gpui::AnyElement {
+    let theme = &root.theme;
     let t = i18n::t(root.lang);
 
     let mut list = div()
@@ -67,7 +68,7 @@ pub fn render_results_table(
             pills = pills.child(
                 div()
                     .px_1()
-                    .rounded(px(2.0))
+                    .rounded(theme.corner(2.0))
                     .text_color(rgb(0xFFFFFF))
                     .bg(category_color(cat))
                     .text_size(px(9.0))

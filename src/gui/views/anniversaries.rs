@@ -1,6 +1,7 @@
 use gpui::{IntoElement, MouseButton, SharedString, div, prelude::*, px};
 
 use crate::gui::messages::{ExplorerMsg, HistoricalMsg};
+use crate::gui::theme::AppTheme;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{GpuiRoot, i18n};
 use familybook::db::anniversaries::AnniversaryEntry;
@@ -132,7 +133,7 @@ impl GpuiRoot {
 
                 col = col.child(anniversary_row(
                     entry, c_accent, c_success, c_warn, c_error, c_sec, c_dim, c_panel, c_muted,
-                    c_border, cx,
+                    c_border, theme, cx,
                 ));
             }
 
@@ -193,6 +194,7 @@ fn anniversary_row(
     c_panel: gpui::Hsla,
     c_muted: gpui::Hsla,
     c_border: gpui::Hsla,
+    theme: &AppTheme,
     cx: &mut gpui::Context<GpuiRoot>,
 ) -> gpui::AnyElement {
     let (dot_color, event_emoji) = match entry.event_type.as_str() {
@@ -230,7 +232,7 @@ fn anniversary_row(
         .gap_2()
         .px_2()
         .py_1()
-        .rounded(px(4.0))
+        .rounded(theme.corner(4.0))
         .child(
             div()
                 .w(px(8.0))

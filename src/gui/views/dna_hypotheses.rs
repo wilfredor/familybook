@@ -9,7 +9,7 @@ use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px};
 
 use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
-use crate::gui::theme::ThemeMode;
+use crate::gui::theme::{AppTheme, ThemeMode};
 use familybook::dna::mrca::{EvidenceKind, MrcaHypothesis};
 
 impl GpuiRoot {
@@ -450,7 +450,8 @@ impl GpuiRoot {
                                         "validated",
                                         c_success,
                                         c_inv,
-                                        cx,
+                                        theme,
+                                    cx,
                                     ))
                                 })
                                 .when(status != "discarded", |d| {
@@ -461,7 +462,8 @@ impl GpuiRoot {
                                         "discarded",
                                         c_error,
                                         c_inv,
-                                        cx,
+                                        theme,
+                                    cx,
                                     ))
                                 })
                                 .when(status != "active", |d| {
@@ -472,7 +474,8 @@ impl GpuiRoot {
                                         "active",
                                         c_border,
                                         c_primary,
-                                        cx,
+                                        theme,
+                                    cx,
                                     ))
                                 })
                                 .when_some(cmp_idx, |d, ci| {
@@ -695,13 +698,14 @@ fn action_btn(
     new_status: &'static str,
     bg: gpui::Hsla,
     fg: gpui::Hsla,
+    theme: &AppTheme,
     cx: &mut gpui::Context<GpuiRoot>,
 ) -> gpui::AnyElement {
     div()
         .id(id)
         .px_2()
         .py_1()
-        .rounded(px(4.0))
+        .rounded(theme.corner(4.0))
         .child(label)
         .on_click(cx.listener(move |this, _, _, cx| {
             this.handle_message(

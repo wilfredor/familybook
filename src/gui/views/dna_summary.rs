@@ -7,6 +7,7 @@ use gpui::{Context, IntoElement, div, prelude::*, px, rgb};
 
 use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
+use crate::gui::theme::AppTheme;
 
 // ── colour helpers ────────────────────────────────────────────────────────────
 
@@ -628,6 +629,7 @@ impl GpuiRoot {
                     4,
                     c_dis,
                     c_border,
+                    theme,
                     cx,
                 ));
             }
@@ -638,6 +640,7 @@ impl GpuiRoot {
                     4,
                     c_dis,
                     c_border,
+                    theme,
                     cx,
                 ));
             }
@@ -648,6 +651,7 @@ impl GpuiRoot {
                     1,
                     c_dis,
                     c_border,
+                    theme,
                     cx,
                 ));
             }
@@ -658,6 +662,7 @@ impl GpuiRoot {
                     1,
                     c_dis,
                     c_border,
+                    theme,
                     cx,
                 ));
             }
@@ -668,6 +673,7 @@ impl GpuiRoot {
                     2,
                     c_dis,
                     c_border,
+                    theme,
                     cx,
                 ));
             }
@@ -705,6 +711,7 @@ fn missing_shortcut(
     tab: u8,
     c_dis: gpui::Hsla,
     c_border: gpui::Hsla,
+    theme: &AppTheme,
     cx: &mut Context<GpuiRoot>,
 ) -> impl IntoElement {
     div()
@@ -713,7 +720,7 @@ fn missing_shortcut(
         .py_0p5()
         .border_1()
         .border_color(c_border)
-        .rounded(px(4.0))
+        .rounded(theme.corner(4.0))
         .flex()
         .flex_row()
         .items_center()
