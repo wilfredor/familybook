@@ -629,6 +629,9 @@ pub struct Translations {
 
     // ── Render / modals ───────────────────────────────────────────────────────
     pub modal_close: &'static str,
+    pub dialog_ok: &'static str,
+    pub dialog_error_title: &'static str,
+    pub dialog_info_title: &'static str,
     pub stop_process_btn: &'static str,
     pub no_recent_projects: &'static str,
     pub recent_projects_title: &'static str,

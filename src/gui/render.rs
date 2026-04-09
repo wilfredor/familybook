@@ -131,42 +131,183 @@ impl Render for GpuiRoot {
         }
 
         if let Some(notice) = self.notice.clone() {
-            let (border, bg) = if notice.level == NoticeLevel::Error {
-                (rgb(0xE06C75), rgb(0x2C1E22))
+            let t = i18n::t(self.lang);
+            let is_error = notice.level == NoticeLevel::Error;
+            let is_win95 = self.theme.mode == crate::gui::theme::ThemeMode::Win95;
+            let theme = &self.theme;
+
+            // Title bar colors
+            let titlebar_bg = if is_win95 {
+                theme.tokens.colors.accent.default // Navy blue W95 title bar
+            } else if is_error {
+                theme.tokens.colors.status.error
             } else {
-                (rgb(0x56B6C2), rgb(0x1F3A5E))
+                theme.tokens.colors.accent.default
             };
+            let titlebar_text = theme.tokens.colors.text.inverse;
+
+            // Dialog body colors
+            let body_bg = if is_win95 {
+                theme.tokens.colors.bevel.face
+            } else {
+                theme.tokens.colors.bg.panel
+            };
+            let body_border = if is_win95 {
+                theme.tokens.colors.bevel.dark_shadow
+            } else if is_error {
+                theme.tokens.colors.status.error.opacity(0.5)
+            } else {
+                theme.tokens.colors.border.strong
+            };
+
+            let icon = if is_error { "⛔" } else { "ℹ" };
+            let title = if is_error {
+                t.dialog_error_title
+            } else {
+                t.dialog_info_title
+            };
+
+            // OK button
+            let ok_btn = if is_win95 {
+                use crate::gui::ui::buttons::{ButtonVariant, ControlSize, button};
+                button(theme, t.dialog_ok, ButtonVariant::Secondary, ControlSize::Sm, false)
+                    .id("notice_ok_btn")
+                    .min_w(px(75.0))
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.handle_message(UiMsg::DismissNotice, cx);
+                    }))
+                    .into_any_element()
+            } else {
+                div()
+                    .id("notice_ok_btn")
+                    .px_4()
+                    .py(px(5.0))
+                    .min_w(px(75.0))
+                    .border_1()
+                    .border_color(body_border)
+                    .bg(theme.tokens.colors.bg.app)
+                    .rounded(px(theme.tokens.density.radius.sm))
+                    .text_sm()
+                    .text_color(theme.tokens.colors.text.primary)
+                    .cursor_pointer()
+                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                    .child(t.dialog_ok)
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.handle_message(UiMsg::DismissNotice, cx);
+                    }))
+                    .into_any_element()
+            };
+
+            // Title bar
+            let titlebar = div()
+                .w_full()
+                .px_2()
+                .py(px(4.0))
+                .bg(titlebar_bg)
+                .flex()
+                .items_center()
+                .justify_between()
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(titlebar_text)
+                                .child(icon),
+                        )
+                        .child(
+                            div()
+                                .text_sm()
+                                .font_weight(gpui::FontWeight::BOLD)
+                                .text_color(titlebar_text)
+                                .child(title),
+                        ),
+                )
+                .child(
+                    div()
+                        .id("notice_title_close")
+                        .w(px(16.0))
+                        .h(px(14.0))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .text_xs()
+                        .text_color(titlebar_text)
+                        .cursor_pointer()
+                        .when(is_win95, |d| {
+                            use crate::gui::theme::w95_raised_shadows;
+                            d.bg(theme.tokens.colors.bevel.face)
+                                .border_1()
+                                .border_color(theme.tokens.colors.bevel.dark_shadow)
+                                .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
+                        })
+                        .child("✕")
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.handle_message(UiMsg::DismissNotice, cx);
+                        })),
+                );
+
+            // Dialog box
+            let dialog = div()
+                .id("notice_dialog")
+                .w(px(380.0))
+                .flex()
+                .flex_col()
+                .rounded(px(if is_win95 { 0.0 } else { theme.tokens.density.radius.md }))
+                .border_1()
+                .border_color(body_border)
+                .overflow_hidden()
+                .when(!is_win95, |d| d.shadow_lg())
+                .when(is_win95, |d| {
+                    use crate::gui::theme::w95_raised_shadows;
+                    d.shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
+                })
+                .child(titlebar)
+                .child(
+                    div()
+                        .bg(body_bg)
+                        .px(px(20.0))
+                        .py(px(16.0))
+                        .flex()
+                        .flex_col()
+                        .gap_4()
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(theme.tokens.colors.text.primary)
+                                .child(notice.message.clone()),
+                        )
+                        .child(
+                            div()
+                                .flex()
+                                .justify_end()
+                                .child(ok_btn),
+                        ),
+                )
+                .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()));
+
+            // Backdrop + centered dialog
+            let backdrop = div()
+                .id("notice_backdrop")
+                .absolute()
+                .inset_0()
+                .bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: if is_win95 { 0.15 } else { 0.45 } })
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.handle_message(UiMsg::DismissNotice, cx);
+                }));
+
             root = root.child(
                 div()
                     .absolute()
-                    .left(px(16.0))
-                    .right(px(16.0))
-                    .bottom(px(16.0))
-                    .p_2()
-                    .border_1()
-                    .border_color(border)
-                    .bg(bg)
-                    .text_xs()
-                    .text_color(rgb(0xE2E8F4))
+                    .inset_0()
                     .flex()
-                    .justify_between()
                     .items_center()
-                    .child(notice.message)
-                    .child(
-                        div()
-                            .id("close_notice_global")
-                            .px_2()
-                            .py_1()
-                            .border_1()
-                            .border_color(rgb(0x5C6370))
-                            .bg(rgb(0x21252B))
-                            .cursor_pointer()
-                            .hover(|h| h.bg(rgb(0x2C313C)))
-                            .child(i18n::t(self.lang).modal_close)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                this.handle_message(UiMsg::DismissNotice, cx);
-                            })),
-                    ),
+                    .justify_center()
+                    .child(backdrop)
+                    .child(div().relative().child(dialog)),
             );
         }
 

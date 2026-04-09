@@ -602,6 +602,9 @@ pub(super) static EN: Translations = Translations {
     col_pos_bp: "Position",
     // Render / modals
     modal_close: "Close",
+    dialog_ok: "OK",
+    dialog_error_title: "Error",
+    dialog_info_title: "Information",
     stop_process_btn: "\u{25a0} Stop",
     no_recent_projects: "No recent projects.",
     recent_projects_title: "Recent projects",
