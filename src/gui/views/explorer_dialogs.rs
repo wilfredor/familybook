@@ -37,47 +37,48 @@ impl GpuiRoot {
                 }));
 
             if is_win95 {
-                use crate::gui::theme::w95_raised_shadows;
-                div()
-                    .mb_2()
-                    .flex()
-                    .flex_col()
-                    .bg(theme.tokens.colors.bevel.face)
-                    .border_1()
-                    .border_color(theme.tokens.colors.bevel.dark_shadow)
-                    .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
-                    .child(
-                        // Title bar
-                        div()
-                            .w_full()
-                            .h(px(20.0))
-                            .px_1()
-                            .bg(theme.tokens.colors.accent.default)
-                            .flex()
-                            .items_center()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .font_weight(FontWeight::BOLD)
-                                    .text_color(theme.tokens.colors.text.inverse)
-                                    .child("Confirmar"),
-                            ),
-                    )
-                    .child(
-                        div()
-                            .p_3()
-                            .flex()
-                            .flex_col()
-                            .gap_3()
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(theme.tokens.colors.text.primary)
-                                    .child(t.delete_person_confirm),
-                            )
-                            .child(div().flex().gap_2().justify_end().child(yes_btn).child(no_btn)),
-                    )
-                    .into_any_element()
+                use crate::gui::theme::w95_raised_bevel_wrap;
+                let bevel = &theme.tokens.colors.bevel;
+                w95_raised_bevel_wrap(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .flex_grow()
+                        .child(
+                            // Title bar
+                            div()
+                                .w_full()
+                                .h(px(20.0))
+                                .px_1()
+                                .bg(theme.tokens.colors.accent.default)
+                                .flex()
+                                .items_center()
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .font_weight(FontWeight::BOLD)
+                                        .text_color(theme.tokens.colors.text.inverse)
+                                        .child("Confirmar"),
+                                ),
+                        )
+                        .child(
+                            div()
+                                .p_3()
+                                .flex()
+                                .flex_col()
+                                .gap_3()
+                                .child(
+                                    div()
+                                        .text_xs()
+                                        .text_color(theme.tokens.colors.text.primary)
+                                        .child(t.delete_person_confirm),
+                                )
+                                .child(div().flex().gap_2().justify_end().child(yes_btn).child(no_btn)),
+                        ),
+                    bevel,
+                )
+                .mb_2()
+                .into_any_element()
             } else {
                 div()
                     .mb_2()
@@ -159,64 +160,65 @@ impl GpuiRoot {
             }));
 
         let panel = if is_win95 {
-            use crate::gui::theme::w95_raised_shadows;
-            div()
-                .id("rel_confirm_panel")
-                .w(px(320.0))
-                .flex()
-                .flex_col()
-                .bg(theme.tokens.colors.bevel.face)
-                .border_1()
-                .border_color(theme.tokens.colors.bevel.dark_shadow)
-                .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
-                .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
-                .child(
-                    div()
-                        .w_full()
-                        .h(px(20.0))
-                        .px_1()
-                        .bg(theme.tokens.colors.accent.default)
-                        .flex()
-                        .items_center()
-                        .justify_between()
-                        .child(
-                            div()
-                                .text_xs()
-                                .font_weight(gpui::FontWeight::BOLD)
-                                .text_color(theme.tokens.colors.text.inverse)
-                                .child("Desvincular familiar"),
-                        )
-                        .child(w95_titlebar_close_btn(theme).id("rel_confirm_title_x").on_click(
-                            cx.listener(|this, _, _, cx| {
-                                this.handle_message(ExplorerMsg::DismissDeleteRelConfirm, cx);
-                            }),
-                        )),
-                )
-                .child(
-                    div()
-                        .p_4()
-                        .flex()
-                        .flex_col()
-                        .gap_3()
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(theme.tokens.colors.text.primary)
-                                .child(
-                                    t.delete_rel_confirm
-                                        .replacen("{}", rtype_label, 1)
-                                        .replacen("{}", &rel_name, 1),
-                                ),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .gap_2()
-                                .justify_end()
-                                .child(cancel_btn)
-                                .child(unlink_btn),
-                        ),
-                )
+            use crate::gui::theme::w95_raised_bevel_wrap;
+            let bevel = &theme.tokens.colors.bevel;
+            w95_raised_bevel_wrap(
+                div()
+                    .flex()
+                    .flex_col()
+                    .flex_grow()
+                    .child(
+                        div()
+                            .w_full()
+                            .h(px(20.0))
+                            .px_1()
+                            .bg(theme.tokens.colors.accent.default)
+                            .flex()
+                            .items_center()
+                            .justify_between()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_weight(gpui::FontWeight::BOLD)
+                                    .text_color(theme.tokens.colors.text.inverse)
+                                    .child("Desvincular familiar"),
+                            )
+                            .child(w95_titlebar_close_btn(theme).id("rel_confirm_title_x").on_click(
+                                cx.listener(|this, _, _, cx| {
+                                    this.handle_message(ExplorerMsg::DismissDeleteRelConfirm, cx);
+                                }),
+                            )),
+                    )
+                    .child(
+                        div()
+                            .p_4()
+                            .flex()
+                            .flex_col()
+                            .gap_3()
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.primary)
+                                    .child(
+                                        t.delete_rel_confirm
+                                            .replacen("{}", rtype_label, 1)
+                                            .replacen("{}", &rel_name, 1),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap_2()
+                                    .justify_end()
+                                    .child(cancel_btn)
+                                    .child(unlink_btn),
+                            ),
+                    ),
+                bevel,
+            )
+            .id("rel_confirm_panel")
+            .w(px(320.0))
+            .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
         } else {
             div()
                 .id("rel_confirm_panel")
@@ -283,59 +285,60 @@ impl GpuiRoot {
 // ── W95 dialog helpers ────────────────────────────────────────────────────────
 
 fn w95_dialog_button(theme: &crate::gui::theme::AppTheme, label: &'static str) -> gpui::Div {
-    use crate::gui::theme::w95_raised_shadows;
-    div()
-        .px_3()
-        .py_1()
-        .min_w(px(70.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_xs()
-        .bg(theme.tokens.colors.bevel.face)
-        .border_1()
-        .border_color(theme.tokens.colors.bevel.face)
-        .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
-        .text_color(theme.tokens.colors.text.primary)
-        .cursor_pointer()
-        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-        .child(label)
+    use crate::gui::theme::w95_raised_bevel_wrap;
+    let bevel = &theme.tokens.colors.bevel;
+    w95_raised_bevel_wrap(
+        div()
+            .flex()
+            .flex_grow()
+            .items_center()
+            .justify_center()
+            .px_3()
+            .py_1()
+            .text_xs()
+            .text_color(theme.tokens.colors.text.primary)
+            .child(label),
+        bevel,
+    )
+    .min_w(px(70.0))
+    .cursor_pointer()
 }
 
 fn w95_dialog_button_danger(theme: &crate::gui::theme::AppTheme, label: &'static str) -> gpui::Div {
-    use crate::gui::theme::w95_raised_shadows;
-    div()
-        .px_3()
-        .py_1()
-        .min_w(px(70.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_xs()
-        .bg(theme.tokens.colors.bevel.face)
-        .border_1()
-        .border_color(theme.tokens.colors.bevel.face)
-        .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
-        .text_color(theme.tokens.colors.status.error)
-        .cursor_pointer()
-        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-        .child(label)
+    use crate::gui::theme::w95_raised_bevel_wrap;
+    let bevel = &theme.tokens.colors.bevel;
+    w95_raised_bevel_wrap(
+        div()
+            .flex()
+            .flex_grow()
+            .items_center()
+            .justify_center()
+            .px_3()
+            .py_1()
+            .text_xs()
+            .text_color(theme.tokens.colors.status.error)
+            .child(label),
+        bevel,
+    )
+    .min_w(px(70.0))
+    .cursor_pointer()
 }
 
 pub(crate) fn w95_titlebar_close_btn(theme: &crate::gui::theme::AppTheme) -> gpui::Div {
-    use crate::gui::theme::w95_raised_shadows;
-    div()
-        .w(px(16.0))
-        .h(px(14.0))
-        .flex()
-        .items_center()
-        .justify_center()
-        .text_xs()
-        .bg(theme.tokens.colors.bevel.face)
-        .border_1()
-        .border_color(theme.tokens.colors.bevel.dark_shadow)
-        .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
-        .text_color(theme.tokens.colors.text.primary)
-        .cursor_pointer()
-        .child("✕")
+    use crate::gui::theme::w95_raised_bevel_wrap;
+    let bevel = &theme.tokens.colors.bevel;
+    w95_raised_bevel_wrap(
+        div()
+            .flex()
+            .flex_grow()
+            .items_center()
+            .justify_center()
+            .text_xs()
+            .text_color(theme.tokens.colors.text.primary)
+            .child("✕"),
+        bevel,
+    )
+    .w(px(16.0))
+    .h(px(14.0))
+    .cursor_pointer()
 }

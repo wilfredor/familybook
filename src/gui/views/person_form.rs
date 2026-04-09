@@ -1,6 +1,7 @@
 use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px};
 
 use crate::gui::{GpuiRoot, i18n};
+use crate::gui::theme::{w95_raised_bevel_wrap};
 // Re-export types so that other modules importing from `person_form` continue to work.
 use crate::gui::views::person_form_extra_sections::{
     render_dup_section, render_form_footer, render_save_feedback,
@@ -91,11 +92,6 @@ impl GpuiRoot {
         let border_border = border_default;
         let text_muted = self.theme.tokens.colors.text.muted;
         let text_disabled = self.theme.tokens.colors.text.disabled;
-        let w95_bevel_shadow = if is_win95 {
-            crate::gui::theme::w95_raised_shadows(&self.theme.tokens.colors.bevel)
-        } else {
-            vec![]
-        };
 
         // Section renders (require &mut cx)
         let living_row = render_living_row(&self.theme, living, cx);
@@ -197,45 +193,87 @@ impl GpuiRoot {
                     .justify_center()
                     .px_2()
                     .child(
-                        div()
-                            .max_w(px(480.0))
-                            .w_full()
-                            .flex()
-                            .flex_col()
-                            .bg(bg_app)
-                            .border_1()
-                            .border_color(border_default)
-                            .rounded(self.theme.corner(8.0))
-                            .when(!is_win95 && !reduce_fx, |d| d.shadow_lg())
-                            .when(is_win95, |d| d.shadow(w95_bevel_shadow))
-                            .overflow_hidden()
-                            .child(header)
-                            .child(
+                        if is_win95 {
+                            let bevel = &self.theme.tokens.colors.bevel;
+                            w95_raised_bevel_wrap(
                                 div()
-                                    .id("pf-body")
-                                    .overflow_scroll()
-                                    .scrollbar_width(px(if is_win95 { 16.0 } else { 8.0 }))
-                                    .p_4()
+                                    .overflow_hidden()
                                     .flex()
                                     .flex_col()
-                                    .gap_3()
-                                    .max_h(px(500.0))
-                                    .child(basic_section)
-                                    .child(div().h(px(1.0)).w_full().bg(border_border))
-                                    .child(birth_section)
-                                    .child(death_section)
-                                    .child(dup_section)
-                                    .child(save_feedback),
+                                    .flex_grow()
+                                    .child(header)
+                                    .child(
+                                        div()
+                                            .id("pf-body")
+                                            .overflow_scroll()
+                                            .scrollbar_width(px(16.0))
+                                            .p_4()
+                                            .flex()
+                                            .flex_col()
+                                            .gap_3()
+                                            .max_h(px(500.0))
+                                            .child(basic_section)
+                                            .child(div().h(px(1.0)).w_full().bg(border_border))
+                                            .child(birth_section)
+                                            .child(death_section)
+                                            .child(dup_section)
+                                            .child(save_feedback),
+                                    )
+                                    .child(
+                                        div()
+                                            .px_4()
+                                            .py_3()
+                                            .bg(bg_panel)
+                                            .border_t_1()
+                                            .border_color(border_default)
+                                            .child(footer),
+                                    ),
+                                bevel,
                             )
-                            .child(
-                                div()
-                                    .px_4()
-                                    .py_3()
-                                    .bg(bg_panel)
-                                    .border_t_1()
-                                    .border_color(border_default)
-                                    .child(footer),
-                            ),
+                            .max_w(px(480.0))
+                            .w_full()
+                            .into_any_element()
+                        } else {
+                            div()
+                                .max_w(px(480.0))
+                                .w_full()
+                                .flex()
+                                .flex_col()
+                                .bg(bg_app)
+                                .border_1()
+                                .border_color(border_default)
+                                .rounded(self.theme.corner(8.0))
+                                .when(!reduce_fx, |d| d.shadow_lg())
+                                .overflow_hidden()
+                                .child(header)
+                                .child(
+                                    div()
+                                        .id("pf-body")
+                                        .overflow_scroll()
+                                        .scrollbar_width(px(8.0))
+                                        .p_4()
+                                        .flex()
+                                        .flex_col()
+                                        .gap_3()
+                                        .max_h(px(500.0))
+                                        .child(basic_section)
+                                        .child(div().h(px(1.0)).w_full().bg(border_border))
+                                        .child(birth_section)
+                                        .child(death_section)
+                                        .child(dup_section)
+                                        .child(save_feedback),
+                                )
+                                .child(
+                                    div()
+                                        .px_4()
+                                        .py_3()
+                                        .bg(bg_panel)
+                                        .border_t_1()
+                                        .border_color(border_default)
+                                        .child(footer),
+                                )
+                                .into_any_element()
+                        },
                     ),
             )
             .into_any_element()

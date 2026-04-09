@@ -424,9 +424,9 @@ pub fn apply_win95_disabled_text<T: Styled>(this: T, bevel: &super::colors::Beve
 
 pub fn apply_sunken_bevel<T: Styled>(this: T, theme: &AppTheme) -> T {
     if theme.mode == ThemeMode::Win95 {
-        this.border_1()
+        this.border_2()
             .border_color(theme.tokens.colors.bevel.dark_shadow)
-            .shadow(w95_sunken_shadows(&theme.tokens.colors.bevel))
+            .rounded(px(0.0))
     } else {
         this
     }

@@ -911,20 +911,23 @@ impl GpuiRoot {
 
         let cancel_btn = {
             if is_win95 {
-                use crate::gui::theme::w95_raised_shadows;
-                div()
-                    .id("close-proj-cancel")
-                    .px_3().py_1().min_w(px(70.0))
-                    .flex().items_center().justify_center()
-                    .text_xs().bg(theme.tokens.colors.bevel.face)
-                    .border_1().border_color(theme.tokens.colors.bevel.face)
-                    .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
-                    .text_color(theme.tokens.colors.text.primary)
-                    .cursor_pointer().hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    .child(tr.cancel)
-                    .on_click(cx.listener(|this, _, _, cx| {
-                        this.handle_message(ProjectMsg::DismissCloseProjectConfirm, cx);
-                    }))
+                use crate::gui::theme::w95_raised_bevel_wrap;
+                let bevel = &theme.tokens.colors.bevel;
+                w95_raised_bevel_wrap(
+                    div()
+                        .flex().flex_grow().items_center().justify_center()
+                        .px_3().py_1()
+                        .text_xs()
+                        .text_color(theme.tokens.colors.text.primary)
+                        .child(tr.cancel),
+                    bevel,
+                )
+                .id("close-proj-cancel")
+                .min_w(px(70.0))
+                .cursor_pointer()
+                .on_click(cx.listener(|this, _, _, cx| {
+                    this.handle_message(ProjectMsg::DismissCloseProjectConfirm, cx);
+                }))
             } else {
                 div()
                     .id("close-proj-cancel")

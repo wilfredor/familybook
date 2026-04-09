@@ -1,6 +1,6 @@
 use gpui::{App, Entity, FontWeight, IntoElement, SharedString, Window, div, prelude::*, px};
 
-use crate::gui::theme::ThemeMode;
+use crate::gui::theme::{ThemeMode, w95_raised_bevel_wrap};
 use crate::gui::ui::indicators::section_header;
 use crate::gui::ui::primitives::divider;
 use crate::gui::{GpuiRoot, SettingsSection, i18n};
@@ -498,30 +498,57 @@ impl GpuiRoot {
 
         let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
 
-        let mut panel = div()
-            .id("settings_panel")
-            .relative()
+        let bevel = theme.tokens.colors.bevel.clone();
+
+        // Create window listeners BEFORE calling render_settings (which also borrows window)
+        let click_stop = window.listener_for(root, |_: &mut Self, _, _, cx| {
+            cx.stop_propagation();
+        });
+        let click_stop2 = window.listener_for(root, |_: &mut Self, _, _, cx| {
+            cx.stop_propagation();
+        });
+
+        let settings_content = self.render_settings(root, window, cx);
+
+        let panel: gpui::AnyElement = if is_win95 {
+            w95_raised_bevel_wrap(
+                div()
+                    .id("settings_panel")
+                    .relative()
+                    .w_full()
+                    .h_full()
+                    .overflow_hidden()
+                    .on_click(click_stop)
+                    .on_scroll_wheel(|_, _, cx| {
+                        cx.stop_propagation();
+                    })
+                    .child(settings_content),
+                &bevel,
+            )
             .w(px(900.0))
             .h(px(640.0))
-            .overflow_hidden()
-            .rounded(theme.corner(8.0))
-            .border_1()
-            .border_color(theme.tokens.colors.border.strong)
-            // Absorb all clicks and scrolls inside the panel so they never reach the backdrop
-            .on_click(window.listener_for(root, |_, _, _, cx| {
-                cx.stop_propagation();
-            }))
-            .on_scroll_wheel(|_, _, cx| {
-                cx.stop_propagation();
-            })
-            .child(self.render_settings(root, window, cx));
+            .flex_shrink_0()
+            .into_any_element()
+        } else {
+            div()
+                .id("settings_panel")
+                .relative()
+                .w(px(900.0))
+                .h(px(640.0))
+                .overflow_hidden()
+                .rounded(theme.corner(8.0))
+                .border_1()
+                .border_color(theme.tokens.colors.border.strong)
+                .on_click(click_stop2)
+                .on_scroll_wheel(|_, _, cx| {
+                    cx.stop_propagation();
+                })
+                .when(!reduce_fx, |d| d.shadow_lg())
+                .child(settings_content)
+                .into_any_element()
+        };
 
-        if is_win95 {
-            use crate::gui::theme::w95_raised_shadows;
-            panel = panel.shadow(w95_raised_shadows(&theme.tokens.colors.bevel));
-        } else if !reduce_fx {
-            panel = panel.shadow_lg();
-        }
+        // suppress unused variable warning
 
         div()
             .absolute()

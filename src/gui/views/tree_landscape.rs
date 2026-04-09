@@ -409,7 +409,7 @@ impl GpuiRoot {
                 .top(px(by))
                 .w(px(btn_size))
                 .h(px(btn_size))
-                .rounded_full()
+                .rounded(theme.corner(999.0))
                 .bg(expand_bg)
                 .flex()
                 .items_center()

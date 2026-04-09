@@ -328,8 +328,10 @@ impl Render for GpuiTextInput {
             .bg(if is_win95 { colors.bevel.white } else { bg_color });
 
         if is_win95 {
-            use crate::gui::theme::appearance::w95_sunken_shadows;
-            input = input.shadow(w95_sunken_shadows(&colors.bevel));
+            // Win95 inputs have a 2px sunken-looking border:
+            // use border_2 with dark_shadow for a flat but clearly-bordered look
+            // (proper asymmetric bevel not possible on GPUI interactive elements without wrapper)
+            input = input.border_2().border_color(colors.bevel.dark_shadow);
         }
 
         if let Some(max_width) = self.max_width {
