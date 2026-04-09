@@ -29,8 +29,16 @@ pub struct BorderTokens {
 
 #[derive(Debug, Clone)]
 pub struct BevelTokens {
+    /// Outer edge: pure white (outermost light corner)
+    pub white: Hsla,
+    /// Inner light edge (#DFDFDF)
     pub light_highlight: Hsla,
+    /// Inner dark edge (#808080)
     pub dark_shadow: Hsla,
+    /// Outer edge: near-black (outermost dark corner)
+    pub black: Hsla,
+    /// Window/dialog face color
+    pub face: Hsla,
 }
 
 #[derive(Debug, Clone)]
@@ -106,8 +114,11 @@ impl ColorTokens {
                 selected: c(0x3E4452),
             },
             bevel: BevelTokens {
+                white: c(0x4A5162),
                 light_highlight: c(0x3E4452),
                 dark_shadow: c(0x1A1E27),
+                black: c(0x13161E),
+                face: c(0x2C313A),
             },
             text: TextTokens {
                 primary: c(0xABB2BF),
@@ -165,8 +176,11 @@ impl ColorTokens {
                 selected: c(0xCBCDF6),
             },
             bevel: BevelTokens {
+                white: c(0xFFFFFF),
                 light_highlight: c(0xFAFAFA),
                 dark_shadow: c(0x7E8087),
+                black: c(0x404040),
+                face: c(0xF0F0F0),
             },
             text: TextTokens {
                 primary: c(0x242529),
@@ -223,8 +237,11 @@ impl ColorTokens {
                 selected: c(0x000080),
             },
             bevel: BevelTokens {
+                white: c(0xFFFFFF),
                 light_highlight: c(0xDFDFDF),
                 dark_shadow: c(0x808080),
+                black: c(0x000000),
+                face: c(0xC0C0C0),
             },
             text: TextTokens {
                 primary: c(0x000000),

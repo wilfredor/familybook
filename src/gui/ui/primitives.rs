@@ -2,7 +2,10 @@
 #![allow(unused_imports)]
 use gpui::{Div, FontWeight, IntoElement, SharedString, Styled, div, prelude::*, px};
 
-use crate::gui::theme::{AppTheme, ThemeMode, apply_control_focus_ring, apply_text_muted};
+use crate::gui::theme::{
+    AppTheme, ThemeMode, apply_control_focus_ring, apply_text_muted,
+    appearance::{w95_raised_shadows, w95_sunken_shadows},
+};
 
 // Re-export from sub-modules so callers that import from `primitives` continue to work.
 pub use crate::gui::ui::buttons::{
@@ -41,7 +44,8 @@ pub fn toolbar(theme: &AppTheme) -> Div {
     if theme.mode == ThemeMode::Win95 {
         toolbar = toolbar
             .border_b_2()
-            .border_color(theme.tokens.colors.bevel.dark_shadow);
+            .border_color(theme.tokens.colors.bevel.dark_shadow)
+            .bg(theme.tokens.colors.bevel.face);
     }
     toolbar
 }
@@ -93,7 +97,15 @@ pub fn tab(theme: &AppTheme, label: impl Into<SharedString>, active: bool) -> Di
         .child(label.into());
 
     if theme.mode == ThemeMode::Win95 {
-        base = base.rounded(px(0.0)).border_2();
+        base = base
+            .rounded(px(0.0))
+            .border_1()
+            .m(px(1.0))
+            .shadow(if active {
+                w95_sunken_shadows(&theme.tokens.colors.bevel)
+            } else {
+                w95_raised_shadows(&theme.tokens.colors.bevel)
+            });
     }
 
     if active {

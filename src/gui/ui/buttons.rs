@@ -1,7 +1,10 @@
 #![allow(dead_code)]
 use gpui::{Div, FontWeight, SharedString, Styled, div, prelude::*, px};
 
-use crate::gui::theme::{AppTheme, ThemeMode, apply_control_focus_ring};
+use crate::gui::theme::{
+    AppTheme, ThemeMode, apply_control_focus_ring,
+    appearance::w95_raised_shadows,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ButtonVariant {
@@ -74,16 +77,26 @@ pub fn button(
     if theme.mode == ThemeMode::Win95 {
         base = base
             .rounded(px(0.0))
-            .border_2()
-            .border_color(theme.tokens.colors.bevel.light_highlight);
+            .border_1()
+            .border_color(theme.tokens.colors.bevel.face)
+            .m(px(2.0))
+            .shadow(w95_raised_shadows(&theme.tokens.colors.bevel));
     }
 
     base = match variant {
-        ButtonVariant::Primary => base
-            .bg(theme.tokens.colors.accent.default.opacity(0.16))
-            .border_color(theme.tokens.colors.accent.default.opacity(0.42))
-            .text_color(theme.tokens.colors.text.primary)
-            .hover(|this| this.bg(theme.tokens.colors.accent.default.opacity(0.24))),
+        ButtonVariant::Primary => {
+            let mut btn = base
+                .bg(theme.tokens.colors.bevel.face)
+                .text_color(theme.tokens.colors.text.primary)
+                .hover(|this| this.bg(theme.tokens.colors.bg.hover));
+            if theme.mode != ThemeMode::Win95 {
+                btn = btn
+                    .bg(theme.tokens.colors.accent.default.opacity(0.16))
+                    .border_color(theme.tokens.colors.accent.default.opacity(0.42))
+                    .hover(|this| this.bg(theme.tokens.colors.accent.default.opacity(0.24)));
+            }
+            btn
+        }
         ButtonVariant::Secondary => {
             let mut btn = base
                 .bg(theme.tokens.colors.bg.surface)
@@ -91,11 +104,9 @@ pub fn button(
 
             if theme.mode == ThemeMode::Win95 {
                 btn = btn
-                    .border_color(theme.tokens.colors.bevel.light_highlight)
-                    .hover(|this| {
-                        this.bg(theme.tokens.colors.bg.hover)
-                            .border_color(theme.tokens.colors.bevel.light_highlight)
-                    });
+                    .bg(theme.tokens.colors.bevel.face)
+                    .border_color(theme.tokens.colors.bevel.face)
+                    .hover(|this| this.bg(theme.tokens.colors.bg.hover));
             } else {
                 btn = btn
                     .border_color(theme.tokens.colors.border.default)
@@ -108,11 +119,20 @@ pub fn button(
             .border_color(theme.tokens.colors.border.muted.opacity(0.0))
             .text_color(theme.tokens.colors.text.secondary)
             .hover(|this| this.bg(theme.tokens.colors.bg.hover)),
-        ButtonVariant::Danger => base
-            .bg(theme.tokens.colors.status.error.opacity(0.15))
-            .border_color(theme.tokens.colors.status.error.opacity(0.6))
-            .text_color(theme.tokens.colors.status.error)
-            .hover(|this| this.bg(theme.tokens.colors.status.error.opacity(0.24))),
+        ButtonVariant::Danger => {
+            let mut btn = base
+                .bg(theme.tokens.colors.status.error.opacity(0.15))
+                .border_color(theme.tokens.colors.status.error.opacity(0.6))
+                .text_color(theme.tokens.colors.status.error)
+                .hover(|this| this.bg(theme.tokens.colors.status.error.opacity(0.24)));
+            if theme.mode == ThemeMode::Win95 {
+                btn = btn
+                    .bg(theme.tokens.colors.bevel.face)
+                    .border_color(theme.tokens.colors.bevel.face)
+                    .text_color(theme.tokens.colors.status.error);
+            }
+            btn
+        }
         ButtonVariant::Ghost => base
             .bg(theme.tokens.colors.bg.panel.opacity(0.0))
             .border_color(theme.tokens.colors.border.muted.opacity(0.0))
@@ -161,15 +181,25 @@ pub fn icon_button(
     if theme.mode == ThemeMode::Win95 {
         base = base
             .rounded(px(0.0))
-            .border_2()
-            .border_color(theme.tokens.colors.bevel.light_highlight);
+            .border_1()
+            .border_color(theme.tokens.colors.bevel.face)
+            .m(px(2.0))
+            .shadow(w95_raised_shadows(&theme.tokens.colors.bevel));
     }
 
     base = match variant {
-        IconButtonVariant::Toolbar => base
-            .bg(theme.tokens.colors.bg.panel)
-            .border_color(theme.tokens.colors.border.muted.opacity(0.0))
-            .text_color(theme.tokens.colors.text.secondary),
+        IconButtonVariant::Toolbar => {
+            let mut btn = base
+                .bg(theme.tokens.colors.bg.panel)
+                .border_color(theme.tokens.colors.border.muted.opacity(0.0))
+                .text_color(theme.tokens.colors.text.secondary);
+            if theme.mode == ThemeMode::Win95 {
+                btn = btn
+                    .bg(theme.tokens.colors.bevel.face)
+                    .border_color(theme.tokens.colors.bevel.face);
+            }
+            btn
+        }
         IconButtonVariant::Ghost => base
             .bg(theme.tokens.colors.bg.surface.opacity(0.0))
             .border_color(theme.tokens.colors.border.muted.opacity(0.0))

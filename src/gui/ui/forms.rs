@@ -1,7 +1,10 @@
 #![allow(dead_code)]
 use gpui::{AnyElement, Div, SharedString, Styled, div, prelude::*, px};
 
-use crate::gui::theme::{AppTheme, ThemeMode, apply_control_focus_ring};
+use crate::gui::theme::{
+    AppTheme, ThemeMode, apply_control_focus_ring,
+    appearance::{w95_raised_shadows, w95_sunken_shadows},
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputVariant {
@@ -33,9 +36,10 @@ pub fn text_input_frame(
     if theme.mode == ThemeMode::Win95 {
         base = base
             .rounded(px(0.0))
-            .border_2()
+            .border_1()
             .border_color(theme.tokens.colors.bevel.dark_shadow)
-            .bg(theme.tokens.colors.tech.code_bg);
+            .bg(theme.tokens.colors.bevel.white)
+            .shadow(w95_sunken_shadows(&theme.tokens.colors.bevel));
     }
 
     base = match variant {
@@ -47,7 +51,9 @@ pub fn text_input_frame(
             if theme.mode == ThemeMode::Win95 {
                 input = input
                     .border_color(theme.tokens.colors.bevel.dark_shadow)
-                    .bg(theme.tokens.colors.tech.code_bg);
+                    .bg(theme.tokens.colors.bevel.white)
+                    .shadow_none()
+                    .shadow(w95_sunken_shadows(&theme.tokens.colors.bevel));
             }
             input
         }
@@ -56,7 +62,9 @@ pub fn text_input_frame(
                 .bg(theme.tokens.colors.status.error.opacity(0.06))
                 .border_color(theme.tokens.colors.status.error);
             if theme.mode == ThemeMode::Win95 {
-                input = input.border_color(theme.tokens.colors.status.error);
+                input = input
+                    .border_color(theme.tokens.colors.status.error)
+                    .bg(theme.tokens.colors.bevel.white);
             }
             input
         }
@@ -66,7 +74,9 @@ pub fn text_input_frame(
                 .border_color(theme.tokens.colors.border.muted)
                 .text_color(theme.tokens.colors.text.disabled);
             if theme.mode == ThemeMode::Win95 {
-                input = input.border_color(theme.tokens.colors.bevel.dark_shadow);
+                input = input
+                    .border_color(theme.tokens.colors.bevel.dark_shadow)
+                    .bg(theme.tokens.colors.bevel.face);
             }
             input
         }
@@ -113,12 +123,13 @@ pub fn checkbox(theme: &AppTheme, checked: bool, label: impl Into<SharedString>)
             .h(theme.control_xs())
             .w(theme.control_xs())
             .rounded(px(0.0))
-            .border_2()
+            .border_1()
             .border_color(theme.tokens.colors.bevel.dark_shadow)
+            .shadow(w95_sunken_shadows(&theme.tokens.colors.bevel))
             .bg(if checked {
-                theme.tokens.colors.accent.default
+                theme.tokens.colors.bevel.white
             } else {
-                theme.tokens.colors.tech.code_bg
+                theme.tokens.colors.bevel.white
             })
             .flex()
             .items_center()
@@ -159,9 +170,10 @@ pub fn radio(theme: &AppTheme, checked: bool, label: impl Into<SharedString>) ->
             .h(theme.control_xs())
             .w(theme.control_xs())
             .rounded(px(theme.tokens.density.radius.xs))
-            .border_2()
+            .border_1()
             .border_color(theme.tokens.colors.bevel.dark_shadow)
-            .bg(theme.tokens.colors.tech.code_bg)
+            .shadow(w95_sunken_shadows(&theme.tokens.colors.bevel))
+            .bg(theme.tokens.colors.bevel.white)
             .flex()
             .items_center()
             .justify_center()
@@ -170,7 +182,7 @@ pub fn radio(theme: &AppTheme, checked: bool, label: impl Into<SharedString>) ->
                     .h(px(4.0))
                     .w(px(4.0))
                     .rounded_full()
-                    .bg(theme.tokens.colors.accent.default)
+                    .bg(theme.tokens.colors.text.primary)
             } else {
                 div()
             })
@@ -206,13 +218,10 @@ pub fn toggle(theme: &AppTheme, enabled: bool, label: Option<SharedString>) -> D
             .h(px(18.0))
             .p(px(1.0))
             .rounded(px(0.0))
-            .border_2()
+            .border_1()
             .border_color(theme.tokens.colors.bevel.dark_shadow)
-            .bg(if enabled {
-                theme.tokens.colors.accent.default
-            } else {
-                theme.tokens.colors.bg.surface
-            })
+            .shadow(w95_sunken_shadows(&theme.tokens.colors.bevel))
+            .bg(theme.tokens.colors.bevel.face)
             .flex()
             .items_center()
             .when(enabled, |this| this.justify_end())
@@ -222,7 +231,10 @@ pub fn toggle(theme: &AppTheme, enabled: bool, label: Option<SharedString>) -> D
                     .w(px(12.0))
                     .h(px(12.0))
                     .rounded(px(0.0))
-                    .bg(theme.tokens.colors.text.primary),
+                    .border_1()
+                    .border_color(theme.tokens.colors.bevel.face)
+                    .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
+                    .bg(theme.tokens.colors.bevel.face),
             )
     } else {
         let track_bg = if enabled {

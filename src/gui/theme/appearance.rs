@@ -1,4 +1,4 @@
-use gpui::{Pixels, Styled, px};
+use gpui::{BoxShadow, Hsla, Pixels, Styled, point, px};
 
 use super::tokens::{DesignTokens, ThemeMode};
 
@@ -78,8 +78,10 @@ pub fn apply_panel_default<T: Styled>(this: T, theme: &AppTheme) -> T {
     if theme.mode == ThemeMode::Win95 {
         panel = panel
             .rounded(px(0.0))
-            .border_2()
-            .border_color(theme.tokens.colors.bevel.light_highlight);
+            .bg(theme.tokens.colors.bevel.face)
+            .border_1()
+            .border_color(theme.tokens.colors.bevel.face)
+            .shadow(w95_raised_shadows(&theme.tokens.colors.bevel));
     }
     panel
 }
@@ -94,8 +96,10 @@ pub fn apply_panel_muted<T: Styled>(this: T, theme: &AppTheme) -> T {
     if theme.mode == ThemeMode::Win95 {
         panel = panel
             .rounded(px(0.0))
-            .border_2()
-            .border_color(theme.tokens.colors.bevel.light_highlight);
+            .bg(theme.tokens.colors.bevel.face)
+            .border_1()
+            .border_color(theme.tokens.colors.bevel.face)
+            .shadow(w95_sunken_shadows(&theme.tokens.colors.bevel));
     }
     panel
 }
@@ -110,8 +114,10 @@ pub fn apply_panel_elevated<T: Styled>(this: T, theme: &AppTheme) -> T {
     if theme.mode == ThemeMode::Win95 {
         panel = panel
             .rounded(px(0.0))
-            .border_2()
-            .border_color(theme.tokens.colors.bevel.light_highlight);
+            .bg(theme.tokens.colors.bevel.face)
+            .border_1()
+            .border_color(theme.tokens.colors.bevel.face)
+            .shadow(w95_raised_shadows(&theme.tokens.colors.bevel));
     }
     panel
 }
@@ -136,10 +142,56 @@ pub fn apply_control_focus_ring<T: Styled>(this: T, theme: &AppTheme) -> T {
     this.border_color(theme.tokens.colors.border.focus)
 }
 
+/// Build the 4 box-shadows that simulate a W95 RAISED (outset) bevel.
+/// Two outer shadows (offset ±2) give the white/black outermost edge;
+/// two inner shadows (offset ±1) give the light/dark inner edge.
+pub fn w95_raised_shadows(bevel: &super::colors::BevelTokens) -> Vec<BoxShadow> {
+    w95_bevel_shadows(
+        bevel.light_highlight,
+        bevel.dark_shadow,
+        bevel.white,
+        bevel.black,
+    )
+}
+
+/// Build the 4 box-shadows that simulate a W95 SUNKEN (inset) bevel.
+pub fn w95_sunken_shadows(bevel: &super::colors::BevelTokens) -> Vec<BoxShadow> {
+    w95_bevel_shadows(
+        bevel.dark_shadow,
+        bevel.light_highlight,
+        bevel.black,
+        bevel.white,
+    )
+}
+
+fn w95_bevel_shadows(
+    tl_inner: Hsla,
+    br_inner: Hsla,
+    tl_outer: Hsla,
+    br_outer: Hsla,
+) -> Vec<BoxShadow> {
+    fn sh(color: Hsla, dx: f32, dy: f32) -> BoxShadow {
+        BoxShadow {
+            color,
+            offset: point(px(dx), px(dy)),
+            blur_radius: px(0.0),
+            spread_radius: px(0.0),
+        }
+    }
+    // inner ±1 rendered on top of outer ±2 (list order = front to back)
+    vec![
+        sh(tl_inner, -1.0, -1.0), // top-left inner
+        sh(br_inner,  1.0,  1.0), // bottom-right inner
+        sh(tl_outer, -2.0, -2.0), // top-left outer
+        sh(br_outer,  2.0,  2.0), // bottom-right outer
+    ]
+}
+
 pub fn apply_raised_bevel<T: Styled>(this: T, theme: &AppTheme) -> T {
     if theme.mode == ThemeMode::Win95 {
         this.border_1()
-            .border_color(theme.tokens.colors.bevel.light_highlight)
+            .border_color(theme.tokens.colors.bevel.face)
+            .shadow(w95_raised_shadows(&theme.tokens.colors.bevel))
     } else {
         this
     }
@@ -149,6 +201,7 @@ pub fn apply_sunken_bevel<T: Styled>(this: T, theme: &AppTheme) -> T {
     if theme.mode == ThemeMode::Win95 {
         this.border_1()
             .border_color(theme.tokens.colors.bevel.dark_shadow)
+            .shadow(w95_sunken_shadows(&theme.tokens.colors.bevel))
     } else {
         this
     }
