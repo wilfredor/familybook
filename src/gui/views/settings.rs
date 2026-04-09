@@ -298,7 +298,7 @@ impl GpuiRoot {
             )
         };
 
-        let mut row = div()
+        let row = div()
             .id(("settings_nav", section.index()))
             .h(px(30.0))
             .w_full()
