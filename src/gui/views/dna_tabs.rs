@@ -1,6 +1,7 @@
 use gpui::{IntoElement, div, prelude::*};
 
 use crate::gui::{GpuiRoot, i18n};
+use crate::gui::theme::ThemeMode;
 
 impl GpuiRoot {
     pub(crate) fn render_dna_haplogroups(&self) -> impl IntoElement {
@@ -10,7 +11,7 @@ impl GpuiRoot {
             .size_full()
             .id("dna_haplo_scroll")
             .overflow_scroll()
-            .scrollbar_width(gpui::px(8.0))
+            .scrollbar_width(gpui::px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .p_3()
             .flex()
             .flex_col()
@@ -99,7 +100,7 @@ impl GpuiRoot {
             .size_full()
             .id("dna_traits_scroll")
             .overflow_scroll()
-            .scrollbar_width(gpui::px(8.0))
+            .scrollbar_width(gpui::px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .p_3()
             .flex()
             .flex_col()
@@ -300,7 +301,7 @@ impl GpuiRoot {
         let mut rows = div()
             .id("dna_eth_scroll")
             .overflow_scroll()
-            .scrollbar_width(gpui::px(6.0))
+            .scrollbar_width(gpui::px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .flex()
             .flex_col();
 

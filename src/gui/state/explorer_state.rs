@@ -69,6 +69,13 @@ pub(crate) struct NoteEditorState {
     pub(crate) error: Option<String>,
 }
 
+/// Lightweight descriptor for a single open person tab (Zed-style closeable tabs).
+#[derive(Debug, Clone)]
+pub(crate) struct PersonTabMeta {
+    pub(crate) person_id: String,
+    pub(crate) display_name: String,
+}
+
 #[derive(Debug)]
 pub(crate) struct ExplorerState {
     // People list
@@ -76,6 +83,10 @@ pub(crate) struct ExplorerState {
     pub(crate) root_person_id: String,
     pub(crate) selected_person_id: Option<String>,
     pub(crate) people_lookup_loading: bool,
+
+    // Open person tabs (Zed-style, closeable)
+    pub(crate) person_tabs: Vec<PersonTabMeta>,
+    pub(crate) active_tab_idx: usize,
 
     // Person detail
     pub(crate) person_detail: Option<Arc<PersonDetail>>,
@@ -206,6 +217,8 @@ impl ExplorerState {
             root_person_id: String::new(),
             selected_person_id: None,
             people_lookup_loading: false,
+            person_tabs: Vec::new(),
+            active_tab_idx: 0,
             person_detail: None,
             person_detail_loading: false,
             person_nav_history: Vec::new(),

@@ -1,6 +1,7 @@
 use gpui::{IntoElement, canvas, div, prelude::*, px, rgb};
 
 use crate::gui::{GpuiRoot, i18n};
+use crate::gui::theme::ThemeMode;
 
 impl GpuiRoot {
     pub(crate) fn render_dna_painter(&self) -> impl IntoElement {
@@ -57,7 +58,7 @@ impl GpuiRoot {
             .size_full()
             .id("painter_scroll")
             .overflow_scroll()
-            .scrollbar_width(gpui::px(8.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .p_3()
             .flex()
             .flex_col()

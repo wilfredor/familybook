@@ -69,6 +69,14 @@ impl GpuiRoot {
                 self.do_delete_person(cx);
             }
 
+            // ─── Person tabs ────────────────────────────────────────────────────
+            AppMessage::Explorer(ExplorerMsg::ClosePersonTab(idx)) => {
+                self.close_person_tab(idx, cx);
+            }
+            AppMessage::Explorer(ExplorerMsg::SwitchPersonTab(idx)) => {
+                self.switch_person_tab(idx, cx);
+            }
+
             // ─── Relationship management ────────────────────────────────────────
             // NOTE: OpenRelLinkMode was removed from AppMessage because
             // open_rel_link_mode requires a &mut Window arg that is not available

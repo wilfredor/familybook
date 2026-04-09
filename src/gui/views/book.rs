@@ -1,4 +1,4 @@
-use gpui::{Context, IntoElement, div, px, prelude::*};
+use gpui::{Context, IntoElement, deferred, div, px, prelude::*};
 
 use crate::gui::messages::{AppMessage, BookMsg};
 use crate::gui::state::book_state::{
@@ -21,6 +21,7 @@ impl GpuiRoot {
         let show_advanced = cfg.advanced_open;
 
         let c = &theme.tokens.colors;
+        let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
 
         // ─────────────────────────────────────────────────────────────────────
         // PRIMITIVES
@@ -30,20 +31,27 @@ impl GpuiRoot {
         macro_rules! trig {
             ($id:expr, $label:expr, $open:expr) => {{
                 let open: bool = $open;
+                let border_col = if open {
+                    c.border.selected
+                } else if is_win95 {
+                    c.bevel.dark_shadow
+                } else {
+                    c.border.muted
+                };
+                let bg_col = if is_win95 { c.bevel.face } else { c.bg.surface };
                 div()
                     .id(gpui::ElementId::Name($id.into()))
                     .w(px(220.0))
                     .h(theme.control_sm())
                     .px_2()
-                    .rounded_t(px(6.0))
-                    .rounded_b(if open { px(0.0) } else { px(6.0) })
+                    .rounded(px(0.0))
                     .border_1()
-                    .border_color(if open { c.border.selected } else { c.border.muted })
-                    .bg(c.bg.surface)
+                    .border_color(border_col)
+                    .bg(bg_col)
                     .text_xs()
                     .text_color(c.text.primary)
                     .cursor_pointer()
-                    .hover(|h| h.bg(c.bg.hover))
+                    .when(!is_win95, |d| d.hover(|h| h.bg(c.bg.hover)))
                     .flex()
                     .justify_between()
                     .items_center()
@@ -59,6 +67,18 @@ impl GpuiRoot {
         macro_rules! opt {
             ($id:expr, $label:expr, $selected:expr, $on_click:expr) => {{
                 let selected: bool = $selected;
+                let opt_bg = if selected {
+                    if is_win95 { c.bg.selected } else { c.bg.selected.opacity(0.44) }
+                } else {
+                    if is_win95 { c.bevel.face } else { c.bg.elevated }
+                };
+                let opt_text = if selected && is_win95 {
+                    c.text.inverse
+                } else if selected {
+                    c.text.primary
+                } else {
+                    c.text.secondary
+                };
                 div()
                     .id(gpui::ElementId::Name($id.into()))
                     .w(px(220.0))
@@ -69,21 +89,17 @@ impl GpuiRoot {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .bg(if selected {
-                        c.bg.selected.opacity(0.44)
-                    } else {
-                        c.bg.elevated
-                    })
-                    .text_color(if selected { c.text.primary } else { c.text.secondary })
-                    .hover(|h| h.bg(c.bg.hover))
+                    .bg(opt_bg)
+                    .text_color(opt_text)
+                    .when(!is_win95, |h| h.hover(|h| h.bg(c.bg.hover)))
+                    .when(is_win95, |h| h.hover(|h| h.bg(c.bg.selected).text_color(c.text.inverse)))
                     .child($label)
                     .child(if selected { "✓" } else { "" })
                     .on_click(cx.listener($on_click))
             }};
         }
 
-        /// Right column: 220px fixed, trigger on top, options below (inline, NO absolute).
-        /// All options stay within the 220px — form never deforms.
+        /// Right column: 220px fixed, trigger on top, dropdown as absolute overlay.
         macro_rules! right_col {
             ($trig_id:expr, $combo:expr, $trig_label:expr, $is_open:expr,
              $($opt:expr),+ $(,)?) => {{
@@ -91,8 +107,7 @@ impl GpuiRoot {
                 div()
                     .w(px(220.0))
                     .flex_none()
-                    .flex()
-                    .flex_col()
+                    .relative()
                     .child(
                         trig!($trig_id, $trig_label, is_open).on_click(
                             cx.listener(move |this, _, _, cx| {
@@ -105,16 +120,22 @@ impl GpuiRoot {
                     )
                     .when(is_open, |d| {
                         d.child(
-                            div()
-                                .w(px(220.0))
-                                .bg(c.bg.elevated)
-                                .border_1()
-                                .border_color(c.border.selected)
-                                .rounded_b(px(6.0))
-                                .overflow_hidden()
-                                .flex()
-                                .flex_col()
-                                $(.child($opt))+
+                            deferred(
+                                div()
+                                    .absolute()
+                                    .top(theme.control_sm())
+                                    .left(px(0.0))
+                                    .w(px(220.0))
+                                    .bg(c.bg.elevated)
+                                    .border_1()
+                                    .border_color(c.border.selected)
+                                    .rounded(px(0.0))
+                                    .overflow_hidden()
+                                    .flex()
+                                    .flex_col()
+                                    .occlude()
+                                    $(.child($opt))+
+                            ).with_priority(100)
                         )
                     })
             }};
@@ -281,7 +302,7 @@ impl GpuiRoot {
                     }))
                     .child(
                         div()
-                            .w(px(14.0)).h(px(14.0)).rounded(px(3.0)).border_1()
+                            .w(px(14.0)).h(px(14.0)).rounded(px(if is_win95 { 0.0 } else { 3.0 })).border_1()
                             .border_color(if checked { c.border.selected } else { c.border.muted })
                             .bg(if checked { c.accent.default } else { c.bg.surface })
                             .flex().items_center().justify_center()
@@ -424,7 +445,7 @@ impl GpuiRoot {
             .flex().flex_row().items_center().gap_1()
             .px_5().h(theme.control_sm())
             .cursor_pointer()
-            .hover(|h| h.bg(c.bg.hover))
+            .when(!is_win95, |d| d.hover(|h| h.bg(c.bg.hover)))
             .on_click(cx.listener(|this, _, _, cx| {
                 this.handle_message(AppMessage::Book(BookMsg::ToggleAdvanced), cx);
             }))
@@ -446,8 +467,8 @@ impl GpuiRoot {
                         .child(div().text_xs().text_color(c.text.muted).child(format!("{:.0}%", frac * 100.0))),
                 )
                 .child(
-                    div().w_full().h(px(3.0)).rounded_full().bg(c.bg.surface)
-                        .child(div().h_full().rounded_full().bg(c.accent.default).w(gpui::relative(frac))),
+                    div().w_full().h(px(3.0)).when(!is_win95, |d| d.rounded_full()).bg(c.bg.surface)
+                        .child(div().h_full().when(!is_win95, |d| d.rounded_full()).bg(c.accent.default).w(gpui::relative(frac))),
                 )
                 .into_any_element()
         } else {
@@ -461,7 +482,7 @@ impl GpuiRoot {
         let result_section = if let Some(ref res) = result {
             div()
                 .mx_5().mt_1()
-                .bg(c.bg.surface).border_1().border_color(c.border.muted).rounded(px(6.0))
+                .bg(c.bg.surface).border_1().border_color(c.border.muted).rounded(px(if is_win95 { 0.0 } else { 6.0 }))
                 .px_4().py_2().flex().flex_row().gap_6()
                 .child(book_stat(c.text.muted, c.text.primary,   "Incluidas",  &res.persons_included.to_string()))
                 .child(book_stat(c.text.muted, c.text.secondary, "Apéndice",   &res.persons_appendix.to_string()))
@@ -484,7 +505,7 @@ impl GpuiRoot {
         };
         let gen_btn = div()
             .id("bk_generate")
-            .px_4().h(theme.control_sm()).rounded(px(6.0))
+            .px_4().h(theme.control_sm()).rounded(px(if is_win95 { 0.0 } else { 6.0 }))
             .bg(if book_loading { c.bg.panel_muted } else { c.accent.default })
             .text_color(if book_loading { c.text.muted } else { c.text.inverse })
             .text_xs().font_weight(gpui::FontWeight::SEMIBOLD)

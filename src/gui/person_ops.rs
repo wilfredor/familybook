@@ -47,6 +47,21 @@ impl GpuiRoot {
                 .update(cx, |input, _| input.set_content(dp));
         }
         self.explorer.person_detail = snapshot.detail;
+        // Sync the active tab's display name to match the loaded person.
+        if let Some(tab) = self
+            .explorer
+            .person_tabs
+            .get_mut(self.explorer.active_tab_idx)
+        {
+            if let Some(ref detail) = self.explorer.person_detail {
+                tab.display_name = detail
+                    .person
+                    .name
+                    .clone()
+                    .unwrap_or_else(|| detail.person.person_id.clone());
+                tab.person_id = detail.person.person_id.clone();
+            }
+        }
         self.explorer.person_media = snapshot.media;
 
         // Extract image blobs to temp files for GPUI rendering.
@@ -112,6 +127,7 @@ impl GpuiRoot {
 
     pub(crate) fn select_person_from_list(&mut self, person_id: String, cx: &mut Context<Self>) {
         self.explorer.person_nav_history.clear();
+        self.open_or_focus_person_tab(person_id.clone());
         self.load_person_detail_internal(person_id, cx);
     }
 
@@ -119,6 +135,74 @@ impl GpuiRoot {
         if let Some(prev_id) = self.explorer.person_nav_history.pop() {
             self.load_person_detail_internal(prev_id, cx);
         }
+    }
+
+    /// Open a new tab for `person_id`, or focus it if already open.
+    pub(crate) fn open_or_focus_person_tab(&mut self, person_id: String) {
+        use crate::gui::state::explorer_state::PersonTabMeta;
+        if let Some(idx) = self
+            .explorer
+            .person_tabs
+            .iter()
+            .position(|t| t.person_id == person_id)
+        {
+            self.explorer.active_tab_idx = idx;
+        } else {
+            let display_name = self
+                .explorer
+                .person_lookup
+                .iter()
+                .find(|p| p.person_id == person_id)
+                .and_then(|p| p.name.clone())
+                .unwrap_or_else(|| person_id.clone());
+            self.explorer.person_tabs.push(PersonTabMeta {
+                person_id,
+                display_name,
+            });
+            self.explorer.active_tab_idx = self.explorer.person_tabs.len() - 1;
+        }
+    }
+
+    /// Close the tab at `idx`. Loads the adjacent tab's person if it was active.
+    pub(crate) fn close_person_tab(&mut self, idx: usize, cx: &mut Context<Self>) {
+        if idx >= self.explorer.person_tabs.len() {
+            return;
+        }
+        let was_active = idx == self.explorer.active_tab_idx;
+        self.explorer.person_tabs.remove(idx);
+
+        if self.explorer.person_tabs.is_empty() {
+            self.explorer.active_tab_idx = 0;
+            self.explorer.person_detail = None;
+            self.explorer.person_detail_loading = false;
+            self.explorer.selected_person_id = None;
+            cx.notify();
+            return;
+        }
+
+        if was_active {
+            let new_idx = if idx == 0 { 0 } else { idx - 1 };
+            self.explorer.active_tab_idx = new_idx;
+            let pid = self.explorer.person_tabs[new_idx].person_id.clone();
+            self.explorer.person_nav_history.clear();
+            self.load_person_detail_internal(pid, cx);
+        } else {
+            if idx < self.explorer.active_tab_idx {
+                self.explorer.active_tab_idx -= 1;
+            }
+            cx.notify();
+        }
+    }
+
+    /// Switch to tab at `idx` and load its person.
+    pub(crate) fn switch_person_tab(&mut self, idx: usize, cx: &mut Context<Self>) {
+        if idx >= self.explorer.person_tabs.len() {
+            return;
+        }
+        self.explorer.active_tab_idx = idx;
+        let pid = self.explorer.person_tabs[idx].person_id.clone();
+        self.explorer.person_nav_history.clear();
+        self.load_person_detail_internal(pid, cx);
     }
 
     pub(crate) fn load_person_detail_internal(

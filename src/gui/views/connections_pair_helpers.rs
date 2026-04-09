@@ -1,6 +1,6 @@
 use gpui::{IntoElement, div, prelude::*, px};
 
-use crate::gui::theme::AppTheme;
+use crate::gui::theme::{AppTheme, ThemeMode};
 use familybook::db::people::PersonLookupRow;
 
 pub(super) fn filter_by_name(list: &[PersonLookupRow], filter: &str) -> Vec<PersonLookupRow> {
@@ -32,13 +32,13 @@ pub(super) fn make_person_col_base(theme: &AppTheme) -> gpui::Div {
         .overflow_hidden()
 }
 
-pub(super) fn make_scrollable_rows(id: &'static str) -> gpui::Stateful<gpui::Div> {
+pub(super) fn make_scrollable_rows(id: &'static str, theme: &AppTheme) -> gpui::Stateful<gpui::Div> {
     div()
         .id(id)
         .flex()
         .flex_col()
         .overflow_scroll()
-        .scrollbar_width(gpui::px(8.0))
+        .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
         .flex_grow()
 }
 

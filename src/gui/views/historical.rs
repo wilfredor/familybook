@@ -3,6 +3,7 @@ use gpui::{Context, IntoElement, MouseButton, MouseMoveEvent, div, prelude::*, p
 use crate::gui::messages::HistoricalMsg;
 use crate::gui::state::historical_state::{YEAR_SLIDER_MAX, YEAR_SLIDER_MIN, YEAR_SLIDER_WIDTH};
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE, i18n};
+use crate::gui::theme::ThemeMode;
 
 impl GpuiRoot {
     pub(crate) fn render_historical(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -51,7 +52,7 @@ impl GpuiRoot {
             .flex_col()
             .bg(theme.tokens.colors.bg.app)
             .overflow_scroll()
-            .scrollbar_width(gpui::px(8.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .p_3()
             .gap_2();
 
@@ -726,7 +727,7 @@ impl GpuiRoot {
                 .flex_col()
                 .gap_1()
                 .overflow_scroll()
-                .scrollbar_width(gpui::px(8.0))
+                .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
                 .flex_grow();
 
             for event in &self.historical.events {

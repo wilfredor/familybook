@@ -1,4 +1,5 @@
 use super::*;
+use crate::gui::theme::ThemeMode;
 
 impl GpuiRoot {
     pub(crate) fn render_explorer(
@@ -189,7 +190,7 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .overflow_scroll()
-            .scrollbar_width(gpui::px(8.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .h_full();
 
         for (idx, person) in page_items.iter().enumerate() {
@@ -510,6 +511,8 @@ impl GpuiRoot {
             );
         }
 
+        let tab_bar = self.render_person_tab_bar(cx);
+
         let detail_panel = if self.explorer.person_detail_loading {
             div()
                 .flex_grow()
@@ -618,12 +621,20 @@ impl GpuiRoot {
             )
             .child(
                 div()
-                    .id("explorer-detail-scroll")
                     .flex_grow()
                     .h_full()
-                    .overflow_y_scroll()
-                    .scrollbar_width(gpui::px(8.0))
-                    .child(detail_panel),
+                    .flex()
+                    .flex_col()
+                    .overflow_hidden()
+                    .child(tab_bar)
+                    .child(
+                        div()
+                            .id("explorer-detail-scroll")
+                            .flex_grow()
+                            .overflow_y_scroll()
+                            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
+                            .child(detail_panel),
+                    ),
             )
     }
 }

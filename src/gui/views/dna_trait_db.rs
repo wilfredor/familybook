@@ -10,6 +10,7 @@ use gpui::{Context, IntoElement, SharedString, div, prelude::*, px, rgb};
 
 use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
+use crate::gui::theme::ThemeMode;
 
 const PAGE_SIZE: usize = 80;
 
@@ -346,7 +347,7 @@ impl GpuiRoot {
             .size_full()
             .id("trait_table_scroll")
             .overflow_scroll()
-            .scrollbar_width(px(8.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .flex()
             .flex_col();
 
@@ -597,7 +598,7 @@ impl GpuiRoot {
             .size_full()
             .id("trait_form_scroll")
             .overflow_scroll()
-            .scrollbar_width(px(8.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .flex()
             .flex_col()
             .p_3()

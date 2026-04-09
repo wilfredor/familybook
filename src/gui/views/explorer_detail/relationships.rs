@@ -77,7 +77,6 @@ impl GpuiRoot {
             ),
         );
 
-        rels_col = rels_col.child(self.render_rels_mini_graph(detail, cx));
         rels_col = rels_col.child(self.render_rels_parents_section(detail, cx));
         rels_col = rels_col.child(self.render_rels_siblings_section(cx));
         rels_col = rels_col.child(self.render_rels_spouses_section(detail, cx));

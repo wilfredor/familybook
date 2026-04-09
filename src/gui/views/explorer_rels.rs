@@ -78,7 +78,7 @@ impl GpuiRoot {
         let btn_id = format!("{rel_kind}_unlink_{}", r.related_person_id);
         let hover_pid = r.related_person_id.clone();
         let hover_pid_leave = r.related_person_id.clone();
-        let is_row_hovered =
+        let _is_row_hovered =
             self.explorer.hovered_relative.as_deref() == Some(r.related_person_id.as_str());
         let sync_btn_id = format!("{rel_kind}_sync_{}", r.related_person_id);
         let is_fs_stub = maybe_name.is_none()
@@ -86,103 +86,117 @@ impl GpuiRoot {
             && rel_summary.map_or(true, |p| p.is_stub != 0);
         let is_syncing = syncing_ids.contains(&r.related_person_id);
 
-        // Compute bio summary string for hover-reveal (lifespan or raw dates).
-        let bio_hint: Option<String> = if is_row_hovered {
-            rel_summary.and_then(|s| {
-                if let Some(ls) = s.lifespan.as_deref().filter(|v| !v.is_empty()) {
-                    return Some(ls.to_string());
-                }
-                let b = s.birth_date.as_deref().unwrap_or("").trim();
-                let d = s.death_date.as_deref().unwrap_or("").trim();
-                match (!b.is_empty(), !d.is_empty()) {
-                    (true, true) => Some(format!("{b} – {d}")),
-                    (true, false) => Some(format!("n. {b}")),
-                    (false, true) => Some(format!("† {d}")),
-                    _ => None,
-                }
-            })
-        } else {
-            None
-        };
+        // Bio summary (lifespan / raw dates) — always shown next to the name.
+        let bio_hint: Option<String> = rel_summary.and_then(|s| {
+            if let Some(ls) = s.lifespan.as_deref().filter(|v| !v.is_empty()) {
+                return Some(ls.to_string());
+            }
+            let b = s.birth_date.as_deref().unwrap_or("").trim();
+            let d = s.death_date.as_deref().unwrap_or("").trim();
+            match (!b.is_empty(), !d.is_empty()) {
+                (true, true) => Some(format!("{b} – {d}")),
+                (true, false) => Some(format!("n. {b}")),
+                (false, true) => Some(format!("† {d}")),
+                _ => None,
+            }
+        });
 
         let name_el: gpui::AnyElement = if let Some(pname) = maybe_name {
             let pid_for_hover = r.related_person_id.clone();
-            div()
+            // Outer: flex row — name link + bio years side by side
+            let mut name_row = div()
                 .id(SharedString::from(name_id))
                 .flex_1()
-                .relative()
-                .min_w(px(0.0))
-                .child(
-                    div()
-                        .id(SharedString::from(format!(
-                            "{rel_kind}-name-hover-hitbox-{}",
-                            r.related_person_id
-                        )))
-                        .on_hover(cx.listener({
-                            let pid_for_hover = pid_for_hover.clone();
-                            move |this, hovered, _, cx| {
-                                if *hovered {
-                                    if this.layout.person_id_overlay_pid.is_some()
-                                        && this.layout.person_id_overlay_pid.as_deref()
-                                            != Some(pid_for_hover.as_str())
-                                    {
-                                        return;
-                                    }
-                                    let entering = this.layout.person_id_overlay_pid.as_deref()
-                                        != Some(pid_for_hover.as_str());
-                                    this.layout.person_id_overlay_trigger_hovered = true;
-                                    this.layout.person_id_overlay_hovered = false;
-                                    if entering {
-                                        this.layout.person_id_overlay_anchor = None;
-                                        if this.layout.person_id_overlay_pid.as_deref()
-                                            != Some(pid_for_hover.as_str())
-                                        {
-                                            this.layout.person_id_overlay_copied_pid = None;
-                                        }
-                                    }
-                                    this.layout.person_id_overlay_pid = Some(pid_for_hover.clone());
-                                    cx.notify();
-                                } else {
-                                    this.layout.person_id_overlay_trigger_hovered = false;
-                                    if this.layout.person_id_overlay_pid.as_deref()
-                                        == Some(pid_for_hover.as_str())
-                                    {
-                                        this.schedule_person_id_overlay_hide(
-                                            pid_for_hover.clone(),
-                                            cx,
-                                        );
-                                    }
-                                    cx.notify();
-                                }
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap_1()
+                .min_w(px(0.0));
+
+            let name_link = div()
+                .id(SharedString::from(format!(
+                    "{rel_kind}-name-hover-hitbox-{}",
+                    r.related_person_id
+                )))
+                .on_hover(cx.listener({
+                    let pid_for_hover = pid_for_hover.clone();
+                    move |this, hovered, _, cx| {
+                        if *hovered {
+                            if this.layout.person_id_overlay_pid.is_some()
+                                && this.layout.person_id_overlay_pid.as_deref()
+                                    != Some(pid_for_hover.as_str())
+                            {
+                                return;
                             }
-                        }))
-                        .on_mouse_move(cx.listener({
-                            let pid_for_hover = pid_for_hover.clone();
-                            move |this, ev: &MouseMoveEvent, _, cx| {
+                            let entering = this.layout.person_id_overlay_pid.as_deref()
+                                != Some(pid_for_hover.as_str());
+                            this.layout.person_id_overlay_trigger_hovered = true;
+                            this.layout.person_id_overlay_hovered = false;
+                            if entering {
+                                this.layout.person_id_overlay_anchor = None;
                                 if this.layout.person_id_overlay_pid.as_deref()
-                                    == Some(pid_for_hover.as_str())
-                                    && this.layout.person_id_overlay_anchor.is_none()
+                                    != Some(pid_for_hover.as_str())
                                 {
-                                    this.layout.person_id_overlay_anchor =
-                                        Some((f32::from(ev.position.x), f32::from(ev.position.y)));
-                                    cx.notify();
+                                    this.layout.person_id_overlay_copied_pid = None;
                                 }
                             }
-                        }))
+                            this.layout.person_id_overlay_pid = Some(pid_for_hover.clone());
+                            cx.notify();
+                        } else {
+                            this.layout.person_id_overlay_trigger_hovered = false;
+                            if this.layout.person_id_overlay_pid.as_deref()
+                                == Some(pid_for_hover.as_str())
+                            {
+                                this.schedule_person_id_overlay_hide(
+                                    pid_for_hover.clone(),
+                                    cx,
+                                );
+                            }
+                            cx.notify();
+                        }
+                    }
+                }))
+                .on_mouse_move(cx.listener({
+                    let pid_for_hover = pid_for_hover.clone();
+                    move |this, ev: &MouseMoveEvent, _, cx| {
+                        if this.layout.person_id_overlay_pid.as_deref()
+                            == Some(pid_for_hover.as_str())
+                            && this.layout.person_id_overlay_anchor.is_none()
+                        {
+                            this.layout.person_id_overlay_anchor =
+                                Some((f32::from(ev.position.x), f32::from(ev.position.y)));
+                            cx.notify();
+                        }
+                    }
+                }))
+                .text_xs()
+                .text_color(theme.tokens.colors.accent.default)
+                .cursor_pointer()
+                .hover(|h| h.text_color(theme.tokens.colors.accent.hover))
+                .truncate()
+                .min_w(px(0.0))
+                .child(pname)
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, cx| {
+                        this.load_person_detail_for_id(nav_pid.clone(), cx);
+                    }),
+                );
+
+            name_row = name_row.child(name_link);
+
+            // Bio years inline, right after the name
+            if let Some(ref bio) = bio_hint {
+                name_row = name_row.child(
+                    div()
                         .text_xs()
-                        .text_color(theme.tokens.colors.accent.default)
-                        .cursor_pointer()
-                        .hover(|h| h.text_color(theme.tokens.colors.accent.hover))
-                        .truncate()
-                        .child(pname)
-                        .on_mouse_down(
-                            MouseButton::Left,
-                            cx.listener(move |this, _, _, cx| {
-                                this.load_person_detail_for_id(nav_pid.clone(), cx);
-                            }),
-                        ),
-                )
-                .into_any_element()
+                        .flex_shrink_0()
+                        .text_color(theme.tokens.colors.text.disabled)
+                        .child(bio.clone()),
+                );
+            }
+
+            name_row.into_any_element()
         } else {
             div()
                 .id(SharedString::from(name_id))
@@ -257,36 +271,21 @@ impl GpuiRoot {
                 );
             }
         }
-        // Hover-reveal bio: show lifespan/dates between name and unlink button.
-        if let Some(bio) = bio_hint {
-            row = row.child(
-                div()
-                    .text_xs()
-                    .text_color(theme.tokens.colors.text.muted)
-                    .flex_shrink_0()
-                    .child(bio),
-            );
-        }
-
-        if is_row_hovered {
-            row = row.child(
-                button(theme, "✕", ButtonVariant::Danger, ControlSize::Xs, false)
-                    .id(SharedString::from(btn_id))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.handle_message(
-                            ExplorerMsg::ConfirmDeleteRel {
-                                person_id: unlink_pid.clone(),
-                                relation_type: unlink_rt.clone(),
-                                related_person_id: unlink_rid.clone(),
-                            },
-                            cx,
-                        );
-                    })),
-            );
-        } else {
-            // Reserve space so layout doesn't shift on hover
-            row = row.child(div().w(px(24.0)));
-        }
+        // Unlink button — always visible.
+        row = row.child(
+            button(theme, "✕", ButtonVariant::Danger, ControlSize::Xs, false)
+                .id(SharedString::from(btn_id))
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.handle_message(
+                        ExplorerMsg::ConfirmDeleteRel {
+                            person_id: unlink_pid.clone(),
+                            relation_type: unlink_rt.clone(),
+                            related_person_id: unlink_rid.clone(),
+                        },
+                        cx,
+                    );
+                })),
+        );
         row.into_any_element()
     }
 

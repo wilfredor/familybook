@@ -2,6 +2,7 @@ use gpui::{Context, IntoElement, SharedString, div, prelude::*, px, rgb};
 
 use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
+use crate::gui::theme::ThemeMode;
 use super::helpers::{genotype_color, category_badge_color, consequence_color};
 
 impl GpuiRoot {
@@ -52,7 +53,7 @@ impl GpuiRoot {
             .size_full()
             .id("snp_table_scroll")
             .overflow_scroll()
-            .scrollbar_width(px(8.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .flex()
             .flex_col();
 
@@ -290,7 +291,7 @@ impl GpuiRoot {
             .size_full()
             .id("chr_snp_scroll")
             .overflow_scroll()
-            .scrollbar_width(px(8.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .flex()
             .flex_col();
 

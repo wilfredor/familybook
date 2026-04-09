@@ -95,7 +95,7 @@ impl GpuiRoot {
                 .bg(theme.tokens.colors.bg.panel_muted)
                 .child(self.conn.source_input.clone()),
         );
-        let mut src_rows = make_scrollable_rows("src-rows");
+        let mut src_rows = make_scrollable_rows("src-rows", theme);
         for (idx, person) in src_items.iter().enumerate() {
             let pid = person.person_id.clone();
             let name = person
@@ -173,7 +173,7 @@ impl GpuiRoot {
                 .bg(theme.tokens.colors.bg.panel_muted)
                 .child(self.conn.target_input.clone()),
         );
-        let mut tgt_rows = make_scrollable_rows("tgt-rows");
+        let mut tgt_rows = make_scrollable_rows("tgt-rows", theme);
         for (idx, person) in tgt_items.iter().enumerate() {
             let pid = person.person_id.clone();
             let name = person

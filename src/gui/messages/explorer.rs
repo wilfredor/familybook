@@ -40,4 +40,8 @@ pub(crate) enum ExplorerMsg {
     PlacesSearchDeath(String),
     PlacesSelectDeath(String),
     ToggleHistoricalGroup,
+    /// Close the tab at the given index.
+    ClosePersonTab(usize),
+    /// Switch to the tab at the given index.
+    SwitchPersonTab(usize),
 }

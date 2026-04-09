@@ -7,6 +7,7 @@ use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px};
 
 use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
+use crate::gui::theme::ThemeMode;
 use familybook::dna::conflict_detector::{ConflictSeverity, ConflictType, DnaConflict};
 
 impl GpuiRoot {
@@ -310,7 +311,7 @@ impl GpuiRoot {
                 .id("conflicts_scroll")
                 .flex_grow()
                 .overflow_scroll()
-                .scrollbar_width(px(6.0))
+                .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
                 .child(scroll_inner),
         );
 
@@ -431,7 +432,7 @@ impl GpuiRoot {
                         .flex_grow()
                         .id("conflicts_detail_scroll")
                         .overflow_scroll()
-                        .scrollbar_width(px(6.0))
+                        .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
                         .px_4()
                         .py_3()
                         .flex()

@@ -16,6 +16,7 @@ use familybook::dna::kinship::{
 };
 
 use crate::gui::GpuiRoot;
+use crate::gui::theme::ThemeMode;
 use crate::gui::messages::DnaMsg;
 
 // ── Chromosome order helper ───────────────────────────────────────────────────
@@ -214,7 +215,7 @@ impl GpuiRoot {
             .size_full()
             .id("kinship_match_scroll")
             .overflow_scroll()
-            .scrollbar_width(px(8.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .flex()
             .flex_col();
 
@@ -448,7 +449,7 @@ impl GpuiRoot {
             .size_full()
             .id("match_detail_scroll")
             .overflow_scroll()
-            .scrollbar_width(px(8.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .flex()
             .flex_col()
             .p_2()
@@ -592,7 +593,7 @@ impl GpuiRoot {
             .size_full()
             .id("tri_scroll")
             .overflow_scroll()
-            .scrollbar_width(px(8.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .flex()
             .flex_col();
 

@@ -80,6 +80,16 @@ pub struct TechnicalContentTokens {
 }
 
 #[derive(Debug, Clone)]
+pub struct Win95CaptionColors {
+    pub active_bg:    Hsla,  // #000080 COLOR_ACTIVECAPTION
+    pub inactive_bg:  Hsla,  // #808080 COLOR_INACTIVECAPTION
+    pub active_text:  Hsla,  // #FFFFFF COLOR_CAPTIONTEXT
+    pub inactive_text:Hsla,  // #C0C0C0 COLOR_INACTIVECAPTIONTEXT
+    pub tooltip_bg:   Hsla,  // #FFFFE1 COLOR_INFOBK
+    pub tooltip_text: Hsla,  // #000000 COLOR_INFOTEXT
+}
+
+#[derive(Debug, Clone)]
 pub struct ColorTokens {
     pub bg: BackgroundTokens,
     pub border: BorderTokens,
@@ -88,6 +98,7 @@ pub struct ColorTokens {
     pub accent: AccentTokens,
     pub status: StatusTokens,
     pub tech: TechnicalContentTokens,
+    pub caption: Win95CaptionColors,
 }
 
 impl ColorTokens {
@@ -149,6 +160,14 @@ impl ColorTokens {
                 pane_drop_target: c(0x528BFF).opacity(0.2),
                 scrollbar_thumb: c(0xABB2BF).opacity(0.20),
                 scrollbar_thumb_hover: c(0x3E4452),
+            },
+            caption: Win95CaptionColors {
+                active_bg:    c(0x000080),
+                inactive_bg:  c(0x808080),
+                active_text:  c(0xFFFFFF),
+                inactive_text:c(0xC0C0C0),
+                tooltip_bg:   c(0xFFFFE1),
+                tooltip_text: c(0x000000),
             },
         }
     }
@@ -212,49 +231,63 @@ impl ColorTokens {
                 scrollbar_thumb: c(0x383A41).opacity(0.30),
                 scrollbar_thumb_hover: c(0xE8E8E9),
             },
+            caption: Win95CaptionColors {
+                active_bg:    c(0x000080),
+                inactive_bg:  c(0x808080),
+                active_text:  c(0xFFFFFF),
+                inactive_text:c(0xC0C0C0),
+                tooltip_bg:   c(0xFFFFE1),
+                tooltip_text: c(0x000000),
+            },
         }
     }
 
     pub fn win95() -> Self {
+        // Palette matches the official W95 CSS spec:
+        //   --color-gray-100: #dedede   (light_highlight, hover tint)
+        //   --color-gray-200: #c3c3c3   (face / window background)
+        //   --color-gray-300: #808080   (dark_shadow / border)
+        //   --color-blue:     #0f0086   (selection, focus, accent)
+        //   bg.app = #C0C0C0 (ventana de la app, NO el escritorio)
         Self {
             bg: BackgroundTokens {
-                app: c(0xC0C0C0),
-                surface: c(0xC0C0C0),
-                panel: c(0xC0C0C0),
-                panel_muted: c(0xD4D0C8),
-                elevated: c(0xE0E0E0),
-                overlay: c(0xD4D0C8).opacity(0.98),
-                selected: c(0x99B3CC),
-                selected_inactive: c(0xA0A0A0),
-                hover: c(0xDCDCDC),
-                drag_target: c(0xA9A9A9),
+                app: c(0xC0C0C0),           // COLOR_BTNFACE — fondo de ventana de app Win95
+                surface: c(0xFFFFFF),       // COLOR_WINDOW — editable areas
+                panel: c(0xC0C0C0),         // COLOR_BTNFACE
+                panel_muted: c(0xC0C0C0),   // no muted distinction in Win95
+                elevated: c(0xC0C0C0),      // dialogs, popups
+                overlay: c(0xC0C0C0).opacity(0.98),
+                selected: c(0x000080),      // COLOR_HIGHLIGHT = navy blue
+                selected_inactive: c(0xC0C0C0), // inactive selection = face color
+                hover: c(0xC0C0C0),         // Win95 has NO hover tinting
+                drag_target: c(0x808080),
             },
             border: BorderTokens {
                 default: c(0x808080),
                 muted: c(0xA0A0A0),
-                strong: c(0x404040),
-                focus: c(0x000080),
+                strong: c(0x000000),
+                focus: c(0x000000),         // Win95 focus = black dotted rect
                 selected: c(0x000080),
             },
             bevel: BevelTokens {
                 white: c(0xFFFFFF),
-                light_highlight: c(0xDFDFDF),
+                light_highlight: c(0xDFDFDF),  // COLOR_BTNHIGHLIGHT
                 dark_shadow: c(0x808080),
                 black: c(0x000000),
-                face: c(0xC0C0C0),
+                face: c(0xC0C0C0),             // COLOR_BTNFACE
             },
             text: TextTokens {
                 primary: c(0x000000),
-                secondary: c(0x101010),
-                muted: c(0x303030),
+                secondary: c(0x000000),
+                muted: c(0x808080),         // COLOR_GRAYTEXT
                 disabled: c(0x808080),
                 accent: c(0x000080),
                 inverse: c(0xFFFFFF),
             },
             accent: AccentTokens {
-                default: c(0x000080),
-                hover: c(0x0000A0),
-                active: c(0x000060),
+                default: c(0x000080),       // COLOR_ACTIVECAPTION
+                hover: c(0x000080),         // no hover effect in Win95
+                active: c(0x000080),
                 subtle: c(0xC0C0C0),
             },
             status: StatusTokens {
@@ -267,11 +300,19 @@ impl ColorTokens {
                 code_bg: c(0xFFFFFF),
                 code_border: c(0x808080),
                 code_inline: c(0x000080),
-                list_row_hover: c(0xDCDCDC),
+                list_row_hover: c(0xC0C0C0),        // Win95 NO hover in lists
                 list_row_selected: c(0x000080),
-                pane_drop_target: c(0xA0A0A0),
+                pane_drop_target: c(0x808080),
                 scrollbar_thumb: c(0xC0C0C0),
                 scrollbar_thumb_hover: c(0x808080),
+            },
+            caption: Win95CaptionColors {
+                active_bg:    c(0x000080),
+                inactive_bg:  c(0x808080),
+                active_text:  c(0xFFFFFF),
+                inactive_text:c(0xC0C0C0),
+                tooltip_bg:   c(0xFFFFE1),
+                tooltip_text: c(0x000000),
             },
         }
     }

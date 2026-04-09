@@ -17,6 +17,7 @@ use gpui::{Context, IntoElement, SharedString, div, prelude::*, px, rgb};
 use familybook::dna::clustering::{ClusterStats, MatchCluster, compute_clusters};
 use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
+use crate::gui::theme::ThemeMode;
 
 use matrix_renderer::render_chromosome_coverage;
 
@@ -266,7 +267,7 @@ impl GpuiRoot {
             .size_full()
             .id("cluster_list_scroll")
             .overflow_scroll()
-            .scrollbar_width(px(8.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .flex()
             .flex_col()
             .bg(bg_app);
@@ -825,7 +826,7 @@ impl GpuiRoot {
                     .flex_grow()
                     .id("cluster_detail_scroll")
                     .overflow_scroll()
-                    .scrollbar_width(px(8.0))
+                    .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
                     .child(match_col),
             )
             .into_any_element()

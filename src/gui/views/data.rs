@@ -3,6 +3,7 @@ use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px};
 use crate::gui::messages::ProjectMsg;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{GpuiRoot, ProjectSaveState, i18n};
+use crate::gui::theme::ThemeMode;
 
 use super::data_io::{format_backup_age, format_bytes, list_startup_backups};
 
@@ -36,7 +37,7 @@ impl GpuiRoot {
                     .id("data-scroll")
                     .flex_grow()
                     .overflow_scroll()
-                    .scrollbar_width(gpui::px(8.0))
+                    .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
                     .flex()
                     .flex_col()
                     .px_3()

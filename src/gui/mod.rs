@@ -18,7 +18,7 @@ use familybook::sync::tree_import::TreeImportRequest;
 use gpui::{
     Context, Entity, FontWeight, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels,
     Render, ScrollDelta, ScrollHandle, ScrollWheelEvent, SharedString, UniformListScrollHandle,
-    Window, actions, div, prelude::*, px, rgb,
+    Window, actions, div, prelude::*, px,
 };
 
 use tokio_util::sync::CancellationToken;

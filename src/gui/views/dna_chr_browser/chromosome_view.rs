@@ -1,4 +1,5 @@
 use super::*;
+use crate::gui::theme::ThemeMode;
 
 struct MatchRow {
     match_name: String,
@@ -40,7 +41,7 @@ impl GpuiRoot {
             .size_full()
             .id("chr_overview_scroll")
             .overflow_scroll()
-            .scrollbar_width(px(6.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .flex()
             .flex_col()
             .p_2()
@@ -773,7 +774,7 @@ impl GpuiRoot {
                     .flex_grow()
                     .id("browser_match_scroll")
                     .overflow_scroll()
-                    .scrollbar_width(px(8.0))
+                    .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
                     .child(match_col),
             )
             .into_any_element()

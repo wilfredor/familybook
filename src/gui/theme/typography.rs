@@ -61,14 +61,14 @@ impl TypographyTokens {
     pub fn windows95() -> Self {
         Self {
             family: FontFamilyTokens {
-                ui: "Arial",
+                ui: "W95FA", // W95FA = pixel-perfect Win95 font recreation; fallback: "Microsoft Sans Serif", "Arial"
                 mono: "Courier New",
             },
             size: FontSizeTokens {
                 xs: 11.0,
-                sm: 12.0,
-                md: 12.0,
-                lg: 14.0,
+                sm: 11.0,
+                md: 11.0,
+                lg: 13.0,
             },
             weight: FontWeightTokens {
                 regular: 400.0,
@@ -76,8 +76,8 @@ impl TypographyTokens {
                 semibold: 700.0,
             },
             line_height: LineHeightTokens {
-                tight: 14.0,
-                normal: 16.0,
+                tight: 13.0,
+                normal: 15.0,
             },
         }
     }

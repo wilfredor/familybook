@@ -303,6 +303,10 @@ impl Render for GpuiTextInput {
             ),
         };
 
+        let is_win95 = cx.read_global::<crate::gui::theme::ThemeMode, _>(|mode, _| {
+            *mode == crate::gui::theme::ThemeMode::Win95
+        });
+
         let mut input = div()
             .key_context("TextInput")
             .track_focus(&self.focus_handle)
@@ -311,13 +315,22 @@ impl Render for GpuiTextInput {
             .h(px(ctrl_height))
             .px(horizontal_padding)
             .py(px(vert_pad))
-            .rounded(radius)
+            .rounded(if is_win95 { px(0.0) } else { radius })
             .font_family(font_family)
             .text_size(px(tokens.typography.size.sm))
             .line_height(px(line_height))
             .border_1()
-            .border_color(border_color)
-            .bg(bg_color);
+            .border_color(if is_win95 {
+                colors.bevel.dark_shadow
+            } else {
+                border_color
+            })
+            .bg(if is_win95 { colors.bevel.white } else { bg_color });
+
+        if is_win95 {
+            use crate::gui::theme::appearance::w95_sunken_shadows;
+            input = input.shadow(w95_sunken_shadows(&colors.bevel));
+        }
 
         if let Some(max_width) = self.max_width {
             input = input.max_w(max_width);

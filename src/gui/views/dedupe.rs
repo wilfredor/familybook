@@ -1,6 +1,7 @@
 use gpui::{Context, IntoElement, div, prelude::*};
 
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE, View, i18n};
+use crate::gui::theme::ThemeMode;
 
 impl GpuiRoot {
     pub(crate) fn render_dedupe(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -109,7 +110,7 @@ impl GpuiRoot {
                 .flex_col()
                 .gap_1()
                 .overflow_scroll()
-                .scrollbar_width(gpui::px(8.0))
+                .scrollbar_width(gpui::px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
                 .flex_grow();
 
             for (idx, candidate) in self.dedupe_candidates[start..end].iter().enumerate() {

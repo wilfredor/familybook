@@ -4,6 +4,7 @@ use serde_json;
 use crate::gui::messages::DnaMsg;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{GpuiRoot, i18n};
+use crate::gui::theme::ThemeMode;
 
 impl GpuiRoot {
     pub(crate) fn render_dna_cases(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -288,7 +289,7 @@ impl GpuiRoot {
                     .h_full()
                     .id("case_detail_scroll")
                     .overflow_scroll()
-                    .scrollbar_width(px(8.0))
+                    .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
                     .flex()
                     .flex_col()
                     .gap_2()

@@ -6,6 +6,7 @@
 use gpui::{Context, IntoElement, div, prelude::*, px, rgb};
 
 use crate::gui::{GpuiRoot, i18n};
+use crate::gui::theme::ThemeMode;
 use familybook::dna::relationship_calc::{RELATIONSHIPS, calc_probabilities};
 
 // ── colour helpers ─────────────────────────────────────────────────────────────
@@ -129,7 +130,7 @@ impl GpuiRoot {
                 let mut results_col = div()
                     .id("calc_results_scroll")
                     .overflow_scroll()
-                    .scrollbar_width(px(6.0))
+                    .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
                     .flex()
                     .flex_col();
 
@@ -257,7 +258,7 @@ impl GpuiRoot {
         let mut ref_col = div()
             .id("calc_ref_scroll")
             .overflow_scroll()
-            .scrollbar_width(px(6.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .flex()
             .flex_col();
 

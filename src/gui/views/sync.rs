@@ -3,6 +3,7 @@ use gpui::{Context, IntoElement, div, prelude::*, px, uniform_list};
 use crate::gui::messages::SyncMsg;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{FsWorkerMode, GpuiRoot, i18n};
+use crate::gui::theme::ThemeMode;
 
 pub(crate) fn parse_generation_input(raw: &str, fallback: u32) -> u32 {
     let value = raw.trim();
@@ -152,7 +153,7 @@ impl GpuiRoot {
             .flex_col()
             .bg(theme.tokens.colors.bg.app)
             .overflow_scroll()
-            .scrollbar_width(gpui::px(8.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .p_3()
             .gap_2();
 
@@ -539,7 +540,7 @@ impl GpuiRoot {
                 .flex_col()
                 .gap_1()
                 .overflow_scroll()
-                .scrollbar_width(gpui::px(8.0))
+                .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
                 .max_h(px(280.0));
 
             for run in &runs {

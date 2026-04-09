@@ -3,6 +3,7 @@ use gpui::{Context, IntoElement, SharedString, canvas, div, prelude::*, px, rgb}
 use familybook::dna::reference_data::{ACROCENTRIC, CENTROMERES_HG38 as CEN, CHROMS, DARK_BANDS, chrom_index};
 use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
+use crate::gui::theme::ThemeMode;
 use super::helpers::{genotype_color, legend_dot_hex, stat_chip_fn, detail_row_fn, roh_interpretation};
 
 impl GpuiRoot {
@@ -56,7 +57,7 @@ impl GpuiRoot {
             .size_full()
             .id("ideogram_scroll")
             .overflow_scroll()
-            .scrollbar_width(px(8.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .flex()
             .flex_col()
             .p_2();
@@ -595,7 +596,7 @@ impl GpuiRoot {
             .size_full()
             .id("chr_detail_scroll")
             .overflow_scroll()
-            .scrollbar_width(px(8.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .flex()
             .flex_col()
             .p_2()

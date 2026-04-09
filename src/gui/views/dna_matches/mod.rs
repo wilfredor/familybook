@@ -8,6 +8,7 @@ use gpui::{Context, SharedString, div, prelude::*, px, rgb};
 
 use crate::gui::messages::DnaMsg;
 use crate::gui::{GpuiRoot, i18n};
+use crate::gui::theme::ThemeMode;
 use familybook::dna::analysis::DnaMatchItem;
 use familybook::dna::scoring::cm_tier_color;
 
@@ -307,7 +308,7 @@ impl GpuiRoot {
         let mut tbl_body = div()
             .id("matches_tbl_scroll")
             .overflow_scroll()
-            .scrollbar_width(px(6.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .flex()
             .flex_col();
 
@@ -757,7 +758,7 @@ impl GpuiRoot {
         let mut seg_body = div()
             .id("match_detail_segs_scroll")
             .overflow_scroll()
-            .scrollbar_width(px(6.0))
+            .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
             .flex()
             .flex_col();
 

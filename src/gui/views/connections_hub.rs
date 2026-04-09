@@ -5,6 +5,7 @@ use super::connections_hub_helpers::{
 };
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button, list_row};
 use crate::gui::{GpuiRoot, ITEMS_PER_PAGE, i18n};
+use crate::gui::theme::ThemeMode;
 
 impl GpuiRoot {
     pub(super) fn render_connections_hub(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -67,7 +68,7 @@ impl GpuiRoot {
                 .bg(theme.tokens.colors.bg.panel_muted)
                 .child(self.conn.hub_person_input.clone()),
         );
-        let mut hub_rows = make_scrollable_rows("hub-person-rows");
+        let mut hub_rows = make_scrollable_rows("hub-person-rows", theme);
         for (idx, person) in hub_items.iter().enumerate() {
             let pid = person.person_id.clone();
             let name = person
@@ -118,7 +119,7 @@ impl GpuiRoot {
                 .bg(theme.tokens.colors.bg.panel_muted)
                 .child(self.conn.hub_add_input.clone()),
         );
-        let mut add_rows = make_scrollable_rows("hub-add-rows");
+        let mut add_rows = make_scrollable_rows("hub-add-rows", theme);
         for (idx, person) in add_items.iter().enumerate() {
             let pid = person.person_id.clone();
             let name = person
@@ -217,7 +218,7 @@ impl GpuiRoot {
                 }),
         );
 
-        let mut sel_rows = make_scrollable_rows("hub-selected-rows");
+        let mut sel_rows = make_scrollable_rows("hub-selected-rows", theme);
         if hub_people.is_empty() {
             sel_rows = sel_rows.child(
                 div()
@@ -319,7 +320,7 @@ impl GpuiRoot {
                     .flex_col()
                     .flex_grow()
                     .overflow_scroll()
-                    .scrollbar_width(gpui::px(8.0))
+                    .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
                     .p_2()
                     .gap_2()
                     .child(

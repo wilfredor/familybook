@@ -5,6 +5,7 @@
 use gpui::{Context, IntoElement, div, prelude::*, px, rgb};
 
 use crate::gui::{GpuiRoot, i18n};
+use crate::gui::theme::ThemeMode;
 
 mod db_stats;
 mod people_stats;
@@ -208,7 +209,7 @@ impl GpuiRoot {
                     .id("info-scroll")
                     .flex_grow()
                     .overflow_scroll()
-                    .scrollbar_width(px(8.0))
+                    .scrollbar_width(px(if theme.mode == ThemeMode::Win95 { 16.0 } else { 8.0 }))
                     .flex()
                     .flex_col()
                     .pb_3()
