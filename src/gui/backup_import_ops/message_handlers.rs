@@ -418,7 +418,6 @@ impl GpuiRoot {
                             } else {
                                 root.activate_workspace(View::Explorer);
                                 root.mark_project_clean();
-                                root.set_info(format!("Proyecto: {}", fbook_path.display()));
                             }
                         }
                         Err(err) => {
