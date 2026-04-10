@@ -31,7 +31,16 @@ pub(crate) struct FactEditorState {
     pub(crate) error: Option<String>,
 }
 
-/// State for the inline note editor modal.
+/// State for the blob metadata editor (title, description, capture date).
+#[derive(Debug)]
+pub(crate) struct BlobMetaEditor {
+    pub(crate) person_id: String,
+    pub(crate) blob_id: i64,
+    pub(crate) title_input: Entity<GpuiTextInput>,
+    pub(crate) description_input: Entity<GpuiTextInput>,
+    pub(crate) date_input: Entity<GpuiTextInput>,
+}
+
 /// State for the source editor modal (Fase 17).
 #[derive(Debug)]
 pub(crate) struct SourceEditorState {
@@ -74,6 +83,7 @@ pub(crate) struct NoteEditorState {
 pub(crate) struct PersonTabMeta {
     pub(crate) person_id: String,
     pub(crate) display_name: String,
+    pub(crate) pinned: bool,
 }
 
 #[derive(Debug)]
@@ -84,14 +94,30 @@ pub(crate) struct ExplorerState {
     pub(crate) selected_person_id: Option<String>,
     pub(crate) people_lookup_loading: bool,
 
-    // Open person tabs (Zed-style, closeable)
+    // Open person tabs (Zed-style, closeable, pinnable)
     pub(crate) person_tabs: Vec<PersonTabMeta>,
     pub(crate) active_tab_idx: usize,
+    pub(crate) pinned_tab_count: usize,
+    pub(crate) tab_context_menu_idx: Option<usize>,
+    /// Window-relative anchor position for the context menu.
+    pub(crate) tab_context_menu_pos: Option<(f32, f32)>,
+    /// Recently closed tabs (max 20) — restored by Cmd+Shift+T.
+    pub(crate) closed_tabs: std::collections::VecDeque<PersonTabMeta>,
+    /// Index of the tab the mouse is currently hovering (for tooltip).
+    pub(crate) tab_hover_idx: Option<usize>,
+    /// Back-navigation stack of person_ids (tab switches + within-tab nav).
+    pub(crate) tab_nav_back: Vec<String>,
+    /// Forward-navigation stack (populated on navigate_back).
+    pub(crate) tab_nav_forward: Vec<String>,
+    /// Cached pin icon image: (packed_rgb, image). Re-rendered when accent color changes.
+    pub(crate) pin_icon_cache: Option<(u32, std::sync::Arc<gpui::RenderImage>)>,
 
     // Person detail
     pub(crate) person_detail: Option<Arc<PersonDetail>>,
     pub(crate) person_detail_loading: bool,
     pub(crate) person_nav_history: Vec<String>,
+    /// Forward navigation stack (populated by navigate_back, cleared on new nav).
+    pub(crate) person_nav_forward: Vec<String>,
 
     // Person edit form
     pub(crate) person_edit: PersonEditState,
@@ -109,6 +135,8 @@ pub(crate) struct ExplorerState {
     pub(crate) hovered_media_blob: Option<i64>,
     /// Pending delete confirmation for a media blob.
     pub(crate) confirm_delete_media_blob: Option<(String, i64)>,
+    /// Blob metadata editor state (Some = editor is open).
+    pub(crate) editing_blob_meta: Option<BlobMetaEditor>,
     pub(crate) person_notes: Vec<familybook::db::media::PersonNoteRow>,
     pub(crate) person_sources: Vec<familybook::db::sources::RichPersonSourceRow>,
     pub(crate) person_memories: Vec<familybook::db::media::PersonMemoryRow>,
@@ -219,9 +247,18 @@ impl ExplorerState {
             people_lookup_loading: false,
             person_tabs: Vec::new(),
             active_tab_idx: 0,
+            pinned_tab_count: 0,
+            tab_context_menu_idx: None,
+            tab_context_menu_pos: None,
+            closed_tabs: std::collections::VecDeque::new(),
+            tab_hover_idx: None,
+            tab_nav_back: Vec::new(),
+            tab_nav_forward: Vec::new(),
+            pin_icon_cache: None,
             person_detail: None,
             person_detail_loading: false,
             person_nav_history: Vec::new(),
+            person_nav_forward: Vec::new(),
             person_edit: PersonEditState {
                 mode: false,
                 input_name: person_edit_input_name,
@@ -242,6 +279,7 @@ impl ExplorerState {
             portrait_blob_path: None,
             hovered_media_blob: None,
             confirm_delete_media_blob: None,
+            editing_blob_meta: None,
             person_notes: Vec::new(),
             person_sources: Vec::new(),
             person_memories: Vec::new(),

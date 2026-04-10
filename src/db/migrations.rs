@@ -12,7 +12,7 @@ use rusqlite::Connection;
 /// NOTE: This is a linear version counter.  All migration steps in
 /// `run_migrations` are idempotent, so re-running them on an older database
 /// is always safe — only the fast-path skip depends on this value.
-const SCHEMA_VERSION: i64 = 24;
+const SCHEMA_VERSION: i64 = 25;
 
 const DEFAULT_SYNC_CONFIG: [(&str, &str); 7] = [
     ("sync_stale_person_hours", "24"),
@@ -267,6 +267,11 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
         );",
     )
     .context("create place_geocache table")?;
+
+    // Schema v25: media blob metadata (title, description, capture date).
+    add_column_if_missing(&tx, "ALTER TABLE media_blobs ADD COLUMN title TEXT")?;
+    add_column_if_missing(&tx, "ALTER TABLE media_blobs ADD COLUMN description TEXT")?;
+    add_column_if_missing(&tx, "ALTER TABLE media_blobs ADD COLUMN capture_date TEXT")?;
 
     // Seed default sync config keys (idempotent).
     for (key, value) in DEFAULT_SYNC_CONFIG {

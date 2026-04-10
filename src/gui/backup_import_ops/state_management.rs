@@ -51,6 +51,8 @@ impl GpuiRoot {
         self.explorer.person_detail = None;
         self.explorer.person_detail_loading = false;
         self.explorer.person_nav_history.clear();
+        self.explorer.tab_nav_back.clear();
+        self.explorer.tab_nav_forward.clear();
         self.explorer.person_media.clear();
         self.explorer.person_media_filter = 0;
         self.explorer.person_media_page = 0;

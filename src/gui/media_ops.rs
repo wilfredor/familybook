@@ -10,10 +10,11 @@ impl GpuiRoot {
                 async move {
                     let path = rfd::AsyncFileDialog::new()
                         .add_filter(
-                            "Media (images, documents, audio, video)",
+                            "Media (images, documents, audio)",
                             &[
-                                "jpg", "jpeg", "png", "gif", "webp", "heic", "pdf", "mp3", "m4a",
-                                "wav", "mp4", "mov",
+                                "jpg", "jpeg", "png", "gif", "webp", "heic",
+                                "pdf", "doc", "docx", "txt",
+                                "mp3", "m4a", "wav", "aac",
                             ],
                         )
                         .pick_file()
@@ -38,11 +39,11 @@ impl GpuiRoot {
                                 "webp" => "image/webp",
                                 "heic" => "image/heic",
                                 "pdf" => "application/pdf",
+                                "doc" | "docx" => "application/msword",
+                                "txt" => "text/plain",
                                 "mp3" => "audio/mpeg",
-                                "m4a" => "audio/mp4",
+                                "m4a" | "aac" => "audio/mp4",
                                 "wav" => "audio/wav",
-                                "mp4" => "video/mp4",
-                                "mov" => "video/quicktime",
                                 _ => "application/octet-stream",
                             };
 
@@ -260,5 +261,107 @@ impl GpuiRoot {
                 cx.notify();
             }
         }
+    }
+
+    /// Open the blob metadata editor for a given blob.
+    pub(crate) fn open_edit_blob_meta(
+        &mut self,
+        person_id: String,
+        blob_id: i64,
+        cx: &mut Context<Self>,
+    ) {
+        let blob = self.explorer.person_media_blobs.iter().find(|b| b.id == blob_id).cloned();
+        let Some(blob) = blob else { return };
+
+        let title_val = blob.title.clone().unwrap_or_default();
+        let desc_val = blob.description.clone().unwrap_or_default();
+        let date_val = blob.capture_date.clone().unwrap_or_default();
+        let title_input = cx.new(|cx| GpuiTextInput::new(cx, &title_val));
+        let description_input = cx.new(|cx| GpuiTextInput::new(cx, &desc_val));
+        let date_input = cx.new(|cx| GpuiTextInput::new(cx, &date_val));
+
+        self.explorer.editing_blob_meta = Some(
+            crate::gui::state::explorer_state::BlobMetaEditor {
+                person_id,
+                blob_id,
+                title_input,
+                description_input,
+                date_input,
+            },
+        );
+        cx.notify();
+    }
+
+    /// Persist blob metadata edits to DB.
+    pub(crate) fn save_blob_meta(
+        &mut self,
+        person_id: String,
+        blob_id: i64,
+        title: String,
+        description: String,
+        capture_date: String,
+        cx: &mut Context<Self>,
+    ) {
+        let db_path = self.db_path.clone();
+        let t = if title.trim().is_empty() { None } else { Some(title.trim().to_string()) };
+        let d = if description.trim().is_empty() { None } else { Some(description.trim().to_string()) };
+        let dt = if capture_date.trim().is_empty() { None } else { Some(capture_date.trim().to_string()) };
+
+        match familybook::db::open_connection(&db_path).and_then(|conn| {
+            familybook::db::media_blobs::update_media_blob_meta(
+                &conn, blob_id,
+                t.as_deref(), d.as_deref(), dt.as_deref(),
+            )
+        }) {
+            Ok(()) => {
+                self.mark_project_dirty();
+                self.explorer.editing_blob_meta = None;
+                self.load_person_detail_for_id(person_id, cx);
+            }
+            Err(e) => {
+                self.set_error(format!("save blob meta: {e:#}"));
+                cx.notify();
+            }
+        }
+    }
+
+    /// Pre-extract image blobs to temp files for gallery previews.
+    pub(crate) fn warm_image_blob_previews(&mut self, cx: &mut Context<Self>) {
+        let image_blobs: Vec<(i64, String)> = self.explorer.person_media_blobs
+            .iter()
+            .filter(|b| b.is_image())
+            .filter(|b| !self.explorer.media_blob_cache.contains_key(&b.id))
+            .map(|b| (b.id, b.filename.clone()))
+            .collect();
+
+        if image_blobs.is_empty() { return; }
+
+        let db_path = self.db_path.clone();
+        cx.spawn(move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
+            let mut cx = cx.clone();
+            async move {
+                let results = cx.background_executor().spawn(async move {
+                    let conn = familybook::db::open_connection(&db_path)?;
+                    let mut out = Vec::new();
+                    for (id, filename) in image_blobs {
+                        if let Ok(path) = familybook::db::media_blobs::extract_blob_to_temp(
+                            &conn, id, &filename, db_path.as_path(),
+                        ) {
+                            out.push((id, path));
+                        }
+                    }
+                    anyhow::Ok(out)
+                }).await;
+
+                if let Ok(paths) = results {
+                    let _ = this.update(&mut cx, |root, cx| {
+                        for (id, path) in paths {
+                            root.explorer.media_blob_cache.insert(id, path);
+                        }
+                        cx.notify();
+                    });
+                }
+            }
+        }).detach();
     }
 }

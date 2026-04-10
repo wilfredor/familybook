@@ -272,6 +272,8 @@ pub(super) static EN: Translations = Translations {
     media_gallery: "Media",
     media_no_items: "No media yet.",
     media_import_file: "+ Import file",
+    media_set_profile: "Set as profile photo",
+    media_is_profile: "✓ Profile photo",
     no_items_filter: "No items for this filter.",
     play_media: "▶ Play",
     remote_label: "remote",

@@ -231,6 +231,25 @@ impl GpuiRoot {
                     cx.stop_propagation();
                 }
             }
+            // Tab navigation: Cmd+Alt+[ / Cmd+Alt+] (macOS) or Ctrl+Alt+[ / Ctrl+Alt+]
+            "[" if mods.alt && self.active_view == View::Explorer => {
+                if !self.explorer.person_tabs.is_empty() {
+                    self.prev_person_tab(cx);
+                    cx.stop_propagation();
+                }
+            }
+            "]" if mods.alt && self.active_view == View::Explorer => {
+                if !self.explorer.person_tabs.is_empty() {
+                    self.next_person_tab(cx);
+                    cx.stop_propagation();
+                }
+            }
+            "t" if mods.platform && mods.shift && self.active_view == View::Explorer => {
+                if !self.explorer.closed_tabs.is_empty() {
+                    self.reopen_closed_person_tab(cx);
+                    cx.stop_propagation();
+                }
+            }
             _ => {}
         }
     }

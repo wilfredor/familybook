@@ -64,6 +64,16 @@ impl GpuiRoot {
             | AppMessage::OpenMediaBlob { person_id, blob_id } => {
                 self.open_media_blob(person_id, blob_id, cx);
             }
+            AppMessage::Media(MediaMsg::OpenEditBlobMeta { person_id, blob_id }) => {
+                self.open_edit_blob_meta(person_id, blob_id, cx);
+            }
+            AppMessage::Media(MediaMsg::SaveBlobMeta { person_id, blob_id, title, description, capture_date }) => {
+                self.save_blob_meta(person_id, blob_id, title, description, capture_date, cx);
+            }
+            AppMessage::Media(MediaMsg::CloseEditBlobMeta) => {
+                self.explorer.editing_blob_meta = None;
+                cx.notify();
+            }
             _ => {}
         }
     }

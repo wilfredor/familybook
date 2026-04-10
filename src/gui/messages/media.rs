@@ -10,4 +10,16 @@ pub(crate) enum MediaMsg {
     ConfirmDeleteMediaBlob { person_id: String, blob_id: i64 },
     DismissDeleteMediaBlobConfirm,
     ExecuteDeleteMediaBlob { person_id: String, blob_id: i64 },
+    /// Open the metadata editor for a blob.
+    OpenEditBlobMeta { person_id: String, blob_id: i64 },
+    /// Save title/description/date edits.
+    SaveBlobMeta {
+        person_id: String,
+        blob_id: i64,
+        title: String,
+        description: String,
+        capture_date: String,
+    },
+    /// Close metadata editor without saving.
+    CloseEditBlobMeta,
 }

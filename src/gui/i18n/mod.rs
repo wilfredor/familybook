@@ -283,6 +283,8 @@ pub struct Translations {
     pub media_gallery: &'static str,
     pub media_no_items: &'static str,
     pub media_import_file: &'static str,
+    pub media_set_profile: &'static str,
+    pub media_is_profile: &'static str,
     pub no_items_filter: &'static str,
     pub play_media: &'static str,
     pub remote_label: &'static str,

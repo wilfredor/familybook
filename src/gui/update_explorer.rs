@@ -42,6 +42,9 @@ impl GpuiRoot {
             AppMessage::Explorer(ExplorerMsg::NavigateBack) | AppMessage::NavigateBack => {
                 self.navigate_back(cx);
             }
+            AppMessage::Explorer(ExplorerMsg::NavigateForward) => {
+                self.tab_navigate_forward(cx);
+            }
             AppMessage::RefreshPersonDetail => {
                 if let Some(pid) = self
                     .explorer
@@ -82,6 +85,36 @@ impl GpuiRoot {
             }
             AppMessage::Explorer(ExplorerMsg::SwitchPersonTab(idx)) => {
                 self.switch_person_tab(idx, cx);
+            }
+            AppMessage::Explorer(ExplorerMsg::PinPersonTab(idx)) => {
+                self.pin_person_tab(idx, cx);
+            }
+            AppMessage::Explorer(ExplorerMsg::UnpinPersonTab(idx)) => {
+                self.unpin_person_tab(idx, cx);
+            }
+            AppMessage::Explorer(ExplorerMsg::CloseOtherPersonTabs(idx)) => {
+                self.close_other_person_tabs(idx, cx);
+            }
+            AppMessage::Explorer(ExplorerMsg::ClosePersonTabsToRight(idx)) => {
+                self.close_person_tabs_to_right(idx, cx);
+            }
+            AppMessage::Explorer(ExplorerMsg::ClosePersonTabsToLeft(idx)) => {
+                self.close_person_tabs_to_left(idx, cx);
+            }
+            AppMessage::Explorer(ExplorerMsg::CloseAllPersonTabs) => {
+                self.close_all_person_tabs(cx);
+            }
+            AppMessage::Explorer(ExplorerMsg::NextPersonTab) => {
+                self.next_person_tab(cx);
+            }
+            AppMessage::Explorer(ExplorerMsg::PrevPersonTab) => {
+                self.prev_person_tab(cx);
+            }
+            AppMessage::Explorer(ExplorerMsg::ReopenClosedPersonTab) => {
+                self.reopen_closed_person_tab(cx);
+            }
+            AppMessage::Explorer(ExplorerMsg::NavigateForward) => {
+                self.navigate_forward(cx);
             }
 
             // ─── Relationship management ────────────────────────────────────────

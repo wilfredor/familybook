@@ -16,6 +16,12 @@ pub struct MediaBlobRow {
     pub created_at: String,
     /// Optional link to a `person_facts_v2.id` row.
     pub fact_id: Option<i64>,
+    /// User-provided title (e.g. "Wedding photo").
+    pub title: Option<String>,
+    /// User-provided description / caption.
+    pub description: Option<String>,
+    /// Date the photo/document was created/captured (free-form text).
+    pub capture_date: Option<String>,
 }
 
 impl MediaBlobRow {
@@ -71,7 +77,8 @@ pub fn delete_media_blob(conn: &Connection, id: i64) -> Result<()> {
 pub fn list_person_media_blobs(conn: &Connection, person_id: &str) -> Result<Vec<MediaBlobRow>> {
     let mut stmt = conn
         .prepare(
-            "SELECT id, person_id, filename, mime_type, size_bytes, created_at, fact_id
+            "SELECT id, person_id, filename, mime_type, size_bytes, created_at, fact_id,
+                    title, description, capture_date
              FROM media_blobs WHERE person_id = ?1
              ORDER BY created_at DESC",
         )
@@ -87,12 +94,31 @@ pub fn list_person_media_blobs(conn: &Connection, person_id: &str) -> Result<Vec
                 size_bytes: row.get(4)?,
                 created_at: row.get(5)?,
                 fact_id: row.get(6)?,
+                title: row.get(7)?,
+                description: row.get(8)?,
+                capture_date: row.get(9)?,
             })
         })
         .context("query list_person_media_blobs")?;
 
     rows.collect::<rusqlite::Result<Vec<_>>>()
         .context("collect list_person_media_blobs")
+}
+
+/// Update metadata (title, description, capture_date) for a blob.
+pub fn update_media_blob_meta(
+    conn: &Connection,
+    blob_id: i64,
+    title: Option<&str>,
+    description: Option<&str>,
+    capture_date: Option<&str>,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE media_blobs SET title = ?1, description = ?2, capture_date = ?3 WHERE id = ?4",
+        params![title, description, capture_date, blob_id],
+    )
+    .context("update_media_blob_meta")?;
+    Ok(())
 }
 
 /// Attach (or detach, if `fact_id` is None) a media blob to a fact.

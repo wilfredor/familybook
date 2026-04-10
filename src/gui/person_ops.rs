@@ -89,6 +89,8 @@ impl GpuiRoot {
             // we still store the blob_id so the UI can show it.
         }
         self.explorer.person_media_blobs = snapshot.media_blobs;
+        // Warm up image blob previews in background so tiles show real photos.
+        self.warm_image_blob_previews(cx);
 
         self.explorer.person_notes = snapshot.notes;
         self.explorer.person_sources = snapshot.sources;
@@ -107,7 +109,7 @@ impl GpuiRoot {
     }
 
     pub(crate) fn load_person_detail_for_id(&mut self, person_id: String, cx: &mut Context<Self>) {
-        // Push the currently viewed person onto the back-navigation stack
+        // Push the currently viewed person onto the unified back-navigation stack
         if let Some(current) = self
             .explorer
             .person_detail
@@ -115,25 +117,104 @@ impl GpuiRoot {
             .map(|d| d.person.person_id.clone())
         {
             if current != person_id {
-                self.explorer.person_nav_history.push(current);
-                // Cap history depth at 20 to avoid unbounded growth
+                self.explorer.person_nav_history.push(current.clone());
                 if self.explorer.person_nav_history.len() > 20 {
                     self.explorer.person_nav_history.remove(0);
                 }
+                self.explorer.tab_nav_back.push(current);
+                if self.explorer.tab_nav_back.len() > 40 {
+                    self.explorer.tab_nav_back.remove(0);
+                }
+                // New navigation clears forward history
+                self.explorer.person_nav_forward.clear();
+                self.explorer.tab_nav_forward.clear();
             }
         }
         self.load_person_detail_internal(person_id, cx);
     }
 
     pub(crate) fn select_person_from_list(&mut self, person_id: String, cx: &mut Context<Self>) {
+        // Push current to nav stack before switching
+        if let Some(current) = self.explorer.person_detail.as_ref().map(|d| d.person.person_id.clone()) {
+            if current != person_id {
+                self.explorer.tab_nav_back.push(current);
+                if self.explorer.tab_nav_back.len() > 40 {
+                    self.explorer.tab_nav_back.remove(0);
+                }
+                self.explorer.tab_nav_forward.clear();
+            }
+        }
         self.explorer.person_nav_history.clear();
+        self.explorer.person_nav_forward.clear();
         self.open_or_focus_person_tab(person_id.clone());
         self.load_person_detail_internal(person_id, cx);
     }
 
     pub(crate) fn navigate_back(&mut self, cx: &mut Context<Self>) {
         if let Some(prev_id) = self.explorer.person_nav_history.pop() {
+            // Save current to forward stack
+            if let Some(current) = self.explorer.person_detail.as_ref().map(|d| d.person.person_id.clone()) {
+                self.explorer.person_nav_forward.push(current);
+            }
             self.load_person_detail_internal(prev_id, cx);
+        }
+    }
+
+    pub(crate) fn navigate_forward(&mut self, cx: &mut Context<Self>) {
+        if let Some(next_id) = self.explorer.person_nav_forward.pop() {
+            // Save current to back stack
+            if let Some(current) = self.explorer.person_detail.as_ref().map(|d| d.person.person_id.clone()) {
+                self.explorer.person_nav_history.push(current);
+            }
+            self.load_person_detail_internal(next_id, cx);
+        }
+    }
+
+    /// Navigate back using the unified tab nav history (← button in tab bar).
+    pub(crate) fn tab_navigate_back(&mut self, cx: &mut Context<Self>) {
+        if let Some(prev_id) = self.explorer.tab_nav_back.pop() {
+            // Save current to forward
+            if let Some(current) = self.explorer.person_detail.as_ref().map(|d| d.person.person_id.clone()) {
+                self.explorer.tab_nav_forward.push(current);
+            }
+            // Focus the tab for that person, or open it
+            if let Some(idx) = self.explorer.person_tabs.iter().position(|t| t.person_id == prev_id) {
+                self.explorer.active_tab_idx = idx;
+            }
+            self.explorer.person_nav_history.clear();
+            self.explorer.person_nav_forward.clear();
+            self.load_person_detail_internal(prev_id, cx);
+        }
+    }
+
+    /// Navigate forward using the unified tab nav history (→ button in tab bar).
+    pub(crate) fn tab_navigate_forward(&mut self, cx: &mut Context<Self>) {
+        if let Some(next_id) = self.explorer.tab_nav_forward.pop() {
+            if let Some(current) = self.explorer.person_detail.as_ref().map(|d| d.person.person_id.clone()) {
+                self.explorer.tab_nav_back.push(current);
+            }
+            if let Some(idx) = self.explorer.person_tabs.iter().position(|t| t.person_id == next_id) {
+                self.explorer.active_tab_idx = idx;
+            }
+            self.explorer.person_nav_history.clear();
+            self.explorer.person_nav_forward.clear();
+            self.load_person_detail_internal(next_id, cx);
+        }
+    }
+
+    /// Reopen the most recently closed tab (Cmd+Shift+T).
+    pub(crate) fn reopen_closed_person_tab(&mut self, cx: &mut Context<Self>) {
+        if let Some(tab) = self.explorer.closed_tabs.pop_front() {
+            let pid = tab.person_id.clone();
+            // Check if already open
+            if let Some(idx) = self.explorer.person_tabs.iter().position(|t| t.person_id == pid) {
+                self.switch_person_tab(idx, cx);
+            } else {
+                let insert_idx = self.explorer.person_tabs.len();
+                self.explorer.person_tabs.push(tab);
+                self.explorer.active_tab_idx = insert_idx;
+                self.load_person_detail_internal(pid, cx);
+            }
         }
     }
 
@@ -155,24 +236,49 @@ impl GpuiRoot {
                 .find(|p| p.person_id == person_id)
                 .and_then(|p| p.name.clone())
                 .unwrap_or_else(|| person_id.clone());
+            // New unpinned tabs are inserted after pinned tabs but before other unpinned.
+            let insert_idx = self.explorer.person_tabs.len();
             self.explorer.person_tabs.push(PersonTabMeta {
                 person_id,
                 display_name,
+                pinned: false,
             });
-            self.explorer.active_tab_idx = self.explorer.person_tabs.len() - 1;
+            self.explorer.active_tab_idx = insert_idx;
         }
     }
 
-    /// Close the tab at `idx`. Loads the adjacent tab's person if it was active.
+    /// Close the tab at `idx`. Skips if pinned and `force` is false.
     pub(crate) fn close_person_tab(&mut self, idx: usize, cx: &mut Context<Self>) {
+        self.close_person_tab_force(idx, false, cx);
+    }
+
+    pub(crate) fn close_person_tab_force(&mut self, idx: usize, force: bool, cx: &mut Context<Self>) {
         if idx >= self.explorer.person_tabs.len() {
             return;
         }
+        if !force && self.explorer.person_tabs[idx].pinned {
+            return; // Don't close pinned tabs accidentally
+        }
         let was_active = idx == self.explorer.active_tab_idx;
-        self.explorer.person_tabs.remove(idx);
+        let closed = self.explorer.person_tabs.remove(idx);
+        // Remove from nav stacks so arrows don't navigate to closed tab
+        let closed_pid = &closed.person_id;
+        self.explorer.tab_nav_back.retain(|id| id != closed_pid);
+        self.explorer.tab_nav_forward.retain(|id| id != closed_pid);
+        // Save to reopen stack (max 20)
+        self.explorer.closed_tabs.push_front(closed);
+        if self.explorer.closed_tabs.len() > 20 {
+            self.explorer.closed_tabs.pop_back();
+        }
+        // Keep pinned_tab_count accurate
+        if idx < self.explorer.pinned_tab_count {
+            self.explorer.pinned_tab_count =
+                self.explorer.pinned_tab_count.saturating_sub(1);
+        }
 
         if self.explorer.person_tabs.is_empty() {
             self.explorer.active_tab_idx = 0;
+            self.explorer.pinned_tab_count = 0;
             self.explorer.person_detail = None;
             self.explorer.person_detail_loading = false;
             self.explorer.selected_person_id = None;
@@ -182,16 +288,197 @@ impl GpuiRoot {
 
         if was_active {
             let new_idx = if idx == 0 { 0 } else { idx - 1 };
+            let new_idx = new_idx.min(self.explorer.person_tabs.len() - 1);
             self.explorer.active_tab_idx = new_idx;
             let pid = self.explorer.person_tabs[new_idx].person_id.clone();
             self.explorer.person_nav_history.clear();
             self.load_person_detail_internal(pid, cx);
         } else {
             if idx < self.explorer.active_tab_idx {
-                self.explorer.active_tab_idx -= 1;
+                self.explorer.active_tab_idx =
+                    self.explorer.active_tab_idx.saturating_sub(1);
             }
             cx.notify();
         }
+    }
+
+    /// Pin the tab at `idx` — moves it into the pinned section (left side).
+    pub(crate) fn pin_person_tab(&mut self, idx: usize, cx: &mut Context<Self>) {
+        let n = self.explorer.person_tabs.len();
+        if idx >= n || self.explorer.person_tabs[idx].pinned {
+            return;
+        }
+        self.explorer.person_tabs[idx].pinned = true;
+        // Move to the end of the pinned section
+        let dest = self.explorer.pinned_tab_count.min(idx);
+        if dest != idx {
+            let tab = self.explorer.person_tabs.remove(idx);
+            self.explorer.person_tabs.insert(dest, tab);
+            // Fix active index
+            if self.explorer.active_tab_idx == idx {
+                self.explorer.active_tab_idx = dest;
+            } else if self.explorer.active_tab_idx < idx
+                && self.explorer.active_tab_idx >= dest
+            {
+                self.explorer.active_tab_idx += 1;
+            }
+        }
+        self.explorer.pinned_tab_count += 1;
+        cx.notify();
+    }
+
+    /// Unpin the tab at `idx` — moves it to just after the pinned section.
+    pub(crate) fn unpin_person_tab(&mut self, idx: usize, cx: &mut Context<Self>) {
+        let n = self.explorer.person_tabs.len();
+        if idx >= n || !self.explorer.person_tabs[idx].pinned {
+            return;
+        }
+        self.explorer.person_tabs[idx].pinned = false;
+        let dest = self.explorer.pinned_tab_count.saturating_sub(1);
+        // Move to just after pinned section
+        let dest = dest.min(n - 1);
+        if dest != idx {
+            let tab = self.explorer.person_tabs.remove(idx);
+            self.explorer.person_tabs.insert(dest, tab);
+            if self.explorer.active_tab_idx == idx {
+                self.explorer.active_tab_idx = dest;
+            } else if self.explorer.active_tab_idx > idx
+                && self.explorer.active_tab_idx <= dest
+            {
+                self.explorer.active_tab_idx = self.explorer.active_tab_idx.saturating_sub(1);
+            }
+        }
+        self.explorer.pinned_tab_count = self.explorer.pinned_tab_count.saturating_sub(1);
+        cx.notify();
+    }
+
+    /// Close all tabs except the one at `keep_idx` (keeps all pinned tabs too).
+    pub(crate) fn close_other_person_tabs(&mut self, keep_idx: usize, cx: &mut Context<Self>) {
+        let n = self.explorer.person_tabs.len();
+        if n <= 1 { return; }
+        // Capture the kept person_id before indices shift
+        let keep_pid = self.explorer.person_tabs
+            .get(keep_idx)
+            .map(|t| t.person_id.clone());
+        // Remove unpinned tabs that aren't keep_idx, right-to-left
+        for i in (0..n).rev() {
+            if i == keep_idx { continue; }
+            if self.explorer.person_tabs[i].pinned { continue; }
+            self.explorer.person_tabs.remove(i);
+        }
+        // Focus: find the kept tab or fall back to last pinned
+        let new_idx = if let Some(pid) = keep_pid {
+            self.explorer.person_tabs.iter().position(|t| t.person_id == pid)
+                .unwrap_or_else(|| self.explorer.pinned_tab_count.saturating_sub(1).min(self.explorer.person_tabs.len().saturating_sub(1)))
+        } else {
+            self.explorer.active_tab_idx.min(self.explorer.person_tabs.len().saturating_sub(1))
+        };
+        self.explorer.active_tab_idx = new_idx;
+        if let Some(tab) = self.explorer.person_tabs.get(new_idx) {
+            let pid = tab.person_id.clone();
+            self.explorer.person_nav_history.clear();
+            self.load_person_detail_internal(pid, cx);
+        } else {
+            cx.notify();
+        }
+    }
+
+    /// Close all tabs to the right of `from_idx`.
+    pub(crate) fn close_person_tabs_to_right(&mut self, from_idx: usize, cx: &mut Context<Self>) {
+        let n = self.explorer.person_tabs.len();
+        for i in (from_idx + 1..n).rev() {
+            if self.explorer.person_tabs[i].pinned { continue; }
+            self.explorer.person_tabs.remove(i);
+        }
+        if self.explorer.active_tab_idx > from_idx {
+            self.explorer.active_tab_idx = from_idx;
+            let pid = self.explorer.person_tabs[from_idx].person_id.clone();
+            self.explorer.person_nav_history.clear();
+            self.load_person_detail_internal(pid, cx);
+        } else {
+            cx.notify();
+        }
+    }
+
+    /// Close all unpinned tabs to the left of `from_idx`.
+    pub(crate) fn close_person_tabs_to_left(&mut self, from_idx: usize, cx: &mut Context<Self>) {
+        let pinned = self.explorer.pinned_tab_count;
+        for i in (pinned..from_idx).rev() {
+            self.explorer.person_tabs.remove(i);
+        }
+        let removed = from_idx.saturating_sub(pinned);
+        let new_from = from_idx.saturating_sub(removed);
+        if self.explorer.active_tab_idx < from_idx && self.explorer.active_tab_idx >= pinned {
+            self.explorer.active_tab_idx = new_from;
+            let pid = self.explorer.person_tabs[new_from].person_id.clone();
+            self.explorer.person_nav_history.clear();
+            self.load_person_detail_internal(pid, cx);
+        } else {
+            self.explorer.active_tab_idx = self.explorer.active_tab_idx.saturating_sub(removed);
+            cx.notify();
+        }
+    }
+
+    /// Close all unpinned tabs.
+    pub(crate) fn close_all_person_tabs(&mut self, cx: &mut Context<Self>) {
+        let pinned = self.explorer.pinned_tab_count;
+        // Remove closed person IDs from nav stacks
+        let open_ids: std::collections::HashSet<_> = self.explorer.person_tabs[..pinned]
+            .iter().map(|t| t.person_id.clone()).collect();
+        self.explorer.tab_nav_back.retain(|id| open_ids.contains(id));
+        self.explorer.tab_nav_forward.retain(|id| open_ids.contains(id));
+        self.explorer.person_tabs.truncate(pinned);
+        if pinned == 0 {
+            self.explorer.active_tab_idx = 0;
+            self.explorer.person_detail = None;
+            self.explorer.person_detail_loading = false;
+            self.explorer.selected_person_id = None;
+            cx.notify();
+        } else {
+            let new_idx = (self.explorer.active_tab_idx).min(pinned - 1);
+            self.explorer.active_tab_idx = new_idx;
+            let pid = self.explorer.person_tabs[new_idx].person_id.clone();
+            self.explorer.person_nav_history.clear();
+            self.load_person_detail_internal(pid, cx);
+        }
+    }
+
+    /// Close ALL tabs including pinned.
+    pub(crate) fn close_all_person_tabs_force(&mut self, cx: &mut Context<Self>) {
+        self.explorer.person_tabs.clear();
+        self.explorer.pinned_tab_count = 0;
+        self.explorer.active_tab_idx = 0;
+        self.explorer.closed_tabs.clear();
+        self.explorer.tab_nav_back.clear();
+        self.explorer.tab_nav_forward.clear();
+        self.explorer.person_detail = None;
+        self.explorer.person_detail_loading = false;
+        self.explorer.selected_person_id = None;
+        cx.notify();
+    }
+
+    /// Navigate to next tab with wrap-around.
+    pub(crate) fn next_person_tab(&mut self, cx: &mut Context<Self>) {
+        let n = self.explorer.person_tabs.len();
+        if n < 2 { return; }
+        let next = if self.explorer.active_tab_idx + 1 < n {
+            self.explorer.active_tab_idx + 1
+        } else {
+            0
+        };
+        self.switch_person_tab(next, cx);
+    }
+
+    /// Navigate to previous tab with wrap-around.
+    pub(crate) fn prev_person_tab(&mut self, cx: &mut Context<Self>) {
+        let n = self.explorer.person_tabs.len();
+        if n < 2 { return; }
+        let prev = if self.explorer.active_tab_idx > 0 {
+            self.explorer.active_tab_idx - 1
+        } else {
+            n - 1
+        };
+        self.switch_person_tab(prev, cx);
     }
 
     /// Switch to tab at `idx` and load its person.
@@ -199,8 +486,18 @@ impl GpuiRoot {
         if idx >= self.explorer.person_tabs.len() {
             return;
         }
-        self.explorer.active_tab_idx = idx;
         let pid = self.explorer.person_tabs[idx].person_id.clone();
+        // Push current person to tab nav back stack (tab switching counts as navigation)
+        if let Some(current) = self.explorer.person_detail.as_ref().map(|d| d.person.person_id.clone()) {
+            if current != pid {
+                self.explorer.tab_nav_back.push(current);
+                if self.explorer.tab_nav_back.len() > 40 {
+                    self.explorer.tab_nav_back.remove(0);
+                }
+                self.explorer.tab_nav_forward.clear();
+            }
+        }
+        self.explorer.active_tab_idx = idx;
         self.explorer.person_nav_history.clear();
         self.load_person_detail_internal(pid, cx);
     }

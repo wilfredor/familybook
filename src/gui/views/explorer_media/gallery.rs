@@ -13,6 +13,7 @@ impl GpuiRoot {
         let is_local_person = crate::gui::is_local_person(&fs_person_id);
         let _fs_connected = self.fs.fs_connected;
         let syncing_ids = &self.sync.syncing_person_ids;
+        let current_profile_blob_id = self.explorer.profile_blob_id;
         {
             fn is_img(m: &familybook::db::media::MediaItemRow) -> bool {
                 // Primary: role is the most reliable signal — set during sync from media type
@@ -114,63 +115,84 @@ impl GpuiRoot {
                 }
             }
 
-            let mut gallery = div().gap_2().flex().flex_wrap();
+            // Colors matching notes/sources section style
+            let c_accent  = theme.tokens.colors.accent.default;
+            let c_border  = theme.tokens.colors.border.default;
+            let c_muted   = theme.tokens.colors.text.muted;
+            let c_dis     = theme.tokens.colors.text.disabled;
 
-            if gallery_items.is_empty() {
-                // Empty state: No gallery items found, show import button
-                gallery = gallery
-                    .h_full()
-                    .w_full()
+            let total_media = gallery_items.len() + self.explorer.person_media_blobs.len();
+            let pid_import_hdr = fs_person_id.clone();
+
+            // ── Section container (same pattern as notes/sources) ──
+            let mut section = div()
+                .p_3()
+                .bg(theme.tokens.colors.bg.panel)
+                .border_color(c_border)
+                .mb_2()
+                .flex()
+                .flex_col()
+                .gap_1();
+
+            // Section header row: title + count badge + import button
+            section = section.child(
+                div()
                     .flex()
-                    .flex_col()
+                    .flex_row()
                     .items_center()
-                    .justify_center()
-                    .gap_4();
-
-                let pid_import = fs_person_id.clone();
-
-                gallery = gallery.child(
-                    div()
-                        .text_center()
-                        .child(
-                            div()
-                                .text_lg()
-                                .font_weight(gpui::FontWeight::BOLD)
-                                .text_color(theme.tokens.colors.text.primary)
-                                .child(t.media_no_items),
-                        )
-                        .child(
-                            div()
-                                .text_sm()
-                                .text_color(theme.tokens.colors.text.secondary)
-                                .child(t.media_import_file),
-                        ),
-                );
-
-                if is_local_person {
-                    gallery = gallery.child(
+                    .gap_2()
+                    .mb_1()
+                    .child(
                         div()
-                            .id("media_import_empty_btn")
-                            .px_3()
-                            .py_2()
-                            .bg(theme.tokens.colors.status.info)
+                            .flex_1()
                             .text_sm()
-                            .text_color(theme.tokens.colors.text.inverse)
+                            .text_color(c_muted)
+                            .child(t.media_gallery),
+                    )
+                    .when(total_media > 0, |d| {
+                        d.child(
+                            div()
+                                .px_1()
+                                .rounded(theme.corner(3.0))
+                                .bg(c_border)
+                                .text_size(px(9.0))
+                                .text_color(c_dis)
+                                .child(format!("{total_media}")),
+                        )
+                    })
+                    .child(
+                        div()
+                            .id("media_import_header_btn")
+                            .px_2()
+                            .py_0p5()
+                            .rounded(theme.corner(3.0))
+                            .border_1()
+                            .border_color(c_accent.opacity(0.4))
+                            .text_size(px(10.0))
+                            .text_color(c_accent)
                             .cursor_pointer()
-                            .rounded(theme.corner(4.0))
-                            .hover(|h| h.bg(theme.tokens.colors.status.info.opacity(0.8)))
+                            .hover(|h| h.bg(c_accent.opacity(0.08)))
                             .child(t.media_import_file)
-                            .on_click(cx.listener(move |this, _, _, cx| {
-                                this.handle_message(
-                                    MediaMsg::ImportLocalMediaFile(pid_import.clone()),
-                                    cx,
-                                );
-                            })),
-                    );
-                }
+                            .on_mouse_down(
+                                gpui::MouseButton::Left,
+                                cx.listener(move |this, _, _, cx| {
+                                    this.handle_message(
+                                        MediaMsg::ImportLocalMediaFile(pid_import_hdr.clone()),
+                                        cx,
+                                    );
+                                }),
+                            ),
+                    ),
+            );
 
-                return gallery.into_any_element();
+            if gallery_items.is_empty() && self.explorer.person_media_blobs.is_empty() {
+                section = section.child(
+                    div().py_2().text_xs().text_color(c_dis).child(t.media_no_items)
+                );
+                return section.into_any_element();
             }
+
+            let mut gallery = div().gap_2().flex().flex_wrap().relative();
 
             // Process gallery items
             for (idx, item) in gallery_items.iter().enumerate() {
@@ -308,47 +330,11 @@ impl GpuiRoot {
                 gallery = gallery.child(card);
             }
 
-            // Add upload button if local person
-            if is_local_person {
-                let pid_import = fs_person_id.clone();
-
-                let upload_btn = div()
-                    .id("media_import_btn")
-                    .w(px(IMG_TILE))
-                    .h(px(IMG_TILE))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .justify_center()
-                    .gap_2()
-                    .bg(theme.tokens.colors.bg.panel)
-                    .rounded(theme.corner(6.0))
-                    .cursor_pointer()
-                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
-                    .child(
-                        div()
-                            .text_2xl()
-                            .text_color(theme.tokens.colors.text.secondary)
-                            .child("⬆"),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(theme.tokens.colors.text.secondary)
-                            .child(t.media_import_file),
-                    )
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.handle_message(
-                            MediaMsg::ImportLocalMediaFile(pid_import.clone()),
-                            cx,
-                        );
-                    }));
-
-                gallery = gallery.child(upload_btn);
-            }
-
             // ── Media blobs section (locally imported, stored as BLOB) ──
             for blob in &self.explorer.person_media_blobs {
+                let is_profile_blob = current_profile_blob_id == Some(blob.id);
+                let cached_path = self.explorer.media_blob_cache.get(&blob.id)
+                    .map(|p| p.to_string_lossy().to_string());
                 let mut blob_card = div()
                     .id(gpui::ElementId::Integer(blob.id as u64))
                     .w(px(IMG_TILE))
@@ -357,13 +343,29 @@ impl GpuiRoot {
                     .items_center()
                     .justify_center()
                     .bg(theme.tokens.colors.bg.panel)
+                    .border_2()
+                    .border_color(if is_profile_blob {
+                        theme.tokens.colors.accent.default
+                    } else {
+                        gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.0 }
+                    })
                     .rounded(theme.corner(6.0))
                     .overflow_hidden();
 
                 if viewer::is_image_blob(&blob.filename) {
-                    blob_card = blob_card.child(
-                        render_media_image_card(None, false, IMG_TILE, theme, t)
-                    );
+                    if let Some(ref path) = cached_path {
+                        // Real image preview from extracted temp file
+                        blob_card = blob_card.child(
+                            gpui::img(gpui::SharedString::from(path.clone()))
+                                .w(px(IMG_TILE))
+                                .h(px(IMG_TILE))
+                                .object_fit(gpui::ObjectFit::Cover),
+                        );
+                    } else {
+                        blob_card = blob_card.child(
+                            render_media_image_card(None, false, IMG_TILE, theme, t)
+                        );
+                    }
                 } else if viewer::is_audio_blob(&blob.filename) {
                     blob_card = blob_card.child(
                         render_media_audio_card(
@@ -398,39 +400,133 @@ impl GpuiRoot {
                 }
 
                 let dpid = fs_person_id.clone();
+                let dpid_profile = fs_person_id.clone();
+                let dpid_open = fs_person_id.clone();
+                let dpid_meta = fs_person_id.clone();
                 let dbid = blob.id;
+                let is_img_blob = viewer::is_image_blob(&blob.filename);
+                // Label for tile: title if set, else filename (truncated)
+                let tile_label = blob.title.as_deref()
+                    .unwrap_or(&blob.filename)
+                    .chars().take(20).collect::<String>();
+
+                blob_card = blob_card.child(
+                    // Bottom label strip showing title/filename
+                    div()
+                        .absolute()
+                        .bottom_0()
+                        .left_0()
+                        .right_0()
+                        .px_1()
+                        .py_0p5()
+                        .bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.55 })
+                        .text_size(px(9.0))
+                        .text_color(gpui::Hsla { h: 0.0, s: 0.0, l: 1.0, a: 1.0 })
+                        .child(tile_label),
+                );
 
                 blob_card = blob_card.child(
                     div()
                         .absolute()
                         .inset_0()
                         .flex()
+                        .flex_col()
                         .items_center()
                         .justify_center()
-                        .bg(gpui::Hsla {
-                            h: 0.0,
-                            s: 0.0,
-                            l: 0.0,
-                            a: 0.0,
+                        .gap_1()
+                        .bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.0 })
+                        .hover(|h| h.bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.55 }))
+                        // "Abrir" button
+                        .child(
+                            div()
+                                .id(gpui::ElementId::Integer(dbid as u64 + 3_000_000))
+                                .bg(theme.tokens.colors.bg.panel.opacity(0.85))
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.primary)
+                                .cursor_pointer()
+                                .rounded(theme.corner(3.0))
+                                .px_2().py_1()
+                                .child("Abrir")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.handle_message(
+                                        AppMessage::Media(MediaMsg::OpenMediaBlob {
+                                            person_id: dpid_open.clone(),
+                                            blob_id: dbid,
+                                        }),
+                                        cx,
+                                    );
+                                })),
+                        )
+                        // "Descripción" button
+                        .child(
+                            div()
+                                .id(gpui::ElementId::Integer(dbid as u64 + 4_000_000))
+                                .bg(theme.tokens.colors.bg.panel.opacity(0.85))
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.primary)
+                                .cursor_pointer()
+                                .rounded(theme.corner(3.0))
+                                .px_2().py_1()
+                                .child("Descripción")
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.handle_message(
+                                        AppMessage::Media(MediaMsg::OpenEditBlobMeta {
+                                            person_id: dpid_meta.clone(),
+                                            blob_id: dbid,
+                                        }),
+                                        cx,
+                                    );
+                                })),
+                        )
+                        // Profile button (images only)
+                        .when(is_img_blob, |s| {
+                            let label = if is_profile_blob { t.media_is_profile } else { t.media_set_profile };
+                            s.child(
+                                div()
+                                    .id(gpui::ElementId::Integer(dbid as u64 + 2_000_000))
+                                    .bg(if is_profile_blob {
+                                        theme.tokens.colors.accent.default.opacity(0.9)
+                                    } else {
+                                        theme.tokens.colors.bg.panel.opacity(0.85)
+                                    })
+                                    .text_xs()
+                                    .text_color(if is_profile_blob {
+                                        theme.tokens.colors.text.inverse
+                                    } else {
+                                        theme.tokens.colors.text.primary
+                                    })
+                                    .cursor_pointer()
+                                    .rounded(theme.corner(3.0))
+                                    .px_2().py_1()
+                                    .child(label)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        if is_profile_blob {
+                                            this.handle_message(
+                                                AppMessage::Media(MediaMsg::ClearProfileMedia { person_id: dpid_profile.clone() }),
+                                                cx,
+                                            );
+                                        } else {
+                                            this.handle_message(
+                                                AppMessage::Media(MediaMsg::SetProfileMedia {
+                                                    person_id: dpid_profile.clone(),
+                                                    blob_id: dbid,
+                                                }),
+                                                cx,
+                                            );
+                                        }
+                                    })),
+                            )
                         })
-                        .hover(|h| {
-                            h.bg(gpui::Hsla {
-                                h: 0.0,
-                                s: 0.0,
-                                l: 0.0,
-                                a: 0.5,
-                            })
-                        })
+                        // "Eliminar" button
                         .child(
                             div()
                                 .id(gpui::ElementId::Integer(dbid as u64 + 1_000_000))
-                                .bg(theme.tokens.colors.status.error)
+                                .bg(theme.tokens.colors.status.error.opacity(0.9))
                                 .text_xs()
                                 .text_color(theme.tokens.colors.text.inverse)
                                 .cursor_pointer()
                                 .rounded(theme.corner(3.0))
-                                .px_2()
-                                .py_1()
+                                .px_2().py_1()
                                 .child("Eliminar")
                                 .on_click(cx.listener(move |this, _, _, cx| {
                                     this.handle_message(
@@ -570,7 +666,143 @@ impl GpuiRoot {
                     );
                 }
 
-            gallery.into_any_element()
+            // ── Metadata editor overlay ──
+            if let Some(editor) = &self.explorer.editing_blob_meta {
+                let blob_name = self.explorer.person_media_blobs
+                    .iter().find(|b| b.id == editor.blob_id)
+                    .map(|b| b.filename.clone())
+                    .unwrap_or_default();
+                let epid = editor.person_id.clone();
+                let ebid = editor.blob_id;
+                let title_el = editor.title_input.clone();
+                let desc_el  = editor.description_input.clone();
+                let date_el  = editor.date_input.clone();
+                let title_rd = editor.title_input.read(cx).content().to_string();
+                let desc_rd  = editor.description_input.read(cx).content().to_string();
+                let date_rd  = editor.date_input.read(cx).content().to_string();
+
+                let meta_panel = div()
+                    .w(px(320.0))
+                    .bg(theme.tokens.colors.bg.app)
+                    .border_1()
+                    .border_color(theme.tokens.colors.border.default)
+                    .rounded(theme.corner(8.0))
+                    .p_3()
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .id("blob_meta_panel")
+                    .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
+                    .child(
+                        div()
+                            .text_sm()
+                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .text_color(theme.tokens.colors.text.primary)
+                            .child(format!("Descripción — {blob_name}")),
+                    )
+                    // Title field
+                    .child(
+                        div().flex().flex_col().gap_1()
+                            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Título"))
+                            .child(
+                                div()
+                                    .border_1()
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .rounded(theme.corner(3.0))
+                                    .px_2().py_1()
+                                    .bg(theme.tokens.colors.bg.panel)
+                                    .child(title_el)
+                            ),
+                    )
+                    // Date field
+                    .child(
+                        div().flex().flex_col().gap_1()
+                            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Fecha"))
+                            .child(
+                                div()
+                                    .border_1()
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .rounded(theme.corner(3.0))
+                                    .px_2().py_1()
+                                    .bg(theme.tokens.colors.bg.panel)
+                                    .child(date_el)
+                            ),
+                    )
+                    // Description field
+                    .child(
+                        div().flex().flex_col().gap_1()
+                            .child(div().text_xs().text_color(theme.tokens.colors.text.muted).child("Descripción"))
+                            .child(
+                                div()
+                                    .border_1()
+                                    .border_color(theme.tokens.colors.border.default)
+                                    .rounded(theme.corner(3.0))
+                                    .px_2().py_1()
+                                    .bg(theme.tokens.colors.bg.panel)
+                                    .h(px(72.0))
+                                    .child(desc_el)
+                            ),
+                    )
+                    // Buttons row
+                    .child(
+                        div().flex().gap_2().justify_end()
+                            .child(
+                                div()
+                                    .id("blob_meta_cancel")
+                                    .px_3().py_1()
+                                    .border_1().border_color(theme.tokens.colors.border.default)
+                                    .rounded(theme.corner(4.0))
+                                    .text_xs().text_color(theme.tokens.colors.text.secondary)
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                    .child(t.cancel)
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.handle_message(AppMessage::Media(MediaMsg::CloseEditBlobMeta), cx);
+                                    })),
+                            )
+                            .child(
+                                div()
+                                    .id("blob_meta_save")
+                                    .px_3().py_1()
+                                    .bg(theme.tokens.colors.accent.default)
+                                    .rounded(theme.corner(4.0))
+                                    .text_xs().text_color(theme.tokens.colors.text.inverse)
+                                    .cursor_pointer()
+                                    .hover(|h| h.bg(theme.tokens.colors.accent.default.opacity(0.8)))
+                                    .child(t.save)
+                                    .on_click(cx.listener(move |this, _, _, cx| {
+                                        this.handle_message(AppMessage::Media(MediaMsg::SaveBlobMeta {
+                                            person_id: epid.clone(),
+                                            blob_id: ebid,
+                                            title: title_rd.clone(),
+                                            description: desc_rd.clone(),
+                                            capture_date: date_rd.clone(),
+                                        }), cx);
+                                    })),
+                            ),
+                    );
+
+                let meta_backdrop = div()
+                    .id("blob_meta_backdrop")
+                    .absolute().inset_0()
+                    .bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.4 })
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.handle_message(AppMessage::Media(MediaMsg::CloseEditBlobMeta), cx);
+                    }));
+
+                gallery = gallery.child(
+                    div()
+                        .absolute().inset_0()
+                        .flex().items_center().justify_center()
+                        .child(meta_backdrop)
+                        .child(div().relative().child(meta_panel)),
+                );
+            }
+
+            section.child(gallery).into_any_element()
         }
     }
 }
+
+// Import trait needed for AppMessage wrapping
+use crate::gui::messages::AppMessage;

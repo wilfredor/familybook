@@ -272,6 +272,8 @@ pub(super) static ES: Translations = Translations {
     media_gallery: "Medios",
     media_no_items: "Sin archivos adjuntos.",
     media_import_file: "+ Importar archivo",
+    media_set_profile: "Usar como foto de perfil",
+    media_is_profile: "✓ Foto de perfil",
     no_items_filter: "No hay elementos para este filtro.",
     play_media: "▶ Reproducir",
     remote_label: "remoto",

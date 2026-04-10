@@ -44,4 +44,24 @@ pub(crate) enum ExplorerMsg {
     ClosePersonTab(usize),
     /// Switch to the tab at the given index.
     SwitchPersonTab(usize),
+    /// Pin the tab at the given index (moves it to the pinned section).
+    PinPersonTab(usize),
+    /// Unpin the tab at the given index.
+    UnpinPersonTab(usize),
+    /// Close all tabs except the one at the given index.
+    CloseOtherPersonTabs(usize),
+    /// Close all tabs to the right of the given index.
+    ClosePersonTabsToRight(usize),
+    /// Close all tabs to the left of the given index (skips pinned).
+    ClosePersonTabsToLeft(usize),
+    /// Close all tabs (skips pinned).
+    CloseAllPersonTabs,
+    /// Activate the next tab (wraps around).
+    NextPersonTab,
+    /// Activate the previous tab (wraps around).
+    PrevPersonTab,
+    /// Reopen the last closed tab (Cmd+Shift+T).
+    ReopenClosedPersonTab,
+    /// Navigate forward (back-stack forward).
+    NavigateForward,
 }

@@ -22,7 +22,10 @@ impl Render for GpuiRoot {
         } else {
             match self.active_view {
                 View::Tree => self.render_tree_view(window, cx).into_any_element(),
-                View::Explorer => self.render_explorer(window, cx).into_any_element(),
+                View::Explorer => {
+                    self.ensure_pin_icon_cache();
+                    self.render_explorer(window, cx).into_any_element()
+                }
                 View::Connections => self.render_connections(cx).into_any_element(),
                 View::Dna => self.render_dna(cx),
                 View::Historical => self.render_historical(cx).into_any_element(),
@@ -395,6 +398,10 @@ impl Render for GpuiRoot {
                     }))
                     .child(self.person_id_overlay_chip(pid, cx)),
             );
+        }
+
+        if let Some(menu_el) = self.render_tab_context_menu_overlay(window, cx) {
+            root = root.child(menu_el);
         }
 
         root
