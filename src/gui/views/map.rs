@@ -423,7 +423,9 @@ impl GpuiRoot {
         let map_h = base_h * zoom;
         let pan_x = clamp_pan_axis(self.map_pan_x, map_w, viewport_w);
         let pan_y = clamp_pan_axis(self.map_pan_y, map_h, viewport_h);
-        let svg_w = (base_w * zoom.sqrt()).clamp(base_w.min(MAP_MAX_SVG_RENDER_W), MAP_MAX_SVG_RENDER_W);
+        // Keep SVG at fixed raster size so GPUI can cache it across zoom events.
+        // Visual scaling is handled by Transformation::scale (GPU compositing, no re-raster).
+        let svg_w = base_w.min(MAP_MAX_SVG_RENDER_W);
         let svg_h = svg_w / MAP_ASPECT_RATIO;
         let svg_scale = map_w / svg_w;
         let svg_origin_x = (map_w - svg_w) * 0.5;
