@@ -1,7 +1,7 @@
 use gpui::{
     Context, IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent,
-    MouseUpEvent, ScrollDelta, ScrollWheelEvent, SharedString, Transformation, Window, div,
-    prelude::*, px, size, svg,
+    MouseUpEvent, ScrollDelta, ScrollWheelEvent, SharedString, Window, div,
+    prelude::*, px, svg,
 };
 
 use crate::gui::messages::{ExplorerMsg, UiMsg};
@@ -12,11 +12,14 @@ use crate::gui::{GpuiRoot, View, i18n};
 // World map layout
 // ---------------------------------------------------------------------------
 const MAP_ASPECT_RATIO: f32 = 2.0;
-const MAP_VIEW_PADDING: f32 = 24.0;
-const MAP_HEADER_ESTIMATE_H: f32 = 118.0;
+const MAP_HEADER_ESTIMATE_H: f32 = 76.0; // map header (~49px) + bottom bar (~24px)
 const MAP_MIN_VIEW_W: f32 = 280.0;
 const MAP_MIN_VIEW_H: f32 = 180.0;
-const MAP_MAX_SVG_RENDER_W: f32 = 2800.0;
+// GPUI sprite atlas cap: 16384 device pixels per dimension.
+// SVG raster = element_pixels * scale_factor * SMOOTH_SVG_SCALE_FACTOR(2).
+// To stay below the limit: element_pixels ≤ 16000 / (scale_factor * 2).
+// We compute per-frame from window.scale_factor().
+const ATLAS_MAX_DP: f32 = 15000.0; // conservative margin below 16384
 
 // Equirectangular projection bounds
 const MAP_LAT_MIN: f32 = -90.0;
@@ -34,9 +37,18 @@ fn project_y(lat: f32, h: f32) -> f32 {
 
 fn map_viewport_size(window: &Window) -> (f32, f32) {
     let vp = window.viewport_size();
-    let viewport_w = (f32::from(vp.width) - MAP_VIEW_PADDING).max(MAP_MIN_VIEW_W);
+    let viewport_w = f32::from(vp.width).max(MAP_MIN_VIEW_W);
     let viewport_h = (f32::from(vp.height) - MAP_HEADER_ESTIMATE_H).max(MAP_MIN_VIEW_H);
     (viewport_w, viewport_h)
+}
+
+/// Maximum SVG element width (in logical pixels) that fits within the GPUI sprite
+/// atlas for the current display's scale factor.  Above this the atlas allocation
+/// silently fails and the SVG is not drawn at all.
+fn max_svg_logical_w(window: &Window) -> f32 {
+    let sf = window.scale_factor().max(1.0);
+    // DevicePixels = logical_px * sf * SMOOTH(2)
+    (ATLAS_MAX_DP / (sf * 2.0)).floor()
 }
 
 fn map_base_size(window: &Window) -> (f32, f32) {
@@ -423,13 +435,13 @@ impl GpuiRoot {
         let map_h = base_h * zoom;
         let pan_x = clamp_pan_axis(self.map_pan_x, map_w, viewport_w);
         let pan_y = clamp_pan_axis(self.map_pan_y, map_h, viewport_h);
-        // Keep SVG at fixed raster size so GPUI can cache it across zoom events.
-        // Visual scaling is handled by Transformation::scale (GPU compositing, no re-raster).
-        let svg_w = base_w.min(MAP_MAX_SVG_RENDER_W);
+        // Cap SVG raster size to the atlas limit for this display.
+        // Positioning at (0,0) avoids any element-culling or content-mask issues
+        // that occur when the element is placed far off the visible area.
+        // Strokes are naturally capped at ~2px because svg_w stops growing at the limit.
+        let svg_max_w = max_svg_logical_w(window);
+        let svg_w = map_w.min(svg_max_w);
         let svg_h = svg_w / MAP_ASPECT_RATIO;
-        let svg_scale = map_w / svg_w;
-        let svg_origin_x = (map_w - svg_w) * 0.5;
-        let svg_origin_y = (map_h - svg_h) * 0.5;
         let land_color = gpui::rgb(0xc8c8c2);
         let country_border_color = gpui::rgb(0x6e6e69);
 
@@ -494,11 +506,10 @@ impl GpuiRoot {
                 svg()
                     .path(SharedString::from("app/worldmap-fill.svg"))
                     .absolute()
-                    .left(px(svg_origin_x))
-                    .top(px(svg_origin_y))
+                    .left(px(0.0))
+                    .top(px(0.0))
                     .w(px(svg_w))
                     .h(px(svg_h))
-                    .with_transformation(Transformation::scale(size(svg_scale, svg_scale)))
                     .text_color(land_color)
                     .flex_shrink_0(),
             )
@@ -506,11 +517,10 @@ impl GpuiRoot {
                 svg()
                     .path(SharedString::from("app/worldmap-borders.svg"))
                     .absolute()
-                    .left(px(svg_origin_x))
-                    .top(px(svg_origin_y))
+                    .left(px(0.0))
+                    .top(px(0.0))
                     .w(px(svg_w))
                     .h(px(svg_h))
-                    .with_transformation(Transformation::scale(size(svg_scale, svg_scale)))
                     .text_color(country_border_color),
             );
         for pin_el in pin_elements {
