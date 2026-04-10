@@ -38,6 +38,8 @@ impl GpuiRoot {
         cx.update_global::<crate::gui::theme::AppTheme, _>(|theme, _| {
             theme.set_mode(mode);
         });
+        // Pre-rasterize the map for the new theme so it's ready when user opens Map.
+        self.warmup_map_image(cx);
     }
 
     pub(crate) fn cycle_theme_mode(&mut self, cx: &mut Context<Self>) {

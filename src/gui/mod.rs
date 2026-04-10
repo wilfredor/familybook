@@ -452,6 +452,17 @@ pub(crate) struct GpuiRoot {
     pub(crate) map_geocoding_running: bool,
     /// A map-affecting data change happened while geocoding was still running.
     pub(crate) map_geocoding_refresh_pending: bool,
+    /// ScrollHandle used to track the map viewport bounds in window space.
+    pub(crate) map_scroll_handle: ScrollHandle,
+    /// Pre-computed pin list: (person_id, lat, lon, is_birth).
+    /// Rebuilt only when map_people or map_geocache changes — never per-frame.
+    pub(crate) map_pins_all: Vec<(String, f32, f32, bool)>,
+    /// Pre-rasterized RGBA world map image for current theme (generated once on background).
+    /// Using img() element avoids per-zoom SVG rasterization entirely.
+    pub(crate) map_world_image: Option<std::sync::Arc<gpui::RenderImage>>,
+    pub(crate) map_world_image_theme: Option<crate::gui::theme::ThemeMode>,
+    pub(crate) map_world_image_scale: u32,   // pixel scale used for current image
+    pub(crate) map_world_image_loading: bool,
     /// Zoom level: 1.0 = full world, higher = zoomed in.
     pub(crate) map_zoom: f32,
     /// Pan offset in pixels at zoom=1.
@@ -601,6 +612,12 @@ impl GpuiRoot {
             map_geocoding_running: false,
             map_geocoding_refresh_pending: false,
             map_zoom: 1.0,
+            map_scroll_handle: ScrollHandle::new(),
+            map_pins_all: Vec::new(),
+            map_world_image: None,
+            map_world_image_theme: None,
+            map_world_image_scale: 0,
+            map_world_image_loading: false,
             map_pan_x: 0.0,
             map_pan_y: 0.0,
             map_drag_last: None,
@@ -732,6 +749,14 @@ impl GpuiRoot {
                 }
             })
             .detach();
+
+        // Pre-rasterize the world map so it's ready before the user opens the map screen.
+        let entity = cx.entity();
+        cx.defer(move |cx| {
+            let _ = entity.update(cx, |this, cx| {
+                this.warmup_map_image(cx);
+            });
+        });
 
         this
     }

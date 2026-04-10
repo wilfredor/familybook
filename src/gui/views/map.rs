@@ -5,6 +5,7 @@ use gpui::{
 };
 
 use crate::gui::messages::{ExplorerMsg, UiMsg};
+use crate::gui::theme::ThemeMode;
 use crate::gui::ui::primitives::{ButtonVariant, ControlSize, button};
 use crate::gui::{GpuiRoot, View, i18n};
 
@@ -334,6 +335,14 @@ fn resolve_coords(
     geocode(place)
 }
 
+/// Public wrapper used by map_ops to build the pin cache.
+pub(crate) fn resolve_coords_pub(
+    place: &str,
+    geocache: &std::collections::HashMap<String, (f32, f32)>,
+) -> Option<(f32, f32)> {
+    resolve_coords(place, geocache)
+}
+
 #[cfg(test)]
 mod tests {
     use super::geocode;
@@ -387,39 +396,45 @@ const ZOOM_MAX: f32 = 8.0;
 // ---------------------------------------------------------------------------
 
 impl GpuiRoot {
-    pub(crate) fn render_map_view(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = &self.theme;
+    pub(crate) fn render_map_view(&mut self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
         let t = i18n::t(self.lang);
         let map_filter = self.map_filter;
-        let geocache = &self.map_geocache;
         let zoom = self.map_zoom;
 
-        // Collect pins
-        let mut pins: Vec<MapPin> = Vec::new();
-        for person in &self.map_people {
-            if map_filter != 2 {
-                if let Some(place) = &person.birth_place {
-                    if let Some((lat, lon)) = resolve_coords(place, geocache) {
-                        pins.push(MapPin {
-                            person_id: person.person_id.clone(),
-                            lat, lon,
-                            kind: PinKind::Birth,
-                        });
-                    }
-                }
-            }
-            if map_filter != 1 {
-                if let Some(place) = &person.death_place {
-                    if let Some((lat, lon)) = resolve_coords(place, geocache) {
-                        pins.push(MapPin {
-                            person_id: person.person_id.clone(),
-                            lat, lon,
-                            kind: PinKind::Death,
-                        });
-                    }
-                }
-            }
-        }
+        // Extract everything we need from theme before any mutable borrows.
+        let current_mode = self.theme.mode;
+        let (fill_rgb, border_rgb, ocean_color) = match current_mode {
+            ThemeMode::Dark => (
+                (0x2eu8, 0x3au8, 0x2eu8),
+                (0x4au8, 0x60u8, 0x48u8),
+                gpui::rgb(0x1a2330),
+            ),
+            ThemeMode::Win95 => (
+                (0xc8u8, 0xc8u8, 0xb4u8),
+                (0x70u8, 0x6eu8, 0x5eu8),
+                gpui::rgb(0xc8dce8),
+            ),
+            ThemeMode::Light => (
+                (0xcbu8, 0xc8u8, 0xb0u8),
+                (0x8au8, 0x7eu8, 0x68u8),
+                gpui::rgb(0xa8cad8),
+            ),
+        };
+
+        // Use the pre-computed pin cache (rebuilt only when data changes, not per-frame).
+        let pins: Vec<MapPin> = self.map_pins_all.iter()
+            .filter(|(_, _, _, is_birth)| match map_filter {
+                1 => *is_birth,
+                2 => !is_birth,
+                _ => true,
+            })
+            .map(|(pid, lat, lon, is_birth)| MapPin {
+                person_id: pid.clone(),
+                lat: *lat,
+                lon: *lon,
+                kind: if *is_birth { PinKind::Birth } else { PinKind::Death },
+            })
+            .collect();
 
         let birth_count = pins.iter().filter(|p| p.kind == PinKind::Birth).count();
         let death_count = pins.iter().filter(|p| p.kind == PinKind::Death).count();
@@ -435,17 +450,20 @@ impl GpuiRoot {
         let map_h = base_h * zoom;
         let pan_x = clamp_pan_axis(self.map_pan_x, map_w, viewport_w);
         let pan_y = clamp_pan_axis(self.map_pan_y, map_h, viewport_h);
-        // Cap SVG raster size to the atlas limit for this display.
-        // Positioning at (0,0) avoids any element-culling or content-mask issues
-        // that occur when the element is placed far off the visible area.
-        // Strokes are naturally capped at ~2px because svg_w stops growing at the limit.
-        let svg_max_w = max_svg_logical_w(window);
-        let svg_w = map_w.min(svg_max_w);
-        let svg_h = svg_w / MAP_ASPECT_RATIO;
-        let land_color = gpui::rgb(0xc8c8c2);
-        let country_border_color = gpui::rgb(0x6e6e69);
 
-        // Pin elements
+        // Adaptive scale: device pixels per SVG unit needed at current zoom level.
+        // SVG viewBox is 360 units wide. Cap at 24 (8640 px) to avoid OOM.
+        let sf = window.scale_factor();
+        let target_scale = ((map_w * sf / 360.0).ceil() as u32).max(8).min(24);
+
+        // Ensure pre-rasterized image exists (no-op if theme + scale already adequate).
+        self.ensure_map_image(fill_rgb, border_rgb, current_mode, target_scale, cx);
+        let world_image = self.map_world_image.clone()
+            .filter(|_| self.map_world_image_theme == Some(current_mode));
+
+        let theme = &self.theme;
+
+        // Pin elements — project onto map_w × map_h (actual display size, always correct).
         let pin_size = (8.0_f32 + zoom * 1.5).min(16.0);
         let pin_elements: Vec<_> = pins
             .iter()
@@ -495,34 +513,46 @@ impl GpuiRoot {
             })
             .collect();
 
-        // Map world div (image + pins absolutely positioned)
+        // Map world div: pre-rasterized img (GPU scaling, zero CPU on zoom) or SVG fallback
         let mut world_div = div()
             .id("map_world")
             .relative()
             .w(px(map_w))
             .h(px(map_h))
-            .flex_shrink_0()
-            .child(
-                svg()
-                    .path(SharedString::from("app/worldmap-fill.svg"))
+            .flex_shrink_0();
+
+        if let Some(world_img) = world_image {
+            world_div = world_div.child(
+                gpui::img(gpui::ImageSource::Render(world_img))
                     .absolute()
                     .left(px(0.0))
                     .top(px(0.0))
-                    .w(px(svg_w))
-                    .h(px(svg_h))
-                    .text_color(land_color)
-                    .flex_shrink_0(),
-            )
-            .child(
-                svg()
-                    .path(SharedString::from("app/worldmap-borders.svg"))
-                    .absolute()
-                    .left(px(0.0))
-                    .top(px(0.0))
-                    .w(px(svg_w))
-                    .h(px(svg_h))
-                    .text_color(country_border_color),
+                    .w(px(map_w))
+                    .h(px(map_h)),
             );
+        } else {
+            // Fallback while image is generating: use SVG elements.
+            let svg_max_w = max_svg_logical_w(window);
+            let svg_w = map_w.min(svg_max_w);
+            let svg_h = svg_w / MAP_ASPECT_RATIO;
+            let fill_color = gpui::Rgba { r: fill_rgb.0 as f32 / 255.0, g: fill_rgb.1 as f32 / 255.0, b: fill_rgb.2 as f32 / 255.0, a: 1.0 };
+            let border_color = gpui::Rgba { r: border_rgb.0 as f32 / 255.0, g: border_rgb.1 as f32 / 255.0, b: border_rgb.2 as f32 / 255.0, a: 1.0 };
+            world_div = world_div
+                .child(
+                    svg()
+                        .path(SharedString::from("app/worldmap-fill.svg"))
+                        .text_color(fill_color)
+                        .absolute().left(px(0.0)).top(px(0.0))
+                        .w(px(svg_w)).h(px(svg_h)).flex_shrink_0(),
+                )
+                .child(
+                    svg()
+                        .path(SharedString::from("app/worldmap-borders.svg"))
+                        .text_color(border_color)
+                        .absolute().left(px(0.0)).top(px(0.0))
+                        .w(px(svg_w)).h(px(svg_h)).flex_shrink_0(),
+                );
+        }
         for pin_el in pin_elements {
             world_div = world_div.child(pin_el);
         }
@@ -597,6 +627,7 @@ impl GpuiRoot {
         });
 
         // Map viewport (scrollable, captures scroll+drag)
+        let map_scroll_handle = self.map_scroll_handle.clone();
         let mut map_viewport = div()
             .id("map_viewport")
             .size_full()
@@ -604,8 +635,9 @@ impl GpuiRoot {
             .min_h(px(0.0))
             .overflow_hidden()
             .cursor_pointer()
-            .bg(gpui::rgb(0xf1f1ed))
+            .bg(ocean_color)
             .relative()
+            .track_scroll(&map_scroll_handle)
             .child(
                 div()
                     .id("map_pan_layer")
@@ -666,7 +698,14 @@ impl GpuiRoot {
                 button(theme, "−", ButtonVariant::Ghost, ControlSize::Xs, false)
                     .id("map_zoom_out")
                     .on_click(cx.listener(|this, _, window, cx| {
-                        this.map_zoom = (this.map_zoom / 1.3).max(ZOOM_MIN);
+                        let b = this.map_scroll_handle.bounds();
+                        let cx_f = f32::from(b.size.width) * 0.5;
+                        let cy_f = f32::from(b.size.height) * 0.5;
+                        let old_zoom = this.map_zoom;
+                        this.map_zoom = (old_zoom / 1.3).max(ZOOM_MIN);
+                        let scale = this.map_zoom / old_zoom;
+                        this.map_pan_x = cx_f - (cx_f - this.map_pan_x) * scale;
+                        this.map_pan_y = cy_f - (cy_f - this.map_pan_y) * scale;
                         this.clamp_pan(window);
                         cx.notify();
                     })),
@@ -684,7 +723,14 @@ impl GpuiRoot {
                 button(theme, "+", ButtonVariant::Ghost, ControlSize::Xs, false)
                     .id("map_zoom_in")
                     .on_click(cx.listener(|this, _, window, cx| {
-                        this.map_zoom = (this.map_zoom * 1.3).min(ZOOM_MAX);
+                        let b = this.map_scroll_handle.bounds();
+                        let cx_f = f32::from(b.size.width) * 0.5;
+                        let cy_f = f32::from(b.size.height) * 0.5;
+                        let old_zoom = this.map_zoom;
+                        this.map_zoom = (old_zoom * 1.3).min(ZOOM_MAX);
+                        let scale = this.map_zoom / old_zoom;
+                        this.map_pan_x = cx_f - (cx_f - this.map_pan_x) * scale;
+                        this.map_pan_y = cy_f - (cy_f - this.map_pan_y) * scale;
                         this.clamp_pan(window);
                         cx.notify();
                     })),
@@ -858,21 +904,40 @@ impl GpuiRoot {
         let dy = f32::from(delta.y);
         let dx = f32::from(delta.x);
 
+        if dx.abs() <= f32::EPSILON && dy.abs() <= f32::EPSILON {
+            return;
+        }
+
         let force_zoom = ev.modifiers.control || ev.modifiers.platform;
+        // Trackpad sends ScrollDelta::Pixels; mouse wheel sends ScrollDelta::Lines.
         let is_precise = matches!(ev.delta, ScrollDelta::Pixels(_));
-        let mostly_vertical = dy.abs() > dx.abs() * if is_precise { 1.2 } else { 1.5 };
+
+        // Resolve cursor position in viewport-local space using the tracked bounds.
+        let viewport_bounds = self.map_scroll_handle.bounds();
+        let local_cursor = ev.position - viewport_bounds.origin;
+        let cursor_x = f32::from(local_cursor.x);
+        let cursor_y = f32::from(local_cursor.y);
+
+        // Zoom threshold: require clearly vertical scroll to avoid zooming during diagonal panning.
+        let zoom_threshold = if is_precise { 1.5 } else { 1.2 };
+        let mostly_vertical = dy.abs() > dx.abs() * zoom_threshold;
 
         if force_zoom || mostly_vertical {
             let old_zoom = self.map_zoom;
-            let factor = (1.0 - dy * 0.015).clamp(0.75, 1.35);
+            // Use higher per-event sensitivity for precise (trackpad) input since
+            // trackpad events arrive with small pixel deltas.
+            let sensitivity = if is_precise { 0.06 } else { 0.04 };
+            let factor = (1.0 - dy * sensitivity).clamp(0.70, 1.45);
             self.map_zoom = (old_zoom * factor).clamp(ZOOM_MIN, ZOOM_MAX);
             let scale = self.map_zoom / old_zoom;
-            self.map_pan_x *= scale;
-            self.map_pan_y *= scale;
+            // Zoom towards cursor so map content stays under the pointer.
+            self.map_pan_x = cursor_x - (cursor_x - self.map_pan_x) * scale;
+            self.map_pan_y = cursor_y - (cursor_y - self.map_pan_y) * scale;
         } else {
             self.map_pan_x -= dx;
             self.map_pan_y -= dy;
         }
+
         self.clamp_pan(window);
         window.prevent_default();
         cx.notify();

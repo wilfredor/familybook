@@ -1450,6 +1450,7 @@ impl GpuiRoot {
             AppMessage::MapPlaceGeocoded(place_text, lat, lon) => {
                 self.map_geocache.insert(place_text, (lat, lon));
                 self.map_geocoding_done += 1;
+                self.rebuild_map_pins();
                 cx.notify();
             }
             AppMessage::MapGeocodingFinished => {
