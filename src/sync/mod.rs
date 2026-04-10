@@ -1,5 +1,6 @@
 pub mod familysearch;
 pub mod fs_mapper;
+pub mod geocoding;
 pub mod historical;
 pub mod oauth;
 pub mod oauth_server;

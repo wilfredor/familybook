@@ -249,9 +249,19 @@ pub fn list_people_lookup(conn: &Connection) -> Result<Vec<PersonLookupRow>> {
 pub fn list_people_for_map(conn: &Connection) -> Result<Vec<super::PersonMapRow>> {
     let mut stmt = conn
         .prepare_cached(
-            "SELECT person_id, name, birth_place, death_place FROM persons
-             WHERE birth_place IS NOT NULL OR death_place IS NOT NULL
-             ORDER BY person_id",
+            "SELECT
+                p.person_id,
+                p.name,
+                COALESCE(p.birth_place, bp.name) AS birth_place,
+                COALESCE(p.death_place, dp.name) AS death_place
+             FROM persons p
+             LEFT JOIN places bp ON p.birth_place_id = bp.id
+             LEFT JOIN places dp ON p.death_place_id = dp.id
+             WHERE p.birth_place IS NOT NULL
+                OR p.death_place IS NOT NULL
+                OR p.birth_place_id IS NOT NULL
+                OR p.death_place_id IS NOT NULL
+             ORDER BY p.person_id",
         )
         .context("prepare list_people_for_map")?;
     let rows = stmt

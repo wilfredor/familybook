@@ -444,6 +444,23 @@ pub(crate) struct GpuiRoot {
     /// Cached place data for the map view. Loaded lazily on first visit.
     pub(crate) map_people: Vec<familybook::db::people::PersonMapRow>,
     pub(crate) map_people_loaded: bool,
+    /// In-memory geocache: normalized lookup key → (lat, lon).
+    pub(crate) map_geocache: std::collections::HashMap<String, (f32, f32)>,
+    /// Number of places still being geocoded (for progress display).
+    pub(crate) map_geocoding_total: usize,
+    pub(crate) map_geocoding_done: usize,
+    pub(crate) map_geocoding_running: bool,
+    /// A map-affecting data change happened while geocoding was still running.
+    pub(crate) map_geocoding_refresh_pending: bool,
+    /// Zoom level: 1.0 = full world, higher = zoomed in.
+    pub(crate) map_zoom: f32,
+    /// Pan offset in pixels at zoom=1.
+    pub(crate) map_pan_x: f32,
+    pub(crate) map_pan_y: f32,
+    /// Drag state for map panning.
+    pub(crate) map_drag_last: Option<gpui::Point<gpui::Pixels>>,
+    /// Hovered pin person_id for tooltip display.
+    pub(crate) map_hovered_person_id: Option<String>,
     pub(crate) settings_search_input: Entity<GpuiTextInput>,
     pub(crate) person_edit_undo_stack: Vec<PersonEditUndoEntry>,
     pub(crate) person_edit_redo_stack: Vec<PersonEditUndoEntry>,
@@ -578,6 +595,16 @@ impl GpuiRoot {
             map_filter: 0,
             map_people: Vec::new(),
             map_people_loaded: false,
+            map_geocache: std::collections::HashMap::new(),
+            map_geocoding_total: 0,
+            map_geocoding_done: 0,
+            map_geocoding_running: false,
+            map_geocoding_refresh_pending: false,
+            map_zoom: 1.0,
+            map_pan_x: 0.0,
+            map_pan_y: 0.0,
+            map_drag_last: None,
+            map_hovered_person_id: None,
             settings_search_input,
             person_edit_undo_stack: Vec::new(),
             person_edit_redo_stack: Vec::new(),

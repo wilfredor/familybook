@@ -14,8 +14,8 @@ impl GpuiRoot {
                     return;
                 }
                 self.active_view = view;
-                if view == View::Map && !self.map_people_loaded {
-                    self.load_map_people_async(cx);
+                if view == View::Map {
+                    self.load_map_people_if_needed(cx);
                 }
                 if view == View::Anniversaries && !self.anniversaries_loaded {
                     self.handle_message(HistoricalMsg::LoadAnniversaries, cx);
@@ -208,6 +208,7 @@ impl GpuiRoot {
                                         this.explorer.batch_selected.clear();
                                         this.explorer.batch_mode = false;
                                         this.load_people_lookup_async(false, cx);
+                                        this.load_map_people(cx);
                                         this.mark_project_dirty();
                                         this.set_info(format!(
                                             "Death place updated for {n} persons"
@@ -291,6 +292,7 @@ impl GpuiRoot {
                 }) {
                     Ok(()) => {
                         self.mark_project_dirty();
+                        self.load_map_people(cx);
                         self.load_person_detail_for_id(person_id, cx);
                     }
                     Err(e) => {
@@ -334,6 +336,7 @@ impl GpuiRoot {
                 }) {
                     Ok(()) => {
                         self.mark_project_dirty();
+                        self.load_map_people(cx);
                         self.load_person_detail_for_id(person_id, cx);
                     }
                     Err(e) => {

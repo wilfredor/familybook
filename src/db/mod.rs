@@ -27,6 +27,7 @@ pub mod person_facts;
 pub mod person_facts_v2;
 pub mod person_names;
 pub mod places;
+pub mod place_geocache;
 pub mod places_seed;
 pub mod pool;
 pub mod relationship_facts;

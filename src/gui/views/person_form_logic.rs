@@ -358,6 +358,7 @@ impl GpuiRoot {
                 }
                 self.mark_project_dirty();
                 self.set_info(format!("Person created: {person_id}"));
+                self.load_map_people(cx);
                 self.load_people_lookup_async(true, cx);
             }
             Err(err) => {

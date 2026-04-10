@@ -30,6 +30,10 @@ impl AssetSource for FamilybookAssets {
     fn load(&self, path: &str) -> anyhow::Result<Option<Cow<'static, [u8]>>> {
         const APP_ICON_32: &[u8] = include_bytes!("../../assets/icon_32x32.png");
         const APP_ICON_64: &[u8] = include_bytes!("../../assets/icon_32x32@2x.png");
+        const WORLD_MAP_PNG: &[u8] = include_bytes!("../../assets/worldmap.png");
+        const WORLD_MAP_FILL_SVG: &[u8] = include_bytes!("../../assets/worldmap-fill.svg");
+        const WORLD_MAP_BORDERS_SVG: &[u8] =
+            include_bytes!("../../assets/worldmap-borders.svg");
 
         // Strip leading slash and optional "assets/" prefix so that
         // "/assets/portraits/foo.jpg" resolves to `base/portraits/foo.jpg`.
@@ -52,6 +56,11 @@ impl AssetSource for FamilybookAssets {
         match relative {
             "app/icon_32x32.png" => return Ok(Some(Cow::Borrowed(APP_ICON_32))),
             "app/icon_32x32@2x.png" => return Ok(Some(Cow::Borrowed(APP_ICON_64))),
+            "app/worldmap.png" => return Ok(Some(Cow::Borrowed(WORLD_MAP_PNG))),
+            "app/worldmap-fill.svg" => return Ok(Some(Cow::Borrowed(WORLD_MAP_FILL_SVG))),
+            "app/worldmap-borders.svg" => {
+                return Ok(Some(Cow::Borrowed(WORLD_MAP_BORDERS_SVG)));
+            }
             _ => {}
         }
 

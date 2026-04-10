@@ -12,7 +12,7 @@ use rusqlite::Connection;
 /// NOTE: This is a linear version counter.  All migration steps in
 /// `run_migrations` are idempotent, so re-running them on an older database
 /// is always safe — only the fast-path skip depends on this value.
-const SCHEMA_VERSION: i64 = 23;
+const SCHEMA_VERSION: i64 = 24;
 
 const DEFAULT_SYNC_CONFIG: [(&str, &str); 7] = [
     ("sync_stale_person_hours", "24"),
@@ -255,6 +255,18 @@ pub(super) fn run_migrations(conn: &mut Connection) -> Result<()> {
         &tx,
         "ALTER TABLE media_blobs ADD COLUMN fact_id INTEGER REFERENCES person_facts_v2(id) ON DELETE SET NULL",
     )?;
+
+    // Schema v24: geocoding cache table.
+    tx.execute_batch(
+        "CREATE TABLE IF NOT EXISTS place_geocache (
+            place_text  TEXT PRIMARY KEY,
+            lat         REAL,
+            lon         REAL,
+            not_found   INTEGER NOT NULL DEFAULT 0,
+            fetched_at  INTEGER NOT NULL DEFAULT 0
+        );",
+    )
+    .context("create place_geocache table")?;
 
     // Seed default sync config keys (idempotent).
     for (key, value) in DEFAULT_SYNC_CONFIG {
@@ -810,6 +822,16 @@ CREATE TABLE IF NOT EXISTS places (
 CREATE INDEX IF NOT EXISTS idx_places_name ON places(name);
 
 -- ── Performance indexes ────────────────────────────────────────────────────────
+
+-- Geocoding result cache: maps raw place text → lat/lon from Nominatim.
+-- not_found = 1 means Nominatim returned nothing so we don't retry.
+CREATE TABLE IF NOT EXISTS place_geocache (
+    place_text  TEXT PRIMARY KEY,
+    lat         REAL,
+    lon         REAL,
+    not_found   INTEGER NOT NULL DEFAULT 0,
+    fetched_at  INTEGER NOT NULL DEFAULT 0
+);
 
 -- Speeds up the portrait subquery in PERSON_SUMMARY_SELECT (one correlated
 -- subquery per row in every tree/explorer load).

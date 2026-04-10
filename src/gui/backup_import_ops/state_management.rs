@@ -87,6 +87,16 @@ impl GpuiRoot {
         self.historical.form_show = false;
         self.map_people.clear();
         self.map_people_loaded = false;
+        self.map_geocache.clear();
+        self.map_geocoding_total = 0;
+        self.map_geocoding_done = 0;
+        self.map_geocoding_running = false;
+        self.map_geocoding_refresh_pending = false;
+        self.map_zoom = 1.0;
+        self.map_pan_x = 0.0;
+        self.map_pan_y = 0.0;
+        self.map_drag_last = None;
+        self.map_hovered_person_id = None;
         self.tree.descendants = None;
         self.dedupe_loaded = false;
         self.dedupe_loading = false;
@@ -176,6 +186,8 @@ impl GpuiRoot {
         } else {
             self.explorer.person_detail = None;
         }
+
+        self.load_map_people(cx);
 
         Ok(())
     }

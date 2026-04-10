@@ -1,6 +1,6 @@
 /// Pure render helper functions for the person-form modal (extra sections).
 /// Contains: render_dup_section, render_save_feedback, render_form_footer.
-use gpui::{AnyElement, Context, FontWeight, IntoElement, Styled, div, prelude::*, px};
+use gpui::{AnyElement, Context, FontWeight, IntoElement, Styled, div, prelude::*};
 
 use crate::gui::GpuiRoot;
 use crate::gui::ZED_MONO_FONT;

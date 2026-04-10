@@ -1445,6 +1445,23 @@ impl GpuiRoot {
                 self.anniversaries_loaded = false;
                 self.handle_message(HistoricalMsg::LoadAnniversaries, cx);
             }
+
+            // ─── Map geocoding ────────────────────────────────────────────────────
+            AppMessage::MapPlaceGeocoded(place_text, lat, lon) => {
+                self.map_geocache.insert(place_text, (lat, lon));
+                self.map_geocoding_done += 1;
+                cx.notify();
+            }
+            AppMessage::MapGeocodingFinished => {
+                self.map_geocoding_done = self.map_geocoding_total;
+                self.map_geocoding_running = false;
+                if self.map_geocoding_refresh_pending {
+                    self.map_geocoding_refresh_pending = false;
+                    self.load_map_people(cx);
+                    return;
+                }
+                cx.notify();
+            }
         }
     }
 }

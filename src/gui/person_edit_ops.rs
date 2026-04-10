@@ -222,6 +222,7 @@ impl GpuiRoot {
         self.person_edit_redo_stack.clear();
         self.load_people_lookup_async(false, cx);
         self.mark_project_dirty();
+        self.load_map_people(cx);
         self.load_person_detail_for_id(person_id, cx);
         cx.notify();
     }
@@ -264,6 +265,7 @@ impl GpuiRoot {
                     .filter(|id| id != &person_id);
                 self.load_people_lookup_async(true, cx);
                 self.mark_project_dirty();
+                self.load_map_people(cx);
                 self.set_info(format!("Person {person_id} deleted"));
             }
             Err(err) => {
@@ -389,6 +391,7 @@ impl GpuiRoot {
         let pid = snap.person_id.clone();
         self.load_people_lookup_async(false, cx);
         self.mark_project_dirty();
+        self.load_map_people(cx);
         self.load_person_detail_for_id(pid, cx);
         cx.notify();
     }

@@ -30,6 +30,7 @@ impl GpuiRoot {
             }
             View::Sync => self.load_sync_if_needed(cx),
             View::Book => self.load_book_if_needed(cx),
+            View::Map => self.load_map_people_if_needed(cx),
             View::Dna => {
                 if let Some(pid) = self
                     .explorer

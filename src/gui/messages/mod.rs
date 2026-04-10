@@ -847,6 +847,12 @@ pub(crate) enum AppMessage {
     AnniversariesLoaded(Vec<familybook::db::anniversaries::AnniversaryEntry>),
     /// Change the look-ahead window (days).
     AnniversariesSetWindow(u32),
+
+    // ─── Map geocoding ────────────────────────────────────────────────────────
+    /// One normalized map lookup key has been geocoded (cache_key, lat, lon).
+    MapPlaceGeocoded(String, f32, f32),
+    /// Geocoding batch finished (all pending places attempted).
+    MapGeocodingFinished,
 }
 
 impl From<UiMsg> for AppMessage {

@@ -696,8 +696,8 @@ fn action_btn(
     label: &'static str,
     hid: i64,
     new_status: &'static str,
-    bg: gpui::Hsla,
-    fg: gpui::Hsla,
+    _bg: gpui::Hsla,
+    _fg: gpui::Hsla,
     theme: &AppTheme,
     cx: &mut gpui::Context<GpuiRoot>,
 ) -> gpui::AnyElement {

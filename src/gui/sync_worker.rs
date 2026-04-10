@@ -97,6 +97,7 @@ impl GpuiRoot {
         self.sync.loaded = false;
         self.load_sync_snapshot_async(cx);
         self.load_people_lookup_async(true, cx);
+        self.load_map_people(cx);
 
         if had_person_syncs {
             if count == 0 {

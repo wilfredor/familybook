@@ -191,9 +191,9 @@ fn anniversary_row(
     c_error: gpui::Hsla,
     c_sec: gpui::Hsla,
     c_dim: gpui::Hsla,
-    c_panel: gpui::Hsla,
-    c_muted: gpui::Hsla,
-    c_border: gpui::Hsla,
+    _c_panel: gpui::Hsla,
+    _c_muted: gpui::Hsla,
+    _c_border: gpui::Hsla,
     theme: &AppTheme,
     cx: &mut gpui::Context<GpuiRoot>,
 ) -> gpui::AnyElement {

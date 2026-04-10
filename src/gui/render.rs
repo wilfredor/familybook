@@ -32,7 +32,7 @@ impl Render for GpuiRoot {
                 View::Book => self.render_book(cx).into_any_element(),
                 View::Info => self.render_info(cx).into_any_element(),
                 View::Settings => div().size_full().into_any_element(), // unreachable — Settings is now an overlay
-                View::Map => self.render_map_view(cx).into_any_element(),
+                View::Map => self.render_map_view(window, cx).into_any_element(),
                 View::Anniversaries => self.render_anniversaries(cx).into_any_element(),
             }
         };

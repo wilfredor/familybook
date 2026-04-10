@@ -3,6 +3,7 @@ use gpui::{IntoElement, SharedString, div, prelude::*, px};
 use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
+    #[allow(dead_code)]
     pub(crate) fn render_rels_mini_graph(
         &self,
         detail: &familybook::db::person_detail::PersonDetail,

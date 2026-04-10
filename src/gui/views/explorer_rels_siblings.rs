@@ -1,4 +1,4 @@
-use gpui::{IntoElement, SharedString, div, prelude::*, px};
+use gpui::{IntoElement, SharedString, div, prelude::*};
 
 use crate::gui::{GpuiRoot, i18n, messages::ExplorerMsg};
 

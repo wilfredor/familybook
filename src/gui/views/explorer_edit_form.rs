@@ -1,4 +1,4 @@
-use gpui::{IntoElement, MouseButton, div, prelude::*, px, rgb};
+use gpui::{IntoElement, MouseButton, div, prelude::*, rgb};
 
 use crate::gui::{GpuiRoot, i18n, messages::ExplorerMsg};
 
