@@ -13,4 +13,5 @@ pub(crate) enum UiMsg {
     ToggleGlobalSearch,
     ToggleShortcutsOverlay,
     GlobalSearchNavigate(String),
+    OpenUrl(&'static str),
 }

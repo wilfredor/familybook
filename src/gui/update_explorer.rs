@@ -10,6 +10,13 @@ impl GpuiRoot {
         match msg {
             // ─── Navigation ────────────────────────────────────────────────────
             AppMessage::Ui(UiMsg::NavigateTo(view)) | AppMessage::NavigateTo(view) => {
+                // Settings is an overlay — allow it even without a project.
+                if view == View::Settings {
+                    self.layout.settings_open = true;
+                    self.load_fs_settings_if_needed(cx);
+                    cx.notify();
+                    return;
+                }
                 if !self.workspace_active {
                     return;
                 }

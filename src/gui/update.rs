@@ -870,6 +870,9 @@ impl GpuiRoot {
                 }
                 cx.notify();
             }
+            AppMessage::Ui(UiMsg::OpenUrl(url)) => {
+                let _ = open::that(url);
+            }
             AppMessage::Ui(UiMsg::ToggleShortcutsOverlay) | AppMessage::ToggleShortcutsOverlay => {
                 self.layout.shortcuts_overlay_open = !self.layout.shortcuts_overlay_open;
                 cx.notify();

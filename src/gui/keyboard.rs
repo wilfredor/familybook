@@ -10,14 +10,15 @@ impl GpuiRoot {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.workspace_active {
-            return;
-        }
         // Settings opens as a popover overlay — it does not change active_view.
+        // Allow it even when no project is loaded.
         if view == View::Settings {
             self.layout.settings_open = true;
             self.load_fs_settings_if_needed(cx);
             cx.notify();
+            return;
+        }
+        if !self.workspace_active {
             return;
         }
         self.active_view = view;

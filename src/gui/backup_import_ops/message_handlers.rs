@@ -140,6 +140,7 @@ impl GpuiRoot {
     }
 
     pub(crate) fn should_allow_window_close(&mut self, cx: &mut Context<GpuiRoot>) -> bool {
+        // Already showing the confirmation dialog — don't stack another one.
         if self.layout.confirm_close_project {
             cx.notify();
             return false;
@@ -151,11 +152,14 @@ impl GpuiRoot {
             return false;
         }
 
-        if self.workspace_active && !self.project_dirty {
+        // No project open or nothing unsaved — close immediately.
+        if !self.workspace_active || !self.project_dirty {
             return true;
         }
 
-        self.layout.confirm_close_project = !self.workspace_active || self.project_dirty;
+        // Unsaved changes — show confirmation dialog with QuitApp as pending action.
+        self.pending_project_action = Some(PendingProjectAction::QuitApp);
+        self.layout.confirm_close_project = true;
         cx.notify();
         false
     }

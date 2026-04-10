@@ -38,6 +38,10 @@ pub(crate) struct LayoutState {
     pub(crate) stats_longevity_expanded: bool,
     pub(crate) stats_surnames_expanded: bool,
 
+    // ─── In-app menu bar (Windows/Linux) ────────────────────────────────────────
+    /// Which top-level menu is currently open (None = all closed).
+    pub(crate) menu_bar_open: Option<u8>,
+
     // ─── Recent projects / wizard ─────────────────────────────────────────────
     pub(crate) wizard_import_menu_open: bool,
     pub(crate) showing_recent_fbooks: bool,
@@ -69,6 +73,7 @@ impl Default for LayoutState {
             stats_geo_expanded: true,
             stats_longevity_expanded: true,
             stats_surnames_expanded: true,
+            menu_bar_open: None,
             wizard_import_menu_open: false,
             showing_recent_fbooks: false,
             confirm_close_project: false,

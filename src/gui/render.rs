@@ -1,7 +1,7 @@
 use super::*;
 use crate::gui::{
     i18n,
-    messages::{ProjectMsg, SyncMsg, UiMsg},
+    messages::{AppMessage, ProjectMsg, SyncMsg, TreeMsg, UiMsg},
 };
 use gpui::{Hsla, InteractiveElement};
 
@@ -93,11 +93,11 @@ impl Render for GpuiRoot {
             root = root.child(self.render_sync_status_strip(cx));
         }
 
-        // In-window navigation bar: always on non-macOS; also on macOS in Win95 theme
-        // (Win95 apps have their own in-window menu bar, macOS native bar is not Win95-like)
-        let show_nav_bar = workspace_active
-            && (cfg!(not(target_os = "macos"))
-                || self.theme.mode == crate::gui::theme::ThemeMode::Win95);
+        // In-window navigation bar: always on non-macOS; also on macOS in Win95 theme.
+        // On non-macOS, always show the bar (even without a project) so the user
+        // can reach Settings via the gear icon.
+        let show_nav_bar = cfg!(not(target_os = "macos"))
+            || (workspace_active && self.theme.mode == crate::gui::theme::ThemeMode::Win95);
         if show_nav_bar {
             root = root.child(self.render_in_app_nav_bar(cx));
         }
@@ -128,6 +128,45 @@ impl Render for GpuiRoot {
         // Keyboard shortcuts overlay (?)
         if self.layout.shortcuts_overlay_open {
             root = root.child(self.render_shortcuts_overlay(cx));
+        }
+
+        // Menu bar dropdown overlay
+        if show_nav_bar {
+            if let Some(menu_idx) = self.layout.menu_bar_open {
+                let is_win95 = self.theme.mode == crate::gui::theme::ThemeMode::Win95;
+                let nav_h: f32 = if is_win95 { 20.0 } else { 28.0 };
+                let sync_h: f32 = if workspace_active && sync_running { 24.0 } else { 0.0 };
+                let top = sync_h + nav_h;
+
+                // Calculate X offset from cumulative label widths.
+                // Each char is ~7px at the small font size, plus 16px padding per trigger.
+                let t = i18n::t(self.lang);
+                let labels: &[&str] = &["FamilyBook", t.menu_file, t.menu_goto, t.menu_tools, t.menu_help];
+                let char_w: f32 = 7.0;
+                let pad: f32 = 16.0;
+                let bar_pad: f32 = 4.0;
+                let x: f32 = bar_pad + labels.iter().take(menu_idx as usize).map(|l| l.len() as f32 * char_w + pad).sum::<f32>();
+
+                // Backdrop: dismiss on click (rendered first = behind dropdown)
+                let backdrop = div()
+                    .id("menu-bar-dismiss")
+                    .absolute()
+                    .inset_0()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.layout.menu_bar_open = None;
+                        cx.notify();
+                    }));
+                root = root.child(backdrop);
+
+                // Dropdown panel (rendered after backdrop = on top, receives clicks)
+                let dropdown = self.render_menu_dropdown(menu_idx, is_win95, cx);
+                let panel = div()
+                    .absolute()
+                    .top(px(top))
+                    .left(px(x))
+                    .child(dropdown);
+                root = root.child(panel);
+            }
         }
 
         if self.layout.settings_open {
@@ -1108,23 +1147,6 @@ impl GpuiRoot {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
-        let active = self.active_view;
-
-        // Navigation items: (view, label)
-        let items: &[(View, &'static str)] = &[
-            (View::Explorer, t.menu_people),
-            (View::Tree, t.menu_tree),
-            (View::Connections, t.menu_relationship),
-            (View::Dna, t.menu_dna),
-            (View::Book, t.menu_book),
-            (View::Historical, t.menu_events),
-            (View::Map, t.menu_map),
-            (View::Sync, t.menu_sync),
-            (View::Data, t.menu_data),
-            (View::Dedupe, "Dupl."),
-            (View::Anniversaries, "Anniv."),
-            (View::Info, "Info"),
-        ];
 
         let bar_bg = if is_win95 {
             theme.tokens.colors.bevel.face
@@ -1137,100 +1159,334 @@ impl GpuiRoot {
             theme.tokens.colors.border.default
         };
 
+        let open_menu = self.layout.menu_bar_open;
+
         let mut bar = div()
             .id("in-app-nav-bar")
             .flex()
             .flex_row()
-            .flex_wrap()
             .w_full()
             .bg(bar_bg)
             .border_b_1()
             .border_color(bar_border)
-            .flex_shrink_0();
+            .flex_shrink_0()
+            .relative();
 
         if is_win95 {
-            // Win95 menu-bar style: 20px height, flat items with hover state
             bar = bar.h(px(20.0)).items_start();
         } else {
-            // Modern: slightly taller with padding
-            bar = bar.py(px(2.0)).px(px(4.0)).gap_x(px(2.0));
+            bar = bar.py(px(1.0)).px(px(4.0)).gap_x(px(0.0));
         }
 
-        for (view, label) in items {
-            let view = *view;
-            let label = *label;
-            let is_active = active == view;
+        // ── Menu definitions ─────────────────────────────────────────────
+        // Each top-level menu: (index, label, items)
+        // Items: (label, shortcut_hint, message_or_none)
+        //   None message = separator
 
-            let item = if is_win95 {
-                let text_color = if is_active {
-                    theme.tokens.colors.text.inverse
-                } else {
-                    theme.tokens.colors.text.primary
-                };
-                let item_bg = if is_active {
-                    theme.tokens.colors.accent.default
-                } else {
-                    bar_bg
-                };
-                div()
-                    .id(SharedString::from(format!("nav_{label}")))
-                    .px(px(8.0))
-                    .h(px(20.0))
-                    .flex()
-                    .items_center()
-                    .bg(item_bg)
-                    .text_color(text_color)
-                    .text_size(theme.text_sm())
-                    .font_family(theme.tokens.typography.family.ui)
-                    .hover(|s| {
-                        s.bg(theme.tokens.colors.accent.default)
-                            .text_color(theme.tokens.colors.text.inverse)
-                    })
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.handle_message(UiMsg::NavigateTo(view), cx);
-                    }))
-                    .child(label)
-            } else {
-                // Modern: rounded pill tabs
-                let text_color = if is_active {
-                    theme.tokens.colors.accent.default
-                } else {
-                    theme.tokens.colors.text.muted
-                };
-                let item_bg = if is_active {
-                    theme.tokens.colors.accent.default.opacity(0.12)
-                } else {
-                    Hsla::transparent_black()
-                };
-                let border_color = if is_active {
-                    theme.tokens.colors.accent.default.opacity(0.5)
-                } else {
-                    Hsla::transparent_black()
-                };
-                div()
-                    .id(SharedString::from(format!("nav_{label}")))
-                    .px(px(8.0))
-                    .py(px(2.0))
-                    .rounded(theme.corner(4.0))
-                    .border_1()
-                    .border_color(border_color)
-                    .bg(item_bg)
-                    .text_color(text_color)
-                    .text_size(theme.text_sm())
-                    .font_family(theme.tokens.typography.family.ui)
-                    .hover(|s| s.bg(theme.tokens.colors.accent.default.opacity(0.08)))
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.handle_message(UiMsg::NavigateTo(view), cx);
-                    }))
-                    .child(label)
-            };
+        // Menu 0: FamilyBook
+        let menu_0_label = "FamilyBook";
+        // Menu 1: Archivo
+        let menu_1_label = t.menu_file;
+        // Menu 2: Ir
+        let menu_2_label = t.menu_goto;
+        // Menu 3: Herramientas
+        let menu_3_label = t.menu_tools;
+        // Menu 4: Ayuda
+        let menu_4_label = t.menu_help;
 
-            bar = bar.child(item);
+        let menu_labels: &[&str] = &[menu_0_label, menu_1_label, menu_2_label, menu_3_label, menu_4_label];
+
+        for (idx, label) in menu_labels.iter().enumerate() {
+            let menu_idx = idx as u8;
+            let is_open = open_menu == Some(menu_idx);
+
+            let trigger = self.render_menu_bar_trigger(
+                SharedString::from(format!("menu_trigger_{idx}")),
+                label,
+                is_open,
+                menu_idx,
+                bar_bg,
+                is_win95,
+                cx,
+            );
+
+            bar = bar.child(trigger);
         }
 
         bar
+    }
+
+    fn render_menu_bar_trigger(
+        &self,
+        id: SharedString,
+        label: &str,
+        is_open: bool,
+        menu_idx: u8,
+        bar_bg: Hsla,
+        is_win95: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let theme = &self.theme;
+        if is_win95 {
+            div()
+                .id(id)
+                .px(px(8.0))
+                .h(px(20.0))
+                .flex()
+                .items_center()
+                .bg(if is_open { theme.tokens.colors.accent.default } else { bar_bg })
+                .text_color(if is_open { theme.tokens.colors.text.inverse } else { theme.tokens.colors.text.primary })
+                .text_size(theme.text_sm())
+                .font_family(theme.tokens.typography.family.ui)
+                .hover(|s| {
+                    s.bg(theme.tokens.colors.accent.default)
+                        .text_color(theme.tokens.colors.text.inverse)
+                })
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.layout.menu_bar_open = if this.layout.menu_bar_open == Some(menu_idx) { None } else { Some(menu_idx) };
+                    cx.notify();
+                }))
+                .child(label.to_string())
+                .into_any_element()
+        } else {
+            let text_color = if is_open {
+                theme.tokens.colors.text.primary
+            } else {
+                theme.tokens.colors.text.secondary
+            };
+            let item_bg = if is_open {
+                theme.tokens.colors.bg.hover
+            } else {
+                Hsla::transparent_black()
+            };
+            div()
+                .id(id)
+                .px(px(8.0))
+                .py(px(3.0))
+                .rounded(theme.corner(4.0))
+                .bg(item_bg)
+                .text_color(text_color)
+                .text_size(theme.text_sm())
+                .font_family(theme.tokens.typography.family.ui)
+                .hover(|s| s.bg(theme.tokens.colors.bg.hover))
+                .cursor_pointer()
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.layout.menu_bar_open = if this.layout.menu_bar_open == Some(menu_idx) { None } else { Some(menu_idx) };
+                    cx.notify();
+                }))
+                .on_hover(cx.listener(move |this, hovered, _, cx| {
+                    if *hovered && this.layout.menu_bar_open.is_some() {
+                        this.layout.menu_bar_open = Some(menu_idx);
+                        cx.notify();
+                    }
+                }))
+                .child(label.to_string())
+                .into_any_element()
+        }
+    }
+
+    fn render_menu_dropdown(
+        &self,
+        menu_idx: u8,
+        is_win95: bool,
+        cx: &mut Context<Self>,
+    ) -> gpui::AnyElement {
+        let theme = &self.theme;
+        let t = i18n::t(self.lang);
+        let ws = self.workspace_active;
+
+        // Build items: Vec<MenuDropdownItem>
+        enum MenuDropdownItem {
+            Action { label: &'static str, shortcut: &'static str, enabled: bool, msg: AppMessage },
+            Separator,
+            SubHeader { label: &'static str },
+        }
+
+        let items: Vec<MenuDropdownItem> = match menu_idx {
+            0 => {
+                // FamilyBook
+                vec![
+                    MenuDropdownItem::Action { label: t.menu_about, shortcut: "", enabled: true, msg: UiMsg::NavigateTo(View::Info).into() },
+                    MenuDropdownItem::Separator,
+                    MenuDropdownItem::Action { label: t.menu_settings, shortcut: "Ctrl+,", enabled: true, msg: UiMsg::NavigateTo(View::Settings).into() },
+                    MenuDropdownItem::Separator,
+                    MenuDropdownItem::Action { label: t.menu_quit, shortcut: "Ctrl+Q", enabled: true, msg: ProjectMsg::QuitApp.into() },
+                ]
+            }
+            1 => {
+                // Archivo
+                let mut v = vec![
+                    MenuDropdownItem::Action { label: t.menu_new_project, shortcut: "Ctrl+N", enabled: true, msg: ProjectMsg::NewProject.into() },
+                    MenuDropdownItem::Separator,
+                    MenuDropdownItem::Action { label: t.menu_open_project, shortcut: "Ctrl+O", enabled: true, msg: ProjectMsg::OpenFbook.into() },
+                    MenuDropdownItem::Action { label: t.menu_recent_projects, shortcut: "Ctrl+Shift+O", enabled: true, msg: ProjectMsg::ShowRecentFbooks.into() },
+                    MenuDropdownItem::Separator,
+                    MenuDropdownItem::Action { label: t.menu_save, shortcut: "Ctrl+S", enabled: ws, msg: ProjectMsg::SaveProject.into() },
+                    MenuDropdownItem::Action { label: t.menu_save_as, shortcut: "Ctrl+Shift+S", enabled: ws, msg: ProjectMsg::ExportFbook.into() },
+                    MenuDropdownItem::Separator,
+                    MenuDropdownItem::SubHeader { label: t.menu_import },
+                    MenuDropdownItem::Action { label: t.menu_import_gedcom, shortcut: "", enabled: true, msg: ProjectMsg::ImportGedcom.into() },
+                    MenuDropdownItem::Action { label: t.menu_import_backup, shortcut: "", enabled: true, msg: ProjectMsg::ImportBackup.into() },
+                    MenuDropdownItem::Action { label: t.menu_import_from_fs, shortcut: "", enabled: true, msg: ProjectMsg::StartFamilySearchProject.into() },
+                    MenuDropdownItem::Separator,
+                    MenuDropdownItem::SubHeader { label: t.menu_export },
+                ];
+                v.push(MenuDropdownItem::Action { label: t.menu_export_tree_svg, shortcut: "", enabled: ws, msg: TreeMsg::ExportTreeSvg.into() });
+                v.push(MenuDropdownItem::Action { label: t.menu_export_tree_pdf, shortcut: "", enabled: ws, msg: TreeMsg::ExportTreePdf.into() });
+                v.push(MenuDropdownItem::Action { label: t.menu_export_gedcom, shortcut: "", enabled: ws, msg: ProjectMsg::ExportGedcom.into() });
+                v.push(MenuDropdownItem::Action { label: t.menu_export_sqlite, shortcut: "", enabled: ws, msg: ProjectMsg::BackupSqlite.into() });
+                v.push(MenuDropdownItem::Action { label: t.menu_export_zip, shortcut: "", enabled: ws, msg: ProjectMsg::BackupZip.into() });
+                v.push(MenuDropdownItem::Separator);
+                v.push(MenuDropdownItem::Action { label: t.menu_close_project, shortcut: "Ctrl+Shift+W", enabled: ws, msg: ProjectMsg::CloseProject.into() });
+                v
+            }
+            2 => {
+                // Ir
+                vec![
+                    MenuDropdownItem::Action { label: t.menu_people, shortcut: "Ctrl+1", enabled: ws, msg: UiMsg::NavigateTo(View::Explorer).into() },
+                    MenuDropdownItem::Action { label: t.menu_tree, shortcut: "Ctrl+2", enabled: ws, msg: UiMsg::NavigateTo(View::Tree).into() },
+                    MenuDropdownItem::Action { label: t.menu_relationship, shortcut: "Ctrl+3", enabled: ws, msg: UiMsg::NavigateTo(View::Connections).into() },
+                    MenuDropdownItem::Action { label: t.menu_events, shortcut: "Ctrl+4", enabled: ws, msg: UiMsg::NavigateTo(View::Historical).into() },
+                    MenuDropdownItem::Action { label: t.menu_dna, shortcut: "Ctrl+5", enabled: ws, msg: UiMsg::NavigateTo(View::Dna).into() },
+                    MenuDropdownItem::Action { label: t.menu_map, shortcut: "", enabled: ws, msg: UiMsg::NavigateTo(View::Map).into() },
+                    MenuDropdownItem::Separator,
+                    MenuDropdownItem::Action { label: t.menu_book, shortcut: "Ctrl+6", enabled: ws, msg: UiMsg::NavigateTo(View::Book).into() },
+                    MenuDropdownItem::Action { label: t.menu_data, shortcut: "Ctrl+8", enabled: ws, msg: UiMsg::NavigateTo(View::Data).into() },
+                    MenuDropdownItem::Action { label: t.menu_anniversaries, shortcut: "", enabled: ws, msg: UiMsg::NavigateTo(View::Anniversaries).into() },
+                ]
+            }
+            3 => {
+                // Herramientas
+                vec![
+                    MenuDropdownItem::Action { label: t.menu_sync, shortcut: "Ctrl+7", enabled: ws, msg: UiMsg::NavigateTo(View::Sync).into() },
+                    MenuDropdownItem::Action { label: t.menu_duplicates, shortcut: "Ctrl+9", enabled: ws, msg: UiMsg::NavigateTo(View::Dedupe).into() },
+                    MenuDropdownItem::Separator,
+                    MenuDropdownItem::Action { label: t.menu_verify_db, shortcut: "", enabled: ws, msg: UiMsg::ReloadDbStatus.into() },
+                ]
+            }
+            4 => {
+                // Ayuda
+                vec![
+                    MenuDropdownItem::Action { label: t.menu_report_bug, shortcut: "", enabled: true, msg: UiMsg::OpenUrl("https://github.com/wilfredor/familybook/issues/new/choose").into() },
+                    MenuDropdownItem::Action { label: t.menu_request_feature, shortcut: "", enabled: true, msg: UiMsg::OpenUrl("https://github.com/wilfredor/familybook/issues/new?labels=enhancement&title=Feature%3A+").into() },
+                    MenuDropdownItem::Separator,
+                    MenuDropdownItem::Action { label: t.menu_info, shortcut: "", enabled: ws, msg: UiMsg::NavigateTo(View::Info).into() },
+                ]
+            }
+            _ => vec![],
+        };
+
+        let dropdown_bg = if is_win95 {
+            theme.tokens.colors.bevel.face
+        } else {
+            theme.tokens.colors.bg.panel
+        };
+        let dropdown_border = if is_win95 {
+            theme.tokens.colors.bevel.dark_shadow
+        } else {
+            theme.tokens.colors.border.strong
+        };
+
+        let mut panel = div()
+            .min_w(px(240.0))
+            .bg(dropdown_bg)
+            .border_1()
+            .border_color(dropdown_border)
+            .py(px(4.0));
+
+        if !is_win95 {
+            panel = panel
+                .rounded(theme.corner(6.0))
+                .shadow_lg();
+        }
+
+        for item in &items {
+            match item {
+                MenuDropdownItem::Separator => {
+                    panel = panel.child(
+                        div()
+                            .mx(px(8.0))
+                            .my(px(4.0))
+                            .h_px()
+                            .bg(if is_win95 { theme.tokens.colors.bevel.dark_shadow } else { theme.tokens.colors.border.muted }),
+                    );
+                }
+                MenuDropdownItem::SubHeader { label } => {
+                    panel = panel.child(
+                        div()
+                            .px(px(12.0))
+                            .py(px(2.0))
+                            .text_size(px(10.0))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(theme.tokens.colors.text.disabled)
+                            .child(label.to_string()),
+                    );
+                }
+                MenuDropdownItem::Action { label, shortcut, enabled, msg } => {
+                    let msg = msg.clone();
+                    let enabled = *enabled;
+                    let text_color = if enabled {
+                        theme.tokens.colors.text.primary
+                    } else {
+                        theme.tokens.colors.text.disabled
+                    };
+                    let shortcut_color = theme.tokens.colors.text.muted;
+
+                    let mut row = div()
+                        .id(SharedString::from(format!("dd_{label}")))
+                        .px(px(12.0))
+                        .py(px(3.0))
+                        .mx(px(4.0))
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .gap(px(16.0))
+                        .text_size(theme.text_sm())
+                        .font_family(theme.tokens.typography.family.ui)
+                        .text_color(text_color)
+                        .child(label.to_string());
+
+                    if !shortcut.is_empty() {
+                        row = row.child(
+                            div()
+                                .text_size(px(11.0))
+                                .text_color(shortcut_color)
+                                .flex_shrink_0()
+                                .child(shortcut.to_string()),
+                        );
+                    }
+
+                    if enabled {
+                        if !is_win95 {
+                            row = row.rounded(theme.corner(4.0));
+                        }
+                        row = row
+                            .cursor_pointer()
+                            .hover(|s| {
+                                s.bg(if is_win95 {
+                                    theme.tokens.colors.accent.default
+                                } else {
+                                    theme.tokens.colors.accent.default.opacity(0.12)
+                                })
+                                .text_color(if is_win95 {
+                                    theme.tokens.colors.text.inverse
+                                } else {
+                                    theme.tokens.colors.accent.default
+                                })
+                            })
+                            .on_click(cx.listener(move |this, _, _, cx| {
+                                this.layout.menu_bar_open = None;
+                                this.handle_message(msg.clone(), cx);
+                            }));
+                    }
+
+                    panel = panel.child(row);
+                }
+            }
+        }
+
+        panel.into_any_element()
     }
 }
 
