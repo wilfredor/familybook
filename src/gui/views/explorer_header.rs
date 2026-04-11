@@ -1,6 +1,6 @@
 use gpui::{ClipboardItem, CursorStyle, MouseButton, MouseMoveEvent, div, img, prelude::*, px};
 
-use crate::gui::messages::{BookMsg, ExplorerMsg, SyncMsg};
+use crate::gui::messages::{BookMsg, ExplorerMsg, MediaMsg, SyncMsg};
 use crate::gui::{GpuiRoot, i18n};
 
 impl GpuiRoot {
@@ -57,48 +57,82 @@ impl GpuiRoot {
                     .map(|p| std::sync::Arc::from(std::path::Path::new(p)))
             });
 
-        let portrait_element: gpui::AnyElement = if let Some(arc_path) = portrait_path {
-            if is_win95 {
-                use crate::gui::theme::appearance::apply_raised_bevel_w95;
-                apply_raised_bevel_w95(div(), &theme.tokens.colors.bevel)
+        let portrait_pid = fs_person_id.clone();
+        let portrait_element: gpui::AnyElement = {
+            let inner: gpui::AnyElement = if let Some(arc_path) = portrait_path {
+                if is_win95 {
+                    use crate::gui::theme::appearance::apply_raised_bevel_w95;
+                    apply_raised_bevel_w95(div(), &theme.tokens.colors.bevel)
+                        .w(px(42.0)).h(px(42.0))
+                        .overflow_hidden()
+                        .child(
+                            img(arc_path)
+                                .w(px(40.0)).h(px(40.0))
+                                .object_fit(gpui::ObjectFit::Cover),
+                        )
+                        .into_any_element()
+                } else {
+                    img(arc_path)
+                        .w(px(80.0))
+                        .h(px(80.0))
+                        .object_fit(gpui::ObjectFit::Cover)
+                        .into_any_element()
+                }
+            } else if is_win95 {
+                use crate::gui::theme::appearance::apply_sunken_bevel_w95;
+                apply_sunken_bevel_w95(div(), &theme.tokens.colors.bevel)
                     .w(px(42.0)).h(px(42.0))
-                    .overflow_hidden()
-                    .child(
-                        img(arc_path)
-                            .w(px(40.0)).h(px(40.0))
-                            .object_fit(gpui::ObjectFit::Cover),
-                    )
+                    .bg(theme.tokens.colors.bevel.face)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_size(px(9.0))
+                    .text_color(theme.tokens.colors.text.disabled)
+                    .child(t.no_photo)
                     .into_any_element()
             } else {
-                img(arc_path)
+                div()
                     .w(px(80.0))
                     .h(px(80.0))
-                    .object_fit(gpui::ObjectFit::Cover)
+                    .bg(theme.tokens.colors.border.default)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_xs()
+                    .text_color(theme.tokens.colors.text.disabled)
+                    .child(t.no_photo)
                     .into_any_element()
-            }
-        } else if is_win95 {
-            use crate::gui::theme::appearance::apply_sunken_bevel_w95;
-            apply_sunken_bevel_w95(div(), &theme.tokens.colors.bevel)
-                .w(px(42.0)).h(px(42.0))
-                .bg(theme.tokens.colors.bevel.face)
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_size(px(9.0))
-                .text_color(theme.tokens.colors.text.disabled)
-                .child(t.no_photo)
-                .into_any_element()
-        } else {
+            };
+            // Wrap in clickable container
             div()
-                .w(px(80.0))
-                .h(px(80.0))
-                .bg(theme.tokens.colors.border.default)
-                .flex()
-                .items_center()
-                .justify_center()
-                .text_xs()
-                .text_color(theme.tokens.colors.text.disabled)
-                .child(t.no_photo)
+                .id("portrait_click_area")
+                .cursor_pointer()
+                .relative()
+                .child(inner)
+                .child(
+                    // Hover overlay hint
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.0 })
+                        .hover(|h| h.bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.45 }))
+                        .child(
+                            div()
+                                .text_size(px(if is_win95 { 8.0 } else { 9.0 }))
+                                .text_color(gpui::Hsla { h: 0.0, s: 0.0, l: 1.0, a: 0.0 })
+                                .hover(|h| h.text_color(gpui::Hsla { h: 0.0, s: 0.0, l: 1.0, a: 1.0 }))
+                                .child("📷"),
+                        ),
+                )
+                .on_click(cx.listener(move |this, _, _, cx| {
+                    this.handle_message(
+                        MediaMsg::OpenProfilePicker { person_id: portrait_pid.clone() },
+                        cx,
+                    );
+                }))
                 .into_any_element()
         };
 

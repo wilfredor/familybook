@@ -1,6 +1,6 @@
 /// Pure render helper functions for the person-form modal.
 /// Each function builds one visual section and accepts only the data it needs.
-use gpui::{AnyElement, Context, FontWeight, IntoElement, Styled, div, prelude::*, px};
+use gpui::{AnyElement, Entity, FontWeight, IntoElement, Window, div, prelude::*, px};
 
 use crate::gui::GpuiRoot;
 use crate::gui::theme::AppTheme;
@@ -14,7 +14,8 @@ use crate::gui::views::person_form_types::DateValidity;
 pub(crate) fn render_living_row(
     theme: &AppTheme,
     living: bool,
-    cx: &mut Context<GpuiRoot>,
+    root: &Entity<GpuiRoot>,
+    window: &mut Window,
 ) -> AnyElement {
     use crate::gui::ui::forms::radio;
 
@@ -28,7 +29,7 @@ pub(crate) fn render_living_row(
                 radio(theme, living, "Living person")
                     .id("pf-living-yes")
                     .cursor_pointer()
-                    .on_click(cx.listener(|this, _, _, cx| {
+                    .on_click(window.listener_for(root, |this, _, _, cx| {
                         if let Some(s) = &mut this.explorer.person_form {
                             s.living = true;
                             s.death_open = false;
@@ -40,7 +41,7 @@ pub(crate) fn render_living_row(
                 radio(theme, !living, "Deceased person")
                     .id("pf-living-no")
                     .cursor_pointer()
-                    .on_click(cx.listener(|this, _, _, cx| {
+                    .on_click(window.listener_for(root, |this, _, _, cx| {
                         if let Some(s) = &mut this.explorer.person_form {
                             s.living = false;
                         }
@@ -76,7 +77,7 @@ pub(crate) fn render_living_row(
                         .bg(theme.tokens.colors.bg.elevated)
                         .when(living, |d| d.ml_auto()),
                 )
-                .on_click(cx.listener(|this, _, _, cx| {
+                .on_click(window.listener_for(root, |this, _, _, cx| {
                     if let Some(s) = &mut this.explorer.person_form {
                         s.living = !s.living;
                         if s.living {
@@ -110,7 +111,8 @@ pub(crate) fn render_birth_section(
     birth_date_validity: DateValidity,
     birth_open: bool,
     birth_label: &'static str,
-    cx: &mut Context<GpuiRoot>,
+    root: &Entity<GpuiRoot>,
+    window: &mut Window,
 ) -> AnyElement {
     div()
         .w_full()
@@ -135,7 +137,7 @@ pub(crate) fn render_birth_section(
                 } else {
                     format!("▸ {}", birth_label.to_uppercase())
                 })
-                .on_click(cx.listener(|this, _, _, cx| {
+                .on_click(window.listener_for(root, |this, _, _, cx| {
                     if let Some(s) = &mut this.explorer.person_form {
                         s.birth_open = !s.birth_open;
                     }
@@ -176,7 +178,8 @@ pub(crate) fn render_death_section(
     death_open: bool,
     living: bool,
     death_label: &'static str,
-    cx: &mut Context<GpuiRoot>,
+    root: &Entity<GpuiRoot>,
+    window: &mut Window,
 ) -> AnyElement {
     if !living {
         div()
@@ -202,7 +205,7 @@ pub(crate) fn render_death_section(
                     } else {
                         format!("▸ {}", death_label.to_uppercase())
                     })
-                    .on_click(cx.listener(|this, _, _, cx| {
+                    .on_click(window.listener_for(root, |this, _, _, cx| {
                         if let Some(s) = &mut this.explorer.person_form {
                             s.death_open = !s.death_open;
                         }

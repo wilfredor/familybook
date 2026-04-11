@@ -39,7 +39,7 @@ impl GpuiRoot {
             if is_win95 {
                 use crate::gui::theme::w95_raised_bevel_wrap;
                 let bevel = &theme.tokens.colors.bevel;
-                w95_raised_bevel_wrap(
+                let panel = w95_raised_bevel_wrap(
                     div()
                         .flex()
                         .flex_col()
@@ -77,11 +77,32 @@ impl GpuiRoot {
                         ),
                     bevel,
                 )
-                .mb_2()
-                .into_any_element()
-            } else {
+                .id("person_confirm_panel")
+                .w(px(280.0))
+                .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()));
+
                 div()
-                    .mb_2()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .id("person_del_backdrop")
+                            .absolute()
+                            .inset_0()
+                            .bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.15 })
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.handle_message(ExplorerMsg::DismissDeletePersonConfirm, cx);
+                            })),
+                    )
+                    .child(div().relative().child(panel))
+                    .into_any_element()
+            } else {
+                let panel = div()
+                    .id("person_confirm_panel")
+                    .w(px(280.0))
                     .p_3()
                     .bg(theme.tokens.colors.status.error.opacity(0.15))
                     .border_1()
@@ -90,6 +111,7 @@ impl GpuiRoot {
                     .flex()
                     .flex_col()
                     .gap_2()
+                    .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
                     .child(
                         div()
                             .text_xs()
@@ -102,7 +124,25 @@ impl GpuiRoot {
                             .gap_2()
                             .child(yes_btn)
                             .child(no_btn),
+                    );
+
+                div()
+                    .absolute()
+                    .inset_0()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(
+                        div()
+                            .id("person_del_backdrop2")
+                            .absolute()
+                            .inset_0()
+                            .bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.4 })
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.handle_message(ExplorerMsg::DismissDeletePersonConfirm, cx);
+                            })),
                     )
+                    .child(div().relative().child(panel))
                     .into_any_element()
             }
         } else {
@@ -284,7 +324,7 @@ impl GpuiRoot {
 
 // ── W95 dialog helpers ────────────────────────────────────────────────────────
 
-fn w95_dialog_button(theme: &crate::gui::theme::AppTheme, label: &'static str) -> gpui::Div {
+pub(crate) fn w95_dialog_button(theme: &crate::gui::theme::AppTheme, label: &'static str) -> gpui::Div {
     use crate::gui::theme::w95_raised_bevel_wrap;
     let bevel = &theme.tokens.colors.bevel;
     w95_raised_bevel_wrap(
@@ -304,7 +344,7 @@ fn w95_dialog_button(theme: &crate::gui::theme::AppTheme, label: &'static str) -
     .cursor_pointer()
 }
 
-fn w95_dialog_button_danger(theme: &crate::gui::theme::AppTheme, label: &'static str) -> gpui::Div {
+pub(crate) fn w95_dialog_button_danger(theme: &crate::gui::theme::AppTheme, label: &'static str) -> gpui::Div {
     use crate::gui::theme::w95_raised_bevel_wrap;
     let bevel = &theme.tokens.colors.bevel;
     w95_raised_bevel_wrap(

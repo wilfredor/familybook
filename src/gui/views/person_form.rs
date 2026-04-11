@@ -1,4 +1,4 @@
-use gpui::{Context, FontWeight, IntoElement, div, prelude::*, px};
+use gpui::{App, Entity, FontWeight, IntoElement, Window, div, prelude::*, px};
 
 use crate::gui::{GpuiRoot, i18n};
 use crate::gui::theme::{w95_raised_bevel_wrap};
@@ -19,7 +19,7 @@ pub(crate) use crate::gui::views::person_form_types::{
 
 impl GpuiRoot {
     /// Full-screen overlay modal. Call when person_form.is_some().
-    pub(crate) fn render_person_form_modal(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn render_person_form_modal(&self, root: &Entity<Self>, window: &mut Window, cx: &App) -> gpui::AnyElement {
         let t = i18n::t(self.lang);
         let Some(state) = self.explorer.person_form.as_ref() else {
             return div().into_any_element();
@@ -69,6 +69,8 @@ impl GpuiRoot {
         // Clone theme colors/values needed for the card shell (used after mutable borrows)
         let is_win95 = self.theme.mode == crate::gui::theme::ThemeMode::Win95;
         let reduce_fx = self.theme.reduce_effects;
+        // Capture drag pos before mutable borrows
+        let pf_drag_pos = self.layout.person_form_drag.pos;
         let bg_overlay = if is_win95 {
             gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: 0.15 }
         } else {
@@ -93,9 +95,9 @@ impl GpuiRoot {
         let text_muted = self.theme.tokens.colors.text.muted;
         let text_disabled = self.theme.tokens.colors.text.disabled;
 
-        // Section renders (require &mut cx)
-        let living_row = render_living_row(&self.theme, living, cx);
-        let gender_row = self.render_pf_gender_row(cx, &gender);
+        // Section renders (using &self and window.listener_for)
+        let living_row = render_living_row(&self.theme, living, root, window);
+        let gender_row = self.render_pf_gender_row(root, window, &gender);
         let birth_section = render_birth_section(
             &self.theme,
             birth_date_input.into_any_element(),
@@ -103,7 +105,8 @@ impl GpuiRoot {
             birth_date_validity,
             birth_open,
             t.fact_birth,
-            cx,
+            root,
+            window,
         );
         let death_section = render_death_section(
             &self.theme,
@@ -113,7 +116,8 @@ impl GpuiRoot {
             death_open,
             living,
             t.fact_death,
-            cx,
+            root,
+            window,
         );
         let dup_section = render_dup_section(
             &self.theme,
@@ -121,7 +125,8 @@ impl GpuiRoot {
             override_ids,
             t.not_dup,
             t.possible_dups,
-            cx,
+            root,
+            window,
         );
         let save_feedback = render_save_feedback(&self.theme, &save_state);
         let footer = render_form_footer(
@@ -131,9 +136,10 @@ impl GpuiRoot {
             t.save,
             t.saving,
             t.find_duplicates,
-            cx,
+            root,
+            window,
         );
-        let header = self.render_pf_modal_header(cx, &header_label, context_person_name);
+        let header = self.render_pf_modal_header(root, window, &header_label, context_person_name);
 
         let basic_section = div()
             .w_full()
@@ -179,109 +185,142 @@ impl GpuiRoot {
             );
 
         // ── Modal card ──────────────────────────────────────────────────────
-        div()
+        let panel_element: gpui::AnyElement = if is_win95 {
+            let bevel = &self.theme.tokens.colors.bevel;
+            w95_raised_bevel_wrap(
+                div()
+                    .overflow_hidden()
+                    .flex()
+                    .flex_col()
+                    .flex_grow()
+                    .child(header)
+                    .child(
+                        div()
+                            .id("pf-body")
+                            .overflow_scroll()
+                            .scrollbar_width(px(16.0))
+                            .p_4()
+                            .flex()
+                            .flex_col()
+                            .gap_3()
+                            .max_h(px(500.0))
+                            .child(basic_section)
+                            .child(div().h(px(1.0)).w_full().bg(border_border))
+                            .child(birth_section)
+                            .child(death_section)
+                            .child(dup_section)
+                            .child(save_feedback),
+                    )
+                    .child(
+                        div()
+                            .px_4()
+                            .py_3()
+                            .bg(bg_panel)
+                            .border_t_1()
+                            .border_color(border_default)
+                            .child(footer),
+                    ),
+                bevel,
+            )
+            .max_w(px(480.0))
+            .w_full()
+            .into_any_element()
+        } else {
+            div()
+                .max_w(px(480.0))
+                .w_full()
+                .flex()
+                .flex_col()
+                .bg(bg_app)
+                .border_1()
+                .border_color(border_default)
+                .rounded(self.theme.corner(8.0))
+                .when(!reduce_fx, |d| d.shadow_lg())
+                .overflow_hidden()
+                .child(header)
+                .child(
+                    div()
+                        .id("pf-body")
+                        .overflow_scroll()
+                        .scrollbar_width(px(8.0))
+                        .p_4()
+                        .flex()
+                        .flex_col()
+                        .gap_3()
+                        .max_h(px(500.0))
+                        .child(basic_section)
+                        .child(div().h(px(1.0)).w_full().bg(border_border))
+                        .child(birth_section)
+                        .child(death_section)
+                        .child(dup_section)
+                        .child(save_feedback),
+                )
+                .child(
+                    div()
+                        .px_4()
+                        .py_3()
+                        .bg(bg_panel)
+                        .border_t_1()
+                        .border_color(border_default)
+                        .child(footer),
+                )
+                .into_any_element()
+        };
+
+        let on_pf_move = window.listener_for(root, |this, event: &gpui::MouseMoveEvent, _window, cx| {
+            if this.layout.person_form_drag.dragging {
+                let (ox, oy) = this.layout.person_form_drag.drag_offset;
+                let new_x = f32::from(event.position.x) - ox;
+                let new_y = f32::from(event.position.y) - oy;
+                this.layout.person_form_drag.pos = Some((new_x, new_y));
+                cx.notify();
+            }
+        });
+        let on_pf_up = window.listener_for(root, |this, _event: &gpui::MouseUpEvent, _window, cx| {
+            if this.layout.person_form_drag.dragging {
+                this.layout.person_form_drag.dragging = false;
+                cx.notify();
+            }
+        });
+
+        let outer = div()
             .absolute()
             .inset_0()
             .id("pf-overlay")
             .bg(bg_overlay)
-            .child(
-                div()
-                    .absolute()
-                    .inset_0()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .px_2()
-                    .child(
-                        if is_win95 {
-                            let bevel = &self.theme.tokens.colors.bevel;
-                            w95_raised_bevel_wrap(
-                                div()
-                                    .overflow_hidden()
-                                    .flex()
-                                    .flex_col()
-                                    .flex_grow()
-                                    .child(header)
-                                    .child(
-                                        div()
-                                            .id("pf-body")
-                                            .overflow_scroll()
-                                            .scrollbar_width(px(16.0))
-                                            .p_4()
-                                            .flex()
-                                            .flex_col()
-                                            .gap_3()
-                                            .max_h(px(500.0))
-                                            .child(basic_section)
-                                            .child(div().h(px(1.0)).w_full().bg(border_border))
-                                            .child(birth_section)
-                                            .child(death_section)
-                                            .child(dup_section)
-                                            .child(save_feedback),
-                                    )
-                                    .child(
-                                        div()
-                                            .px_4()
-                                            .py_3()
-                                            .bg(bg_panel)
-                                            .border_t_1()
-                                            .border_color(border_default)
-                                            .child(footer),
-                                    ),
-                                bevel,
-                            )
-                            .max_w(px(480.0))
-                            .w_full()
-                            .into_any_element()
-                        } else {
-                            div()
-                                .max_w(px(480.0))
-                                .w_full()
-                                .flex()
-                                .flex_col()
-                                .bg(bg_app)
-                                .border_1()
-                                .border_color(border_default)
-                                .rounded(self.theme.corner(8.0))
-                                .when(!reduce_fx, |d| d.shadow_lg())
-                                .overflow_hidden()
-                                .child(header)
-                                .child(
-                                    div()
-                                        .id("pf-body")
-                                        .overflow_scroll()
-                                        .scrollbar_width(px(8.0))
-                                        .p_4()
-                                        .flex()
-                                        .flex_col()
-                                        .gap_3()
-                                        .max_h(px(500.0))
-                                        .child(basic_section)
-                                        .child(div().h(px(1.0)).w_full().bg(border_border))
-                                        .child(birth_section)
-                                        .child(death_section)
-                                        .child(dup_section)
-                                        .child(save_feedback),
-                                )
-                                .child(
-                                    div()
-                                        .px_4()
-                                        .py_3()
-                                        .bg(bg_panel)
-                                        .border_t_1()
-                                        .border_color(border_default)
-                                        .child(footer),
-                                )
-                                .into_any_element()
-                        },
-                    ),
-            )
-            .into_any_element()
+            .on_mouse_move(on_pf_move)
+            .on_mouse_up(gpui::MouseButton::Left, on_pf_up);
+
+        if let Some((px_val, py_val)) = pf_drag_pos {
+            outer
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(px_val))
+                        .top(px(py_val))
+                        .child(panel_element),
+                )
+                .into_any_element()
+        } else {
+            outer
+                .child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .px_2()
+                        .child(panel_element),
+                )
+                .into_any_element()
+        }
     }
 
     fn render_pf_modal_header(
-        &mut self,
-        cx: &mut Context<Self>,
+        &self,
+        root: &Entity<Self>,
+        window: &mut Window,
         header_label: &str,
         context_person_name: Option<String>,
     ) -> gpui::AnyElement {
@@ -304,6 +343,25 @@ impl GpuiRoot {
                 .flex()
                 .items_center()
                 .justify_between()
+                .cursor_grab()
+                .on_mouse_down(gpui::MouseButton::Left, window.listener_for(root, |this, event: &gpui::MouseDownEvent, window, cx| {
+                    let panel_w = 480.0_f32;
+                    let panel_h = 560.0_f32;
+                    let drag = &mut this.layout.person_form_drag;
+                    if drag.pos.is_none() {
+                        let vp = window.viewport_size();
+                        let px_ = (f32::from(vp.width) - panel_w) / 2.0;
+                        let py_ = (f32::from(vp.height) - panel_h) / 2.0;
+                        drag.pos = Some((px_, py_));
+                    }
+                    let (panel_x, panel_y) = drag.pos.unwrap();
+                    drag.drag_offset = (
+                        f32::from(event.position.x) - panel_x,
+                        f32::from(event.position.y) - panel_y,
+                    );
+                    drag.dragging = true;
+                    cx.notify();
+                }))
                 .child(
                     div()
                         .text_xs()
@@ -314,8 +372,9 @@ impl GpuiRoot {
                 .child(
                     w95_titlebar_close_btn(theme)
                         .id("pf-close-x")
-                        .on_click(cx.listener(|this, _, _, cx| {
+                        .on_click(window.listener_for(root, |this, _, window, cx| {
                             this.close_person_form(cx);
+                            window.remove_window();
                         })),
                 )
                 .into_any_element()
@@ -329,6 +388,25 @@ impl GpuiRoot {
                 .border_b_1()
                 .border_color(theme.tokens.colors.border.default)
                 .bg(theme.tokens.colors.bg.panel)
+                .cursor_grab()
+                .on_mouse_down(gpui::MouseButton::Left, window.listener_for(root, |this, event: &gpui::MouseDownEvent, window, cx| {
+                    let panel_w = 480.0_f32;
+                    let panel_h = 560.0_f32;
+                    let drag = &mut this.layout.person_form_drag;
+                    if drag.pos.is_none() {
+                        let vp = window.viewport_size();
+                        let px_ = (f32::from(vp.width) - panel_w) / 2.0;
+                        let py_ = (f32::from(vp.height) - panel_h) / 2.0;
+                        drag.pos = Some((px_, py_));
+                    }
+                    let (panel_x, panel_y) = drag.pos.unwrap();
+                    drag.drag_offset = (
+                        f32::from(event.position.x) - panel_x,
+                        f32::from(event.position.y) - panel_y,
+                    );
+                    drag.dragging = true;
+                    cx.notify();
+                }))
                 .child(
                     div()
                         .flex()
@@ -364,15 +442,16 @@ impl GpuiRoot {
                         .text_color(theme.tokens.colors.text.muted)
                         .hover(|h| h.text_color(theme.tokens.colors.status.error))
                         .child("✕")
-                        .on_click(cx.listener(|this, _, _, cx| {
+                        .on_click(window.listener_for(root, |this, _, window, cx| {
                             this.close_person_form(cx);
+                            window.remove_window();
                         })),
                 )
                 .into_any_element()
         }
     }
 
-    fn render_pf_gender_row(&mut self, cx: &mut Context<Self>, gender: &str) -> gpui::AnyElement {
+    fn render_pf_gender_row(&self, root: &Entity<Self>, window: &mut Window, gender: &str) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let gender_m = gender == "M";
@@ -386,7 +465,7 @@ impl GpuiRoot {
             let radio_m = radio(theme, gender_m, t.male)
                 .id("pf-gender-m")
                 .cursor_pointer()
-                .on_click(cx.listener(|this, _, _, cx| {
+                .on_click(window.listener_for(root, |this, _, _, cx| {
                     if let Some(s) = &mut this.explorer.person_form {
                         s.gender = "M".to_string();
                     }
@@ -396,7 +475,7 @@ impl GpuiRoot {
             let radio_f = radio(theme, gender_f, t.female)
                 .id("pf-gender-f")
                 .cursor_pointer()
-                .on_click(cx.listener(|this, _, _, cx| {
+                .on_click(window.listener_for(root, |this, _, _, cx| {
                     if let Some(s) = &mut this.explorer.person_form {
                         s.gender = "F".to_string();
                     }
@@ -406,7 +485,7 @@ impl GpuiRoot {
             let radio_u = radio(theme, gender_u, t.gender_unknown)
                 .id("pf-gender-u")
                 .cursor_pointer()
-                .on_click(cx.listener(|this, _, _, cx| {
+                .on_click(window.listener_for(root, |this, _, _, cx| {
                     if let Some(s) = &mut this.explorer.person_form {
                         s.gender = "U".to_string();
                     }
@@ -450,7 +529,7 @@ impl GpuiRoot {
                             theme.tokens.colors.text.muted
                         })
                         .child(t.male)
-                        .on_click(cx.listener(|this, _, _, cx| {
+                        .on_click(window.listener_for(root, |this, _, _, cx| {
                             if let Some(s) = &mut this.explorer.person_form {
                                 s.gender = "M".to_string();
                             }
@@ -482,7 +561,7 @@ impl GpuiRoot {
                             theme.tokens.colors.text.muted
                         })
                         .child(t.female)
-                        .on_click(cx.listener(|this, _, _, cx| {
+                        .on_click(window.listener_for(root, |this, _, _, cx| {
                             if let Some(s) = &mut this.explorer.person_form {
                                 s.gender = "F".to_string();
                             }
@@ -514,7 +593,7 @@ impl GpuiRoot {
                             theme.tokens.colors.text.muted
                         })
                         .child(t.gender_unknown)
-                        .on_click(cx.listener(|this, _, _, cx| {
+                        .on_click(window.listener_for(root, |this, _, _, cx| {
                             if let Some(s) = &mut this.explorer.person_form {
                                 s.gender = "U".to_string();
                             }

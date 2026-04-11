@@ -123,105 +123,138 @@ impl GpuiRoot {
                                 .text_color(theme.tokens.colors.text.muted)
                                 .child(t.gender_label),
                         )
-                        .child(
-                            div()
-                                .flex()
-                                .gap_1()
-                                .child(
-                                    div()
-                                        .id("edit-gender-m")
-                                        .px_2()
-                                        .py_0p5()
-                                        .border_1()
-                                        .rounded(theme.corner(4.0))
-                                        .text_xs()
-                                        .cursor_pointer()
-                                        .border_color(if edit_gender == "M" {
-                                            theme.tokens.colors.accent.default
-                                        } else {
-                                            theme.tokens.colors.border.default
-                                        })
-                                        .bg(if edit_gender == "M" {
-                                            theme.tokens.colors.bg.selected
-                                        } else {
-                                            theme.tokens.colors.bg.panel
-                                        })
-                                        .text_color(if edit_gender == "M" {
-                                            theme.tokens.colors.accent.default
-                                        } else {
-                                            theme.tokens.colors.text.muted
-                                        })
-                                        .child(t.male)
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.explorer.person_edit.gender = "M".to_string();
-                                            cx.notify();
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .id("edit-gender-f")
-                                        .px_2()
-                                        .py_0p5()
-                                        .border_1()
-                                        .rounded(theme.corner(4.0))
-                                        .text_xs()
-                                        .cursor_pointer()
-                                        .border_color(if edit_gender == "F" {
-                                            theme.tokens.colors.tech.code_inline
-                                        } else {
-                                            theme.tokens.colors.border.default
-                                        })
-                                        .bg(if edit_gender == "F" {
-                                            theme.tokens.colors.bg.selected
-                                        } else {
-                                            theme.tokens.colors.bg.panel
-                                        })
-                                        .text_color(if edit_gender == "F" {
-                                            theme.tokens.colors.tech.code_inline
-                                        } else {
-                                            theme.tokens.colors.text.muted
-                                        })
-                                        .child(t.female)
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.explorer.person_edit.gender = "F".to_string();
-                                            cx.notify();
-                                        })),
-                                )
-                                .child(
-                                    div()
-                                        .id("edit-gender-u")
-                                        .px_2()
-                                        .py_0p5()
-                                        .border_1()
-                                        .rounded(theme.corner(4.0))
-                                        .text_xs()
-                                        .cursor_pointer()
-                                        .border_color(
-                                            if edit_gender == "U" || edit_gender.is_empty() {
-                                                theme.tokens.colors.status.success
+                        .child({
+                            let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
+                            if is_win95 {
+                                use crate::gui::ui::forms::radio;
+                                let radio_m = radio(theme, edit_gender == "M", t.male)
+                                    .id("edit-gender-m")
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.explorer.person_edit.gender = "M".to_string();
+                                        cx.notify();
+                                    }));
+                                let radio_f = radio(theme, edit_gender == "F", t.female)
+                                    .id("edit-gender-f")
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.explorer.person_edit.gender = "F".to_string();
+                                        cx.notify();
+                                    }));
+                                let radio_u = radio(theme, edit_gender == "U" || edit_gender.is_empty(), t.gender_unknown)
+                                    .id("edit-gender-u")
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.explorer.person_edit.gender = "U".to_string();
+                                        cx.notify();
+                                    }));
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap_1()
+                                    .child(radio_m)
+                                    .child(radio_f)
+                                    .child(radio_u)
+                            } else {
+                                div()
+                                    .flex()
+                                    .gap_1()
+                                    .child(
+                                        div()
+                                            .id("edit-gender-m")
+                                            .px_2()
+                                            .py_0p5()
+                                            .border_1()
+                                            .rounded(theme.corner(4.0))
+                                            .text_xs()
+                                            .cursor_pointer()
+                                            .border_color(if edit_gender == "M" {
+                                                theme.tokens.colors.accent.default
                                             } else {
                                                 theme.tokens.colors.border.default
-                                            },
-                                        )
-                                        .bg(if edit_gender == "U" || edit_gender.is_empty() {
-                                            theme.tokens.colors.status.success.opacity(0.1)
-                                        } else {
-                                            theme.tokens.colors.bg.panel
-                                        })
-                                        .text_color(
-                                            if edit_gender == "U" || edit_gender.is_empty() {
-                                                theme.tokens.colors.status.success
+                                            })
+                                            .bg(if edit_gender == "M" {
+                                                theme.tokens.colors.bg.selected
+                                            } else {
+                                                theme.tokens.colors.bg.panel
+                                            })
+                                            .text_color(if edit_gender == "M" {
+                                                theme.tokens.colors.accent.default
                                             } else {
                                                 theme.tokens.colors.text.muted
-                                            },
-                                        )
-                                        .child(t.desc_label)
-                                        .on_click(cx.listener(|this, _, _, cx| {
-                                            this.explorer.person_edit.gender = "U".to_string();
-                                            cx.notify();
-                                        })),
-                                ),
-                        ),
+                                            })
+                                            .child(t.male)
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.explorer.person_edit.gender = "M".to_string();
+                                                cx.notify();
+                                            })),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("edit-gender-f")
+                                            .px_2()
+                                            .py_0p5()
+                                            .border_1()
+                                            .rounded(theme.corner(4.0))
+                                            .text_xs()
+                                            .cursor_pointer()
+                                            .border_color(if edit_gender == "F" {
+                                                theme.tokens.colors.tech.code_inline
+                                            } else {
+                                                theme.tokens.colors.border.default
+                                            })
+                                            .bg(if edit_gender == "F" {
+                                                theme.tokens.colors.bg.selected
+                                            } else {
+                                                theme.tokens.colors.bg.panel
+                                            })
+                                            .text_color(if edit_gender == "F" {
+                                                theme.tokens.colors.tech.code_inline
+                                            } else {
+                                                theme.tokens.colors.text.muted
+                                            })
+                                            .child(t.female)
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.explorer.person_edit.gender = "F".to_string();
+                                                cx.notify();
+                                            })),
+                                    )
+                                    .child(
+                                        div()
+                                            .id("edit-gender-u")
+                                            .px_2()
+                                            .py_0p5()
+                                            .border_1()
+                                            .rounded(theme.corner(4.0))
+                                            .text_xs()
+                                            .cursor_pointer()
+                                            .border_color(
+                                                if edit_gender == "U" || edit_gender.is_empty() {
+                                                    theme.tokens.colors.status.success
+                                                } else {
+                                                    theme.tokens.colors.border.default
+                                                },
+                                            )
+                                            .bg(if edit_gender == "U" || edit_gender.is_empty() {
+                                                theme.tokens.colors.status.success.opacity(0.1)
+                                            } else {
+                                                theme.tokens.colors.bg.panel
+                                            })
+                                            .text_color(
+                                                if edit_gender == "U" || edit_gender.is_empty() {
+                                                    theme.tokens.colors.status.success
+                                                } else {
+                                                    theme.tokens.colors.text.muted
+                                                },
+                                            )
+                                            .child(t.desc_label)
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.explorer.person_edit.gender = "U".to_string();
+                                                cx.notify();
+                                            })),
+                                    )
+                            }
+                        }),
                 )
                 .child(
                     div()

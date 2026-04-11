@@ -488,16 +488,15 @@ impl GpuiRoot {
             .absolute()
             .inset_0()
             .bg(c_overlay)
-            .on_click(window.listener_for(root, |this, _, _, cx| {
-                this.layout.settings_open = false;
-                cx.notify();
+            .on_click(window.listener_for(root, |this, _, window, cx| {
+                this.close_settings_window(cx);
+                window.remove_window();
             }))
             .on_scroll_wheel(|_, _, cx| {
                 cx.stop_propagation();
             });
 
         let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
-
         let bevel = theme.tokens.colors.bevel.clone();
 
         // Create window listeners BEFORE calling render_settings (which also borrows window)
@@ -548,17 +547,55 @@ impl GpuiRoot {
                 .into_any_element()
         };
 
+        // Get current drag position
+        let drag_pos = self.layout.settings_drag.pos;
+
+        // Create mouse tracking listeners for drag
+        let on_move = window.listener_for(root, |this, event: &gpui::MouseMoveEvent, _window, cx| {
+            if this.layout.settings_drag.dragging {
+                let (ox, oy) = this.layout.settings_drag.drag_offset;
+                let new_x = f32::from(event.position.x) - ox;
+                let new_y = f32::from(event.position.y) - oy;
+                this.layout.settings_drag.pos = Some((new_x, new_y));
+                cx.notify();
+            }
+        });
+        let on_up = window.listener_for(root, |this, _event: &gpui::MouseUpEvent, _window, cx| {
+            if this.layout.settings_drag.dragging {
+                this.layout.settings_drag.dragging = false;
+                cx.notify();
+            }
+        });
+
         // suppress unused variable warning
 
-        div()
+        let outer = div()
             .absolute()
             .inset_0()
-            .flex()
-            .justify_center()
-            .items_center()
-            .child(backdrop)
-            .child(panel)
-            .into_any_element()
+            .on_mouse_move(on_move)
+            .on_mouse_up(gpui::MouseButton::Left, on_up)
+            .child(backdrop);
+
+        if let Some((px_val, py_val)) = drag_pos {
+            // Positioned mode: panel at absolute coordinates
+            outer
+                .child(
+                    div()
+                        .absolute()
+                        .left(px(px_val))
+                        .top(px(py_val))
+                        .child(panel),
+                )
+                .into_any_element()
+        } else {
+            // Default centered mode
+            outer
+                .flex()
+                .justify_center()
+                .items_center()
+                .child(panel)
+                .into_any_element()
+        }
     }
 
     pub(crate) fn render_settings(
@@ -566,7 +603,7 @@ impl GpuiRoot {
         root: &Entity<Self>,
         window: &mut Window,
         cx: &App,
-    ) -> impl IntoElement {
+    ) -> gpui::AnyElement {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         let search_query = self.settings_search_query(cx);
@@ -591,9 +628,9 @@ impl GpuiRoot {
             let close_btn = w95_titlebar_close_btn(theme)
                 .id("settings_close_btn")
                 .cursor_pointer()
-                .on_click(window.listener_for(root, |this, _, _, cx| {
-                    this.layout.settings_open = false;
-                    cx.notify();
+                .on_click(window.listener_for(root, |this, _, window, cx| {
+                    this.close_settings_window(cx);
+                    window.remove_window();
                 }));
             div()
                 .w_full()
@@ -603,6 +640,25 @@ impl GpuiRoot {
                 .flex()
                 .items_center()
                 .justify_between()
+                .cursor_grab()
+                .on_mouse_down(gpui::MouseButton::Left, window.listener_for(root, |this, event: &gpui::MouseDownEvent, window, cx| {
+                    let panel_w = 900.0_f32;
+                    let panel_h = 640.0_f32;
+                    let drag = &mut this.layout.settings_drag;
+                    if drag.pos.is_none() {
+                        let vp = window.viewport_size();
+                        let px_ = (f32::from(vp.width) - panel_w) / 2.0;
+                        let py_ = (f32::from(vp.height) - panel_h) / 2.0;
+                        drag.pos = Some((px_, py_));
+                    }
+                    let (panel_x, panel_y) = drag.pos.unwrap();
+                    drag.drag_offset = (
+                        f32::from(event.position.x) - panel_x,
+                        f32::from(event.position.y) - panel_y,
+                    );
+                    drag.dragging = true;
+                    cx.notify();
+                }))
                 .child(
                     div()
                         .text_size(px(11.0))
@@ -622,6 +678,25 @@ impl GpuiRoot {
                 .bg(theme.tokens.colors.bg.panel)
                 .border_b_1()
                 .border_color(theme.tokens.colors.border.muted)
+                .cursor_grab()
+                .on_mouse_down(gpui::MouseButton::Left, window.listener_for(root, |this, event: &gpui::MouseDownEvent, window, cx| {
+                    let panel_w = 900.0_f32;
+                    let panel_h = 640.0_f32;
+                    let drag = &mut this.layout.settings_drag;
+                    if drag.pos.is_none() {
+                        let vp = window.viewport_size();
+                        let px_ = (f32::from(vp.width) - panel_w) / 2.0;
+                        let py_ = (f32::from(vp.height) - panel_h) / 2.0;
+                        drag.pos = Some((px_, py_));
+                    }
+                    let (panel_x, panel_y) = drag.pos.unwrap();
+                    drag.drag_offset = (
+                        f32::from(event.position.x) - panel_x,
+                        f32::from(event.position.y) - panel_y,
+                    );
+                    drag.dragging = true;
+                    cx.notify();
+                }))
                 .child(
                     div()
                         .text_sm()
@@ -643,9 +718,9 @@ impl GpuiRoot {
                         .text_color(theme.tokens.colors.text.muted)
                         .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                         .child("✕")
-                        .on_click(window.listener_for(root, |this, _, _, cx| {
-                            this.layout.settings_open = false;
-                            cx.notify();
+                        .on_click(window.listener_for(root, |this, _, window, cx| {
+                            this.close_settings_window(cx);
+                            window.remove_window();
                         })),
                 )
                 .into_any_element()
@@ -772,5 +847,6 @@ impl GpuiRoot {
                             ),
                     ),
             )
+            .into_any_element()
     }
 }

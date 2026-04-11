@@ -40,6 +40,10 @@ impl GpuiRoot {
         });
 
         self.explorer.person_form = None;
+        // Close the OS window if open
+        if let Some(handle) = self.layout.person_form_window_handle.take() {
+            handle.update(cx, |_, window, _| window.remove_window()).ok();
+        }
         self.explorer.pf_given_name.update(cx, |i, _| i.clear());
         self.explorer.pf_surname.update(cx, |i, _| i.clear());
         self.explorer.pf_birth_date.update(cx, |i, _| i.clear());
@@ -65,6 +69,7 @@ impl GpuiRoot {
             _ => None,
         };
         self.explorer.person_form = Some(PersonFormState::new(context));
+        self.layout.person_form_drag = Default::default();
         if let (Some(g), Some(state)) = (gender_hint, &mut self.explorer.person_form) {
             state.gender = g.to_string();
         }
@@ -74,6 +79,20 @@ impl GpuiRoot {
         self.explorer.pf_birth_place.update(cx, |i, _| i.clear());
         self.explorer.pf_death_date.update(cx, |i, _| i.clear());
         self.explorer.pf_death_place.update(cx, |i, _| i.clear());
+
+        // Open as a separate OS window — deferred so GpuiRoot is NOT leased when the
+        // first draw of PersonFormWin fires (open_window draws immediately).
+        let root_entity = cx.entity();
+        cx.defer(move |cx| {
+            let opts = crate::gui::dialog_windows::dialog_window_options("New Person", 500.0, 640.0, cx);
+            if let Ok(handle) = cx.open_window(opts, |_window, cx| {
+                cx.new(|_| crate::gui::dialog_windows::PersonFormWin { root: root_entity.clone() })
+            }) {
+                let _ = root_entity.update(cx, |root, _cx| {
+                    root.layout.person_form_window_handle = Some(handle.into());
+                });
+            }
+        });
         cx.notify();
     }
 

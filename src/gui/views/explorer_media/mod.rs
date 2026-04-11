@@ -8,5 +8,6 @@ use crate::gui::messages::{AppMessage, MediaMsg};
 use crate::gui::{GpuiRoot, i18n};
 
 pub(super) mod gallery;
+pub(super) mod profile_picker;
 pub(super) mod uploader;
 pub(super) mod viewer;

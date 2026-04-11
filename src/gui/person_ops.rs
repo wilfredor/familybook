@@ -67,6 +67,7 @@ impl GpuiRoot {
         // Extract image blobs to temp files for GPUI rendering.
         self.explorer.media_blob_cache.clear();
         self.explorer.portrait_blob_path = None;
+        self.explorer.profile_picker_open = false;
         self.explorer.profile_blob_id = snapshot.profile_blob_id;
         if let Ok(conn) = familybook::db::open_connection(&self.db_path) {
             for blob in &snapshot.media_blobs {

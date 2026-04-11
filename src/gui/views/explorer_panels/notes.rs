@@ -125,84 +125,7 @@ impl GpuiRoot {
                 let tc = gpui::Hsla::from(gpui::rgb(type_color(&note_type)));
                 let tl = type_label(&note_type, t);
 
-                let confirm_del = self
-                    .explorer
-                    .note_delete_confirm
-                    .as_ref()
-                    .map(|(_, k)| k == &nk_del)
-                    .unwrap_or(false);
-
-                let nk_confirm_yes = nk_del.clone();
-                let pid_confirm_yes = pid_del.clone();
-                let nk_confirm_no = nk_del.clone();
-
-                let note_row = if confirm_del {
-                    div()
-                        .rounded(theme.corner(4.0))
-                        .border_1()
-                        .border_color(c_error.opacity(0.5))
-                        .bg(c_error.opacity(0.06))
-                        .p_2()
-                        .mb_0p5()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .child(
-                            div()
-                                .text_xs()
-                                .text_color(c_error)
-                                .child(t.note_delete_confirm),
-                        )
-                        .child(
-                            div()
-                                .flex()
-                                .flex_row()
-                                .gap_1()
-                                .child(
-                                    div()
-                                        .px_2()
-                                        .py_0p5()
-                                        .rounded(theme.corner(3.0))
-                                        .bg(c_error)
-                                        .text_xs()
-                                        .text_color(c_primary)
-                                        .cursor_pointer()
-                                        .on_mouse_down(
-                                            MouseButton::Left,
-                                            cx.listener(move |this, _, _, cx| {
-                                                this.handle_message(
-                                                    NotesMsg::DeletePersonNote {
-                                                        person_id: pid_confirm_yes.clone(),
-                                                        note_key: nk_confirm_yes.clone(),
-                                                    },
-                                                    cx,
-                                                );
-                                            }),
-                                        )
-                                        .child(t.yes_delete),
-                                )
-                                .child(
-                                    div()
-                                        .px_2()
-                                        .py_0p5()
-                                        .rounded(theme.corner(3.0))
-                                        .border_1()
-                                        .border_color(c_border)
-                                        .text_xs()
-                                        .text_color(c_muted)
-                                        .cursor_pointer()
-                                        .on_mouse_down(
-                                            MouseButton::Left,
-                                            cx.listener(move |this, _, _, cx| {
-                                                this.explorer.note_delete_confirm = None;
-                                                let _ = nk_confirm_no.clone();
-                                                cx.notify();
-                                            }),
-                                        )
-                                        .child(t.cancel),
-                                ),
-                        )
-                } else {
+                let note_row =
                     // Note card with colored left border
                     div()
                         .pl_2()
@@ -311,8 +234,7 @@ impl GpuiRoot {
                                     .text_color(c_muted)
                                     .child(format!("{preview}{ellipsis}")),
                             )
-                        })
-                };
+                        });
 
                 ncol = ncol.child(note_row);
             }
@@ -557,6 +479,179 @@ impl GpuiRoot {
             .items_center()
             .justify_center()
             .child(inner_dialog)
+            .into_any_element()
+    }
+
+    pub(crate) fn render_note_delete_confirm_overlay(
+        &self,
+        cx: &mut gpui::Context<Self>,
+    ) -> gpui::AnyElement {
+        use crate::gui::views::explorer_dialogs::w95_titlebar_close_btn;
+        let Some((ref pid, ref nk)) = self.explorer.note_delete_confirm else {
+            return div().into_any_element();
+        };
+        let pid_yes = pid.clone();
+        let nk_yes = nk.clone();
+        let theme = &self.theme;
+        let t = i18n::t(self.lang);
+        let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
+
+        let panel = if is_win95 {
+            use crate::gui::theme::{w95_raised_bevel_wrap, apply_raised_bevel_w95};
+            let bevel = &theme.tokens.colors.bevel;
+            w95_raised_bevel_wrap(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .w_full()
+                            .h(px(18.0))
+                            .bg(theme.tokens.colors.accent.default)
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .px(px(3.0))
+                            .gap_1()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .text_size(px(11.0))
+                                    .font_weight(gpui::FontWeight::BOLD)
+                                    .text_color(theme.tokens.colors.bevel.white)
+                                    .child(t.note_delete_confirm),
+                            )
+                            .child(
+                                w95_titlebar_close_btn(theme)
+                                    .id("note_del_confirm_x")
+                                    .on_click(cx.listener(|this, _, _, cx| {
+                                        this.explorer.note_delete_confirm = None;
+                                        cx.notify();
+                                    })),
+                            ),
+                    )
+                    .child(
+                        div()
+                            .p(px(12.0))
+                            .flex()
+                            .flex_col()
+                            .gap_2()
+                            .child(
+                                div()
+                                    .flex()
+                                    .gap_1()
+                                    .justify_end()
+                                    .child(
+                                        crate::gui::views::explorer_dialogs::w95_dialog_button_danger(theme, t.yes_delete)
+                                            .id("note_del_confirm_yes")
+                                            .on_click(cx.listener(move |this, _, _, cx| {
+                                                this.handle_message(
+                                                    NotesMsg::DeletePersonNote {
+                                                        person_id: pid_yes.clone(),
+                                                        note_key: nk_yes.clone(),
+                                                    },
+                                                    cx,
+                                                );
+                                            })),
+                                    )
+                                    .child(
+                                        crate::gui::views::explorer_dialogs::w95_dialog_button(theme, t.cancel)
+                                            .id("note_del_confirm_no")
+                                            .on_click(cx.listener(|this, _, _, cx| {
+                                                this.explorer.note_delete_confirm = None;
+                                                cx.notify();
+                                            })),
+                                    ),
+                            ),
+                    ),
+                bevel,
+            )
+            .w(px(260.0))
+            .id("note_del_confirm_panel")
+            .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
+        } else {
+            div()
+                .id("note_del_confirm_panel")
+                .w(px(280.0))
+                .p_3()
+                .bg(theme.tokens.colors.status.error.opacity(0.15))
+                .border_1()
+                .border_color(theme.tokens.colors.status.error.opacity(0.4))
+                .rounded(theme.corner(6.0))
+                .flex()
+                .flex_col()
+                .gap_2()
+                .on_click(cx.listener(|_, _, _, cx| cx.stop_propagation()))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(theme.tokens.colors.status.error)
+                        .child(t.note_delete_confirm),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .gap_2()
+                        .justify_end()
+                        .child(
+                            div()
+                                .id("note_del_confirm_yes")
+                                .px_3().py_1()
+                                .bg(theme.tokens.colors.status.error)
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.inverse)
+                                .rounded(theme.corner(4.0))
+                                .cursor_pointer()
+                                .on_click(cx.listener(move |this, _, _, cx| {
+                                    this.handle_message(
+                                        NotesMsg::DeletePersonNote {
+                                            person_id: pid_yes.clone(),
+                                            note_key: nk_yes.clone(),
+                                        },
+                                        cx,
+                                    );
+                                }))
+                                .child(t.yes_delete),
+                        )
+                        .child(
+                            div()
+                                .id("note_del_confirm_no")
+                                .px_3().py_1()
+                                .border_1()
+                                .border_color(theme.tokens.colors.border.default)
+                                .text_xs()
+                                .text_color(theme.tokens.colors.text.secondary)
+                                .rounded(theme.corner(4.0))
+                                .cursor_pointer()
+                                .on_click(cx.listener(|this, _, _, cx| {
+                                    this.explorer.note_delete_confirm = None;
+                                    cx.notify();
+                                }))
+                                .child(t.cancel),
+                        ),
+                )
+        };
+
+        let backdrop_alpha = if is_win95 { 0.15 } else { 0.5 };
+        div()
+            .id("note_del_overlay")
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(
+                div()
+                    .id("note_del_backdrop")
+                    .absolute()
+                    .inset_0()
+                    .bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: backdrop_alpha })
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        this.explorer.note_delete_confirm = None;
+                        cx.notify();
+                    })),
+            )
+            .child(div().relative().child(panel))
             .into_any_element()
     }
 }

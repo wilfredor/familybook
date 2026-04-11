@@ -44,6 +44,14 @@ impl GpuiRoot {
                 self.explorer.confirm_delete_media_blob = None;
                 cx.notify();
             }
+            AppMessage::Media(MediaMsg::OpenProfilePicker { .. }) => {
+                self.explorer.profile_picker_open = true;
+                cx.notify();
+            }
+            AppMessage::Media(MediaMsg::CloseProfilePicker) => {
+                self.explorer.profile_picker_open = false;
+                cx.notify();
+            }
             AppMessage::Media(MediaMsg::ExecuteDeleteMediaBlob { person_id, blob_id })
             | AppMessage::ExecuteDeleteMediaBlob { person_id, blob_id } => {
                 self.execute_delete_media_blob(person_id, blob_id, cx);

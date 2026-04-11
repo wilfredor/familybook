@@ -25,6 +25,7 @@ use tokio_util::sync::CancellationToken;
 
 pub(crate) mod actions;
 pub mod app_wiring;
+pub(crate) mod dialog_windows;
 pub(crate) mod keyboard;
 pub(crate) use app_wiring::shared_worker_runtime;
 pub use app_wiring::{run, run_with_error};
@@ -426,7 +427,7 @@ pub(crate) struct GedcomPendingImport {
     pub(crate) preview: familybook::gedcom::importer::GedcomPreview,
 }
 
-#[derive(Debug)]
+#[allow(dead_code)]
 pub(crate) struct GpuiRoot {
     // ─── Core / infrastructure ──────────────────────────────────────────────
     pub(crate) db_path: PathBuf,

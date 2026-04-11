@@ -73,6 +73,10 @@ impl GpuiRoot {
 
         let person_confirm_dialog = self.render_person_confirm_dialog(cx);
         let rel_confirm_dialog = self.render_rel_delete_confirm_dialog(detail, cx);
+        let note_del_confirm_overlay = self.render_note_delete_confirm_overlay(cx);
+        let source_del_confirm_overlay = self.render_source_delete_confirm_overlay(cx);
+        let media_del_confirm_overlay = self.render_media_blob_delete_confirm_overlay(cx);
+        let profile_picker_overlay = self.render_profile_picker_overlay(cx);
 
         let rels_col = self.render_person_rels_col(detail, cx);
 
@@ -97,7 +101,6 @@ impl GpuiRoot {
             .flex()
             .flex_col()
             .gap_2()
-            .child(person_confirm_dialog)
             .child(header)
             .child(edit_section)
             .child(facts_col)
@@ -113,6 +116,11 @@ impl GpuiRoot {
             .child(source_editor_overlay)
             .child(fact_editor_overlay)
             .child(rel_confirm_dialog)
+            .child(person_confirm_dialog)
+            .child(note_del_confirm_overlay)
+            .child(source_del_confirm_overlay)
+            .child(media_del_confirm_overlay)
+            .child(profile_picker_overlay)
             .into_any_element()
     }
 }

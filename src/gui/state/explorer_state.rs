@@ -131,6 +131,8 @@ pub(crate) struct ExplorerState {
     pub(crate) profile_blob_id: Option<i64>,
     /// Cached portrait temp path (extracted from the profile blob).
     pub(crate) portrait_blob_path: Option<std::path::PathBuf>,
+    /// Profile photo picker overlay state.
+    pub(crate) profile_picker_open: bool,
     /// Hover state for media blob tiles.
     pub(crate) hovered_media_blob: Option<i64>,
     /// Pending delete confirmation for a media blob.
@@ -277,6 +279,7 @@ impl ExplorerState {
             media_blob_cache: std::collections::HashMap::new(),
             profile_blob_id: None,
             portrait_blob_path: None,
+            profile_picker_open: false,
             hovered_media_blob: None,
             confirm_delete_media_blob: None,
             editing_blob_meta: None,

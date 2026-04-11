@@ -1,6 +1,6 @@
 /// Pure render helper functions for the person-form modal (extra sections).
 /// Contains: render_dup_section, render_save_feedback, render_form_footer.
-use gpui::{AnyElement, Context, FontWeight, IntoElement, Styled, div, prelude::*};
+use gpui::{AnyElement, Entity, FontWeight, IntoElement, Window, div, prelude::*};
 
 use crate::gui::GpuiRoot;
 use crate::gui::ZED_MONO_FONT;
@@ -17,7 +17,8 @@ pub(crate) fn render_dup_section(
     override_ids: Vec<String>,
     not_dup_label: &'static str,
     possible_dups_label: &'static str,
-    cx: &mut Context<GpuiRoot>,
+    root: &Entity<GpuiRoot>,
+    window: &mut Window,
 ) -> AnyElement {
     match dup_state {
         DupSearchState::Idle => div().into_any_element(),
@@ -107,7 +108,7 @@ pub(crate) fn render_dup_section(
                             .text_color(theme.tokens.colors.status.success)
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child(not_dup_label)
-                            .on_click(cx.listener(move |this, _, _, cx| {
+                            .on_click(window.listener_for(root, move |this, _, _, cx| {
                                 if let Some(s) = &mut this.explorer.person_form {
                                     s.override_dup_ids.push(pid_for_btn.clone());
                                 }
@@ -176,7 +177,8 @@ pub(crate) fn render_form_footer(
     save_label: &'static str,
     saving_label: &'static str,
     find_dups_label: &'static str,
-    cx: &mut Context<GpuiRoot>,
+    root: &Entity<GpuiRoot>,
+    window: &mut Window,
 ) -> AnyElement {
     div()
         .flex()
@@ -197,8 +199,9 @@ pub(crate) fn render_form_footer(
                 .text_color(theme.tokens.colors.text.primary)
                 .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                 .child(if save_success { "Close" } else { "Cancel" })
-                .on_click(cx.listener(|this, _, _, cx| {
+                .on_click(window.listener_for(root, |this, _, window, cx| {
                     this.close_person_form(cx);
+                    window.remove_window();
                 })),
         )
         .child(
@@ -220,7 +223,7 @@ pub(crate) fn render_form_footer(
                             .text_color(theme.tokens.colors.status.warning)
                             .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                             .child(find_dups_label)
-                            .on_click(cx.listener(|this, _, _, cx| {
+                            .on_click(window.listener_for(root, |this, _, _, cx| {
                                 this.person_form_search_duplicates(cx);
                             })),
                     )
@@ -244,7 +247,7 @@ pub(crate) fn render_form_footer(
                             .text_color(theme.tokens.colors.accent.default)
                             .hover(|h| h.bg(theme.tokens.colors.accent.hover))
                             .child(if is_saving { saving_label } else { save_label })
-                            .on_click(cx.listener(|this, _, _, cx| {
+                            .on_click(window.listener_for(root, |this, _, _, cx| {
                                 this.person_form_save(cx);
                             })),
                     )

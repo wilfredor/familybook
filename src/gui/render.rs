@@ -110,10 +110,7 @@ impl Render for GpuiRoot {
             root = root.child(self.render_bottom_status_bar());
         }
 
-        if has_modal {
-            let modal = self.render_person_form_modal(cx);
-            root = root.child(modal);
-        }
+        // Person form is now an OS window — no longer rendered as in-app overlay
 
         if self.layout.showing_recent_fbooks {
             root = root.child(self.render_recent_fbooks_modal(cx));
@@ -172,9 +169,7 @@ impl Render for GpuiRoot {
             }
         }
 
-        if self.layout.settings_open {
-            root = root.child(self.render_settings_overlay(&cx.entity(), window, cx));
-        }
+        // Settings is now an OS window — no longer rendered as an in-app overlay
 
         if let Some(pending) = self.gedcom_pending_import.clone() {
             let theme = self.theme.clone();

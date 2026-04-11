@@ -4,13 +4,21 @@
 //! Grouping these here keeps `GpuiRoot` focused on app-level coordination
 //! rather than individual overlay / tooltip / panel toggle booleans.
 
+use gpui::AnyWindowHandle;
 use crate::gui::SettingsSection;
 use crate::gui::views::tree_types::TreeLayoutCache;
+
+/// Drag state for a single draggable modal window (kept for non-OS-window fallback).
+#[derive(Debug, Default, Clone)]
+pub(crate) struct ModalDragState {
+    pub dragging: bool,
+    pub pos: Option<(f32, f32)>,
+    pub drag_offset: (f32, f32),
+}
 
 /// Holds UI-only overlay, tooltip, and panel-toggle state.
 ///
 /// All fields default to their "hidden / inactive" values.
-#[derive(Debug)]
 pub(crate) struct LayoutState {
     // ─── Global overlays ──────────────────────────────────────────────────────
     pub(crate) shortcuts_overlay_open: bool,
@@ -23,6 +31,14 @@ pub(crate) struct LayoutState {
     // ─── Settings panel ───────────────────────────────────────────────────────
     pub(crate) settings_open: bool,
     pub(crate) settings_section: SettingsSection,
+    pub(crate) settings_drag: ModalDragState,
+    /// Handle to the settings OS window (if open as separate window).
+    pub(crate) settings_window_handle: Option<AnyWindowHandle>,
+
+    // ─── Person form modal drag ────────────────────────────────────────────────
+    pub(crate) person_form_drag: ModalDragState,
+    /// Handle to the person form OS window (if open as separate window).
+    pub(crate) person_form_window_handle: Option<AnyWindowHandle>,
 
     // ─── Person-ID tooltip / overlay ──────────────────────────────────────────
     pub(crate) person_id_tooltip: Option<String>,
@@ -63,6 +79,10 @@ impl Default for LayoutState {
             lang_combo_open: false,
             settings_open: false,
             settings_section: SettingsSection::default(),
+            settings_drag: ModalDragState::default(),
+            settings_window_handle: None,
+            person_form_drag: ModalDragState::default(),
+            person_form_window_handle: None,
             person_id_tooltip: None,
             person_id_tooltip_copied: None,
             person_id_overlay_pid: None,
