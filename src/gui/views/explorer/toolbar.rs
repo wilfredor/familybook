@@ -138,12 +138,32 @@ impl GpuiRoot {
                 .child(make_pill("Fallecidos", 2, "fd_deceased", cx))
         };
 
+        let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
+        let bevel = &theme.tokens.colors.bevel;
+
         div()
             .flex()
             .flex_col()
             .gap_0p5()
             .child(header)
-            .child(
+            .child(if is_win95 {
+                use crate::gui::theme::appearance::apply_raised_bevel_w95;
+                apply_raised_bevel_w95(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .px_2()
+                        .py_2()
+                        .mx_2()
+                        .mb_1()
+                        .bg(bevel.face)
+                        .child(gender_pills)
+                        .child(status_pills),
+                    bevel,
+                )
+                .into_any_element()
+            } else {
                 div()
                     .flex()
                     .flex_col()
@@ -156,8 +176,9 @@ impl GpuiRoot {
                     .border_1()
                     .border_color(border_color)
                     .child(gender_pills)
-                    .child(status_pills),
-            )
+                    .child(status_pills)
+                    .into_any_element()
+            })
             .into_any_element()
     }
 }

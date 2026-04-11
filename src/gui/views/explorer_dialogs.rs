@@ -333,12 +333,15 @@ pub(crate) fn w95_titlebar_close_btn(theme: &crate::gui::theme::AppTheme) -> gpu
             .flex_grow()
             .items_center()
             .justify_center()
-            .text_xs()
+            .text_size(px(9.0))
+            .line_height(px(9.0))
             .text_color(theme.tokens.colors.text.primary)
             .child("✕"),
         bevel,
     )
     .w(px(16.0))
     .h(px(14.0))
+    .flex_shrink_0()
+    .overflow_hidden()
     .cursor_pointer()
 }

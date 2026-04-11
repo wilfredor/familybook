@@ -246,20 +246,25 @@ impl GpuiRoot {
                         .into_any_element()
                 }
             } else if is_win95 {
-                div()
+                let close_content = div()
+                    .flex().items_center().justify_center()
+                    .flex_grow()
+                    .h_full()
+                    .text_size(px(12.0))
+                    .text_color(c_text_primary)
+                    .child("×");
+                let bevel = &self.theme.tokens.colors.bevel;
+                use crate::gui::theme::appearance::w95_raised_bevel_wrap;
+                w95_raised_bevel_wrap(close_content, bevel)
                     .id(("person-tab-close", idx))
                     .invisible()
                     .group_hover("person-tab-group", |s| s.visible())
-                    .flex().items_center().justify_center()
                     .w(px(14.0)).h(px(14.0))
-                    .border_1().border_color(c_dark).bg(c_face)
-                    .text_xs().text_color(c_text_primary)
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, _, cx| {
                         cx.stop_propagation();
                         this.handle_message(ExplorerMsg::ClosePersonTab(idx), cx);
                     }))
-                    .child("×")
                     .into_any_element()
             } else {
                 div()
@@ -282,31 +287,34 @@ impl GpuiRoot {
 
             // Context menu items (built per-tab, captured by idx)
             let tab_el = if is_win95 {
-                div()
-                    .id(("person-tab", idx))
-                    .group("person-tab-group")
-                    .flex().flex_row().items_center().gap(px(4.0))
-                    .px(px(8.0))
-                    .h(if is_active { px(19.0) } else { px(17.0) })
-                    .mt(if is_active { px(0.0) } else { px(2.0) })
-                    .bg(if is_active { c_face } else { c_face.opacity(0.85) })
-                    .border_t_1().border_l_1().border_r_1().border_color(c_dark)
-                    .when(!is_active, |s| s.border_b_1())
-                    .cursor_pointer()
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.handle_message(ExplorerMsg::SwitchPersonTab(idx), cx);
-                    }))
-                    .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, _, cx| {
-                        cx.stop_propagation();
-                        this.handle_message(ExplorerMsg::SwitchPersonTab(idx), cx);
-                    }))
-                    .child(
-                        div().text_sm().text_color(text_color).truncate()
-                            .max_w(px(140.0))
-                            .child(display.clone()),
-                    )
-                    .child(right_slot)
-                    .into_any_element()
+                use crate::gui::theme::apply_raised_bevel_w95;
+                let bevel_ref = &self.theme.tokens.colors.bevel;
+                apply_raised_bevel_w95(
+                    div()
+                        .id(("person-tab", idx))
+                        .group("person-tab-group")
+                        .flex().flex_row().items_center().gap(px(4.0))
+                        .px(px(8.0))
+                        .h(if is_active { px(21.0) } else { px(17.0) })
+                        .mt(if is_active { px(0.0) } else { px(2.0) })
+                        .bg(if is_active { c_face } else { c_face.opacity(0.85) })
+                        .cursor_pointer()
+                        .on_click(cx.listener(move |this, _, _, cx| {
+                            this.handle_message(ExplorerMsg::SwitchPersonTab(idx), cx);
+                        }))
+                        .on_mouse_down(MouseButton::Right, cx.listener(move |this, _, _, cx| {
+                            cx.stop_propagation();
+                            this.handle_message(ExplorerMsg::SwitchPersonTab(idx), cx);
+                        }))
+                        .child(
+                            div().text_sm().text_color(text_color).truncate()
+                                .max_w(px(140.0))
+                                .child(display.clone()),
+                        )
+                        .child(right_slot),
+                    bevel_ref,
+                )
+                .into_any_element()
             } else {
                 let show_tooltip = tab_hover_idx == Some(idx) && name.chars().count() > 18;
                 let tooltip_text = name.clone();
@@ -395,24 +403,27 @@ impl GpuiRoot {
         // 1. Absolute baseline line across full width
         // 2. Horizontally-scrollable tab strip
         if is_win95 {
-            div()
-                .id("person-tab-bar")
-                .relative()
-                .flex_shrink_0()
-                .h(px(22.0))
-                .bg(c_face)
-                .border_b_1()
-                .border_color(c_dark)
-                .items_end()
-                .child(
-                    div()
-                        .id("person-tab-strip")
-                        .h_full()
-                        .flex().flex_row().items_end()
-                        .overflow_x_scroll()
-                        .children(tab_elements),
-                )
-                .into_any_element()
+            use crate::gui::theme::apply_raised_bevel_w95;
+            let bevel = &self.theme.tokens.colors.bevel;
+            apply_raised_bevel_w95(
+                div()
+                    .id("person-tab-bar")
+                    .relative()
+                    .flex_shrink_0()
+                    .h(px(22.0))
+                    .bg(c_face)
+                    .items_end(),
+                bevel,
+            )
+            .child(
+                div()
+                    .id("person-tab-strip")
+                    .h_full()
+                    .flex().flex_row().items_end()
+                    .overflow_x_scroll()
+                    .children(tab_elements),
+            )
+            .into_any_element()
         } else {
             let nav_btn_color = |enabled: bool| {
                 if enabled { c_text_muted } else { c_text_disabled }

@@ -4,6 +4,7 @@ use crate::gui::{
     GpuiRoot, i18n,
     messages::NotesMsg,
 };
+use crate::gui::ui::buttons::{button, ButtonVariant, ControlSize};
 
 impl GpuiRoot {
     pub(crate) fn render_notes_section(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
@@ -46,14 +47,20 @@ impl GpuiRoot {
         let note_count = self.explorer.person_notes.len();
         let pid_add = person_id.clone();
 
-        let mut ncol = div()
-            .p_3()
-            .bg(c_panel)
-            .border_color(c_border)
-            .mb_2()
-            .flex()
-            .flex_col()
-            .gap_1();
+        let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
+        let bevel = &theme.tokens.colors.bevel;
+        let mut ncol = {
+            use crate::gui::theme::apply_raised_bevel_w95;
+            let base = div()
+                .p_3()
+                .bg(if is_win95 { bevel.face } else { c_panel })
+                .border_color(c_border)
+                .mb_2()
+                .flex()
+                .flex_col()
+                .gap_1();
+            if is_win95 { apply_raised_bevel_w95(base, bevel) } else { base }
+        };
 
         // Section header: label + count badge + add button
         ncol = ncol.child(
@@ -82,18 +89,9 @@ impl GpuiRoot {
                     )
                 })
                 .child(
-                    div()
+                    button(theme, t.note_add, ButtonVariant::Subtle, ControlSize::Xs, false)
                         .id("note_add_btn_header")
-                        .px_2()
-                        .py_0p5()
-                        .rounded(theme.corner(3.0))
-                        .border_1()
-                        .border_color(c_accent.opacity(0.4))
-                        .text_size(px(10.0))
-                        .text_color(c_accent)
                         .cursor_pointer()
-                        .hover(|h| h.bg(c_accent.opacity(0.08)))
-                        .child(t.note_add)
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
@@ -335,6 +333,7 @@ impl GpuiRoot {
         let c_muted = theme.tokens.colors.text.muted;
         let c_accent = theme.tokens.colors.accent.default;
         let c_error = theme.tokens.colors.status.error;
+        let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
 
         let person_id = self.explorer.selected_person_id.clone().unwrap_or_default();
         let note_key = self
@@ -376,7 +375,22 @@ impl GpuiRoot {
             let val_s = val.to_string();
             let is_sel = note_type == val_s;
             let val_click = val_s.clone();
-            type_row = type_row.child(
+            let pill = if is_win95 {
+                button(
+                    theme,
+                    *label,
+                    if is_sel { ButtonVariant::Subtle } else { ButtonVariant::Ghost },
+                    ControlSize::Xs,
+                    false,
+                )
+                .cursor_pointer()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, cx| {
+                        this.handle_message(NotesMsg::SetNoteType(val_click.clone()), cx);
+                    }),
+                )
+            } else {
                 div()
                     .px_2()
                     .py_0p5()
@@ -391,123 +405,158 @@ impl GpuiRoot {
                             this.handle_message(NotesMsg::SetNoteType(val_click.clone()), cx);
                         }),
                     )
-                    .child(*label),
-            );
+                    .child(*label)
+            };
+            type_row = type_row.child(pill);
         }
+
+        let title_text = if self.explorer.note_editor.editing_key.is_some() {
+            t.note_edit
+        } else {
+            t.note_add
+        };
+        let save_btn = button(theme, t.note_save, ButtonVariant::Default, ControlSize::Sm, false)
+            .cursor_pointer()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(move |this, _, _, cx| {
+                    let subject = this
+                        .explorer
+                        .note_editor
+                        .subject_input
+                        .read(cx)
+                        .content()
+                        .to_string();
+                    let body = this
+                        .explorer
+                        .note_editor
+                        .body_input
+                        .read(cx)
+                        .content()
+                        .to_string();
+                    this.handle_message(
+                        NotesMsg::SavePersonNote {
+                            person_id: pid_save.clone(),
+                            note_key: nk_save.clone(),
+                            subject,
+                            body,
+                            note_type: nt_save.clone(),
+                        },
+                        cx,
+                    );
+                }),
+            );
+        let cancel_btn = button(theme, t.note_cancel, ButtonVariant::Secondary, ControlSize::Sm, false)
+            .cursor_pointer()
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| {
+                    this.handle_message(NotesMsg::CancelPersonNote, cx);
+                }),
+            );
+        let btn_row = div()
+            .flex()
+            .flex_row()
+            .gap_2()
+            .justify_end()
+            .child(cancel_btn)
+            .child(save_btn);
+        let body_area = div()
+            .flex()
+            .flex_col()
+            .gap_2()
+            .child(subject_input.clone())
+            .child(type_row)
+            .child(div().h(px(140.0)).child(body_input.clone()))
+            .when_some(self.explorer.note_editor.error.clone(), |d, err| {
+                d.child(div().text_xs().text_color(c_error).child(err))
+            });
+
+        let inner_dialog: gpui::Div = if is_win95 {
+            use crate::gui::theme::apply_raised_bevel_w95;
+            use crate::gui::views::explorer_dialogs::w95_titlebar_close_btn;
+            let bevel = &theme.tokens.colors.bevel;
+            apply_raised_bevel_w95(
+                div()
+                    .w(px(480.0))
+                    .flex()
+                    .flex_col()
+                    .bg(bevel.face),
+                bevel,
+            )
+            .child(
+                div()
+                    .w_full()
+                    .h(px(18.0))
+                    .bg(theme.tokens.colors.accent.default)
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .px(px(3.0))
+                    .gap_1()
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_size(px(11.0))
+                            .text_color(theme.tokens.colors.bevel.white)
+                            .font_weight(gpui::FontWeight::BOLD)
+                            .child(title_text),
+                    )
+                    .child(
+                        w95_titlebar_close_btn(theme)
+                            .id("note_editor_close_btn")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.handle_message(NotesMsg::CancelPersonNote, cx);
+                            })),
+                    ),
+            )
+            .child(
+                div()
+                    .p(px(8.0))
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(body_area),
+            )
+            .child(
+                div()
+                    .px(px(8.0))
+                    .pb(px(8.0))
+                    .flex()
+                    .flex_row()
+                    .gap_1()
+                    .justify_end()
+                    .child(btn_row),
+            )
+        } else {
+            div()
+                .w(px(480.0))
+                .bg(c_panel)
+                .border_1()
+                .border_color(c_border)
+                .p_4()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(gpui::FontWeight::SEMIBOLD)
+                        .text_color(c_muted)
+                        .child(title_text),
+                )
+                .child(body_area)
+                .child(btn_row)
+        };
 
         div()
             .absolute()
             .inset_0()
-            .bg(gpui::Hsla {
-                h: 0.0,
-                s: 0.0,
-                l: 0.0,
-                a: 0.5,
-            })
+            .bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: if is_win95 { 0.15 } else { 0.5 } })
             .flex()
             .items_center()
             .justify_center()
-            .child(
-                div()
-                    .w(px(480.0))
-                    .bg(c_panel)
-                    .border_1()
-                    .border_color(c_border)
-                    .p_4()
-                    .flex()
-                    .flex_col()
-                    .gap_2()
-                    .child(
-                        div()
-                            .text_sm()
-                            .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .text_color(c_muted)
-                            .child(if self.explorer.note_editor.editing_key.is_some() {
-                                t.note_edit
-                            } else {
-                                t.note_add
-                            }),
-                    )
-                    // Subject
-                    .child(subject_input.clone())
-                    // Type selector
-                    .child(type_row)
-                    // Body
-                    .child(div().h(px(140.0)).child(body_input.clone()))
-                    // Error
-                    .when_some(self.explorer.note_editor.error.clone(), |d, err| {
-                        d.child(div().text_xs().text_color(c_error).child(err))
-                    })
-                    // Buttons
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .gap_2()
-                            .justify_end()
-                            .child(
-                                div()
-                                    .px_3()
-                                    .py_1()
-                                    .border_1()
-                                    .border_color(c_border)
-                                    .text_xs()
-                                    .text_color(c_muted)
-                                    .cursor_pointer()
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(|this, _, _, cx| {
-                                            this.handle_message(NotesMsg::CancelPersonNote, cx);
-                                        }),
-                                    )
-                                    .child(t.note_cancel),
-                            )
-                            .child(
-                                div()
-                                    .px_3()
-                                    .py_1()
-                                    .bg(c_accent)
-                                    .text_xs()
-                                    .text_color(gpui::Hsla {
-                                        h: 0.0,
-                                        s: 0.0,
-                                        l: 1.0,
-                                        a: 1.0,
-                                    })
-                                    .cursor_pointer()
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(move |this, _, _, cx| {
-                                            let subject = this
-                                                .explorer
-                                                .note_editor
-                                                .subject_input
-                                                .read(cx)
-                                                .content()
-                                                .to_string();
-                                            let body = this
-                                                .explorer
-                                                .note_editor
-                                                .body_input
-                                                .read(cx)
-                                                .content()
-                                                .to_string();
-                                            this.handle_message(
-                                                NotesMsg::SavePersonNote {
-                                                    person_id: pid_save.clone(),
-                                                    note_key: nk_save.clone(),
-                                                    subject,
-                                                    body,
-                                                    note_type: nt_save.clone(),
-                                                },
-                                                cx,
-                                            );
-                                        }),
-                                    )
-                                    .child(t.note_save),
-                            ),
-                    ),
-            )
+            .child(inner_dialog)
             .into_any_element()
     }
 }

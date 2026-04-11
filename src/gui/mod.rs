@@ -96,7 +96,7 @@ use views::data::{
     restore_full_zip_archive,
 };
 use views::sync::parse_generation_input;
-use views::tree::{NodePoint, family_level_nodes, layout_from_sources, pick_save_path};
+use views::tree::{NodePoint, family_level_nodes, layout_from_sources};
 
 pub(crate) const SPINNER_FRAMES: [&str; 4] = ["⟳", "↻", "⟲", "↺"];
 

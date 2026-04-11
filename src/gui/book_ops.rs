@@ -120,9 +120,7 @@ impl GpuiRoot {
                             });
                             // Auto-export using the path chosen before generation started
                             if this.book_export_path.is_some() {
-                                if let Err(e) = this.export_book_with_format() {
-                                    this.set_error(format!("export: {e:#}"));
-                                }
+                                this.export_book_with_format(cx);
                             }
                         }
                         Err(err) => {

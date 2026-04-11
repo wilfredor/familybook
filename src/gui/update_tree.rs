@@ -64,16 +64,10 @@ impl GpuiRoot {
                 cx.notify();
             }
             AppMessage::Tree(TreeMsg::ExportTreeSvg) => {
-                if let Err(e) = self.export_svg() {
-                    self.set_error(format!("export SVG: {e:#}"));
-                    cx.notify();
-                }
+                self.export_svg(cx);
             }
             AppMessage::Tree(TreeMsg::ExportTreePdf) => {
-                if let Err(e) = self.export_pdf() {
-                    self.set_error(format!("export PDF: {e:#}"));
-                    cx.notify();
-                }
+                self.export_pdf(cx);
             }
             AppMessage::Tree(TreeMsg::PrintTree) => {
                 if let Err(e) = self.print_tree() {

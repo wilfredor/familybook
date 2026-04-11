@@ -256,18 +256,50 @@ impl GpuiRoot {
     }
 
     /// Legacy synchronous export — only safe to call outside any animation context.
-    pub(crate) fn export_svg(&mut self) -> Result<()> {
-        let Some(path) = pick_save_path("familybook-tree.svg") else {
-            return Ok(());
-        };
-        self.export_svg_to_path(&path)
+    pub(crate) fn export_svg(&mut self, cx: &mut Context<GpuiRoot>) {
+        cx.spawn(
+            move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let path = rfd::AsyncFileDialog::new()
+                        .set_file_name("familybook-tree.svg")
+                        .save_file()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(path) = path else { return };
+                    let _ = this.update(&mut cx, |this, cx| {
+                        if let Err(e) = this.export_svg_to_path(&path) {
+                            this.set_error(format!("export SVG: {e:#}"));
+                        }
+                        cx.notify();
+                    });
+                }
+            },
+        )
+        .detach();
     }
 
-    pub(crate) fn export_pdf(&mut self) -> Result<()> {
-        let Some(path) = pick_save_path("familybook-tree.pdf") else {
-            return Ok(());
-        };
-        self.export_pdf_to_path(&path)
+    pub(crate) fn export_pdf(&mut self, cx: &mut Context<GpuiRoot>) {
+        cx.spawn(
+            move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let path = rfd::AsyncFileDialog::new()
+                        .set_file_name("familybook-tree.pdf")
+                        .save_file()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(path) = path else { return };
+                    let _ = this.update(&mut cx, |this, cx| {
+                        if let Err(e) = this.export_pdf_to_path(&path) {
+                            this.set_error(format!("export PDF: {e:#}"));
+                        }
+                        cx.notify();
+                    });
+                }
+            },
+        )
+        .detach();
     }
 
     pub(crate) fn print_tree(&mut self) -> Result<()> {
@@ -286,184 +318,310 @@ impl GpuiRoot {
         Ok(())
     }
 
-    pub(crate) fn export_gedcom(&mut self) -> Result<()> {
-        let Some(path) = rfd::FileDialog::new()
-            .set_file_name("familybook.ged")
-            .add_filter("GEDCOM", &["ged", "gedcom"])
-            .save_file()
-        else {
-            return Ok(());
-        };
+    pub(crate) fn export_gedcom(&mut self, cx: &mut Context<GpuiRoot>) {
+        let db_path = self.db_path.clone();
+        let lang = self.lang;
+        cx.spawn(
+            move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let path = rfd::AsyncFileDialog::new()
+                        .set_file_name("familybook.ged")
+                        .add_filter("GEDCOM", &["ged", "gedcom"])
+                        .save_file()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(path) = path else { return };
 
-        let conn = db::open_connection(&self.db_path)
-            .with_context(|| format!("open db {}", self.db_path.display()))?;
-        let bytes = familybook::gedcom::exporter::export_gedcom(&conn).context("export gedcom")?;
-        std::fs::write(&path, bytes).with_context(|| format!("write {}", path.display()))?;
-        if let Err(e) = open::that_detached(&path) {
-            log::warn!("failed to open path in OS: {e:#}");
-        }
-        let t = i18n::t(self.lang);
-        self.set_info(format!("{}: {}", t.status_gedcom_exported, path.display()));
-        Ok(())
+                    let path_display = path.display().to_string();
+                    let result: anyhow::Result<()> = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let conn = db::open_connection(&db_path)
+                                .with_context(|| format!("open db {}", db_path.display()))?;
+                            let bytes = familybook::gedcom::exporter::export_gedcom(&conn)
+                                .context("export gedcom")?;
+                            std::fs::write(&path, bytes)
+                                .with_context(|| format!("write {}", path.display()))?;
+                            if let Err(e) = open::that_detached(&path) {
+                                log::warn!("failed to open path in OS: {e:#}");
+                            }
+                            Ok(())
+                        })
+                        .await;
+
+                    let _ = this.update(&mut cx, |this, cx| {
+                        match result {
+                            Ok(()) => {
+                                let t = i18n::t(lang);
+                                this.set_info(format!(
+                                    "{}: {}",
+                                    t.status_gedcom_exported, path_display
+                                ));
+                            }
+                            Err(e) => this.set_error(format!("export GEDCOM: {e:#}")),
+                        }
+                        cx.notify();
+                    });
+                }
+            },
+        )
+        .detach();
     }
 
-    pub(crate) fn backup_db_sqlite(&mut self) -> Result<()> {
-        let source_name = self
-            .db_path
-            .file_name()
-            .and_then(|name| name.to_str())
-            .unwrap_or("familybook.sqlite");
-        let default_name = format!("backup-{source_name}");
-        let Some(path) = rfd::FileDialog::new()
-            .set_file_name(&default_name)
-            .add_filter("SQLite", &["sqlite", "db"])
-            .save_file()
-        else {
-            return Ok(());
-        };
+    pub(crate) fn backup_db_sqlite(&mut self, cx: &mut Context<GpuiRoot>) {
+        let db_path = self.db_path.clone();
+        let lang = self.lang;
+        cx.spawn(
+            move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let source_name = db_path
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .unwrap_or("familybook.sqlite")
+                        .to_string();
+                    let default_name = format!("backup-{source_name}");
+                    let path = rfd::AsyncFileDialog::new()
+                        .set_file_name(&default_name)
+                        .add_filter("SQLite", &["sqlite", "db"])
+                        .save_file()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(path) = path else { return };
 
-        std::fs::copy(&self.db_path, &path)
-            .with_context(|| format!("copy {} -> {}", self.db_path.display(), path.display()))?;
-        if let Err(e) = open::that_detached(&path) {
-            log::warn!("failed to open path in OS: {e:#}");
-        }
-        let t = i18n::t(self.lang);
-        self.set_info(format!("{}: {}", t.status_backup_sqlite, path.display()));
-        Ok(())
+                    let path_display = path.display().to_string();
+                    let result: anyhow::Result<()> = cx
+                        .background_executor()
+                        .spawn(async move {
+                            std::fs::copy(&db_path, &path).with_context(|| {
+                                format!("copy {} -> {}", db_path.display(), path.display())
+                            })?;
+                            if let Err(e) = open::that_detached(&path) {
+                                log::warn!("failed to open path in OS: {e:#}");
+                            }
+                            Ok(())
+                        })
+                        .await;
+
+                    let _ = this.update(&mut cx, |this, cx| {
+                        match result {
+                            Ok(()) => {
+                                let t = i18n::t(lang);
+                                this.set_info(format!(
+                                    "{}: {}",
+                                    t.status_backup_sqlite, path_display
+                                ));
+                            }
+                            Err(e) => this.set_error(format!("backup SQLite: {e:#}")),
+                        }
+                        cx.notify();
+                    });
+                }
+            },
+        )
+        .detach();
     }
 
-    pub(crate) fn backup_full_zip(&mut self) -> Result<()> {
-        let Some(path) = rfd::FileDialog::new()
-            .set_file_name("familybook-backup.zip")
-            .add_filter("ZIP", &["zip"])
-            .save_file()
-        else {
-            return Ok(());
-        };
+    pub(crate) fn backup_full_zip(&mut self, cx: &mut Context<GpuiRoot>) {
+        let db_path = self.db_path.clone();
+        let assets_path = self.assets_path.clone();
+        let lang = self.lang;
+        cx.spawn(
+            move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let path = rfd::AsyncFileDialog::new()
+                        .set_file_name("familybook-backup.zip")
+                        .add_filter("ZIP", &["zip"])
+                        .save_file()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(path) = path else { return };
 
-        backup_full_zip_archive(&self.db_path, &self.assets_path, &path)?;
-        if let Err(e) = open::that_detached(&path) {
-            log::warn!("failed to open path in OS: {e:#}");
-        }
-        let t = i18n::t(self.lang);
-        self.set_info(format!("{}: {}", t.status_backup_zip, path.display()));
-        Ok(())
+                    let path_display = path.display().to_string();
+                    let result: anyhow::Result<()> = cx
+                        .background_executor()
+                        .spawn(async move {
+                            backup_full_zip_archive(&db_path, &assets_path, &path)?;
+                            if let Err(e) = open::that_detached(&path) {
+                                log::warn!("failed to open path in OS: {e:#}");
+                            }
+                            Ok(())
+                        })
+                        .await;
+
+                    let _ = this.update(&mut cx, |this, cx| {
+                        match result {
+                            Ok(()) => {
+                                let t = i18n::t(lang);
+                                this.set_info(format!(
+                                    "{}: {}",
+                                    t.status_backup_zip, path_display
+                                ));
+                            }
+                            Err(e) => this.set_error(format!("backup ZIP: {e:#}")),
+                        }
+                        cx.notify();
+                    });
+                }
+            },
+        )
+        .detach();
     }
 
-    pub(crate) fn backup_full_7z(&mut self) -> Result<()> {
-        let Some(path) = rfd::FileDialog::new()
-            .set_file_name("familybook-backup.7z")
-            .add_filter("7z", &["7z"])
-            .save_file()
-        else {
-            return Ok(());
-        };
+    pub(crate) fn backup_full_7z(&mut self, cx: &mut Context<GpuiRoot>) {
+        let db_path = self.db_path.clone();
+        let assets_path = self.assets_path.clone();
+        let lang = self.lang;
+        cx.spawn(
+            move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let path = rfd::AsyncFileDialog::new()
+                        .set_file_name("familybook-backup.7z")
+                        .add_filter("7z", &["7z"])
+                        .save_file()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(path) = path else { return };
 
-        backup_full_7z_archive(&self.db_path, &self.assets_path, &path)?;
-        if let Err(e) = open::that_detached(&path) {
-            log::warn!("failed to open path in OS: {e:#}");
-        }
-        let t = i18n::t(self.lang);
-        self.set_info(format!("{}: {}", t.status_backup_7z, path.display()));
-        Ok(())
+                    let path_display = path.display().to_string();
+                    let result: anyhow::Result<()> = cx
+                        .background_executor()
+                        .spawn(async move {
+                            backup_full_7z_archive(&db_path, &assets_path, &path)?;
+                            if let Err(e) = open::that_detached(&path) {
+                                log::warn!("failed to open path in OS: {e:#}");
+                            }
+                            Ok(())
+                        })
+                        .await;
+
+                    let _ = this.update(&mut cx, |this, cx| {
+                        match result {
+                            Ok(()) => {
+                                let t = i18n::t(lang);
+                                this.set_info(format!(
+                                    "{}: {}",
+                                    t.status_backup_7z, path_display
+                                ));
+                            }
+                            Err(e) => this.set_error(format!("backup 7z: {e:#}")),
+                        }
+                        cx.notify();
+                    });
+                }
+            },
+        )
+        .detach();
     }
 
     /// Export the book markdown as PDF via pandoc, presenting a save-file dialog.
-    pub(crate) fn export_book_pdf(&mut self) -> Result<()> {
+    pub(crate) fn export_book_pdf(&mut self, cx: &mut Context<GpuiRoot>) {
         let Some(md) = self.book_markdown.clone() else {
-            anyhow::bail!("book not yet generated — reload it first");
+            self.set_error("book not yet generated — reload it first".to_string());
+            return;
         };
+        let lang = self.lang;
 
-        let Some(path) = pick_save_path("familybook.pdf") else {
-            return Ok(());
-        };
+        cx.spawn(
+            move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let path = rfd::AsyncFileDialog::new()
+                        .set_file_name("familybook.pdf")
+                        .save_file()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(path) = path else { return };
 
-        let pandoc = "/opt/homebrew/bin/pandoc";
-        if !std::path::Path::new(pandoc).exists() {
-            anyhow::bail!("pandoc not available at {pandoc}");
-        }
+                    let path_display = path.display().to_string();
+                    let result: anyhow::Result<()> = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let pandoc = "/opt/homebrew/bin/pandoc";
+                            if !std::path::Path::new(pandoc).exists() {
+                                anyhow::bail!("pandoc not available at {pandoc}");
+                            }
+                            use std::io::Write;
+                            let mut child = std::process::Command::new(pandoc)
+                                .args([
+                                    "-f",
+                                    "markdown",
+                                    "-o",
+                                    path.to_str().unwrap_or("familybook.pdf"),
+                                ])
+                                .stdin(std::process::Stdio::piped())
+                                .spawn()
+                                .context("start pandoc")?;
+                            if let Some(stdin) = child.stdin.as_mut() {
+                                stdin
+                                    .write_all(md.as_bytes())
+                                    .context("write markdown to pandoc stdin")?;
+                            }
+                            let status = child.wait().context("wait for pandoc")?;
+                            if !status.success() {
+                                anyhow::bail!("pandoc exited with status: {status}");
+                            }
+                            if let Err(e) = open::that_detached(&path) {
+                                log::warn!("failed to open path in OS: {e:#}");
+                            }
+                            Ok(())
+                        })
+                        .await;
 
-        use std::io::Write;
-        let mut child = std::process::Command::new(pandoc)
-            .args([
-                "-f",
-                "markdown",
-                "-o",
-                path.to_str().unwrap_or("familybook.pdf"),
-            ])
-            .stdin(std::process::Stdio::piped())
-            .spawn()
-            .context("start pandoc")?;
-
-        if let Some(stdin) = child.stdin.as_mut() {
-            stdin
-                .write_all(md.as_bytes())
-                .context("write markdown to pandoc stdin")?;
-        }
-
-        let status = child.wait().context("wait for pandoc")?;
-        if !status.success() {
-            anyhow::bail!("pandoc exited with status: {status}");
-        }
-
-        if let Err(e) = open::that_detached(&path) {
-            log::warn!("failed to open path in OS: {e:#}");
-        }
-        let t = i18n::t(self.lang);
-        self.set_info(format!("{}: {}", t.book_pdf_saved, path.display()));
-        Ok(())
+                    let _ = this.update(&mut cx, |this, cx| {
+                        match result {
+                            Ok(()) => {
+                                let t = i18n::t(lang);
+                                this.set_info(format!("{}: {}", t.book_pdf_saved, path_display));
+                            }
+                            Err(e) => this.set_error(format!("export book PDF: {e:#}")),
+                        }
+                        cx.notify();
+                    });
+                }
+            },
+        )
+        .detach();
     }
 
     /// Exporta el libro en el formato seleccionado en BookConfig (F8).
-    pub(crate) fn export_book_with_format(&mut self) -> Result<()> {
+    pub(crate) fn export_book_with_format(&mut self, cx: &mut Context<GpuiRoot>) {
         use crate::gui::state::book_state::{BookExportMode, BookOutputFormat};
 
         let Some(md) = self.book_markdown.clone() else {
-            anyhow::bail!("book not yet generated");
+            self.set_error("book not yet generated".to_string());
+            return;
         };
-
-        let pandoc = "/opt/homebrew/bin/pandoc";
-        if !std::path::Path::new(pandoc).exists() {
-            anyhow::bail!("pandoc not available at {pandoc}");
-        }
 
         let output_format = self.book_config.output_format;
         let export_mode = self.book_config.export_mode;
+        let pre_chosen_path = self.book_export_path.take();
+        let lang = self.lang;
 
         let (default_name, pandoc_format) = match output_format {
             BookOutputFormat::Pdf  => ("familybook.pdf",  "pdf"),
             BookOutputFormat::Word => ("familybook.docx", "docx"),
             BookOutputFormat::Epub => ("familybook.epub", "epub"),
         };
+        let default_name = default_name.to_string();
+        let pandoc_format = pandoc_format.to_string();
 
-        // Use pre-chosen path (set before async generation) or show file picker.
-        let path = if let Some(p) = self.book_export_path.take() {
-            p
-        } else {
-            let Some(p) = pick_save_path(default_name) else {
-                return Ok(());
-            };
-            p
-        };
-
-        let path_str = path.to_str().unwrap_or(default_name).to_string();
-
-        let mut args: Vec<String> = vec![
+        let mut base_args: Vec<String> = vec![
             "--standalone".into(),
             "-f".into(), "markdown".into(),
-            "-t".into(), pandoc_format.into(),
-            "-o".into(), path_str.clone(),
+            "-t".into(), pandoc_format.clone(),
         ];
 
-        // PDF engine — tectonic available locally, no pdflatex needed
         if output_format == BookOutputFormat::Pdf {
-            args.push("--pdf-engine=tectonic".into());
+            base_args.push("--pdf-engine=tectonic".into());
         }
 
-        // Mode-specific options
         match export_mode {
             BookExportMode::Print => {
-                args.extend([
+                base_args.extend([
                     "--variable=geometry:margin=2.5cm".into(),
                     "--variable=fontsize:12pt".into(),
                     "--variable=linestretch:1.5".into(),
@@ -471,21 +629,21 @@ impl GpuiRoot {
             }
             BookExportMode::Editable => {
                 if output_format == BookOutputFormat::Pdf {
-                    args.extend([
+                    base_args.extend([
                         "--variable=colorlinks:true".into(),
                         "--variable=linkcolor:blue".into(),
                     ]);
                 }
             }
             BookExportMode::TechnicalWithAppendix => {
-                args.extend([
+                base_args.extend([
                     "--toc".into(),
                     "--toc-depth=2".into(),
                     "--number-sections".into(),
                 ]);
             }
             BookExportMode::SummaryToShare => {
-                args.extend([
+                base_args.extend([
                     "--variable=fontsize:10pt".into(),
                     "--variable=geometry:margin=1.5cm".into(),
                 ]);
@@ -493,28 +651,67 @@ impl GpuiRoot {
             BookExportMode::Reading | BookExportMode::Epub => {}
         }
 
-        use std::io::Write;
-        let mut child = std::process::Command::new(pandoc)
-            .args(&args)
-            .stdin(std::process::Stdio::piped())
-            .spawn()
-            .context("start pandoc")?;
+        cx.spawn(
+            move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let path = if let Some(p) = pre_chosen_path {
+                        p
+                    } else {
+                        let picked = rfd::AsyncFileDialog::new()
+                            .set_file_name(&default_name)
+                            .save_file()
+                            .await
+                            .map(|h| h.path().to_path_buf());
+                        let Some(p) = picked else { return };
+                        p
+                    };
 
-        if let Some(stdin) = child.stdin.as_mut() {
-            stdin.write_all(md.as_bytes()).context("write markdown to pandoc")?;
-        }
+                    let mut args = base_args;
+                    args.extend(["-o".into(), path.to_str().unwrap_or(&default_name).to_string()]);
+                    let path_display = path.display().to_string();
 
-        let status = child.wait().context("wait for pandoc")?;
-        if !status.success() {
-            anyhow::bail!("pandoc exited with status: {status}");
-        }
+                    let result: anyhow::Result<()> = cx
+                        .background_executor()
+                        .spawn(async move {
+                            let pandoc = "/opt/homebrew/bin/pandoc";
+                            if !std::path::Path::new(pandoc).exists() {
+                                anyhow::bail!("pandoc not available at {pandoc}");
+                            }
+                            use std::io::Write;
+                            let mut child = std::process::Command::new(pandoc)
+                                .args(&args)
+                                .stdin(std::process::Stdio::piped())
+                                .spawn()
+                                .context("start pandoc")?;
+                            if let Some(stdin) = child.stdin.as_mut() {
+                                stdin.write_all(md.as_bytes()).context("write markdown to pandoc")?;
+                            }
+                            let status = child.wait().context("wait for pandoc")?;
+                            if !status.success() {
+                                anyhow::bail!("pandoc exited with status: {status}");
+                            }
+                            if let Err(e) = open::that_detached(&path) {
+                                log::warn!("failed to open path in OS: {e:#}");
+                            }
+                            Ok(())
+                        })
+                        .await;
 
-        if let Err(e) = open::that_detached(&path) {
-            log::warn!("failed to open path in OS: {e:#}");
-        }
-        let t = i18n::t(self.lang);
-        self.set_info(format!("{}: {}", t.book_pdf_saved, path.display()));
-        Ok(())
+                    let _ = this.update(&mut cx, |this, cx| {
+                        match result {
+                            Ok(()) => {
+                                let t = i18n::t(lang);
+                                this.set_info(format!("{}: {}", t.book_pdf_saved, path_display));
+                            }
+                            Err(e) => this.set_error(format!("export book: {e:#}")),
+                        }
+                        cx.notify();
+                    });
+                }
+            },
+        )
+        .detach();
     }
 
     pub(crate) fn export_fbook(&mut self, cx: &mut Context<GpuiRoot>) {
@@ -528,15 +725,32 @@ impl GpuiRoot {
             let (y, mo, d) = familybook::fbook::export::days_to_ymd_pub(days);
             format!("proyecto-{y:04}-{mo:02}-{d:02}.fbook")
         };
-        let Some(out_path) = rfd::FileDialog::new()
-            .set_file_name(&default_name)
-            .add_filter("FamilyBook Project", &["fbook"])
-            .save_file()
-        else {
-            self.clear_pending_project_action();
-            return;
-        };
-        self.queue_or_start_project_save(out_path, ProjectSaveRequestKind::Export, cx);
+        cx.spawn(
+            move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let out_path = rfd::AsyncFileDialog::new()
+                        .set_file_name(&default_name)
+                        .add_filter("FamilyBook Project", &["fbook"])
+                        .save_file()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let _ = this.update(&mut cx, |this, cx| match out_path {
+                        Some(out_path) => {
+                            this.queue_or_start_project_save(
+                                out_path,
+                                ProjectSaveRequestKind::Export,
+                                cx,
+                            );
+                        }
+                        None => {
+                            this.clear_pending_project_action();
+                        }
+                    });
+                }
+            },
+        )
+        .detach();
     }
 
     /// Quick-save to an existing path (no file picker).

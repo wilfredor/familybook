@@ -10,9 +10,12 @@ impl GpuiRoot {
         let theme = &self.theme;
         let t = i18n::t(self.lang);
         if let Some(bio) = &detail.biography {
-            div()
+            use crate::gui::theme::apply_raised_bevel_w95;
+            let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
+            let bevel = &theme.tokens.colors.bevel;
+            let base = div()
                 .p_3()
-                .bg(theme.tokens.colors.bg.panel)
+                .bg(if is_win95 { bevel.face } else { theme.tokens.colors.bg.panel })
                 .border_color(theme.tokens.colors.border.default)
                 .mb_2()
                 .flex()
@@ -29,8 +32,9 @@ impl GpuiRoot {
                         .text_xs()
                         .text_color(theme.tokens.colors.text.secondary)
                         .child(bio.text.chars().take(800).collect::<String>()),
-                )
-                .into_any_element()
+                );
+            let container = if is_win95 { apply_raised_bevel_w95(base, bevel) } else { base };
+            container.into_any_element()
         } else {
             div().into_any_element()
         }

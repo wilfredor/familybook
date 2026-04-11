@@ -295,7 +295,52 @@ impl GpuiRoot {
                 }))
                 .when(batch_mode, |r| {
                     // In batch mode prepend a checkbox and override click behavior.
-                    r.child(
+                    let is_win95 = theme.mode == ThemeMode::Win95;
+                    let checkbox = if is_win95 {
+                        use crate::gui::theme::appearance::{apply_sunken_bevel_w95, apply_raised_bevel_w95};
+                        let bevel = &theme.tokens.colors.bevel;
+                        let check_content: gpui::AnyElement = if is_batch_checked {
+                            div()
+                                .flex_grow()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .text_size(px(10.0))
+                                .line_height(px(10.0))
+                                .text_color(theme.tokens.colors.text.primary)
+                                .child("✓")
+                                .into_any_element()
+                        } else {
+                            div().flex_grow().into_any_element()
+                        };
+                        if is_batch_checked {
+                            apply_raised_bevel_w95(
+                                div()
+                                    .w(px(13.0))
+                                    .h(px(13.0))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .bg(bevel.white)
+                                    .child(check_content),
+                                bevel,
+                            )
+                            .into_any_element()
+                        } else {
+                            apply_sunken_bevel_w95(
+                                div()
+                                    .w(px(13.0))
+                                    .h(px(13.0))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .bg(bevel.white)
+                                    .child(check_content),
+                                bevel,
+                            )
+                            .into_any_element()
+                        }
+                    } else {
                         div()
                             .w(px(14.0))
                             .h(px(14.0))
@@ -321,8 +366,10 @@ impl GpuiRoot {
                                         .text_color(theme.tokens.colors.text.inverse)
                                         .child("✓"),
                                 )
-                            }),
-                    )
+                            })
+                            .into_any_element()
+                    };
+                    r.child(checkbox)
                 })
                 .on_click(cx.listener(move |this, _, _, cx| {
                     if this.explorer.batch_mode {
@@ -413,42 +460,52 @@ impl GpuiRoot {
                                     ),
                             ),
                     )
-                    // Row 2: death place input + apply
+                    // Row 2: death place label + input + apply
                     .child(
                         div()
                             .flex()
-                            .gap_1()
-                            .items_center()
+                            .flex_col()
+                            .gap_0p5()
                             .child(
                                 div()
-                                    .flex_1()
-                                    .child(batch_death_place_input.into_any_element()),
+                                    .text_xs()
+                                    .text_color(theme.tokens.colors.text.muted)
+                                    .child(t.death_place),
                             )
                             .child(
-                                button(
-                                    theme,
-                                    t.batch_apply_death_place,
-                                    ButtonVariant::Subtle,
-                                    ControlSize::Xs,
-                                    batch_selected_count == 0,
-                                )
-                                .id("batch_set_death_btn")
-                                .on_click(cx.listener(
-                                    |this, _, _, cx| {
-                                        let val = this
-                                            .explorer
-                                            .batch_death_place_input
-                                            .read(cx)
-                                            .content()
-                                            .to_string();
-                                        if !val.trim().is_empty() {
-                                            this.handle_message(
-                                                ExplorerMsg::BatchApplyDeathPlace(val),
-                                                cx,
-                                            );
-                                        }
-                                    },
-                                )),
+                                div()
+                                    .flex()
+                                    .gap_1()
+                                    .items_center()
+                                    .child(
+                                        div()
+                                            .flex_1()
+                                            .child(batch_death_place_input.into_any_element()),
+                                    )
+                                    .child(
+                                        button(
+                                            theme,
+                                            t.batch_apply_death_place,
+                                            ButtonVariant::Subtle,
+                                            ControlSize::Xs,
+                                            batch_selected_count == 0,
+                                        )
+                                        .id("batch_set_death_btn")
+                                        .on_click(cx.listener(|this, _, _, cx| {
+                                            let val = this
+                                                .explorer
+                                                .batch_death_place_input
+                                                .read(cx)
+                                                .content()
+                                                .to_string();
+                                            if !val.trim().is_empty() {
+                                                this.handle_message(
+                                                    ExplorerMsg::BatchApplyDeathPlace(val),
+                                                    cx,
+                                                );
+                                            }
+                                        })),
+                                    ),
                             ),
                     )
                     // Row 3: mark deceased

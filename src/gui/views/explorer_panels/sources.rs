@@ -4,6 +4,7 @@ use crate::gui::{
     GpuiRoot, i18n,
     messages::SourcesMsg,
 };
+use crate::gui::ui::buttons::{button, ButtonVariant, ControlSize};
 
 impl GpuiRoot {
     pub(crate) fn render_sources_section(&self, cx: &mut Context<Self>) -> gpui::AnyElement {
@@ -44,14 +45,20 @@ impl GpuiRoot {
         let source_count = self.explorer.person_sources.len();
         let pid_add = person_id.clone();
 
-        let mut scol = div()
-            .p_3()
-            .bg(c_panel)
-            .border_color(c_border)
-            .mb_2()
-            .flex()
-            .flex_col()
-            .gap_1();
+        let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
+        let bevel = &theme.tokens.colors.bevel;
+        let mut scol = {
+            use crate::gui::theme::apply_raised_bevel_w95;
+            let base = div()
+                .p_3()
+                .bg(if is_win95 { bevel.face } else { c_panel })
+                .border_color(c_border)
+                .mb_2()
+                .flex()
+                .flex_col()
+                .gap_1();
+            if is_win95 { apply_raised_bevel_w95(base, bevel) } else { base }
+        };
 
         // Section header: label + count + add button
         scol = scol.child(
@@ -80,18 +87,9 @@ impl GpuiRoot {
                     )
                 })
                 .child(
-                    div()
+                    button(theme, t.source_add, ButtonVariant::Subtle, ControlSize::Xs, false)
                         .id("source_add_btn_header")
-                        .px_2()
-                        .py_0p5()
-                        .rounded(theme.corner(3.0))
-                        .border_1()
-                        .border_color(c_accent.opacity(0.4))
-                        .text_size(px(10.0))
-                        .text_color(c_accent)
                         .cursor_pointer()
-                        .hover(|h| h.bg(c_accent.opacity(0.08)))
-                        .child(t.source_add)
                         .on_mouse_down(
                             MouseButton::Left,
                             cx.listener(move |this, _, _, cx| {
@@ -359,6 +357,7 @@ impl GpuiRoot {
         let c_muted = theme.tokens.colors.text.muted;
         let c_accent = theme.tokens.colors.accent.default;
         let c_error = theme.tokens.colors.status.error;
+        let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
 
         let person_id = self.explorer.selected_person_id.clone().unwrap_or_default();
         let source_key = self
@@ -503,218 +502,170 @@ impl GpuiRoot {
         let lib_query = lib_query_input.read(cx).content().to_string();
         let lib_query_run = lib_query.clone();
 
-        div()
-            .absolute()
-            .inset_0()
-            .bg(gpui::Hsla {
-                h: 0.0,
-                s: 0.0,
-                l: 0.0,
-                a: 0.5,
-            })
+        let source_title_text = if is_editing { t.source_edit } else { t.source_add };
+
+        let save_btn = {
+            button(theme, t.source_save, ButtonVariant::Primary, ControlSize::Sm, false)
+                .cursor_pointer()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(move |this, _, _, cx| {
+                        let form = this.collect_source_form(cx);
+                        this.handle_message(
+                            SourcesMsg::SavePersonSource {
+                                person_id: pid_save.clone(),
+                                source_key: sk_save.clone(),
+                                form,
+                            },
+                            cx,
+                        );
+                    }),
+                )
+        };
+        let cancel_btn = {
+            button(theme, t.source_cancel, ButtonVariant::Secondary, ControlSize::Sm, false)
+                .cursor_pointer()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, _, cx| {
+                        this.handle_message(SourcesMsg::CancelPersonSource, cx);
+                    }),
+                )
+        };
+        let save_to_lib_btn = {
+            button(theme, t.source_save_to_library, ButtonVariant::Ghost, ControlSize::Sm, false)
+                .cursor_pointer()
+                .on_mouse_down(
+                    MouseButton::Left,
+                    cx.listener(|this, _, _, cx| {
+                        this.handle_message(SourcesMsg::SaveSourceToLibrary, cx);
+                    }),
+                )
+        };
+        let btn_row = div()
             .flex()
-            .items_center()
-            .justify_center()
+            .flex_row()
+            .gap_2()
+            .justify_end()
+            .pt_2()
+            .child(save_to_lib_btn)
+            .child(cancel_btn)
+            .child(save_btn);
+
+        let form_content = div()
+            .id("source-editor-modal")
+            .w(px(540.0))
+            .max_h(px(720.0))
+            .overflow_scroll()
+            .flex()
+            .flex_col()
+            .gap_2()
+            // Title
+            .child(self.explorer.source_editor.title_input.clone())
+            // Type
             .child(
                 div()
-                    .id("source-editor-modal")
-                    .w(px(540.0))
-                    .max_h(px(720.0))
-                    .overflow_scroll()
-                    .bg(c_panel)
-                    .border_1()
-                    .border_color(c_border)
-                    .p_4()
+                    .text_xs()
+                    .text_color(c_muted)
+                    .child(t.source_type_label),
+            )
+            .child(type_row)
+            // Author / Publisher / Year
+            .child(
+                div()
                     .flex()
-                    .flex_col()
+                    .flex_row()
                     .gap_2()
                     .child(
                         div()
-                            .text_sm()
-                            .font_weight(gpui::FontWeight::SEMIBOLD)
-                            .text_color(c_muted)
-                            .child(if is_editing {
-                                t.source_edit
-                            } else {
-                                t.source_add
-                            }),
+                            .flex_1()
+                            .child(self.explorer.source_editor.author_input.clone()),
                     )
-                    // Title
-                    .child(self.explorer.source_editor.title_input.clone())
-                    // Type
                     .child(
                         div()
-                            .text_xs()
-                            .text_color(c_muted)
-                            .child(t.source_type_label),
+                            .flex_1()
+                            .child(self.explorer.source_editor.publisher_input.clone()),
                     )
-                    .child(type_row)
-                    // Author / Publisher / Year
+                    .child(
+                        div()
+                            .w(px(80.0))
+                            .child(self.explorer.source_editor.year_input.clone()),
+                    ),
+            )
+            // URL / Page
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(self.explorer.source_editor.url_input.clone()),
+                    )
+                    .child(
+                        div()
+                            .w(px(130.0))
+                            .child(self.explorer.source_editor.page_input.clone()),
+                    ),
+            )
+            // Repository / Date accessed
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex_1()
+                            .child(self.explorer.source_editor.repository_input.clone()),
+                    )
+                    .child(
+                        div()
+                            .w(px(140.0))
+                            .child(self.explorer.source_editor.date_accessed_input.clone()),
+                    ),
+            )
+            // Confidence
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(c_muted)
+                    .child(t.source_confidence_label),
+            )
+            .child(conf_row)
+            // Linked facts
+            .when(is_editing, |d| {
+                d.child(
+                    div()
+                        .text_xs()
+                        .text_color(c_muted)
+                        .child(t.source_linked_facts),
+                )
+                .child(fact_link_row)
+            })
+            // Notes
+            .child(
+                div()
+                    .h(px(60.0))
+                    .child(self.explorer.source_editor.notes_input.clone()),
+            )
+            // Library search
+            .child(
+                div()
+                    .pt_2()
+                    .border_t_1()
+                    .border_color(c_border)
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(div().text_xs().text_color(c_muted).child(t.source_library))
                     .child(
                         div()
                             .flex()
                             .flex_row()
-                            .gap_2()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .child(self.explorer.source_editor.author_input.clone()),
-                            )
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .child(self.explorer.source_editor.publisher_input.clone()),
-                            )
-                            .child(
-                                div()
-                                    .w(px(80.0))
-                                    .child(self.explorer.source_editor.year_input.clone()),
-                            ),
-                    )
-                    // URL / Page
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .gap_2()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .child(self.explorer.source_editor.url_input.clone()),
-                            )
-                            .child(
-                                div()
-                                    .w(px(130.0))
-                                    .child(self.explorer.source_editor.page_input.clone()),
-                            ),
-                    )
-                    // Repository / Date accessed
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .gap_2()
-                            .child(
-                                div()
-                                    .flex_1()
-                                    .child(self.explorer.source_editor.repository_input.clone()),
-                            )
-                            .child(
-                                div()
-                                    .w(px(140.0))
-                                    .child(self.explorer.source_editor.date_accessed_input.clone()),
-                            ),
-                    )
-                    // Confidence
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(c_muted)
-                            .child(t.source_confidence_label),
-                    )
-                    .child(conf_row)
-                    // Linked facts
-                    .when(is_editing, |d| {
-                        d.child(
-                            div()
-                                .text_xs()
-                                .text_color(c_muted)
-                                .child(t.source_linked_facts),
-                        )
-                        .child(fact_link_row)
-                    })
-                    // Notes
-                    .child(
-                        div()
-                            .h(px(60.0))
-                            .child(self.explorer.source_editor.notes_input.clone()),
-                    )
-                    // Library search
-                    .child(
-                        div()
-                            .pt_2()
-                            .border_t_1()
-                            .border_color(c_border)
-                            .flex()
-                            .flex_col()
                             .gap_1()
-                            .child(div().text_xs().text_color(c_muted).child(t.source_library))
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_row()
-                                    .gap_1()
-                                    .child(div().flex_1().child(lib_query_input.clone()))
-                                    .child(
-                                        div()
-                                            .px_2()
-                                            .py_0p5()
-                                            .border_1()
-                                            .border_color(c_border)
-                                            .text_xs()
-                                            .text_color(c_accent)
-                                            .cursor_pointer()
-                                            .on_mouse_down(
-                                                MouseButton::Left,
-                                                cx.listener(move |this, _, _, cx| {
-                                                    this.handle_message(
-                                                        SourcesMsg::SearchSourceLibrary(
-                                                            lib_query_run.clone(),
-                                                        ),
-                                                        cx,
-                                                    );
-                                                }),
-                                            )
-                                            .child("🔍"),
-                                    ),
-                            )
-                            .children(self.explorer.source_editor.library_results.iter().map(
-                                |lr| {
-                                    let lk = lr.library_key.clone();
-                                    let lt = lr.title.clone();
-                                    div()
-                                        .flex()
-                                        .flex_row()
-                                        .items_center()
-                                        .gap_1()
-                                        .py_0p5()
-                                        .child(
-                                            div().flex_1().text_xs().text_color(c_muted).child(lt),
-                                        )
-                                        .child(
-                                            div()
-                                                .px_1()
-                                                .text_size(px(10.0))
-                                                .text_color(c_accent)
-                                                .cursor_pointer()
-                                                .on_mouse_down(
-                                                    MouseButton::Left,
-                                                    cx.listener(move |this, _, _, cx| {
-                                                        this.handle_message(
-                                                            SourcesMsg::ImportFromLibrary(
-                                                                lk.clone(),
-                                                            ),
-                                                            cx,
-                                                        );
-                                                    }),
-                                                )
-                                                .child(t.source_import_from_library),
-                                        )
-                                },
-                            )),
-                    )
-                    // Error
-                    .when_some(self.explorer.source_editor.error.clone(), |d, err| {
-                        d.child(div().text_xs().text_color(c_error).child(err))
-                    })
-                    // Buttons
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .gap_2()
-                            .justify_end()
-                            .pt_2()
+                            .child(div().flex_1().child(lib_query_input.clone()))
                             .child(
                                 div()
                                     .px_2()
@@ -722,67 +673,138 @@ impl GpuiRoot {
                                     .border_1()
                                     .border_color(c_border)
                                     .text_xs()
-                                    .text_color(c_muted)
-                                    .cursor_pointer()
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(|this, _, _, cx| {
-                                            this.handle_message(
-                                                SourcesMsg::SaveSourceToLibrary,
-                                                cx,
-                                            );
-                                        }),
-                                    )
-                                    .child(t.source_save_to_library),
-                            )
-                            .child(
-                                div()
-                                    .px_2()
-                                    .py_0p5()
-                                    .border_1()
-                                    .border_color(c_border)
-                                    .text_xs()
-                                    .text_color(c_muted)
-                                    .cursor_pointer()
-                                    .on_mouse_down(
-                                        MouseButton::Left,
-                                        cx.listener(|this, _, _, cx| {
-                                            this.handle_message(SourcesMsg::CancelPersonSource, cx);
-                                        }),
-                                    )
-                                    .child(t.source_cancel),
-                            )
-                            .child(
-                                div()
-                                    .px_3()
-                                    .py_1()
-                                    .bg(c_accent)
-                                    .text_xs()
-                                    .text_color(gpui::Hsla {
-                                        h: 0.0,
-                                        s: 0.0,
-                                        l: 1.0,
-                                        a: 1.0,
-                                    })
+                                    .text_color(c_accent)
                                     .cursor_pointer()
                                     .on_mouse_down(
                                         MouseButton::Left,
                                         cx.listener(move |this, _, _, cx| {
-                                            let form = this.collect_source_form(cx);
                                             this.handle_message(
-                                                SourcesMsg::SavePersonSource {
-                                                    person_id: pid_save.clone(),
-                                                    source_key: sk_save.clone(),
-                                                    form,
-                                                },
+                                                SourcesMsg::SearchSourceLibrary(
+                                                    lib_query_run.clone(),
+                                                ),
                                                 cx,
                                             );
                                         }),
                                     )
-                                    .child(t.source_save),
+                                    .child("🔍"),
                             ),
+                    )
+                    .children(self.explorer.source_editor.library_results.iter().map(
+                        |lr| {
+                            let lk = lr.library_key.clone();
+                            let lt = lr.title.clone();
+                            div()
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .gap_1()
+                                .py_0p5()
+                                .child(
+                                    div().flex_1().text_xs().text_color(c_muted).child(lt),
+                                )
+                                .child(
+                                    div()
+                                        .px_1()
+                                        .text_size(px(10.0))
+                                        .text_color(c_accent)
+                                        .cursor_pointer()
+                                        .on_mouse_down(
+                                            MouseButton::Left,
+                                            cx.listener(move |this, _, _, cx| {
+                                                this.handle_message(
+                                                    SourcesMsg::ImportFromLibrary(
+                                                        lk.clone(),
+                                                    ),
+                                                    cx,
+                                                );
+                                            }),
+                                        )
+                                        .child(t.source_import_from_library),
+                                )
+                        },
+                    )),
+            )
+            // Error
+            .when_some(self.explorer.source_editor.error.clone(), |d, err| {
+                d.child(div().text_xs().text_color(c_error).child(err))
+            })
+            // Buttons
+            .child(btn_row);
+
+        let inner_dialog: gpui::Div = if is_win95 {
+            use crate::gui::theme::apply_raised_bevel_w95;
+            use crate::gui::views::explorer_dialogs::w95_titlebar_close_btn;
+            let bevel = &theme.tokens.colors.bevel;
+            apply_raised_bevel_w95(
+                div()
+                    .w(px(540.0))
+                    .flex()
+                    .flex_col()
+                    .bg(bevel.face),
+                bevel,
+            )
+            .child(
+                div()
+                    .w_full()
+                    .h(px(18.0))
+                    .bg(theme.tokens.colors.accent.default)
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .px(px(3.0))
+                    .gap_1()
+                    .child(
+                        div()
+                            .flex_1()
+                            .text_size(px(11.0))
+                            .text_color(theme.tokens.colors.bevel.white)
+                            .font_weight(gpui::FontWeight::BOLD)
+                            .child(source_title_text),
+                    )
+                    .child(
+                        w95_titlebar_close_btn(theme)
+                            .id("source_editor_close_btn")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.handle_message(SourcesMsg::CancelPersonSource, cx);
+                            })),
                     ),
             )
+            .child(
+                div()
+                    .p(px(8.0))
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(form_content),
+            )
+        } else {
+            div()
+                .w(px(540.0))
+                .bg(c_panel)
+                .border_1()
+                .border_color(c_border)
+                .p_4()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(
+                    div()
+                        .text_sm()
+                        .font_weight(gpui::FontWeight::SEMIBOLD)
+                        .text_color(c_muted)
+                        .child(source_title_text),
+                )
+                .child(form_content)
+        };
+
+        div()
+            .absolute()
+            .inset_0()
+            .bg(gpui::Hsla { h: 0.0, s: 0.0, l: 0.0, a: if is_win95 { 0.15 } else { 0.5 } })
+            .flex()
+            .items_center()
+            .justify_center()
+            .child(inner_dialog)
             .into_any_element()
     }
 

@@ -518,14 +518,25 @@ impl GpuiRoot {
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 if this.book_loading { return; }
-                // Show file picker BEFORE generating so the user knows where it'll be saved.
-                let path = crate::gui::views::tree_types::pick_save_path(fmt_default_name);
-                let Some(path) = path else { return; };
-                this.book_export_path = Some(path);
-                this.book_loaded = false;
-                this.book_markdown = None;
-                this.book_result = None;
-                this.load_book_if_needed(cx);
+                let fmt_default_name = fmt_default_name.to_string();
+                cx.spawn(move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                    let mut cx = cx.clone();
+                    async move {
+                        let path = rfd::AsyncFileDialog::new()
+                            .set_file_name(&fmt_default_name)
+                            .save_file()
+                            .await
+                            .map(|h| h.path().to_path_buf());
+                        let Some(path) = path else { return };
+                        let _ = this.update(&mut cx, |this, cx| {
+                            this.book_export_path = Some(path);
+                            this.book_loaded = false;
+                            this.book_markdown = None;
+                            this.book_result = None;
+                            this.load_book_if_needed(cx);
+                        });
+                    }
+                }).detach();
             }));
 
         // ─────────────────────────────────────────────────────────────────────

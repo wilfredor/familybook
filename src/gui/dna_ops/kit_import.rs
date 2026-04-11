@@ -3,30 +3,7 @@ use super::*;
 impl GpuiRoot {
     pub(crate) fn import_dna_segments(&mut self, cx: &mut Context<Self>) -> Result<()> {
         let person_id = self.selected_person_for_dna_import()?;
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter("Segmentos ADN", &["csv", "txt"])
-            .pick_file()
-        else {
-            return Ok(());
-        };
-
-        let bytes = std::fs::read(&path).with_context(|| format!("read {}", path.display()))?;
-        let (source, segments) = familybook::dna::parse_dna_segments_payload(&bytes)
-            .with_context(|| format!("parse DNA segments {}", path.display()))?;
-
-        let conn = db::open_connection(&self.db_path)
-            .with_context(|| format!("open db {}", self.db_path.display()))?;
-        let stored =
-            familybook::db::dna::upsert_dna_segments(&conn, &person_id, &source, &segments)
-                .context("save DNA segments")?;
-
-        self.refresh_dna_after_import(person_id, cx);
-        self.mark_project_dirty();
-        let t = i18n::t(self.lang);
-        self.set_info(format!(
-            "{}: {stored} ({source}).",
-            t.status_dna_segments_imported
-        ));
+        self.import_dna_segments_for_async(person_id, cx);
         Ok(())
     }
 
@@ -45,29 +22,7 @@ impl GpuiRoot {
         cx: &mut Context<Self>,
     ) -> Result<()> {
         let person_id = self.selected_person_for_dna_import()?;
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter("ADN (txt, csv, zip)", &["txt", "csv", "zip"])
-            .pick_file()
-        else {
-            return Ok(());
-        };
-
-        let (_name, bytes) = familybook::dna::load_dna_bytes(&path)
-            .with_context(|| format!("cargar {}", path.display()))?;
-
-        let payload = String::from_utf8_lossy(&bytes);
-        let snps = familybook::dna::parse_dna_raw_snps_payload(&payload)
-            .with_context(|| format!("parsear ADN {}", path.display()))?;
-
-        let conn = db::open_connection(&self.db_path)
-            .with_context(|| format!("open db {}", self.db_path.display()))?;
-        let stored = familybook::db::dna::replace_dna_raw_snps(&conn, &person_id, &snps)
-            .context("save raw SNPs")?;
-
-        self.refresh_dna_after_import(person_id, cx);
-        self.mark_project_dirty();
-        let t = i18n::t(self.lang);
-        self.set_info(format!("{}: {stored}.", t.status_snps_imported));
+        self.import_dna_provider_for_async(person_id, cx);
         Ok(())
     }
 

@@ -1,4 +1,5 @@
 use super::*;
+use crate::gui::ui::buttons::{button, ButtonVariant, ControlSize};
 
 impl GpuiRoot {
     pub(crate) fn render_media_gallery(
@@ -116,23 +117,29 @@ impl GpuiRoot {
             }
 
             // Colors matching notes/sources section style
-            let c_accent  = theme.tokens.colors.accent.default;
             let c_border  = theme.tokens.colors.border.default;
             let c_muted   = theme.tokens.colors.text.muted;
             let c_dis     = theme.tokens.colors.text.disabled;
+
+            let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
+            let bevel = &theme.tokens.colors.bevel;
 
             let total_media = gallery_items.len() + self.explorer.person_media_blobs.len();
             let pid_import_hdr = fs_person_id.clone();
 
             // ── Section container (same pattern as notes/sources) ──
-            let mut section = div()
-                .p_3()
-                .bg(theme.tokens.colors.bg.panel)
-                .border_color(c_border)
-                .mb_2()
-                .flex()
-                .flex_col()
-                .gap_1();
+            let mut section = {
+                use crate::gui::theme::apply_raised_bevel_w95;
+                let base = div()
+                    .p_3()
+                    .bg(if is_win95 { bevel.face } else { theme.tokens.colors.bg.panel })
+                    .border_color(c_border)
+                    .mb_2()
+                    .flex()
+                    .flex_col()
+                    .gap_1();
+                if is_win95 { apply_raised_bevel_w95(base, bevel) } else { base }
+            };
 
             // Section header row: title + count badge + import button
             section = section.child(
@@ -161,18 +168,9 @@ impl GpuiRoot {
                         )
                     })
                     .child(
-                        div()
+                        button(theme, t.media_import_file, ButtonVariant::Subtle, ControlSize::Xs, false)
                             .id("media_import_header_btn")
-                            .px_2()
-                            .py_0p5()
-                            .rounded(theme.corner(3.0))
-                            .border_1()
-                            .border_color(c_accent.opacity(0.4))
-                            .text_size(px(10.0))
-                            .text_color(c_accent)
                             .cursor_pointer()
-                            .hover(|h| h.bg(c_accent.opacity(0.08)))
-                            .child(t.media_import_file)
                             .on_mouse_down(
                                 gpui::MouseButton::Left,
                                 cx.listener(move |this, _, _, cx| {

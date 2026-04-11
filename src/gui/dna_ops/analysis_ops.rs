@@ -489,14 +489,6 @@ impl GpuiRoot {
     // ── CSV bulk-import for Trait DB ───────────────────────────────────────────
 
     pub(crate) fn import_traits_csv(&mut self, cx: &mut Context<Self>) {
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter("CSV/TSV traits", &["csv", "tsv", "txt"])
-            .set_title("Importar rasgos desde CSV")
-            .pick_file()
-        else {
-            return;
-        };
-
         let db_path = self.db_path.clone();
         let filter = self.dna.trait_ui.filter.clone();
         let page = self.dna.trait_ui.page;
@@ -505,6 +497,14 @@ impl GpuiRoot {
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
                 let mut cx = cx.clone();
                 async move {
+                    let path = rfd::AsyncFileDialog::new()
+                        .add_filter("CSV/TSV traits", &["csv", "tsv", "txt"])
+                        .set_title("Importar rasgos desde CSV")
+                        .pick_file()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(path) = path else { return };
+
                     const PAGE_SIZE: usize = 80;
                     let result = cx
                         .background_executor()
@@ -746,22 +746,6 @@ impl GpuiRoot {
             return;
         }
 
-        let label = if haplo_type == "Y" {
-            "Base Y-ADN (snipsa JSON)"
-        } else {
-            "Base mtADN (snipsa JSON)"
-        };
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter(label, &["txt", "json"])
-            .pick_file()
-        else {
-            return;
-        };
-
-        self.dna.haplo_ui.db_loading = true;
-        self.dna.haplo_ui.db_result = None;
-        cx.notify();
-
         let db_path = self.db_path.clone();
         let ht = haplo_type.clone();
 
@@ -769,6 +753,24 @@ impl GpuiRoot {
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
                 let mut cx = cx.clone();
                 async move {
+                    let label = if ht == "Y" {
+                        "Base Y-ADN (snipsa JSON)"
+                    } else {
+                        "Base mtADN (snipsa JSON)"
+                    };
+                    let path = rfd::AsyncFileDialog::new()
+                        .add_filter(label, &["txt", "json"])
+                        .pick_file()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(path) = path else { return };
+
+                    let _ = this.update(&mut cx, |this, cx| {
+                        this.dna.haplo_ui.db_loading = true;
+                        this.dna.haplo_ui.db_result = None;
+                        cx.notify();
+                    });
+
                     let result = cx
                         .background_executor()
                         .spawn(async move {

@@ -58,10 +58,35 @@ impl GpuiRoot {
             });
 
         let portrait_element: gpui::AnyElement = if let Some(arc_path) = portrait_path {
-            img(arc_path)
-                .w(px(80.0))
-                .h(px(80.0))
-                .object_fit(gpui::ObjectFit::Cover)
+            if is_win95 {
+                use crate::gui::theme::appearance::apply_raised_bevel_w95;
+                apply_raised_bevel_w95(div(), &theme.tokens.colors.bevel)
+                    .w(px(42.0)).h(px(42.0))
+                    .overflow_hidden()
+                    .child(
+                        img(arc_path)
+                            .w(px(40.0)).h(px(40.0))
+                            .object_fit(gpui::ObjectFit::Cover),
+                    )
+                    .into_any_element()
+            } else {
+                img(arc_path)
+                    .w(px(80.0))
+                    .h(px(80.0))
+                    .object_fit(gpui::ObjectFit::Cover)
+                    .into_any_element()
+            }
+        } else if is_win95 {
+            use crate::gui::theme::appearance::apply_sunken_bevel_w95;
+            apply_sunken_bevel_w95(div(), &theme.tokens.colors.bevel)
+                .w(px(42.0)).h(px(42.0))
+                .bg(theme.tokens.colors.bevel.face)
+                .flex()
+                .items_center()
+                .justify_center()
+                .text_size(px(9.0))
+                .text_color(theme.tokens.colors.text.disabled)
+                .child(t.no_photo)
                 .into_any_element()
         } else {
             div()
@@ -78,8 +103,8 @@ impl GpuiRoot {
         };
 
         let header = div()
-            .p_3()
-            .bg(theme.tokens.colors.bg.panel)
+            .when(is_win95, |d| d.p(px(4.0)).bg(theme.tokens.colors.bevel.face))
+            .when(!is_win95, |d| d.p_3().bg(theme.tokens.colors.bg.panel))
             .border_color(theme.tokens.colors.border.default)
             .mb_2()
             .flex()
@@ -171,7 +196,8 @@ impl GpuiRoot {
                                             }
                                         }
                                     }))
-                                    .text_lg()
+                                    .when(!is_win95, |d| d.text_lg())
+                                    .when(is_win95, |d| d.text_size(px(13.0)).font_weight(gpui::FontWeight::BOLD))
                                     .text_color(theme.tokens.colors.text.primary)
                                     .cursor(CursorStyle::PointingHand)
                                     .on_mouse_down(
@@ -186,7 +212,8 @@ impl GpuiRoot {
                             })
                             .child(
                                 div()
-                                    .text_sm()
+                                    .when(!is_win95, |d| d.text_sm())
+                                    .when(is_win95, |d| d.text_size(px(11.0)))
                                     .text_color(theme.tokens.colors.text.muted)
                                     .child(lifespan),
                             )
@@ -244,13 +271,20 @@ impl GpuiRoot {
                                         .mt_1()
                                         .px_2()
                                         .py_0p5()
-                                        .border_1()
-                                        .border_color(theme.tokens.colors.border.default)
-                                        .bg(theme.tokens.colors.bg.app)
+                                        .when(!is_win95, |d| {
+                                            d.border_1()
+                                                .border_color(theme.tokens.colors.border.default)
+                                                .bg(theme.tokens.colors.bg.app)
+                                                .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                        })
+                                        .when(is_win95, |d| {
+                                            use crate::gui::theme::apply_raised_bevel_w95;
+                                            apply_raised_bevel_w95(d, &theme.tokens.colors.bevel)
+                                                .bg(theme.tokens.colors.bevel.face)
+                                        })
                                         .text_xs()
                                         .text_color(theme.tokens.colors.accent.default)
                                         .cursor_pointer()
-                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                         .child(t.open_in_fs)
                                         .on_click(cx.listener(move |_, _, _, _| {
                                             if let Err(e) = open::that_detached(&fs_url) {
@@ -269,13 +303,20 @@ impl GpuiRoot {
                                             .id("person_edit_btn")
                                             .px_2()
                                             .py_0p5()
-                                            .border_1()
-                                            .border_color(theme.tokens.colors.border.default)
-                                            .bg(theme.tokens.colors.bg.panel)
+                                            .when(!is_win95, |d| {
+                                                d.border_1()
+                                                    .border_color(theme.tokens.colors.border.default)
+                                                    .bg(theme.tokens.colors.bg.panel)
+                                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                            })
+                                            .when(is_win95, |d| {
+                                                use crate::gui::theme::apply_raised_bevel_w95;
+                                                apply_raised_bevel_w95(d, &theme.tokens.colors.bevel)
+                                                    .bg(theme.tokens.colors.bevel.face)
+                                            })
                                             .text_xs()
                                             .text_color(theme.tokens.colors.text.secondary)
                                             .cursor_pointer()
-                                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                             .child(t.edit)
                                             .on_click(cx.listener(|this, _, _, cx| {
                                                 this.handle_message(
@@ -290,13 +331,20 @@ impl GpuiRoot {
                                             .id("person_sheet_btn")
                                             .px_2()
                                             .py_0p5()
-                                            .border_1()
-                                            .border_color(theme.tokens.colors.border.default)
-                                            .bg(theme.tokens.colors.bg.panel)
+                                            .when(!is_win95, |d| {
+                                                d.border_1()
+                                                    .border_color(theme.tokens.colors.border.default)
+                                                    .bg(theme.tokens.colors.bg.panel)
+                                                    .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                            })
+                                            .when(is_win95, |d| {
+                                                use crate::gui::theme::apply_raised_bevel_w95;
+                                                apply_raised_bevel_w95(d, &theme.tokens.colors.bevel)
+                                                    .bg(theme.tokens.colors.bevel.face)
+                                            })
                                             .text_xs()
                                             .text_color(theme.tokens.colors.text.secondary)
                                             .cursor_pointer()
-                                            .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                             .child(t.export_family_sheet)
                                             .on_click(cx.listener(move |this, _, _, cx| {
                                                 this.handle_message(
@@ -313,11 +361,22 @@ impl GpuiRoot {
                                                 .id("person_edit_save_btn")
                                                 .px_2()
                                                 .py_0p5()
-                                                .bg(theme.tokens.colors.accent.default)
+                                                .when(!is_win95, |d| {
+                                                    d.bg(theme.tokens.colors.accent.default)
+                                                        .hover(|h| h.bg(theme.tokens.colors.accent.hover))
+                                                })
+                                                .when(is_win95, |d| {
+                                                    use crate::gui::theme::apply_raised_bevel_w95;
+                                                    apply_raised_bevel_w95(d, &theme.tokens.colors.bevel)
+                                                        .bg(theme.tokens.colors.bevel.face)
+                                                })
                                                 .text_xs()
-                                                .text_color(theme.tokens.colors.text.inverse)
+                                                .text_color(if is_win95 {
+                                                    theme.tokens.colors.text.primary
+                                                } else {
+                                                    theme.tokens.colors.text.inverse
+                                                })
                                                 .cursor_pointer()
-                                                .hover(|h| h.bg(theme.tokens.colors.accent.hover))
                                                 .child(t.save)
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.handle_message(
@@ -331,13 +390,20 @@ impl GpuiRoot {
                                                 .id("person_edit_cancel_btn")
                                                 .px_2()
                                                 .py_0p5()
-                                                .border_1()
-                                                .border_color(theme.tokens.colors.border.default)
-                                                .bg(theme.tokens.colors.bg.panel)
+                                                .when(!is_win95, |d| {
+                                                    d.border_1()
+                                                        .border_color(theme.tokens.colors.border.default)
+                                                        .bg(theme.tokens.colors.bg.panel)
+                                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                                })
+                                                .when(is_win95, |d| {
+                                                    use crate::gui::theme::apply_raised_bevel_w95;
+                                                    apply_raised_bevel_w95(d, &theme.tokens.colors.bevel)
+                                                        .bg(theme.tokens.colors.bevel.face)
+                                                })
                                                 .text_xs()
                                                 .text_color(theme.tokens.colors.text.secondary)
                                                 .cursor_pointer()
-                                                .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                                 .child(t.cancel)
                                                 .on_click(cx.listener(|this, _, _, cx| {
                                                     this.handle_message(
@@ -355,22 +421,29 @@ impl GpuiRoot {
                                                 .id("person_delete_btn")
                                                 .px_2()
                                                 .py_0p5()
-                                                .border_1()
-                                                .border_color(
-                                                    theme.tokens.colors.status.error.opacity(0.4),
-                                                )
-                                                .bg(theme.tokens.colors.bg.panel)
+                                                .when(!is_win95, |d| {
+                                                    d.border_1()
+                                                        .border_color(
+                                                            theme.tokens.colors.status.error.opacity(0.4),
+                                                        )
+                                                        .bg(theme.tokens.colors.bg.panel)
+                                                        .hover(|h| {
+                                                            h.bg(theme
+                                                                .tokens
+                                                                .colors
+                                                                .status
+                                                                .error
+                                                                .opacity(0.15))
+                                                        })
+                                                })
+                                                .when(is_win95, |d| {
+                                                    use crate::gui::theme::apply_raised_bevel_w95;
+                                                    apply_raised_bevel_w95(d, &theme.tokens.colors.bevel)
+                                                        .bg(theme.tokens.colors.bevel.face)
+                                                })
                                                 .text_xs()
                                                 .text_color(theme.tokens.colors.status.error)
                                                 .cursor_pointer()
-                                                .hover(|h| {
-                                                    h.bg(theme
-                                                        .tokens
-                                                        .colors
-                                                        .status
-                                                        .error
-                                                        .opacity(0.15))
-                                                })
                                                 .child(t.delete)
                                                 .on_click(cx.listener(move |this, _, _, cx| {
                                                     this.handle_message(
@@ -391,14 +464,21 @@ impl GpuiRoot {
                                         .mt_1()
                                         .px_2()
                                         .py_0p5()
-                                        .border_1()
-                                        .border_color(theme.tokens.colors.border.default)
-                                        .bg(theme.tokens.colors.status.warning.opacity(0.1))
-                                        .rounded(theme.corner(4.0))
+                                        .when(!is_win95, |d| {
+                                            d.border_1()
+                                                .border_color(theme.tokens.colors.border.default)
+                                                .bg(theme.tokens.colors.status.warning.opacity(0.1))
+                                                .rounded(theme.corner(4.0))
+                                                .hover(|h| h.bg(theme.tokens.colors.bg.hover))
+                                        })
+                                        .when(is_win95, |d| {
+                                            use crate::gui::theme::apply_raised_bevel_w95;
+                                            apply_raised_bevel_w95(d, &theme.tokens.colors.bevel)
+                                                .bg(theme.tokens.colors.bevel.face)
+                                        })
                                         .text_xs()
                                         .text_color(theme.tokens.colors.status.warning)
                                         .cursor_pointer()
-                                        .hover(|h| h.bg(theme.tokens.colors.bg.hover))
                                         .child(t.download_from_fs)
                                         .on_click(cx.listener(move |this, _, _, cx| {
                                             this.handle_message(

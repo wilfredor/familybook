@@ -3,7 +3,7 @@ use crate::gui::{
     i18n,
     messages::{AppMessage, ProjectMsg, SyncMsg, TreeMsg, UiMsg},
 };
-use gpui::{Hsla, InteractiveElement};
+use gpui::{BoxShadow, Hsla, InteractiveElement, point};
 
 impl Render for GpuiRoot {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -443,41 +443,78 @@ impl GpuiRoot {
 
     fn status_segment(&self, text: impl Into<SharedString>, accent: bool) -> gpui::Div {
         let t = &self.theme;
-        let (bg, border, text_color) = if accent {
-            (
-                t.tokens.colors.bg.selected.opacity(0.55),
-                t.tokens.colors.border.selected,
-                t.tokens.colors.text.primary,
-            )
-        } else {
-            (
-                t.tokens.colors.bg.panel_muted.opacity(0.0),
-                t.tokens.colors.border.muted.opacity(0.0),
-                t.tokens.colors.text.muted,
-            )
-        };
+        let is_win95 = t.mode == crate::gui::theme::ThemeMode::Win95;
 
-        div()
-            .h(t.control_xs())
-            .px_2()
-            .flex()
-            .items_center()
-            .rounded(t.corner(t.tokens.density.radius.xs))
-            .border_1()
-            .border_color(border)
-            .bg(bg)
-            .text_size(t.text_xs())
-            .line_height(t.line_height_tight())
-            .text_color(text_color)
+        if is_win95 {
+            let bevel = &t.tokens.colors.bevel;
+            use crate::gui::theme::apply_sunken_bevel_w95;
+            apply_sunken_bevel_w95(
+                div()
+                    .h(px(14.0))
+                    .px(px(4.0))
+                    .flex()
+                    .items_center()
+                    .bg(bevel.face)
+                    .text_size(px(11.0))
+                    .line_height(px(13.0))
+                    .text_color(t.tokens.colors.text.primary),
+                bevel,
+            )
             .child(text.into())
+        } else {
+            let (bg, border, text_color) = if accent {
+                (
+                    t.tokens.colors.bg.selected.opacity(0.55),
+                    t.tokens.colors.border.selected,
+                    t.tokens.colors.text.primary,
+                )
+            } else {
+                (
+                    t.tokens.colors.bg.panel_muted.opacity(0.0),
+                    t.tokens.colors.border.muted.opacity(0.0),
+                    t.tokens.colors.text.muted,
+                )
+            };
+
+            div()
+                .h(t.control_xs())
+                .px_2()
+                .flex()
+                .items_center()
+                .rounded(t.corner(t.tokens.density.radius.xs))
+                .border_1()
+                .border_color(border)
+                .bg(bg)
+                .text_size(t.text_xs())
+                .line_height(t.line_height_tight())
+                .text_color(text_color)
+                .child(text.into())
+        }
     }
 
     fn status_divider(&self) -> gpui::Div {
         let t = &self.theme;
-        div()
-            .h(px(10.0))
-            .w(px(1.0))
-            .bg(t.tokens.colors.border.muted)
+        let is_win95 = t.mode == crate::gui::theme::ThemeMode::Win95;
+
+        if is_win95 {
+            let bevel = &t.tokens.colors.bevel;
+            div()
+                .h(px(10.0))
+                .w(px(2.0))
+                .border_l_1()
+                .border_color(bevel.dark_shadow)
+                .shadow(vec![BoxShadow {
+                    color: bevel.white,
+                    offset: point(px(1.0), px(0.0)),
+                    blur_radius: px(0.0),
+                    spread_radius: px(0.0),
+                }])
+        } else {
+            div()
+                .h(px(10.0))
+                .w(px(1.0))
+                .bg(t.tokens.colors.border.muted)
+        }
     }
 
     fn render_bottom_status_bar(&self) -> impl IntoElement {
@@ -596,34 +633,40 @@ impl GpuiRoot {
             }
         }
 
-        // RIGHT: FamilySearch connection dot
+        // RIGHT: FamilySearch connection indicator
+        let is_win95_bar = t.mode == crate::gui::theme::ThemeMode::Win95;
         let (fs_dot_color, fs_label) = if self.fs.fs_connected {
             (t.tokens.colors.status.success, "FamilySearch")
         } else {
             (t.tokens.colors.text.disabled, "FamilySearch")
         };
 
-        let fs_pill = div()
-            .flex()
-            .items_center()
-            .gap_1()
-            .h(t.control_xs())
-            .px_2()
-            .rounded(t.corner(t.tokens.density.radius.xs))
-            .border_1()
-            .border_color(t.tokens.colors.border.muted.opacity(0.0))
-            .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(fs_dot_color))
-            .child(
-                div()
-                    .text_size(t.text_xs())
-                    .line_height(t.line_height_tight())
-                    .text_color(if self.fs.fs_connected {
-                        t.tokens.colors.text.secondary
-                    } else {
-                        t.tokens.colors.text.disabled
-                    })
-                    .child(fs_label),
-            );
+        let fs_pill = if is_win95_bar {
+            // Win95: flat sunken status segment, no dot
+            self.status_segment(fs_label, self.fs.fs_connected)
+        } else {
+            div()
+                .flex()
+                .items_center()
+                .gap_1()
+                .h(t.control_xs())
+                .px_2()
+                .rounded(t.corner(t.tokens.density.radius.xs))
+                .border_1()
+                .border_color(t.tokens.colors.border.muted.opacity(0.0))
+                .child(div().w(px(6.0)).h(px(6.0)).rounded_full().bg(fs_dot_color))
+                .child(
+                    div()
+                        .text_size(t.text_xs())
+                        .line_height(t.line_height_tight())
+                        .text_color(if self.fs.fs_connected {
+                            t.tokens.colors.text.secondary
+                        } else {
+                            t.tokens.colors.text.disabled
+                        })
+                        .child(fs_label),
+                )
+        };
 
         let mut status_bar = div()
             .id("global_status_bar")
@@ -640,10 +683,12 @@ impl GpuiRoot {
             .child(fs_pill);
 
         if t.mode == crate::gui::theme::ThemeMode::Win95 {
+            let bevel = &t.tokens.colors.bevel;
             status_bar = status_bar
-                .border_t_2()
-                .border_color(t.tokens.colors.bevel.dark_shadow)
-                .bg(t.tokens.colors.bevel.face);
+                .h(px(18.0))
+                .border_t_1()
+                .border_color(bevel.white)
+                .bg(bevel.face);
         }
         status_bar
     }
@@ -1168,19 +1213,20 @@ impl GpuiRoot {
 
         let open_menu = self.layout.menu_bar_open;
 
+        let bevel_face = theme.tokens.colors.bevel.face;
         let mut bar = div()
             .id("in-app-nav-bar")
             .flex()
             .flex_row()
             .w_full()
             .bg(bar_bg)
-            .border_b_1()
-            .border_color(bar_border)
+            .when(!is_win95, |b| b.border_b_1().border_color(bar_border))
             .flex_shrink_0()
             .relative();
 
         if is_win95 {
-            bar = bar.h(px(20.0)).items_start();
+            use crate::gui::theme::apply_raised_bevel_w95;
+            bar = apply_raised_bevel_w95(bar.h(px(20.0)).items_center().bg(bevel_face), &theme.tokens.colors.bevel);
         } else {
             bar = bar.py(px(1.0)).px(px(4.0)).gap_x(px(0.0));
         }
@@ -1235,20 +1281,23 @@ impl GpuiRoot {
     ) -> gpui::AnyElement {
         let theme = &self.theme;
         if is_win95 {
+            // Capture colors by value so the hover closure is 'static-friendly.
+            let c_accent = theme.tokens.colors.accent.default;
+            let c_text_sel = theme.tokens.colors.text.inverse;  // white
+            let c_text_norm = theme.tokens.colors.text.primary; // black
+            let font = theme.tokens.typography.family.ui;
+            let fsz = theme.text_sm();
             div()
                 .id(id)
                 .px(px(8.0))
                 .h(px(20.0))
                 .flex()
                 .items_center()
-                .bg(if is_open { theme.tokens.colors.accent.default } else { bar_bg })
-                .text_color(if is_open { theme.tokens.colors.text.inverse } else { theme.tokens.colors.text.primary })
-                .text_size(theme.text_sm())
-                .font_family(theme.tokens.typography.family.ui)
-                .hover(|s| {
-                    s.bg(theme.tokens.colors.accent.default)
-                        .text_color(theme.tokens.colors.text.inverse)
-                })
+                .bg(if is_open { c_accent } else { bar_bg })
+                .text_color(if is_open { c_text_sel } else { c_text_norm })
+                .text_size(fsz)
+                .font_family(font)
+                .hover(move |s| s.bg(c_accent).text_color(c_text_sel))
                 .cursor_pointer()
                 .on_click(cx.listener(move |this, _, _, cx| {
                     this.layout.menu_bar_open = if this.layout.menu_bar_open == Some(menu_idx) { None } else { Some(menu_idx) };

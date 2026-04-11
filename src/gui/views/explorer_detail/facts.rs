@@ -20,14 +20,20 @@ impl GpuiRoot {
         let quick_birth_input = self.explorer.quick_birth_place_input.clone();
         let quick_death_input = self.explorer.quick_death_place_input.clone();
 
-        let mut facts_col = div()
-            .p_3()
-            .bg(theme.tokens.colors.bg.panel)
-            .border_color(theme.tokens.colors.border.default)
-            .mb_2()
-            .flex()
-            .flex_col()
-            .gap_1();
+        let is_win95 = theme.mode == crate::gui::theme::ThemeMode::Win95;
+        let bevel = &theme.tokens.colors.bevel;
+        let mut facts_col = {
+            use crate::gui::theme::apply_raised_bevel_w95;
+            let base = div()
+                .p_3()
+                .bg(if is_win95 { bevel.face } else { theme.tokens.colors.bg.panel })
+                .border_color(theme.tokens.colors.border.default)
+                .mb_2()
+                .flex()
+                .flex_col()
+                .gap_1();
+            if is_win95 { apply_raised_bevel_w95(base, bevel) } else { base }
+        };
 
         facts_col = facts_col.child(
             div()

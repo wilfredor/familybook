@@ -92,12 +92,13 @@ impl GpuiRoot {
         path
     }
 
-    fn pick_project_save_path(default_name: &str) -> Option<PathBuf> {
-        rfd::FileDialog::new()
-            .set_file_name(default_name)
+    async fn pick_project_save_path_async(default_name: String) -> Option<PathBuf> {
+        rfd::AsyncFileDialog::new()
+            .set_file_name(&default_name)
             .add_filter("FamilyBook Project", &["fbook"])
             .save_file()
-            .map(Self::ensure_fbook_extension)
+            .await
+            .map(|h| Self::ensure_fbook_extension(h.path().to_path_buf()))
     }
 
     pub(crate) fn startup_recovery_blocks_project_replacement(
@@ -336,15 +337,26 @@ impl GpuiRoot {
     }
 
     pub(crate) fn begin_new_project_flow(&mut self, cx: &mut Context<GpuiRoot>) {
-        let Some(project_path) = Self::pick_project_save_path(&Self::default_project_file_name())
-        else {
-            return;
-        };
-
-        self.run_or_queue_project_action(
-            PendingProjectAction::NewEmptyProject { project_path },
-            cx,
-        );
+        let default_name = Self::default_project_file_name();
+        cx.spawn(
+            move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let Some(project_path) =
+                        Self::pick_project_save_path_async(default_name).await
+                    else {
+                        return;
+                    };
+                    let _ = this.update(&mut cx, |this, cx| {
+                        this.run_or_queue_project_action(
+                            PendingProjectAction::NewEmptyProject { project_path },
+                            cx,
+                        );
+                    });
+                }
+            },
+        )
+        .detach();
     }
 
     #[allow(dead_code)]
@@ -480,28 +492,39 @@ impl GpuiRoot {
         Ok(())
     }
 
-    pub(crate) fn import_backup(&mut self, cx: &mut Context<GpuiRoot>) -> Result<()> {
-        let Some(backup_path) = rfd::FileDialog::new()
-            .add_filter("Backups", &["sqlite", "db", "zip", "7z"])
-            .pick_file()
-        else {
-            return Ok(());
-        };
+    pub(crate) fn import_backup(&mut self, cx: &mut Context<GpuiRoot>) {
+        cx.spawn(
+            move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let backup_path = rfd::AsyncFileDialog::new()
+                        .add_filter("Backups", &["sqlite", "db", "zip", "7z"])
+                        .pick_file()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(backup_path) = backup_path else { return };
 
-        let default_name = Self::suggested_project_file_name_for_source(&backup_path);
-        let Some(project_path) = Self::pick_project_save_path(&default_name) else {
-            return Ok(());
-        };
+                    let default_name =
+                        Self::suggested_project_file_name_for_source(&backup_path);
+                    let Some(project_path) =
+                        Self::pick_project_save_path_async(default_name).await
+                    else {
+                        return;
+                    };
 
-        self.run_or_queue_project_action(
-            PendingProjectAction::NewProjectFromBackup {
-                project_path,
-                backup_path,
+                    let _ = this.update(&mut cx, |this, cx| {
+                        this.run_or_queue_project_action(
+                            PendingProjectAction::NewProjectFromBackup {
+                                project_path,
+                                backup_path,
+                            },
+                            cx,
+                        );
+                    });
+                }
             },
-            cx,
-        );
-
-        Ok(())
+        )
+        .detach();
     }
 
     /// Parse the GEDCOM file, run a dry-run preview, and open the confirmation modal.
@@ -620,27 +643,39 @@ impl GpuiRoot {
         cx.notify();
     }
 
-    /// Open a file picker, read the GEDCOM file, parse and import it.
     pub(crate) fn import_gedcom_file(&mut self, cx: &mut Context<GpuiRoot>) {
-        let Some(gedcom_path) = rfd::FileDialog::new()
-            .add_filter("GEDCOM", &["ged", "gedcom"])
-            .pick_file()
-        else {
-            return;
-        };
+        cx.spawn(
+            move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let gedcom_path = rfd::AsyncFileDialog::new()
+                        .add_filter("GEDCOM", &["ged", "gedcom"])
+                        .pick_file()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(gedcom_path) = gedcom_path else { return };
 
-        let default_name = Self::suggested_project_file_name_for_source(&gedcom_path);
-        let Some(project_path) = Self::pick_project_save_path(&default_name) else {
-            return;
-        };
+                    let default_name =
+                        Self::suggested_project_file_name_for_source(&gedcom_path);
+                    let Some(project_path) =
+                        Self::pick_project_save_path_async(default_name).await
+                    else {
+                        return;
+                    };
 
-        self.run_or_queue_project_action(
-            PendingProjectAction::NewProjectFromGedcom {
-                project_path,
-                gedcom_path,
+                    let _ = this.update(&mut cx, |this, cx| {
+                        this.run_or_queue_project_action(
+                            PendingProjectAction::NewProjectFromGedcom {
+                                project_path,
+                                gedcom_path,
+                            },
+                            cx,
+                        );
+                    });
+                }
             },
-            cx,
-        );
+        )
+        .detach();
     }
 
     pub(crate) fn start_familysearch_import_from_startup(&mut self, cx: &mut Context<GpuiRoot>) {
@@ -684,32 +719,56 @@ impl GpuiRoot {
         self.recreate_empty_project_database()
     }
 
-    pub(crate) fn import_fbook(&mut self, cx: &mut Context<GpuiRoot>) -> Result<()> {
-        let Some(fbook_path) = rfd::FileDialog::new()
-            .add_filter("FamilyBook", &["fbook"])
-            .pick_file()
-        else {
-            return Ok(());
-        };
+    pub(crate) fn import_fbook(&mut self, cx: &mut Context<GpuiRoot>) {
+        let db_path = self.db_path.clone();
+        let assets_path = self.assets_path.clone();
+        cx.spawn(
+            move |this: gpui::WeakEntity<GpuiRoot>, cx: &mut gpui::AsyncApp| {
+                let mut cx = cx.clone();
+                async move {
+                    let fbook_path = rfd::AsyncFileDialog::new()
+                        .add_filter("FamilyBook", &["fbook"])
+                        .pick_file()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(fbook_path) = fbook_path else { return };
 
-        let backup = backup_before_fbook_import(&self.db_path, &self.assets_path)?;
+                    let fbook_display = fbook_path.display().to_string();
+                    let result: anyhow::Result<std::path::PathBuf> = cx
+                        .background_executor()
+                        .spawn({
+                            let db_path = db_path.clone();
+                            let assets_path = assets_path.clone();
+                            async move {
+                                let backup = backup_before_fbook_import(&db_path, &assets_path)?;
+                                import_fbook_file(&fbook_path, &db_path, &assets_path)?;
+                                Ok(backup)
+                            }
+                        })
+                        .await;
 
-        match import_fbook_file(&fbook_path, &self.db_path, &self.assets_path) {
-            Ok(_) => {
-                self.reset_in_memory_state();
-                self.reload_after_import(cx)?;
-                self.activate_workspace(View::Explorer);
-                self.set_info(format!(
-                    "Imported {}. If something went wrong, backups are in: {}",
-                    fbook_path.display(),
-                    backup.display()
-                ));
-            }
-            Err(err) => {
-                self.set_error(format!("import fbook: {err:#}"));
-            }
-        }
-        cx.notify();
-        Ok(())
+                    let _ = this.update(&mut cx, |this, cx| {
+                        match result {
+                            Ok(backup) => {
+                                this.reset_in_memory_state();
+                                if let Err(e) = this.reload_after_import(cx) {
+                                    this.set_error(format!("import fbook reload: {e:#}"));
+                                } else {
+                                    this.activate_workspace(View::Explorer);
+                                    this.set_info(format!(
+                                        "Imported {}. If something went wrong, backups are in: {}",
+                                        fbook_display,
+                                        backup.display()
+                                    ));
+                                }
+                            }
+                            Err(e) => this.set_error(format!("import fbook: {e:#}")),
+                        }
+                        cx.notify();
+                    });
+                }
+            },
+        )
+        .detach();
     }
 }

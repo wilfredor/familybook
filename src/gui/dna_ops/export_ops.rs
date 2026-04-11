@@ -12,18 +12,6 @@ impl GpuiRoot {
             return;
         }
 
-        // Pick destination folder (blocking native dialog).
-        let Some(out_dir) = rfd::FileDialog::new()
-            .set_title("Elegir carpeta para exportar CSV de ADN")
-            .pick_folder()
-        else {
-            return; // user cancelled
-        };
-
-        self.dna.export_loading = true;
-        self.dna.export_result = None;
-        cx.notify();
-
         let db_path = self.db_path.clone();
         let clusters = self.dna.analysis_ui.clusters.clone();
 
@@ -31,6 +19,19 @@ impl GpuiRoot {
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
                 let mut cx = cx.clone();
                 async move {
+                    let out_dir = rfd::AsyncFileDialog::new()
+                        .set_title("Elegir carpeta para exportar CSV de ADN")
+                        .pick_folder()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(out_dir) = out_dir else { return };
+
+                    let _ = this.update(&mut cx, |this, cx| {
+                        this.dna.export_loading = true;
+                        this.dna.export_result = None;
+                        cx.notify();
+                    });
+
                     let result = cx
                         .background_executor()
                         .spawn(async move {
@@ -88,20 +89,24 @@ impl GpuiRoot {
         if self.dna.export_loading {
             return;
         }
-        let Some(out_dir) = rfd::FileDialog::new()
-            .set_title("Exportar coincidencias ADN — elegir carpeta")
-            .pick_folder()
-        else {
-            return;
-        };
-        self.dna.export_loading = true;
-        self.dna.export_result = None;
-        cx.notify();
         let db_path = self.db_path.clone();
         cx.spawn(
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
                 let mut cx = cx.clone();
                 async move {
+                    let out_dir = rfd::AsyncFileDialog::new()
+                        .set_title("Exportar coincidencias ADN — elegir carpeta")
+                        .pick_folder()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(out_dir) = out_dir else { return };
+
+                    let _ = this.update(&mut cx, |this, cx| {
+                        this.dna.export_loading = true;
+                        this.dna.export_result = None;
+                        cx.notify();
+                    });
+
                     let result = cx
                         .background_executor()
                         .spawn(async move {
@@ -145,20 +150,24 @@ impl GpuiRoot {
         if self.dna.export_loading {
             return;
         }
-        let Some(out_dir) = rfd::FileDialog::new()
-            .set_title("Exportar segmentos compartidos — elegir carpeta")
-            .pick_folder()
-        else {
-            return;
-        };
-        self.dna.export_loading = true;
-        self.dna.export_result = None;
-        cx.notify();
         let db_path = self.db_path.clone();
         cx.spawn(
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
                 let mut cx = cx.clone();
                 async move {
+                    let out_dir = rfd::AsyncFileDialog::new()
+                        .set_title("Exportar segmentos compartidos — elegir carpeta")
+                        .pick_folder()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(out_dir) = out_dir else { return };
+
+                    let _ = this.update(&mut cx, |this, cx| {
+                        this.dna.export_loading = true;
+                        this.dna.export_result = None;
+                        cx.notify();
+                    });
+
                     let result = cx
                         .background_executor()
                         .spawn(async move {
@@ -202,20 +211,24 @@ impl GpuiRoot {
         if self.dna.export_loading {
             return;
         }
-        let Some(out_dir) = rfd::FileDialog::new()
-            .set_title("Exportar rasgos genéticos — elegir carpeta")
-            .pick_folder()
-        else {
-            return;
-        };
-        self.dna.export_loading = true;
-        self.dna.export_result = None;
-        cx.notify();
         let db_path = self.db_path.clone();
         cx.spawn(
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
                 let mut cx = cx.clone();
                 async move {
+                    let out_dir = rfd::AsyncFileDialog::new()
+                        .set_title("Exportar rasgos genéticos — elegir carpeta")
+                        .pick_folder()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(out_dir) = out_dir else { return };
+
+                    let _ = this.update(&mut cx, |this, cx| {
+                        this.dna.export_loading = true;
+                        this.dna.export_result = None;
+                        cx.notify();
+                    });
+
                     let result = cx
                         .background_executor()
                         .spawn(async move {
@@ -259,20 +272,24 @@ impl GpuiRoot {
         if self.dna.export_loading {
             return;
         }
-        let Some(out_dir) = rfd::FileDialog::new()
-            .set_title("Exportar etnias — elegir carpeta")
-            .pick_folder()
-        else {
-            return;
-        };
-        self.dna.export_loading = true;
-        self.dna.export_result = None;
-        cx.notify();
         let db_path = self.db_path.clone();
         cx.spawn(
             move |this: gpui::WeakEntity<Self>, cx: &mut gpui::AsyncApp| {
                 let mut cx = cx.clone();
                 async move {
+                    let out_dir = rfd::AsyncFileDialog::new()
+                        .set_title("Exportar etnias — elegir carpeta")
+                        .pick_folder()
+                        .await
+                        .map(|h| h.path().to_path_buf());
+                    let Some(out_dir) = out_dir else { return };
+
+                    let _ = this.update(&mut cx, |this, cx| {
+                        this.dna.export_loading = true;
+                        this.dna.export_result = None;
+                        cx.notify();
+                    });
+
                     let result = cx
                         .background_executor()
                         .spawn(async move {

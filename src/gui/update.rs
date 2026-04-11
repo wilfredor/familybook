@@ -76,28 +76,16 @@ impl GpuiRoot {
 
             // ─── Backup / Data ───────────────────────────────────────────────────
             AppMessage::Project(ProjectMsg::BackupSqlite) | AppMessage::BackupSqlite => {
-                if let Err(e) = self.backup_db_sqlite() {
-                    self.set_error(format!("backup SQLite: {e:#}"));
-                    cx.notify();
-                }
+                self.backup_db_sqlite(cx);
             }
             AppMessage::Project(ProjectMsg::BackupZip) | AppMessage::BackupZip => {
-                if let Err(e) = self.backup_full_zip() {
-                    self.set_error(format!("backup ZIP: {e:#}"));
-                    cx.notify();
-                }
+                self.backup_full_zip(cx);
             }
             AppMessage::Project(ProjectMsg::BackupFull7z) | AppMessage::BackupFull7z => {
-                if let Err(e) = self.backup_full_7z() {
-                    self.set_error(format!("backup 7z: {e:#}"));
-                    cx.notify();
-                }
+                self.backup_full_7z(cx);
             }
             AppMessage::Project(ProjectMsg::ExportGedcom) | AppMessage::ExportGedcom => {
-                if let Err(e) = self.export_gedcom() {
-                    self.set_error(format!("export GEDCOM: {e:#}"));
-                    cx.notify();
-                }
+                self.export_gedcom(cx);
             }
             AppMessage::Project(ProjectMsg::ExportFbook) | AppMessage::ExportFbook => {
                 if !self.workspace_active {
@@ -109,28 +97,19 @@ impl GpuiRoot {
                 if self.startup_recovery_blocks_project_replacement(cx) {
                     return;
                 }
-                if let Err(e) = self.import_backup(cx) {
-                    self.set_error(format!("import backup: {e:#}"));
-                    cx.notify();
-                }
+                self.import_backup(cx);
             }
             AppMessage::ImportFbook => {
                 if self.startup_recovery_blocks_project_replacement(cx) {
                     return;
                 }
-                if let Err(e) = self.import_fbook(cx) {
-                    self.set_error(format!("import .fbook: {e:#}"));
-                }
-                cx.notify();
+                self.import_fbook(cx);
             }
             AppMessage::Project(ProjectMsg::OpenFbook) | AppMessage::OpenFbook => {
                 if self.startup_recovery_blocks_project_replacement(cx) {
                     return;
                 }
-                if let Err(e) = self.import_fbook(cx) {
-                    self.set_error(format!("open fbook: {e:#}"));
-                    cx.notify();
-                }
+                self.import_fbook(cx);
             }
             AppMessage::Project(ProjectMsg::StartFamilySearchProject)
             | AppMessage::StartFamilySearchProject => {

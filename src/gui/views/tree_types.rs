@@ -89,12 +89,6 @@ pub(crate) enum FanChartStyle {
     FamilySearch,
 }
 
-pub(crate) fn pick_save_path(default_name: &str) -> Option<PathBuf> {
-    rfd::FileDialog::new()
-        .set_file_name(default_name)
-        .save_file()
-}
-
 pub(crate) fn format_zoom_percent(zoom: f32) -> String {
     format!("{}%", (zoom * 100.0).round() as i32)
 }

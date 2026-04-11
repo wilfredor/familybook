@@ -226,28 +226,33 @@ pub fn checkbox(theme: &AppTheme, checked: bool, disabled: bool, label: impl Int
 
 pub fn radio(theme: &AppTheme, checked: bool, label: impl Into<SharedString>) -> Div {
     let radio_inner = if theme.mode == ThemeMode::Win95 {
+        // Use box-shadow approach (apply_sunken_bevel_w95) so rounded_full
+        // applies to a single div — nested-div approach makes inner layers square.
         let radio_size = px(13.0);
         let bevel = &theme.tokens.colors.bevel;
-        let dot = if checked {
+        let dot: gpui::AnyElement = if checked {
             div()
+                .h(px(5.0))
+                .w(px(5.0))
+                .rounded_full()
+                .bg(theme.tokens.colors.text.primary)
+                .into_any_element()
+        } else {
+            div().into_any_element()
+        };
+        apply_sunken_bevel_w95(
+            div()
+                .h(radio_size)
+                .w(radio_size)
+                .rounded_full()
                 .flex()
-                .flex_grow()
                 .items_center()
                 .justify_center()
-                .child(
-                    div()
-                        .h(px(5.0))
-                        .w(px(5.0))
-                        .rounded_full()
-                        .bg(theme.tokens.colors.text.primary),
-                )
-        } else {
-            div().flex().flex_grow()
-        };
-        w95_sunken_bevel_wrap(dot, bevel)
-            .h(radio_size)
-            .w(radio_size)
-            .rounded_full()
+                .bg(bevel.white)
+                .child(dot),
+            bevel,
+        )
+        .rounded_full()
     } else {
         div()
             .h(theme.control_xs())

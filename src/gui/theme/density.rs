@@ -198,7 +198,7 @@ impl DensityTokens {
                 s6: 16.0,
             },
             control_height: ControlHeightTokens {
-                xs: 13.0,
+                xs: 21.0,
                 sm: 21.0,
                 md: 23.0,
             },

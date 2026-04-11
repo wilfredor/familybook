@@ -16,6 +16,40 @@ pub(crate) fn render_living_row(
     living: bool,
     cx: &mut Context<GpuiRoot>,
 ) -> AnyElement {
+    use crate::gui::ui::forms::radio;
+
+    if theme.mode == crate::gui::theme::ThemeMode::Win95 {
+        // Win95: two radio buttons — "Living person" / "Deceased person"
+        return div()
+            .flex()
+            .flex_col()
+            .gap_0p5()
+            .child(
+                radio(theme, living, "Living person")
+                    .id("pf-living-yes")
+                    .cursor_pointer()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if let Some(s) = &mut this.explorer.person_form {
+                            s.living = true;
+                            s.death_open = false;
+                        }
+                        cx.notify();
+                    })),
+            )
+            .child(
+                radio(theme, !living, "Deceased person")
+                    .id("pf-living-no")
+                    .cursor_pointer()
+                    .on_click(cx.listener(|this, _, _, cx| {
+                        if let Some(s) = &mut this.explorer.person_form {
+                            s.living = false;
+                        }
+                        cx.notify();
+                    })),
+            )
+            .into_any_element();
+    }
+
     div()
         .flex()
         .items_center()

@@ -14,16 +14,10 @@ impl GpuiRoot {
                 self.load_book_if_needed(cx);
             }
             AppMessage::ExportBookPdf => {
-                if let Err(e) = self.export_book_pdf() {
-                    self.set_error(format!("export book PDF: {e:#}"));
-                    cx.notify();
-                }
+                self.export_book_pdf(cx);
             }
             AppMessage::ExportBookFormatted => {
-                if let Err(e) = self.export_book_with_format() {
-                    self.set_error(format!("export book: {e:#}"));
-                    cx.notify();
-                }
+                self.export_book_with_format(cx);
             }
             AppMessage::Book(BookMsg::ExportFamilyGroupSheet(pid))
             | AppMessage::ExportFamilyGroupSheet(pid) => {

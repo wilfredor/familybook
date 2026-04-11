@@ -237,19 +237,21 @@ pub fn w95_etched_shadows(bevel: &super::colors::BevelTokens) -> Vec<BoxShadow> 
     ]
 }
 
-/// Apply a simplified Win95 RAISED bevel using a solid border — for panels and misc elements.
+/// Apply a Win95 RAISED bevel border + box-shadows — for panels and misc elements.
 /// For proper 3D buttons, use `w95_raised_bevel_wrap` instead.
 pub fn apply_raised_bevel_w95<T: Styled>(this: T, bevel: &super::colors::BevelTokens) -> T {
-    this.border_2()
-        .border_color(bevel.dark_shadow)
+    this.border_1()
+        .border_color(bevel.black)
+        .shadow(w95_raised_shadows(bevel))
         .rounded(px(0.0))
 }
 
-/// Apply a simplified Win95 SUNKEN bevel using a solid border — for panels and misc elements.
+/// Apply a Win95 SUNKEN bevel border + box-shadows — for panels and misc elements.
 /// For proper 3D inputs/controls, use `w95_sunken_bevel_wrap` instead.
 pub fn apply_sunken_bevel_w95<T: Styled>(this: T, bevel: &super::colors::BevelTokens) -> T {
-    this.border_2()
+    this.border_1()
         .border_color(bevel.dark_shadow)
+        .shadow(w95_sunken_shadows(bevel))
         .rounded(px(0.0))
 }
 
@@ -424,9 +426,7 @@ pub fn apply_win95_disabled_text<T: Styled>(this: T, bevel: &super::colors::Beve
 
 pub fn apply_sunken_bevel<T: Styled>(this: T, theme: &AppTheme) -> T {
     if theme.mode == ThemeMode::Win95 {
-        this.border_2()
-            .border_color(theme.tokens.colors.bevel.dark_shadow)
-            .rounded(px(0.0))
+        apply_sunken_bevel_w95(this, &theme.tokens.colors.bevel)
     } else {
         this
     }
