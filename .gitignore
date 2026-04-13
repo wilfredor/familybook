@@ -24,6 +24,9 @@
 
 # Local tooling state
 /.claude/
+/.agents/
+/skills-lock.json
+/env.familysearch.*
 
 # OS/editor noise
 .DS_Store
