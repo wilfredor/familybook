@@ -1,12 +1,16 @@
 name: Release Build
 
-# Sólo se activa cuando se publica una versión (tag vX.Y.Z)
-# o manualmente con workflow_dispatch.
-# Para CI diario en push/PR usa ci.yml.
+# Versioned release: push a tag vX.Y.Z  → publishes a stable release
+# Snapshot build:    push to main        → overwrites the "snapshot" pre-release
+# Manual:            workflow_dispatch   → snapshot
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
+    paths-ignore:
+      - '**.md'
   workflow_dispatch:
 
 env:
@@ -53,7 +57,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libxcb-xfixes0-dev libxcb-shape0-dev libxcb-xkb-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libssl-dev cmake
+          sudo apt-get install -y pkg-config libxcb-xfixes0-dev libxcb-shape0-dev \
+            libxcb-xkb-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev \
+            libssl-dev cmake
 
       - name: Build release
         run: cargo build --locked --release --target ${{ matrix.target }}
@@ -186,7 +192,9 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libxcb-xfixes0-dev libxcb-shape0-dev libxcb-xkb-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev libssl-dev cmake
+          sudo apt-get install -y pkg-config libxcb-xfixes0-dev libxcb-shape0-dev \
+            libxcb-xkb-dev libxkbcommon-x11-dev libwayland-dev libx11-xcb-dev \
+            libssl-dev cmake
 
       - name: Install cargo-bundle
         run: cargo install cargo-bundle
@@ -245,12 +253,15 @@ jobs:
           retention-days: 30
 
   publish:
-    name: Publish release ${{ github.ref_name }}
+    name: Publish release
     runs-on: ubuntu-latest
     needs: [build, installers]
     permissions:
       contents: write
     steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
       - name: Download all artifacts
         uses: actions/download-artifact@v4
         with:
@@ -266,11 +277,38 @@ jobs:
             | sort -z \
             | xargs -0 sha256sum > SHA256SUMS.txt
 
-      - name: Create GitHub release
+      - name: Determine release parameters
+        id: params
+        run: |
+          if [[ "${{ github.ref_type }}" == "tag" ]]; then
+            echo "tag=${{ github.ref_name }}" >> $GITHUB_OUTPUT
+            echo "name=FamilyBook ${{ github.ref_name }}" >> $GITHUB_OUTPUT
+            echo "prerelease=false" >> $GITHUB_OUTPUT
+            echo "make_latest=true" >> $GITHUB_OUTPUT
+          else
+            SHORT_SHA="${{ github.sha }}"
+            SHORT_SHA="${SHORT_SHA:0:7}"
+            echo "tag=snapshot" >> $GITHUB_OUTPUT
+            echo "name=Snapshot (${SHORT_SHA})" >> $GITHUB_OUTPUT
+            echo "prerelease=true" >> $GITHUB_OUTPUT
+            echo "make_latest=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Delete previous snapshot release (if exists)
+        if: github.ref_type != 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete snapshot --yes --repo ${{ github.repository }} 2>/dev/null || true
+          git push --delete origin snapshot 2>/dev/null || true
+
+      - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_name }}
-          name: "FamilyBook ${{ github.ref_name }}"
-          prerelease: ${{ contains(github.ref_name, '-') }}
-          make_latest: ${{ !contains(github.ref_name, '-') }}
+          tag_name: ${{ steps.params.outputs.tag }}
+          name: ${{ steps.params.outputs.name }}
+          prerelease: ${{ steps.params.outputs.prerelease }}
+          make_latest: ${{ steps.params.outputs.make_latest }}
+          body: |
+            ${{ github.ref_type == 'tag' && format('Versioned release {0}.', github.ref_name) || format('Automatic snapshot build from commit {0} on `main`.', github.sha) }}
           files: dist/*
