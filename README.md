@@ -25,3 +25,39 @@ Everything is stored in a single `.fbook` file on your computer. There is no req
 ## Platforms
 
 macOS, Windows, and Linux.
+
+## Built with
+
+- **[Rust](https://www.rust-lang.org/)** — the entire application is written in Rust.
+- **[GPUI](https://gpui.rs)** — the GPU-accelerated UI framework that powers [Zed](https://zed.dev).
+- **SQLite** — all data is stored locally in a single database file inside the `.fbook` package.
+- **[FamilySearch API](https://www.familysearch.org/developers/)** — for optional two-way sync.
+
+## Building from source
+
+You need [Rust](https://rustup.rs/) (stable, 1.76 or newer) and a C compiler.
+
+**macOS**
+```bash
+brew install sqlite
+git clone https://github.com/wilfredor/familybook
+cd familybook
+cargo build --release
+```
+
+**Ubuntu / Debian**
+```bash
+sudo apt install libsqlite3-dev pkg-config cmake
+git clone https://github.com/wilfredor/familybook
+cd familybook
+cargo build --release
+```
+
+**Windows**
+```powershell
+git clone https://github.com/wilfredor/familybook
+cd familybook
+cargo build --release
+```
+
+The binary is at `target/release/familybook`.
