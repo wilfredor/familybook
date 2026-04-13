@@ -27,6 +27,7 @@
 /.agents/
 /skills-lock.json
 /env.familysearch.*
+!/env.familysearch.*.example
 
 # OS/editor noise
 .DS_Store
